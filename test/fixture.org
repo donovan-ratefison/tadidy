@@ -1,0 +1,42 @@
+#+TITLE: Tadidy test fixture
+
+* TODO Sport
+SCHEDULED: <2026-10-01 Thu .+1d>
+:PROPERTIES:
+:STYLE: habit
+:END:
+
+* TODO Appeler Rado
+SCHEDULED: <2026-10-08 Thu 09:00>
+:PROPERTIES:
+:PERSON: Rado
+:END:
+Numéro : [[tel:+261340000000][Rado]]
+
+* TODO Migration DB
+SCHEDULED: <2026-10-08 Thu 10:00-12:00>
+:PROPERTIES:
+:Effort: 3:00
+:END:
+
+* MEETING with Zoé                                                  :MEETING:
+<2026-10-08 Thu 10:30-11:30>
+
+* Déjeuner
+<2026-10-08 Thu 13:00>
+
+* TODO [#A] Envoyer devis client
+SCHEDULED: <2026-10-08 Thu>
+Adresse : mailto:client@example.com
+
+* TODO Lire RFC
+SCHEDULED: <2026-10-08 Thu>
+
+* DONE Rapport
+SCHEDULED: <2026-10-08 Thu 16:00>
+
+* TODO Autre jour
+SCHEDULED: <2026-10-09 Fri>
+
+* TODO Double
+DEADLINE: <2026-10-08 Thu> SCHEDULED: <2026-10-08 Thu 17:00>
