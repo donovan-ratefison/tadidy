@@ -3,41 +3,70 @@ RARY ?= /home/donovan/dev/rary
 THEME ?= modus-operandi
 ORG_FILES ?= ~/org/tasks.org ~/org/events.org ~/org/agenda.org
 
+# rary is not compiled in $(RARY), and interpreted Lisp makes a lot of
+# garbage at each frame.  The rules compile the files of rary that
+# Tadidy loads in $(ELC), through links to the sources: nothing is
+# written in $(RARY).  With load-prefer-newer, a newer source wins
+# over an old .elc file.
+ELC = out/elc
+RARY_EL = rary-motion rary rary-fx rary-text
+ELC_FILES = tadidy-motion.elc tadidy.elc tadidy-showcase.elc tadidy-month.elc
+
 # A clean Emacs: no init file, maximized frame without bars, theme $(1).
-clean-emacs = $(EMACS) -Q -mm -L . -L $(RARY) \
+clean-emacs = $(EMACS) -Q -mm -L . -L $(ELC) -L $(RARY) \
   --eval "(setq load-prefer-newer t inhibit-startup-screen t)" \
   --eval "(progn (tool-bar-mode -1) (menu-bar-mode -1) (scroll-bar-mode -1) (load-theme '$(1) t))"
 
 # The film in a clean Emacs with the theme $(1).  "shots" uses the same command.
 film = $(call clean-emacs,$(1)) -l tadidy-showcase --eval "(run-with-timer 1 nil 'tadidy-showcase)"
 
-.PHONY: test showcase play shots compile
+.PHONY: test showcase play shots compile elc bench
 
 # load-prefer-newer: an old rary.elc must not hide a newer rary.el.
 test:
 	$(EMACS) -Q --batch -L . -L $(RARY) --eval "(setq load-prefer-newer t)" \
-	  -l test/tadidy-test.el -l test/tadidy-motion-test.el -f ert-run-tests-batch-and-exit
+	  -l test/tadidy-test.el -l test/tadidy-motion-test.el -l test/tadidy-month-test.el \
+	  -f ert-run-tests-batch-and-exit
 
 # Compile on each run and delete the .elc files at the end: a stale
 # .elc file never hides a newer .el file.
 compile:
 	$(MAKE) -C $(RARY) build
-	$(EMACS) -Q --batch -L . -L $(RARY) --eval "(setq load-prefer-newer t)" \
-	  -f batch-byte-compile tadidy-motion.el tadidy.el tadidy-showcase.el
+	$(MAKE) elc
+
+# The Lisp files of rary and Tadidy, without the module of rary.
+elc:
+	mkdir -p $(ELC)
+	for f in $(RARY_EL); do ln -sf $(RARY)/$$f.el $(ELC)/$$f.el; done
+	$(EMACS) -Q --batch -L $(ELC) -L $(RARY) --eval "(setq load-prefer-newer t)" \
+	  -f batch-byte-compile $(foreach f,$(RARY_EL),$(ELC)/$(f).el)
+	$(EMACS) -Q --batch -L . -L $(ELC) -L $(RARY) --eval "(setq load-prefer-newer t)" \
+	  -f batch-byte-compile tadidy-motion.el tadidy.el tadidy-showcase.el tadidy-month.el
 
 # The film on the demo agenda (fictitious data).
 showcase: compile
-	$(call film,$(THEME)); rm -f tadidy-motion.elc tadidy.elc tadidy-showcase.elc
+	$(call film,$(THEME)); rm -rf $(ELC_FILES) $(ELC)
 
 # Tadidy on your Org files, without the film.
 # Écrit dans vos fichiers Org quand vous utilisez t.
 play: compile
 	$(call clean-emacs,$(THEME)) -l tadidy \
 	  --eval "(setq org-agenda-files (mapcar 'expand-file-name '($(foreach f,$(ORG_FILES),\"$(f)\"))))" \
-	  --eval "(run-with-timer 1 nil 'tadidy)"; rm -f tadidy-motion.elc tadidy.elc tadidy-showcase.elc
+	  --eval "(run-with-timer 1 nil 'tadidy)"; rm -rf $(ELC_FILES) $(ELC)
 
 # The film on a private X server, with screenshots in out/.
 shots: compile
 	scripts/shots.sh out "" $(call film,modus-operandi) && \
 	  scripts/shots.sh out -sombre $(call film,modus-vivendi); \
-	  status=$$?; rm -f tadidy-motion.elc tadidy.elc tadidy-showcase.elc; exit $$status
+	  status=$$?; rm -rf $(ELC_FILES) $(ELC); exit $$status
+
+# Frame times of the motion loop on a private X server, in out/bench.txt:
+# a frame of 1920x1080 at the scale 1, then at the scale 2 (HiDPI).
+# It uses the module of rary as it is: no cargo build.
+bench: elc
+	$(EMACS) -Q --batch -L . -L $(ELC) -L $(RARY) --eval "(setq load-prefer-newer t)" \
+	  -f batch-byte-compile scripts/bench.el
+	rm -f out/bench.txt out/bench-*-profile.txt
+	scripts/bench.sh out/bench.txt echelle-1 1920x1080 1 $(call clean-emacs,modus-operandi) && \
+	  scripts/bench.sh out/bench.txt hidpi 1920x1080 2 $(call clean-emacs,modus-operandi); \
+	  status=$$?; rm -rf $(ELC_FILES) $(ELC) scripts/bench.elc; exit $$status

@@ -797,6 +797,19 @@ goal at once: the control did not find a path.")
 (defvar tadidy--idle-timer nil
   "Timer of the rest images of the player while the motion loop does not run.")
 
+(defconst tadidy--gc-threshold (* 64 1024 1024)
+  "Value of `gc-cons-threshold' while the motion loop runs.
+A garbage collection takes about 25 ms: in the loop, the player jumps
+by two frames.  The loop makes less than 1 MB of garbage each second,
+so the collection comes after the loop stops, with the player at rest.")
+
+(defvar tadidy--gc-saved nil
+  "(SAVED . SET): `gc-cons-threshold' before the motion loop and the
+value that the loop set, or nil while the loop does not run.")
+
+(defvar rary-fx)
+(defvar rary-inhibit-change-hooks)
+
 (declare-function rary-key-tracking-start "rary")
 (declare-function rary-key-tracking-stop "rary")
 (declare-function rary-keys-down "rary")
@@ -1202,7 +1215,9 @@ nothing."
         (seq-filter (lambda (puff)
                       (let ((age (+ (aref puff 4) dt)))
                         (if (>= age tadidy--dust-time)
-                            (progn (rary-delete-node (aref puff 0)) nil)
+                            ;; No leave effect: the puff faded out, and
+                            ;; the ghost of rary-fx shows at full opacity.
+                            (progn (let ((rary-fx nil)) (rary-delete-node (aref puff 0))) nil)
                           (aset puff 1 (+ (aref puff 1)
                                           (* (aref puff 3) dt (- 1 (/ age tadidy--dust-time)))))
                           (aset puff 4 age)
@@ -1403,25 +1418,50 @@ stops the loop.  Return non-nil while the player moves, a key is down,
 the automatic control runs, the sprite or the dust moves, or the view
 moves."
   (if (not now)
-      (setq tadidy--running nil)
+      (tadidy--motion-end)
     (let* ((screen (/= now 1.0e+INF))
            (now (if screen now (+ tadidy--clock (/ 1.0 60))))
            (dt (- now tadidy--clock)))
       (setq tadidy--clock now)
-      (let ((view (tadidy--motion-update (and screen dt) now)))
+      ;; The moves of the player, its shadow and the dust are for Tadidy
+      ;; only: the other packages do not see them.
+      (let ((view (let ((rary-inhibit-change-hooks t))
+                    (tadidy--motion-update (and screen dt) now))))
         (or (and view screen)
             tadidy--goal tadidy--jump-press tadidy--latch tadidy--dust tadidy--held
             (not (tadidy-motion-rest-p tadidy--body))
             (tadidy-motion-anim-active-p tadidy--anim)
             (seq-some (lambda (key) (tadidy--held-p (car key) now)) tadidy--keys)
-            (setq tadidy--running nil))))))
+            (tadidy--motion-end))))))
+
+(defun tadidy--hold-gc (on)
+  "Delay the garbage collection when ON is non-nil, else end the delay.
+At the end, put back the old `gc-cons-threshold', but not when an
+other program changed it in the delay."
+  (cond ((and on (not tadidy--gc-saved))
+         (let ((set (max gc-cons-threshold tadidy--gc-threshold)))
+           (setq tadidy--gc-saved (cons gc-cons-threshold set)
+                 gc-cons-threshold set)))
+        ((and (not on) tadidy--gc-saved)
+         (when (eql gc-cons-threshold (cdr tadidy--gc-saved))
+           (setq gc-cons-threshold (car tadidy--gc-saved)))
+         (setq tadidy--gc-saved nil))))
 
 (defun tadidy--motion-start ()
   "Start the motion loop when it does not run."
   (unless tadidy--running
     (setq tadidy--running t
           tadidy--clock (float-time))
+    (tadidy--hold-gc t)
     (rary-run-animation 'tadidy-motion #'tadidy--motion-frame)))
+
+(defun tadidy--motion-end ()
+  "Mark the motion loop as stopped and end the delay of the garbage collection.
+Return nil."
+  ;; ponytail: the delayed collection runs in this last frame, with the
+  ;; player at rest.  Use a short timer if the late frame shows.
+  (tadidy--hold-gc nil)
+  (setq tadidy--running nil))
 
 (defun tadidy--idle-tick (buf)
   "Show the next rest image of the player in the game buffer BUF.
@@ -1432,7 +1472,8 @@ the images while it runs."
     (with-current-buffer buf
       (when (and (not tadidy--running) tadidy--anim (get-buffer-window buf 'visible))
         (cl-incf (tadidy-motion-anim-idle tadidy--anim) tadidy-motion-idle-time)
-        (tadidy--place-player)))))
+        (let ((rary-inhibit-change-hooks t))
+          (tadidy--place-player))))))
 
 (defun tadidy--press (key)
   "Take an event of KEY: `left', `right', `up', `down' or `jump'.
@@ -2081,8 +2122,10 @@ The edit commands of rary do nothing here.
                                              #'tadidy--idle-tick (current-buffer)))))
 
 (defun tadidy--stop-keys ()
-  "Stop the key tracking, the focus function and the rest images.
-This is in `kill-buffer-hook' of the game buffer."
+  "Stop the key tracking, the focus function, the rest images and the
+delay of the garbage collection.  This is in `kill-buffer-hook' of the
+game buffer."
+  (tadidy--hold-gc nil)
   (tadidy--track nil)
   (remove-function after-focus-change-function #'tadidy--focus-changed)
   (when (timerp tadidy--idle-timer)

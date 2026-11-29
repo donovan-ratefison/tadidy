@@ -507,6 +507,33 @@ Call the function FN after each frame.  Use it in
         (should-not (seq-some (lambda (n) (string-prefix-p "dust-" (rary-node-id n))) (rary-nodes)))
         (should-not tadidy--running)))))
 
+(ert-deftest tadidy-test-game-gc-and-dust ()
+  ;; The motion loop delays the garbage collection and puts the
+  ;; threshold back at its end.  A puff of dust leaves without the
+  ;; ghost of rary-fx.
+  (let ((gc-cons-threshold 800000))
+    (tadidy-test--with-game
+      (tadidy-test--with-clock
+        (tadidy-test--with-keys
+          (setq keys '("Right"))
+          (tadidy-right)
+          (should (= gc-cons-threshold tadidy--gc-threshold))
+          (tadidy-test--frames 0.1)
+          (should tadidy--dust)
+          (tadidy-test--frames 0.4)
+          (setq keys nil)
+          (tadidy-test--frames 1.0)
+          (should-not tadidy--running)
+          (should-not tadidy--dust)
+          (should (= gc-cons-threshold 800000))
+          (should (= 0 (hash-table-count rary-fx--ghosts)))
+          ;; A change of the threshold during the loop stays.
+          (tadidy-left)
+          (setq gc-cons-threshold 1234567)
+          (tadidy-test--frames 1.0)
+          (should-not tadidy--running)
+          (should (= gc-cons-threshold 1234567)))))))
+
 (ert-deftest tadidy-test-game-player-images ()
   ;; A pose without its file uses the image of the first set.
   (cl-letf (((symbol-function 'tadidy-asset-file)

@@ -417,10 +417,17 @@ The sprite gets its normal height again in about 0.15 seconds.")
 (defconst tadidy-motion-bob 0.03
   "Squash of the run at the run speed, two times for each 8 run images.")
 
+(defconst tadidy-motion--idle-poses
+  (vconcat (mapcar (lambda (i) (intern (format "player-idle-%d" i))) (number-sequence 0 3)))
+  "The rest images of the player: `player-idle-0' to `player-idle-3'.")
+
+(defconst tadidy-motion--run-poses
+  (vconcat (mapcar (lambda (i) (intern (format "player-run-%d" i))) (number-sequence 0 7)))
+  "The run images of the player: `player-run-0' to `player-run-7'.")
+
 (defconst tadidy-motion-poses
   (append '(player-jump-up player-jump-apex player-fall player-land player-walk1 player-walk2)
-          (mapcar (lambda (i) (intern (format "player-idle-%d" i))) (number-sequence 0 3))
-          (mapcar (lambda (i) (intern (format "player-run-%d" i))) (number-sequence 0 7)))
+          tadidy-motion--idle-poses tadidy-motion--run-poses nil)
   "All the image symbols of the player that `tadidy-motion-pose' returns.")
 
 (cl-defstruct (tadidy-motion-anim
@@ -520,11 +527,11 @@ Ladder: `player-walk1' and `player-walk2' in turn."
       ('top 'player-jump-apex)
       ('fall 'player-fall)
       ('land 'player-land)
-      ('run (intern (format "player-run-%d" (mod (floor stride tadidy-run-stride) 8))))
-      (_ (intern (format "player-idle-%d"
-                         (aref tadidy-motion-idle-cycle
-                               (mod (floor (tadidy-motion-anim-idle anim) tadidy-motion-idle-time)
-                                    (length tadidy-motion-idle-cycle)))))))))
+      ('run (aref tadidy-motion--run-poses (mod (floor stride tadidy-run-stride) 8)))
+      (_ (aref tadidy-motion--idle-poses
+               (aref tadidy-motion-idle-cycle
+                     (mod (floor (tadidy-motion-anim-idle anim) tadidy-motion-idle-time)
+                          (length tadidy-motion-idle-cycle))))))))
 
 (defun tadidy-motion-old-pose (pose)
   "Return the image symbol of the first image set for POSE.

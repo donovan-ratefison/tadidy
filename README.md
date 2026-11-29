@@ -20,6 +20,14 @@ Prérequis : Emacs 32 avec le canevas et le dépôt rary à côté
 - `make play` : ouvre Tadidy sur vos fichiers Org, sans film. La liste
   vient de `ORG_FILES`. Les touches `t` et `c`, le glisser et
   l'éditeur écrivent dans ces fichiers.
+- `make bench` : mesure la fluidité sans fenêtre visible (serveur Xvfb
+  privé). Le personnage court et saute pendant 10 secondes, en
+  1920x1080 à l'échelle 1, puis à l'échelle 2 (écran HiDPI). Le résumé
+  par image va dans `out/bench.txt`, le profil dans
+  `out/bench-*-profile.txt`.
+
+Ces commandes compilent les fichiers Lisp de rary dans `out/elc`, sans
+rien écrire dans le dépôt rary.
 
 ## Prérequis
 
@@ -36,6 +44,11 @@ Prérequis : Emacs 32 avec le canevas et le dépôt rary à côté
 (add-to-list 'load-path "/chemin/vers/tadidy")
 (require 'tadidy)
 ```
+
+Compilez les fichiers Lisp de rary et de Tadidy, par exemple avec
+`M-x byte-recompile-directory`. Le code interprété produit trois fois
+plus de déchets à chaque image : le ramassage des miettes fait alors
+sauter le jeu. Compilez-les de nouveau après chaque mise à jour.
 
 ## Utilisation
 
@@ -133,6 +146,53 @@ ou un délai court dans les réglages du clavier du bureau.
 - Les commandes d'édition de rary sont désactivées : Tadidy modifie
   Org seulement par ses verbes.
 
+## Vue du mois
+
+`M-x tadidy-month` montre le mois courant comme une carte, dans le
+tampon `*tadidy mois*`. Une tuile par jour, du lundi au dimanche.
+`tadidy-month-open-from-road` ouvre le mois du jour affiché par la
+route.
+
+Une tuile montre :
+
+- le numéro du jour ;
+- trois images au plus : d'abord les entrées faites (leur image de
+  victoire, par exemple `clinic-done`, sinon leur image), puis les
+  tâches lourdes (le monstre), puis les rendez-vous à venir ;
+- une jauge en bas : la part des entrées faites ;
+- la météo de la charge, en haut à droite. La charge est la somme des
+  minutes des entrées : l'effort, sinon la durée, sinon 30 minutes.
+  Sous la moitié de `tadidy-month-free-hours` (8 h par défaut) :
+  soleil. Sous ces heures : nuage. Au-delà : orage.
+
+Un anneau or entoure aujourd'hui. Un jour passé avec des entrées non
+faites est pâli. Les jours des mois voisins sont pâles et sans contenu.
+Le week-end a une teinte d'aurore.
+
+| Touche | Action |
+|---|---|
+| Flèches | Choisir un jour. Au bord du mois, le mois voisin s'affiche |
+| `TAB`, `S-TAB` | Jour suivant ou précédent avec des entrées |
+| `RET` | Ouvrir le jour choisi dans la route |
+| `n` ou `f`, `p` ou `b` | Mois suivant, mois précédent |
+| `.` | Mois courant |
+| `j` | Aller au mois d'une date |
+| `g` | Relire le mois |
+| `?` | Aide du mode |
+| `q` | Fermer la fenêtre |
+
+Souris : un clic ou un double clic sur une tuile ouvre le jour. Le clic
+simple attend le délai du double clic, pour que le second clic n'agisse
+pas dans la route. Le pointeur sur une tuile ouvre une bulle : la date,
+« 4/7 faits · 2 rendez-vous · charge légère » et le bouton Ouvrir. La
+barre en haut à droite reprend les touches `p`, `n`, `.`, `j` et `?`.
+
+La lecture d'un mois passe par l'agenda Org, jour par jour (environ
+30 ms par jour pour un fichier de 400 titres). Tadidy garde chaque jour
+lu en mémoire tant que le fichier ne change pas. Quand la lecture
+dépasse 0,15 s, les tuiles s'affichent vides, puis se remplissent par
+lots.
+
 ## Éditeur d'entrée
 
 `RET`, le double clic, le bouton Ouvrir de la bulle et le menu
@@ -215,7 +275,10 @@ Les noms :
   `player-walk2` (course et saut) ;
 - effets : `dust` (poussière), `shadow` (ombre) ;
 - badges : `badge-done`, `badge-late`, `badge-priority` ;
-- boutons de la bulle : `icon-done`, `icon-reschedule`, `icon-open`.
+- boutons de la bulle : `icon-done`, `icon-reschedule`, `icon-open` ;
+- vue du mois : `month-tile` (tuile, teintée), `month-halo` (anneau
+  de sélection, teinté), `weather-sun`, `weather-cloud`,
+  `weather-storm` (météo).
 
 Formats SVG ou PNG. Pour le thème sombre, `NOM-dark.svg` remplace
 `NOM.svg` quand il existe.
