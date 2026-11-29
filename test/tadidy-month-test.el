@@ -84,21 +84,28 @@ The variable `file' is the copy, in `org-agenda-files'.  The cache is empty."
                   '(:title "Lire" :kind scheduled :done t)))))
     (should (equal '(restaurant-done task-done monster) (plist-get s :images))))
   (tadidy-month-test--with-demo
-    (should (equal '(task-done monster person)
+    ;; The demo: the done report and two habits done today.
+    (should (equal '(task-done habit-water-done habit-meditation-done)
                    (plist-get (tadidy-month-test--summary 11 18 2026) :images)))
+    (should (equal '(phone-done person) (plist-get (tadidy-month-test--summary 11 17 2026) :images)))
     (should (equal '(person restaurant)
                    (plist-get (tadidy-month-test--summary 11 19 2026) :images)))))
 
 (ert-deftest tadidy-month-test-gauge ()
   (tadidy-month-test--with-demo
     (let ((s (tadidy-month-test--summary 11 18 2026)))
-      (should (= 11 (plist-get s :total)))
-      (should (= 1 (plist-get s :done)))
-      (should (= 3 (plist-get s :meetings))))
+      (should (= 16 (plist-get s :total)))
+      (should (= 3 (plist-get s :done)))
+      (should (= 4 (plist-get s :meetings))))
     (with-current-buffer (tadidy-month '(11 18 2026))
-      ;; The fill of the gauge of today is 1/11 of its track.
+      ;; The fill of the gauge of today is 3/16 of its track.
       (let* ((done (tadidy--color :done (tadidy--dark-p)))
-             (fill (seq-find (lambda (it) (and (eq (car it) 'front) (equal (nth 3 it) (list done 1.0))))
+             (gx0 (+ 16 (car (tadidy-month--xy (tadidy-month-test--abs 11 18 2026)))))
+             (fill (seq-find (lambda (it) (and (eq (car it) 'front) (equal (nth 3 it) (list done 1.0))
+                                               (= gx0 (nth 0 (nth 2 it)))
+                                               (= (nth 1 (nth 2 it))
+                                                  (+ (cdr (tadidy-month--xy (tadidy-month-test--abs 11 18 2026)))
+                                                     (cdr tadidy-month--tile) -20))))
                              rary--decor))
              (track (seq-find (lambda (it) (and (eq (car it) 'front)
                                                 (= (nth 0 (nth 2 it)) (nth 0 (nth 2 fill)))
@@ -107,14 +114,14 @@ The variable `file' is the copy, in `org-agenda-files'.  The cache is empty."
         (should fill)
         (pcase-let ((`(,x0 ,_ ,x1) (nth 2 track))
                     (`(,f0 ,_ ,f1) (nth 2 fill)))
-          (should (< (abs (- (/ (- f1 f0) (- x1 x0)) (/ 1.0 11))) 1e-6))))
+          (should (< (abs (- (/ (- f1 f0) (- x1 x0)) (/ 3.0 16))) 1e-6))))
       ;; The text of the popover.
-      (should (equal "1/11 fait · 3 rendez-vous · charge lourde"
+      (should (equal "3/16 faits · 4 rendez-vous · charge lourde"
                      (tadidy-month--describe (tadidy-month-test--abs 11 18 2026)))))))
 
 (ert-deftest tadidy-month-test-fade ()
-  ;; Two days later, the 18 and the 19 are past days with open entries:
-  ;; a veil fades them.  The 17 has no entry: no veil.
+  ;; Two days later, the 16 to the 19 are past days with open entries:
+  ;; a veil fades them.  The 15 has no entry: no veil.
   (tadidy-month-test--with-demo
     (let ((today '(11 20 2026)))
       (cl-letf (((symbol-function 'org-today) (lambda () (calendar-absolute-from-gregorian today)))
@@ -126,7 +133,7 @@ The variable `file' is the copy, in `org-agenda-files'.  The cache is empty."
                                             rary--decor))))
             (should (equal (mapcar (lambda (d) (let ((xy (tadidy-month--xy (tadidy-month-test--abs 11 d 2026))))
                                                  (list (car xy) (cdr xy))))
-                                   '(18 19))
+                                   '(16 17 18 19))
                            veiled))))))))
 
 (ert-deftest tadidy-month-test-weather ()
@@ -138,8 +145,8 @@ The variable `file' is the copy, in `org-agenda-files'.  The cache is empty."
                                    '((:title "a" :start 600 :end 900) (:title "b" :effort 200)))
                                   :weather))))
   (tadidy-month-test--with-demo
-    ;; Today: 510 minutes for 8 hours.  Tomorrow: 180 minutes.
-    (should (= 510 (plist-get (tadidy-month-test--summary 11 18 2026) :load)))
+    ;; Today: 660 minutes for 8 hours.  Tomorrow: 180 minutes.
+    (should (= 660 (plist-get (tadidy-month-test--summary 11 18 2026) :load)))
     (should (eq 'storm (plist-get (tadidy-month-test--summary 11 18 2026) :weather)))
     (should (eq 'sun (plist-get (tadidy-month-test--summary 11 19 2026) :weather)))))
 

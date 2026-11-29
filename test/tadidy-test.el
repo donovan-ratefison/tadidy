@@ -63,13 +63,14 @@ today to the fixture day."
                      ("MEETING with Zoé" person "Zoé")
                      ("Déjeuner" restaurant nil)
                      ("Envoyer devis client" mailbox nil)
-                     ("Sport" routine nil)
+                     ("Sport" habit-exercise nil)
                      ("Lire RFC" task nil)
                      ("Rapport" task-done nil)))
       (let ((e (tadidy-test--find title entries)))
         (should (eq asset (tadidy-asset-for e)))
         (should (equal label (tadidy-label e)))))
-    (should (eq 'routine-grown (tadidy-asset-for '(:title "Sport" :habit t :done t))))
+    (should (eq 'routine-grown (tadidy-asset-for '(:title "Routine" :habit t :done t))))
+    (should (eq 'habit-exercise-done (tadidy-asset-for '(:title "Sport" :habit t :done t))))
     (should (equal "Abcdefghijklm…"
                    (tadidy-label '(:title "Call" :person "Abcdefghijklmnop"))))))
 
@@ -87,7 +88,7 @@ today to the fixture day."
             (let ((sport (car (tadidy-day-entries tadidy-test--date (list file)))))
               (should (equal "Sport" (plist-get sport :title)))
               (should (plist-get sport :done))
-              (should (eq 'routine-grown (tadidy-asset-for sport))))))
+              (should (eq 'habit-exercise-done (tadidy-asset-for sport))))))
       (when-let* ((buf (find-buffer-visiting file)))
         (kill-buffer buf))
       (delete-file file))))
@@ -158,7 +159,9 @@ NOW and DARK are the arguments of `tadidy-scene'."
   "Return the badge assets of the entry with TITLE in NODES, as symbols."
   (let ((id (plist-get (tadidy-test--entry-node title nodes) :id)))
     (mapcar (lambda (n) (intern (file-name-base (plist-get n :image))))
-            (seq-filter (lambda (n) (equal id (plist-get (plist-get n :data) :of))) nodes))))
+            (seq-filter (lambda (n) (and (equal id (plist-get (plist-get n :data) :of))
+                                         (not (plist-get (plist-get n :data) :sparkle))))
+                        nodes))))
 
 (ert-deftest tadidy-test-scene-nodes ()
   (let* ((layout (tadidy-layout (tadidy-test--entries)))
@@ -319,10 +322,11 @@ the bottom of the item, 10 units from its side, no overlap in x."
           (of-day (lambda (k) (seq-count (lambda (n) (eql k (tadidy--id-day (rary-node-id n))))
                                          (rary-nodes)))))
       (should (equal '(-1 0 1) (tadidy--loaded)))
-      (should (= (funcall of-day 0) (+ 9 2 hours)))
+      ;; Rapport is done: a check and 3 sparkles.
+      (should (= (funcall of-day 0) (+ 9 2 3 hours)))
       (should (= (funcall of-day -1) hours))
       (should (= (funcall of-day 1) (1+ hours)))
-      (should (= (length (rary-nodes)) (+ (* 3 hours) 9 2 1 2))))
+      (should (= (length (rary-nodes)) (+ (* 3 hours) 9 2 3 1 2))))
     (should (rary-node "d0:e0"))
     (should (rary-node "d0:h9"))
     (should (eq 'image (rary-node-kind (rary-node "shadow"))))
@@ -587,7 +591,7 @@ Call the function FN after each frame.  Use it in
 
 (ert-deftest tadidy-test-game-done ()
   (tadidy-test--with-game
-    (rary-select (list (tadidy-test--node-of "Lire RFC")))
+    (tadidy--go (tadidy-test--node-of "Lire RFC"))
     (tadidy-done)
     (should (string-match-p "^\\* DONE Lire RFC"
                             (with-temp-buffer (insert-file-contents file) (buffer-string))))
@@ -1166,8 +1170,8 @@ BOTTOM (default the ground).  EVENT is the last event of the drag."
              (fills (seq-filter (lambda (it) (equal (nth 3 it) (list done 1.0))) rary--decor)))
         (should (= 1 (length fills)))
         (pcase-let ((`(,x0 ,_ ,x1) (nth 2 (car fills))))
-          (should (< (abs (- (- x1 x0) (/ 1400 9.0))) 1e-6))))
-      (should (< (length rary--decor) 60))
+          (should (< (abs (- (- x1 x0) (/ 1600 9.0))) 1e-6))))
+      (should (< (length rary--decor) 200))
       ;; The arrows select a day, the keys of the game do nothing.
       (should (eq 'tadidy-week-next-day (key-binding (kbd "<right>"))))
       (execute-kbd-macro (kbd "<right>"))
@@ -1231,7 +1235,7 @@ BOTTOM (default the ground).  EVENT is the last event of the drag."
                  loads (/ (* 1000 (- (float-time) start)) (max 1 loads)) most-nodes most-days most-cache))
       (should (= 7 tadidy--day))
       (should (<= most-days 5))
-      (should (<= most-nodes (+ (* 5 (1+ (- tadidy-day-end tadidy-day-start))) 9 2 1 2)))
+      (should (<= most-nodes (+ (* 5 (1+ (- tadidy-day-end tadidy-day-start))) 9 2 3 1 2)))
       (should (<= most-cache 20))
       (should (equal (tadidy--loaded) '(5 6 7 8)))
       (tadidy-test--check-ids))))

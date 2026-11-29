@@ -23,6 +23,8 @@
 ;; deletes one on the way.  It gives the time of each load and the
 ;; frame interval around it.  Last, it opens and closes the week view
 ;; and gives the time of the two changes of the level of detail.
+;; Each run starts a flock of birds and a butterfly: the ambient life
+;; moves in the frames of the motion loop.
 ;; It appends a summary to the file of BENCH_OUT and writes the top of
 ;; the profile to BENCH_OUT with the suffix "-BENCH_LABEL-profile".
 
@@ -197,7 +199,11 @@ the run."
       (advice-add 'rary-core-render :around #'tadidy-bench--time-render)
       (advice-add 'canvas-refresh :around #'tadidy-bench--time-refresh)
       (advice-add 'tadidy--sync-window :around #'tadidy-bench--time-sync))
-    (setq tadidy--intent-function (or intent #'tadidy-bench--intent))
+    ;; The ambient life at its most: birds, a butterfly and the sparkles.
+    (setq tadidy--intent-function (or intent #'tadidy-bench--intent)
+          tadidy--last-input (float-time)
+          tadidy--next-birds tadidy--life-time
+          tadidy--next-fly tadidy--life-time)
     (tadidy--motion-start)
     (setq tadidy-bench--start tadidy--clock)
     (run-with-timer (+ tadidy-bench--length 0.5) nil

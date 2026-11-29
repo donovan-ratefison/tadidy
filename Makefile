@@ -26,6 +26,7 @@ film = $(call clean-emacs,$(1)) -l tadidy-showcase --eval "(run-with-timer 1 nil
 test:
 	$(EMACS) -Q --batch -L . -L $(RARY) --eval "(setq load-prefer-newer t)" \
 	  -l test/tadidy-test.el -l test/tadidy-motion-test.el -l test/tadidy-month-test.el \
+	  -l test/tadidy-life-test.el \
 	  -f ert-run-tests-batch-and-exit
 
 # Compile on each run and delete the .elc files at the end: a stale
@@ -38,6 +39,7 @@ compile:
 elc:
 	mkdir -p $(ELC)
 	for f in $(RARY_EL); do ln -sf $(RARY)/$$f.el $(ELC)/$$f.el; done
+	ln -sfn $(RARY)/icons $(ELC)/icons
 	$(EMACS) -Q --batch -L $(ELC) -L $(RARY) --eval "(setq load-prefer-newer t)" \
 	  -f batch-byte-compile $(foreach f,$(RARY_EL),$(ELC)/$(f).el)
 	$(EMACS) -Q --batch -L . -L $(ELC) -L $(RARY) --eval "(setq load-prefer-newer t)" \

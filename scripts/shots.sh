@@ -41,14 +41,18 @@ hook=$(cat <<'ELISP'
                                                    ("monstre-survol" . "02-monstre-survol")
                                                    ("plateforme" . "03-plateforme")
                                                    ("entree-ouverte" . "04-entree-ouverte")
-                                                   ("fait" . "05-fait")
                                                    ("demain" . "06-jour-suivant")
                                                    ("saut" . "07-saut")
                                                    ("chute" . "08-chute")
                                                    ("replanifie" . "09-replanifie")
                                                    ("editeur" . "10-editeur")
                                                    ("minuit" . "11-minuit")
-                                                   ("semaine" . "12-semaine"))))))
+                                                   ("semaine" . "12-semaine")
+                                                   ("barre" . "13-barre")
+                                                   ("fait" . "14-fait")
+                                                   ("fait-victoire" . "05-fait")
+                                                   ("proximite" . "15-proximite")
+                                                   ("semaine-precedente" . "16-semaine"))))))
                 (sit-for 0.3)
                 (unless (eql 0 (call-process "import" nil nil nil "-display" (getenv "DISPLAY")
                                              "-window" "root"
@@ -63,10 +67,11 @@ ELISP
 # Emacs is a pgtk build: without WAYLAND_DISPLAY and with GDK_BACKEND=x11,
 # it opens on the private X server, not on the desktop.
 env -u WAYLAND_DISPLAY GDK_BACKEND=x11 DISPLAY=:$n SHOTS_DIR="$out" SHOTS_SUFFIX="$suffix" \
-  timeout 180 "$@" --eval "$hook" >/dev/null 2>&1 \
+  timeout 300 "$@" --eval "$hook" >/dev/null 2>&1 \
   || { echo "shots: the film did not end (status $?)" >&2; exit 1; }
 for f in 01-ouverture 02-monstre-survol 03-plateforme 04-entree-ouverte 05-fait 06-jour-suivant \
-         07-saut 08-chute 09-replanifie 10-editeur 11-minuit 12-semaine; do
+         07-saut 08-chute 09-replanifie 10-editeur 11-minuit 12-semaine 13-barre 14-fait \
+         15-proximite 16-semaine; do
   [ -s "$out/$f$suffix.png" ] || { echo "shots: $out/$f$suffix.png is missing" >&2; exit 1; }
   echo "$out/$f$suffix.png"
 done

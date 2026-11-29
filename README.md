@@ -10,7 +10,7 @@ commande Org, et Tadidy affiche son raccourci.
 Prérequis : Emacs 32 avec le canevas et le dépôt rary à côté
 (`RARY=/chemin/vers/rary` sinon). Rien n'est installé ni modifié.
 
-- `make showcase` : ouvre un Emacs propre et joue un film de 60
+- `make showcase` : ouvre un Emacs propre et joue un film de 90
   secondes sur un agenda fictif (`demo/demo.org`). La zone d'écho
   explique chaque étape et donne la touche. Une touche ou un clic
   arrête le film et vous laisse jouer.
@@ -76,11 +76,45 @@ l'agenda Org (`C-c a` si la touche est liée).
 | `j` | Aller à une date |
 | `w`, `-`, molette vers le bas | Vue semaine |
 | `m` | Vue du mois du jour du personnage |
-| `?` | Aide du mode |
+| `a` | Agenda Org du jour, dans une fenêtre à côté |
+| `p` | Plan des fichiers d'agenda, dans une fenêtre à côté |
+| `r` | Revue du jour |
+| `?` | Panneau des touches, avec la touche Org de chaque commande |
+| `h` | Aide complète du mode |
 | `q` | Fermer la fenêtre |
 
 Le jeu a un seul zoom : `+`, `-` et la molette passent du jeu à la vue
 semaine et retour.
+
+### Barre d'outils
+
+La barre en haut à droite reprend les commandes. Le pointeur sur un
+bouton donne sa touche dans Tadidy et la commande Org qu'il enseigne,
+par exemple « Jour précédent (b) · Dans Org : b dans l'agenda ». Les
+touches viennent de la table des touches : une touche que vous
+changez s'affiche.
+
+| Bouton | Action |
+|---|---|
+| Calendrier | Aller à un jour (`j`) : le calendrier de `org-read-date` s'ouvre |
+| `<`, cible, `>` | Jour précédent (`b`), aujourd'hui (`.`), jour suivant (`f`) |
+| Semaine, carte | Vue semaine (`w`), vue du mois (`m`) |
+| Agenda | Le vrai agenda Org du jour affiché, dans une fenêtre à côté (`a`). Dans Org : `C-c a a` |
+| Plan | Les titres de niveau 1 et 2 des fichiers d'agenda, à côté (`p`). `RET` ou un clic ouvre le titre. Dans Org : `S-TAB` |
+| Plus | Nouvelle entrée (`c`, `org-capture`) |
+| Œil | Revue du jour (`r`) |
+| Progression | Un anneau et « 6/11 » : les entrées faites du jour. Il suit chaque verbe. Un clic lance la revue du jour |
+| `?` | Panneau des touches |
+
+Dans la vue semaine, les boutons jour précédent et suivant changent de
+semaine, comme leurs touches.
+
+### Revue du jour
+
+`r` (ou le bouton Œil, ou l'anneau de progression) fait survoler la
+journée par la caméra, de 6 h à 23 h en 6 secondes environ. Elle
+s'arrête 0,6 s sur chaque entrée et montre sa bulle. Une touche
+arrête la revue, et la caméra revient au personnage.
 
 ### Clavier : suivi des touches
 
@@ -128,6 +162,63 @@ ou un délai court dans les réglages du clavier du bureau.
   réception. Une ombre au sol rétrécit et pâlit avec la hauteur.
 - La vue avance devant le personnage dans le sens de la course.
 
+## Habitudes, rappels et victoires
+
+Chaque entrée prend une image. Les règles, dans l'ordre :
+
+1. une étiquette de `tadidy-tag-assets` (`:meeting:` donne la
+   personne, `:note:`, `:rappel:` et `:reminder:` le panneau) ;
+2. une habitude prend l'image de son titre (`tadidy-habit-assets`) :
+   sport, gym, courir, marche, yoga (haltère) ; arroser, plantes,
+   jardin (arrosoir) ; lire, lecture, livre (livre) ; méditer,
+   méditation, respiration (coussins) ; eau, boire, hydratation
+   (verre) ; journal, écrire, gratitude (carnet) ; dormir, coucher,
+   sommeil (lit). Les mots anglais marchent aussi. Une habitude sans
+   mot connu reste une pousse ;
+3. un lien `tel:` (téléphone) ou `mailto:` (boîte aux lettres) ;
+4. un mot du titre (`tadidy-word-assets`) : appel, courriel, dentiste,
+   déjeuner, réunion... ;
+5. un rappel : une entrée sans mot-clé TODO et sans heure est un
+   panneau ;
+6. une tâche lourde (effort de 2 h ou plus, ou priorité A) est un
+   monstre ;
+7. un rendez-vous à heure fixe est une personne ; le reste est une
+   tâche (un coffre).
+
+Quand le personnage passe devant un panneau, le panneau se lit : une
+bulle donne son titre et les deux premières lignes de son texte (sans
+les listes, les tableaux ni les tiroirs).
+
+Une entrée faite devient une victoire : son image `NOM-done` (le
+tournesol pour une habitude sans mot connu), 1,25 fois plus grande,
+les pieds à la même place, avec une lueur or au sol et des étincelles
+qui scintillent doucement. La petite coche verte reste, plus discrète.
+Les entrées à faire d'un jour passé sont pâlies.
+
+Au moment où l'entrée passe à faite (`t`, la bulle ou le menu), des
+confettis et des étoiles jaillissent et retombent en une seconde, et
+le personnage fait un petit saut de joie. Avec `tadidy-sound`, un son
+court l'accompagne (le son « complete » du bureau, sinon la cloche
+d'Emacs). Le son est coupé par défaut.
+
+## Monde vivant
+
+- Quand le personnage arrive près d'un objet, l'objet réagit : la
+  personne salue, le téléphone sonne et tremble, la boîte aux lettres
+  s'ouvre, le monstre grogne et sursaute, une habitude oscille un peu.
+  Une petite bulle donne le titre complet et l'heure. Pour un objet
+  fait : « Fait », et l'heure de fermeture quand Org la connaît
+  (`CLOSED`, ou `LAST_REPEAT` d'une habitude). L'objet reprend son
+  image quand le personnage s'éloigne. Pas de bulle quand la souris
+  pointe déjà un objet.
+- De temps en temps, deux ou trois oiseaux traversent le ciel. Un
+  papillon vient voleter près des habitudes.
+- Cette vie tourne sur un seul minuteur, à 20 images par seconde au
+  plus, et seulement quand la fenêtre du jeu est visible et que le
+  cadre a le focus. Pendant une course, elle avance dans l'image de la
+  course. Après 60 secondes sans touche, tout s'arrête (plus d'oiseau,
+  plus de respiration du personnage) jusqu'à la prochaine touche.
+
 ## Route sans fin
 
 Les jours se suivent sur une route sans fin. Le soir d'un jour continue
@@ -157,12 +248,18 @@ passe à l'aube du jour suivant, et les collines se raccordent.
 du personnage, du lundi au dimanche. `-` et la molette vers le bas font
 de même.
 
-- Chaque jour montre son nom (« Lun 30 »), six images au plus et une
-  jauge des entrées faites. Les images suivent la règle de la vue du
-  mois : les entrées faites d'abord (leur image de victoire), puis les
-  tâches lourdes, puis les rendez-vous à venir.
-- Le décor se simplifie : le ciel, le sol et une colline par jour. Pas
-  d'heures, pas d'étiquettes, pas de poussière.
+- Chaque jour montre son nom (« Lun 30 ») en haut, la météo de sa
+  charge en dessous (soleil, nuage, orage, comme la vue du mois), six
+  images au plus sur le sol et une jauge des entrées faites dans le
+  sol. Les images suivent la règle de la vue du mois : les entrées
+  faites d'abord (leur image de victoire, plus grande, sur une lueur
+  or), puis les tâches lourdes, puis les rendez-vous à venir.
+- Le décor reprend le style du jeu en plus simple : un ciel en
+  dégradé, des nuages, une chaîne de collines lointaine et une proche,
+  une colline par jour, le sol en bois. Chaque jour a sa colonne de
+  ciel, dans sa teinte. Aujourd'hui a son nom sur une pastille or et
+  un halo. Pas d'heures, pas d'étiquettes, pas de poussière : huit
+  objets au plus par jour.
 
 | Touche | Action |
 |---|---|
@@ -175,8 +272,11 @@ de même.
 
 Souris : un clic choisit un jour, un double clic l'ouvre dans le jeu.
 
-Sur un écran de moins de 1 668 pixels de large, le zoom minimal de
-rary coupe un peu du lundi matin et du dimanche soir.
+Sur un écran de moins de 1 700 pixels de large, le zoom minimal de
+rary coupe un peu le bord des colonnes du lundi et du dimanche. Les
+images restent entières. Dans une fenêtre
+de moins de 600 pixels de haut, les noms des jours sortent du haut de
+la vue.
 
 ## Lecture de la scène
 
@@ -195,11 +295,11 @@ rary coupe un peu du lundi matin et du dimanche soir.
 - Le soleil (la lune en thème sombre) et le trait vertical marquent
   l'heure actuelle. Le décor du passé est grisé. Un jour passé est
   tout gris.
-- Les habitudes poussent dans l'enclos à gauche. Une habitude faite
-  aujourd'hui a fleuri.
-- Un badge en haut à droite d'une entrée donne son état : coche verte
-  (fait), horloge (en retard : tâche à heure fixe dont la fin est
-  passée), « A » (priorité A).
+- Les habitudes sont dans l'enclos à gauche, chacune avec son image.
+  Une habitude faite aujourd'hui est une victoire.
+- Un badge en haut à droite d'une entrée donne son état : horloge (en
+  retard : tâche à heure fixe dont la fin est passée), « A » (priorité
+  A). Une petite coche verte en bas à droite marque une entrée faite.
 - Chaque jour de la semaine a des teintes un peu différentes.
 - Les commandes d'édition de rary sont désactivées : Tadidy modifie
   Org seulement par ses verbes.
@@ -323,8 +423,13 @@ Une image remplace une image par défaut quand elle a le même nom
 Les noms :
 
 - entrées : `person`, `phone`, `mailbox`, `clinic`, `restaurant`,
-  `monster`, `routine`, `routine-grown` (habitude faite), `task` et
-  `task-done` (tâche faite) ;
+  `monster`, `routine`, `task`, `panel` (rappel), `habit-exercise`,
+  `habit-plants`, `habit-reading`, `habit-meditation`, `habit-water`,
+  `habit-journal`, `habit-sleep` ;
+- victoires : `NOM-done` pour chaque entrée, `routine-grown` pour une
+  habitude sans mot connu ;
+- réactions : `person-wave`, `phone-ring`, `mailbox-open`,
+  `monster-growl` ;
 - personnage (image de 80 x 120, pieds en bas et au centre) :
   `player-idle-0` à `player-idle-3` (repos), `player-run-0` à
   `player-run-7` (course), `player-jump-up` (montée),
@@ -332,7 +437,14 @@ Les noms :
   (réception), `player-walk1` et `player-walk2` (échelle). Une image
   absente reprend `player` (repos et réception) ou `player-walk1` et
   `player-walk2` (course et saut) ;
-- effets : `dust` (poussière), `shadow` (ombre) ;
+- effets : `dust` (poussière), `shadow` (ombre), `fx-sparkle`
+  (étincelle), `fx-star`, `fx-confetti-0` à `fx-confetti-2`
+  (confettis) ;
+- vie : `bird-0`, `bird-1` (oiseau), `butterfly-0`, `butterfly-1`
+  (papillon) ;
+- barre d'outils : `tb-calendar`, `tb-prev`, `tb-today`, `tb-next`,
+  `tb-week`, `tb-map`, `tb-agenda`, `tb-outline`, `tb-capture`,
+  `tb-review`, `tb-help` ;
 - badges : `badge-done`, `badge-late`, `badge-priority` ;
 - boutons de la bulle : `icon-done`, `icon-reschedule`, `icon-open` ;
 - vue du mois : `month-tile` (tuile, teintée), `month-halo` (anneau
@@ -348,6 +460,11 @@ Formats SVG ou PNG. Pour le thème sombre, `NOM-dark.svg` remplace
 |---|---|---|
 | `tadidy-view-start`, `tadidy-view-end` | 7, 20 | Heures de la première vue |
 | `tadidy-font` | `"Noto Sans 10"` | Police des étiquettes et de la bulle |
+| `tadidy-sound` | nil | Un son court quand une entrée passe à faite |
+| `tadidy-tag-assets` | voir le code | Étiquette vers image |
+| `tadidy-habit-assets` | voir le code | Mots d'une habitude vers image |
+| `tadidy-word-assets` | voir le code | Mots d'un titre vers image |
+| `tadidy-routine-zone` | 340 | Largeur de l'enclos des habitudes, en unités du monde |
 | `tadidy-asset-directories` | aucun | Dossiers des images personnelles |
 | `tadidy-capture-target` | nil | Cible des entrées créées, au format de `org-capture-templates`. Avec nil : `org-default-notes-file` s'il est un fichier d'agenda, sinon le premier fichier d'agenda |
 | `tadidy-key-hold` | 0,12 | Sans le suivi des touches : secondes où une touche reste enfoncée après une répétition |

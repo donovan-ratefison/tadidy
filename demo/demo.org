@@ -1,7 +1,8 @@
 #+TITLE: Tadidy, agenda de démonstration
 
 # Données fictives.  Le film remplace les jetons de date au lancement :
-# @J0@ aujourd'hui, @J1@ demain, @J-7@ il y a 7 jours.
+# @J0@ aujourd'hui, @J1@ demain, @J-7@ il y a 7 jours.  Les habitudes
+# faites aujourd'hui sont planifiées demain, avec leur date dans le journal.
 
 * TODO Sport
 SCHEDULED: <@J-7@ .+1d>
@@ -10,9 +11,37 @@ SCHEDULED: <@J-7@ .+1d>
 :END:
 
 * TODO Méditation
+SCHEDULED: <@J1@ .+1d>
+:PROPERTIES:
+:STYLE: habit
+:LAST_REPEAT: [@J0@ 07:10]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO"       [@J0@ 07:10]
+- State "DONE"       from "TODO"       [@J-1@ 07:05]
+- State "DONE"       from "TODO"       [@J-2@ 07:20]
+:END:
+
+* TODO Lecture
 SCHEDULED: <@J-7@ .+1d>
 :PROPERTIES:
 :STYLE: habit
+:END:
+
+* TODO Arroser les plantes
+SCHEDULED: <@J-7@ .+2d>
+:PROPERTIES:
+:STYLE: habit
+:END:
+
+* TODO Boire de l'eau
+SCHEDULED: <@J1@ .+1d>
+:PROPERTIES:
+:STYLE: habit
+:LAST_REPEAT: [@J0@ 08:30]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO"       [@J0@ 08:30]
 :END:
 
 * TODO Appeler Rado
@@ -54,7 +83,24 @@ Sémantique HTTP, sections 9 à 15.
 SCHEDULED: <@J0@>
 
 * DONE Rapport mensuel
-SCHEDULED: <@J0@ 17:00>
+CLOSED: [@J0@ 08:45] SCHEDULED: <@J0@ 17:00>
+
+* Anniversaire de Lova
+<@J0@>
+Acheter des fleurs et une carte.
+Appeler sa sœur pour le gâteau.
+
+* DONE Courses de la semaine
+CLOSED: [@J-2@ 18:20] SCHEDULED: <@J-2@>
+
+* TODO Payer la facture d'électricité
+SCHEDULED: <@J-2@>
+
+* DONE Appeler maman
+CLOSED: [@J-1@ 19:05] SCHEDULED: <@J-1@ 19:00>
+
+* Réunion budget                                                    :meeting:
+<@J-1@ 14:00-15:00>
 
 * Réunion d'équipe                                                  :meeting:
 <@J1@ 09:30-10:30>
@@ -71,3 +117,19 @@ SCHEDULED: <@J1@>
 
 * Dîner avec Hery
 <@J1@ 19:30>
+
+* Cours de yoga
+<@J2@ 18:30>
+
+* TODO [#A] Déclaration d'impôts
+DEADLINE: <@J3@ -0d>
+:PROPERTIES:
+:Effort: 3:00
+:END:
+
+* Déjeuner au parc
+<@J4@ 12:30>
+
+* Fête des voisins
+<@J4@>
+Apporter une tarte.

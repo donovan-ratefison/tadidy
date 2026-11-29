@@ -140,12 +140,6 @@ The value has at least the first day."
       (and (plist-get entry :end) (- (plist-get entry :end) (plist-get entry :start)))
       tadidy-default-duration))
 
-(defun tadidy-month--victory (entry)
-  "Return the asset of the done ENTRY: ASSET-done when the file exists, else ASSET."
-  (let* ((asset (tadidy-asset-for entry))
-         (victory (intern (format "%s-done" asset))))
-    (if (tadidy-asset-file victory) victory asset)))
-
 (defun tadidy-month-summary (entries)
   "Return the summary of the ENTRIES of one day as a plist.
 Keys:
@@ -155,8 +149,8 @@ Keys:
 - :weather, `sun', `cloud' or `storm', see `tadidy-month-free-hours'.
   Nil without entries.
 - :images, up to 3 asset symbols: the done entries first (their
-  victory asset, see `tadidy-month--victory'), then the monsters, then
-  the open appointments."
+  victory asset, see `tadidy-asset-for'), then the monsters, then the
+  open appointments."
   (let* ((open (seq-remove (lambda (e) (plist-get e :done)) entries))
          (load (apply #'+ (mapcar #'tadidy-month--minutes entries)))
          (ratio (/ load (* 60.0 tadidy-month-free-hours))))
@@ -166,7 +160,7 @@ Keys:
           :load load
           :weather (and entries (cond ((< ratio 0.5) 'sun) ((< ratio 1.0) 'cloud) (t 'storm)))
           :images (take 3 (append
-                           (mapcar #'tadidy-month--victory
+                           (mapcar #'tadidy-asset-for
                                    (seq-filter (lambda (e) (plist-get e :done)) entries))
                            (mapcar #'tadidy-asset-for
                                    (seq-filter (lambda (e) (eq (tadidy-asset-for e) 'monster)) open))
