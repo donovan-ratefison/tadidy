@@ -1,6 +1,7 @@
 # Tadidy
 
-Tadidy montre l'agenda Org d'un jour comme un jeu de plateforme 2D.
+Tadidy montre l'agenda Org comme un jeu de plateforme 2D : une route
+sans fin, où chaque soir continue avec le matin du jour suivant.
 Org reste la seule source de données. Chaque geste lance la vraie
 commande Org, et Tadidy affiche son raccourci.
 
@@ -24,7 +25,10 @@ Prérequis : Emacs 32 avec le canevas et le dépôt rary à côté
   privé). Le personnage court et saute pendant 10 secondes, en
   1920x1080 à l'échelle 1, puis à l'échelle 2 (écran HiDPI). Le résumé
   par image va dans `out/bench.txt`, le profil dans
-  `out/bench-*-profile.txt`.
+  `out/bench-*-profile.txt`. Une passe « minuit » fait courir le
+  personnage d'un jour au suivant : elle donne la durée de chaque
+  chargement de jour et les images qui le suivent. Le banc mesure
+  aussi les deux bascules de la vue semaine.
 
 Ces commandes compilent les fichiers Lisp de rary dans `out/elc`, sans
 rien écrire dans le dépôt rary.
@@ -67,13 +71,16 @@ l'agenda Org (`C-c a` si la touche est liée).
 | `t` | Marquer l'entrée comme faite (`org-todo`) |
 | `c` | Créer une entrée à l'heure du personnage (`org-capture`). Sur un nuage : sans heure |
 | `g` | Relire le jour dans Org |
-| `f`, `b` | Jour suivant, jour précédent |
-| `.` | Aujourd'hui |
+| `f`, `b` | Aller au début du jour suivant ou précédent |
+| `.` | Aller à aujourd'hui |
 | `j` | Aller à une date |
+| `w`, `-`, molette vers le bas | Vue semaine |
+| `m` | Vue du mois du jour du personnage |
 | `?` | Aide du mode |
 | `q` | Fermer la fenêtre |
 
-La molette (zoom), `+`, `-` et `m` (mini-carte) restent ceux de rary.
+Le jeu a un seul zoom : `+`, `-` et la molette passent du jeu à la vue
+semaine et retour.
 
 ### Clavier : suivi des touches
 
@@ -121,10 +128,61 @@ ou un délai court dans les réglages du clavier du bureau.
   réception. Une ombre au sol rétrécit et pâlit avec la hauteur.
 - La vue avance devant le personnage dans le sens de la course.
 
+## Route sans fin
+
+Les jours se suivent sur une route sans fin. Le soir d'un jour continue
+avec le matin du jour suivant, sans porte : il suffit de courir. La
+date en haut change quand le personnage passe minuit. Le ciel du soir
+passe à l'aube du jour suivant, et les collines se raccordent.
+
+- Tadidy ne charge que le jour du personnage et ses deux voisins.
+  Quand le personnage entre dans le dernier tiers de son jour, le jour
+  d'après se charge, juste après l'image en cours. Un jour à plus de
+  deux jours du personnage disparaît. La mémoire reste donc stable sur
+  une longue marche.
+- Un jour déjà lu n'est pas relu dans Org tant que son fichier ne
+  change pas.
+- `f` et `b` amènent le personnage au début du jour voisin : la caméra
+  glisse jusqu'à lui. `.` et `j` font de même pour un jour chargé.
+  Pour un jour lointain, la route repart de ce jour.
+- `TAB` passe aussi à l'entrée suivante d'un autre jour chargé.
+- Un verbe (fait, replanifier, glisser, créer) et la mise à jour en
+  direct ne redessinent que les jours qui ont changé.
+- Glisser une entrée sur un autre jour ne change rien : elle se
+  replanifie dans les heures de son jour.
+
+## Vue semaine
+
+`w` fait reculer la caméra : la route montre les 7 jours de la semaine
+du personnage, du lundi au dimanche. `-` et la molette vers le bas font
+de même.
+
+- Chaque jour montre son nom (« Lun 30 »), six images au plus et une
+  jauge des entrées faites. Les images suivent la règle de la vue du
+  mois : les entrées faites d'abord (leur image de victoire), puis les
+  tâches lourdes, puis les rendez-vous à venir.
+- Le décor se simplifie : le ciel, le sol et une colline par jour. Pas
+  d'heures, pas d'étiquettes, pas de poussière.
+
+| Touche | Action |
+|---|---|
+| `←`, `→` | Choisir un jour. Au bord de la semaine, la semaine voisine s'affiche |
+| `f`, `b` | Semaine suivante, semaine précédente |
+| `.` | Semaine d'aujourd'hui |
+| `j` | Semaine d'une date |
+| `RET`, `w`, `+`, molette vers le haut | Revenir au jeu sur le jour choisi |
+| `m` | Vue du mois du jour choisi |
+
+Souris : un clic choisit un jour, un double clic l'ouvre dans le jeu.
+
+Sur un écran de moins de 1 668 pixels de large, le zoom minimal de
+rary coupe un peu du lundi matin et du dimanche soir.
+
 ## Lecture de la scène
 
 - La première vue montre la journée de 7 h à 20 h sur toute la largeur.
-  Le personnage court et saute librement, et la vue le suit.
+  Le personnage court et saute librement, et la vue le suit, d'un jour
+  à l'autre.
 - Le sol, le dessus des plateformes et le dessus des nuages portent le
   personnage. Il traverse une plateforme ou un nuage par en dessous et
   par les côtés. Au bout d'une plateforme, il tombe.
@@ -150,8 +208,8 @@ ou un délai court dans les réglages du clavier du bureau.
 
 `M-x tadidy-month` montre le mois courant comme une carte, dans le
 tampon `*tadidy mois*`. Une tuile par jour, du lundi au dimanche.
-`tadidy-month-open-from-road` ouvre le mois du jour affiché par la
-route.
+`m` dans la route (`tadidy-month-open-from-road`) ouvre le mois du jour
+du personnage, ou du jour choisi dans la vue semaine.
 
 Une tuile montre :
 
@@ -212,8 +270,9 @@ restreint au sous-arbre : vous modifiez le vrai fichier.
 ## Mise à jour en direct
 
 Tadidy surveille les tampons des fichiers d'agenda. Après une
-modification, un enregistrement ou un rechargement, il redessine le
-jour au bout de 0,4 s d'inactivité. Il attend la fin d'un glisser ou
+modification, un enregistrement ou un rechargement, il relit les jours
+chargés au bout de 0,4 s d'inactivité et redessine ceux qui ont
+changé. Il attend la fin d'un glisser ou
 d'une marche automatique. Le personnage et l'entrée sélectionnée
 restent en place. La surveillance s'arrête quand le tampon `*tadidy*`
 est fermé.

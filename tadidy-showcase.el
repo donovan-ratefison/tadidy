@@ -19,7 +19,8 @@
 ;; player runs, jumps on a platform without a stop, falls off its end,
 ;; does a short and a long jump and a turn, goes to an entry with TAB
 ;; and with a click, opens an entry in the editor of rary, marks an
-;; entry as done, drags an entry to a new time and changes the day.
+;; entry as done, drags an entry to a new time, runs over midnight to
+;; the next day, shows the week view and changes the day.
 ;; The film holds keys down with `tadidy--intent-function', as the key
 ;; tracking of rary does: it sends no key event.  The echo area tells
 ;; what happens and gives the key.  The film changes the copy only.
@@ -145,9 +146,15 @@ next step of the film."
   (tadidy--drop-entry (tadidy-showcase--id title)))
 
 (defun tadidy-showcase--platform ()
-  "Return the first platform of the day, as a surface (X0 X1 Y)."
-  (seq-find (lambda (s) (= (nth 2 s) (- tadidy-level-height)))
-            (plist-get tadidy--world :surfaces)))
+  "Return the first platform of the day of the player, as a surface (X0 X1 Y)."
+  (let ((x0 (* tadidy--day (tadidy--day-width))))
+    (seq-find (lambda (s) (and (= (nth 2 s) (- tadidy-level-height))
+                               (<= x0 (nth 0 s) (+ x0 (tadidy--day-width)))))
+              (plist-get tadidy--world :surfaces))))
+
+(defun tadidy-showcase--zoomed-p ()
+  "Return non-nil when the view does not move: the zoom of the week view ended."
+  (not (assq 'view rary--anims)))
 
 (defun tadidy-showcase--rising-top-p ()
   "Return non-nil when the player is in the air near the top of its jump."
@@ -216,10 +223,18 @@ player stands still.  Then the film waits PAUSE seconds."
      ,(lambda () (not tadidy-showcase--drag-timer)))
     ("replanifie" 3.0 "Relâcher : Org replanifie l'entrée à 16:00 et le jeu se redessine."
      ,(lambda () (tadidy-showcase--drop "Ranger le bureau")))
+    ("minuit" 1.5 "→ tenu jusqu'à minuit : la route continue avec le jour suivant. La date change en haut."
+     ,(lambda ()
+        (let ((x (+ (* (1+ tadidy--day) (tadidy--day-width)) 150)))
+          (tadidy-showcase--hold (cons '(right) (lambda () (>= (tadidy-showcase--x) x)))))))
+    ("semaine" 2.5 "w : la caméra recule et montre la semaine. Chaque jour garde ses objets marquants et sa jauge."
+     tadidy-week ,(lambda () (and (eq tadidy--week 'open) (tadidy-showcase--zoomed-p))))
+    ("semaine-retour" 1.5 "RET : la caméra revient au jeu sur le jour choisi."
+     tadidy-week-open-day ,(lambda () (and (not tadidy--week) (tadidy-showcase--zoomed-p))))
+    ("jour-precedent" 1.5 "b : retour au jour précédent. La caméra glisse jusqu'à son début." tadidy-previous-day)
     ("jour-suivant" 1.5 "f : jour suivant. La date change en haut." tadidy-next-day)
     ("demain" 2.0 "TAB : la première entrée de demain." tadidy-next)
-    ("jour-precedent" 2.0 "b : retour au jour précédent." tadidy-previous-day)
-    ("fin" 0 "À vous : ←→ courir, SPC sauter (tenir pour sauter plus haut), TAB objet suivant, RET ouvrir, t fait, c créer, glisser replanifier, f/b jour, q quitter"
+    ("fin" 0 "À vous : ←→ courir, SPC sauter (tenir pour sauter plus haut), TAB objet suivant, RET ouvrir, t fait, c créer, glisser replanifier, f/b jour, w semaine, m mois, q quitter"
      ignore)))
 
 (defun tadidy-showcase--guard (fn &rest args)
@@ -279,7 +294,7 @@ next step after PAUSE."
       (setq tadidy--intent-function nil)
       (when tadidy--dragging
         (setq tadidy--dragging nil)
-        (tadidy--build))))
+        (tadidy--build t))))
   (setq tadidy-showcase--timer nil
         tadidy-showcase--plan nil
         tadidy-showcase--drag-timer nil

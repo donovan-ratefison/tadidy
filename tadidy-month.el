@@ -750,10 +750,12 @@ The default is today.  Return the buffer."
 ;;;###autoload
 (defun tadidy-month-open-from-road ()
   "Show the month of the day of the game buffer of `tadidy'.
-Without a game buffer, show the current month."
+In the week view, it is the selected day.  Without a game buffer,
+show the current month."
   (interactive)
   (tadidy-month (when-let* ((buf (get-buffer tadidy--buffer)))
-                  (buffer-local-value 'tadidy--date buf))))
+                  (with-current-buffer buf
+                    (tadidy--focus-date)))))
 
 (provide 'tadidy-month)
 ;;; tadidy-month.el ends here

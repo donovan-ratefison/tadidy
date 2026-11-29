@@ -18,6 +18,11 @@
 ;;
 ;; Then it plays the same 10 seconds with the profiler, and draws 60
 ;; frames in a loop with `redisplay' to get the cost of the redisplay.
+;; The pass "minuit" puts the player 1800 units before midnight and
+;; holds the right arrow for 14 seconds: the road loads two days and
+;; deletes one on the way.  It gives the time of each load and the
+;; frame interval around it.  Last, it opens and closes the week view
+;; and gives the time of the two changes of the level of detail.
 ;; It appends a summary to the file of BENCH_OUT and writes the top of
 ;; the profile to BENCH_OUT with the suffix "-BENCH_LABEL-profile".
 
@@ -37,6 +42,79 @@
 (defvar tadidy-bench--shown 0 "Count of the redisplays of the game window in the run.")
 (defvar tadidy-bench--memory nil "Value of `memory-use-counts' at the start of the run.")
 (defvar tadidy-bench--gc nil "(GCS-DONE . GC-ELAPSED) at the start of the run.")
+(defvar tadidy-bench--length 10.0 "Time in seconds of the current run.")
+(defvar tadidy-bench--syncs nil
+  "Records of the loads of the run, the last first: [START MS DAYS NODES DECOR].")
+(defvar tadidy-bench--week nil "Times in ms of the changes to the week view and back.")
+
+(defun tadidy-bench--time-sync (fn &rest args)
+  "Call FN with ARGS and record a change of the loaded days.
+This is an advice on `tadidy--sync-window'."
+  (let* ((start (float-time))
+         (before (with-current-buffer tadidy--buffer (tadidy--loaded))))
+    (prog1 (apply fn args)
+      (with-current-buffer tadidy--buffer
+        (unless (equal before (tadidy--loaded))
+          (push (vector start (tadidy-bench--ms start) (tadidy--loaded) (length (rary-nodes))
+                        (length rary--decor))
+                tadidy-bench--syncs))))))
+
+(defun tadidy-bench--midnight-intent ()
+  "Return the keys of the pass \"minuit\": the right arrow for the run."
+  (when (< (- tadidy--clock tadidy-bench--start) tadidy-bench--length)
+    '(right)))
+
+(defun tadidy-bench--syncs-summary ()
+  "Return the loads of the last run and the frames around each, as text.
+For each load: the interval from the last frame before it to the next
+frame, then the intervals of the two next frames, and the render time
+of these three frames."
+  (let ((frames (vconcat (reverse tadidy-bench--frames))))
+    (mapconcat
+     (lambda (r)
+       (let ((i (seq-position frames (seq-find (lambda (f) (> (aref f 0) (aref r 0))) frames))))
+         (format "chargement : %.2f ms, jours %S, %d nœuds, %d éléments de décor ; intervalles après : %s ; rendus : %s\n"
+                 (aref r 1) (aref r 2) (aref r 3) (aref r 4)
+                 (if (and i (> i 0))
+                     (mapconcat (lambda (j) (if (< j (length frames))
+                                                (format "%.1f" (* 1000 (- (aref (aref frames j) 0)
+                                                                          (aref (aref frames (1- j)) 0))))
+                                              "-"))
+                                (list i (1+ i) (+ i 2)) " ")
+                   "hors mouvement")
+                 (if i
+                     (mapconcat (lambda (j) (if (< j (length frames)) (format "%.1f" (aref (aref frames j) 2)) "-"))
+                                (list (max 0 (1- i)) i (1+ i)) " ")
+                   "-"))))
+     (reverse tadidy-bench--syncs) "")))
+
+(defun tadidy-bench--week-run (then)
+  "Open the week view, close it after 1.5 seconds, record the times.
+Then call THEN with the text of the times."
+  (with-current-buffer tadidy--buffer
+    (let ((start (float-time)))
+      (tadidy-week)
+      (push (tadidy-bench--ms start) tadidy-bench--week))
+    (let ((nodes (length (rary-nodes))) (decor (length rary--decor)))
+      (run-with-timer
+       1.5 nil
+       (lambda ()
+         (with-current-buffer tadidy--buffer
+           (let ((start (float-time))
+                 (fn (lambda (f &rest args)
+                       (let ((s (float-time)))
+                         (prog1 (apply f args) (push (tadidy-bench--ms s) tadidy-bench--week))))))
+             (advice-add 'tadidy--week-end :around fn)
+             (tadidy-week-open-day)
+             (push (tadidy-bench--ms start) tadidy-bench--week)
+             (run-with-timer
+              1.5 nil
+              (lambda ()
+                (advice-remove 'tadidy--week-end fn)
+                (funcall then (format "semaine : %d nœuds, %d éléments de décor ; bascule jeu -> semaine %.2f ms, début du zoom retour %.2f ms, bascule semaine -> jeu %.2f ms\n"
+                                      nodes decor (nth 2 tadidy-bench--week) (nth 1 tadidy-bench--week)
+                                      (nth 0 tadidy-bench--week))))))))))))
+
 (defvar tadidy-bench--totals nil
   "(BYTES GCS GC-MS) of the run: all the allocations and the collections.")
 
@@ -93,17 +171,21 @@ A record is a vector [START TICK RENDER REFRESH GCS GC-MS CONSES BYTES]."
 A cycle of 4 seconds: run right for 2 seconds with a jump, then run
 left for 2 seconds with a jump.  After `tadidy-bench--seconds', nil."
   (let ((time (- tadidy--clock tadidy-bench--start)))
-    (when (< time tadidy-bench--seconds)
+    (when (< time tadidy-bench--length)
       (let ((u (mod time 4.0)))
         (if (< u 2.0)
             (if (< 0.6 u 1.0) '(right jump) '(right))
           (if (< 2.6 u 3.1) '(left jump) '(left)))))))
 
-(defun tadidy-bench--run (profile then)
-  "Hold the keys of `tadidy-bench--intent', then call THEN.
-PROFILE non-nil runs the profiler during the run."
+(defun tadidy-bench--run (profile then &optional intent seconds)
+  "Hold the keys of INTENT for SECONDS, then call THEN.
+INTENT defaults to `tadidy-bench--intent', SECONDS to
+`tadidy-bench--seconds'.  PROFILE non-nil runs the profiler during
+the run."
   (with-current-buffer tadidy--buffer
     (setq tadidy-bench--frames nil
+          tadidy-bench--syncs nil
+          tadidy-bench--length (or seconds tadidy-bench--seconds)
           tadidy-bench--renders 0
           tadidy-bench--shown 0)
     (if profile
@@ -113,11 +195,12 @@ PROFILE non-nil runs the profiler during the run."
             tadidy-bench--gc (cons gcs-done gc-elapsed))
       (advice-add 'rary--tick :around #'tadidy-bench--tick)
       (advice-add 'rary-core-render :around #'tadidy-bench--time-render)
-      (advice-add 'canvas-refresh :around #'tadidy-bench--time-refresh))
-    (setq tadidy--intent-function #'tadidy-bench--intent)
+      (advice-add 'canvas-refresh :around #'tadidy-bench--time-refresh)
+      (advice-add 'tadidy--sync-window :around #'tadidy-bench--time-sync))
+    (setq tadidy--intent-function (or intent #'tadidy-bench--intent))
     (tadidy--motion-start)
     (setq tadidy-bench--start tadidy--clock)
-    (run-with-timer (+ tadidy-bench--seconds 0.5) nil
+    (run-with-timer (+ tadidy-bench--length 0.5) nil
                     (lambda ()
                       (if profile
                           (profiler-stop)
@@ -129,7 +212,8 @@ PROFILE non-nil runs the profiler during the run."
                         (remove-hook 'pre-redisplay-functions #'tadidy-bench--redisplayed)
                         (advice-remove 'rary--tick #'tadidy-bench--tick)
                         (advice-remove 'rary-core-render #'tadidy-bench--time-render)
-                        (advice-remove 'canvas-refresh #'tadidy-bench--time-refresh))
+                        (advice-remove 'canvas-refresh #'tadidy-bench--time-refresh)
+                        (advice-remove 'tadidy--sync-window #'tadidy-bench--time-sync))
                       (with-current-buffer tadidy--buffer
                         (setq tadidy--intent-function nil))
                       (funcall then)))))
@@ -285,9 +369,34 @@ Each frame: `rary-core-render', `canvas-refresh' and `redisplay'."
                                     (tadidy-bench--top profiler-cpu-log 25)
                                     (format "\nProfil mémoire (%s)\n" label)
                                     (tadidy-bench--top profiler-memory-log 25)))
-                          (tadidy-bench--write
-                           (concat head summary (tadidy-bench--redisplay) "\n"))
-                          (kill-emacs 0))))))))))))))))))
+                          (let ((redisplay (tadidy-bench--redisplay)))
+                            ;; The pass "minuit": 1800 units before midnight, at rest.
+                            (with-current-buffer tadidy--buffer
+                              (setq tadidy--body (tadidy-motion-state-make
+                                                  :x (- (* (1+ tadidy--day) (tadidy--day-width)) 1800.0))
+                                    tadidy--look 0.0)
+                              (tadidy--follow)
+                              (tadidy--sync-window)
+                              (tadidy--place-player)
+                              (tadidy--camera))
+                            (run-with-timer
+                             1 nil
+                             (guard
+                              (lambda ()
+                                (garbage-collect)
+                                (tadidy-bench--run
+                                 nil
+                                 (guard
+                                  (lambda ()
+                                    (let ((midnight (concat "-- minuit : course de 14 s à droite, de 1800 unités avant minuit\n"
+                                                            (tadidy-bench--summary)
+                                                            (tadidy-bench--syncs-summary))))
+                                      (tadidy-bench--week-run
+                                       (lambda (week)
+                                         (tadidy-bench--write
+                                          (concat head summary redisplay midnight week "\n"))
+                                         (kill-emacs 0))))))
+                                 #'tadidy-bench--midnight-intent 14.0))))))))))))))))))))))
 
 (provide 'bench)
 ;;; bench.el ends here

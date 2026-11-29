@@ -211,9 +211,9 @@ NOW and DARK are the arguments of `tadidy-scene'."
     ;; Today: a sun, and the past is gray up to now.
     (should (funcall sun today))
     (should (= (tadidy-time-x 600) (nth 2 (nth 2 (funcall gray today)))))
-    ;; A past day is all gray, without sun.  A future day has neither.
+    ;; A past day is all gray to its end, without sun.  A future day has neither.
     (should-not (funcall sun past))
-    (should (= 1e6 (nth 2 (nth 2 (funcall gray past)))))
+    (should (= (tadidy--day-width) (nth 2 (nth 2 (funcall gray past)))))
     (should-not (funcall sun future))
     (should-not (funcall gray future))
     ;; Each day looks different, the dark theme too.  The same day is the same.
@@ -313,21 +313,32 @@ the bottom of the item, 10 units from its side, no overlap in x."
   (tadidy-test--with-game
     (should (derived-mode-p 'tadidy-mode))
     (should rary-inhibit-undo)
-    ;; 9 entries, 2 badges, the hour labels, the shadow and the player.
-    (should (= (length (rary-nodes)) (+ 9 2 (1+ (- tadidy-day-end tadidy-day-start)) 2)))
+    ;; Day 0: 9 entries, 2 badges and the hour labels.  The days -1 and 1
+    ;; have their hour labels, and day 1 the entry "Autre jour".
+    (let ((hours (1+ (- tadidy-day-end tadidy-day-start)))
+          (of-day (lambda (k) (seq-count (lambda (n) (eql k (tadidy--id-day (rary-node-id n))))
+                                         (rary-nodes)))))
+      (should (equal '(-1 0 1) (tadidy--loaded)))
+      (should (= (funcall of-day 0) (+ 9 2 hours)))
+      (should (= (funcall of-day -1) hours))
+      (should (= (funcall of-day 1) (1+ hours)))
+      (should (= (length (rary-nodes)) (+ (* 3 hours) 9 2 1 2))))
+    (should (rary-node "d0:e0"))
+    (should (rary-node "d0:h9"))
     (should (eq 'image (rary-node-kind (rary-node "shadow"))))
     (should-not (rary-node-tint (rary-node "player")))
+    ;; The player stands at the start of day 0, on its left end.
     (let ((p (rary-node "player")))
       (should (eq 'image (rary-node-kind p)))
       (should (= (+ (rary-node-y p) (rary-node-h p)) 0))
-      (should (= (+ (rary-node-x p) (rary-node-w p)) -10))
+      (should (= (rary-node-x p) 0))
       (should (eq p (car (last (rary-nodes))))))
     (should (equal "Jeudi 8 octobre" (car (nth 0 rary--hud))))
     (should (equal (tadidy--help-line) (car (nth 1 rary--hud))))
-    (should (equal "←→ marcher · SPC sauter · TAB objet suivant · RET ouvrir · t fait · c créer"
+    (should (equal "←→ marcher · SPC sauter · TAB objet suivant · RET ouvrir · t fait · c créer · w semaine"
                    (car (nth 1 rary--hud))))
     (should rary--backdrop)
-    (should (< 0 (length rary--decor) 250))
+    (should (< 0 (length rary--decor) 500))
     ;; Theme: the font of Tadidy and a gold selection.
     (let ((theme (funcall rary-theme-function)))
       (should (equal tadidy-font (aref theme 7)))
@@ -605,7 +616,7 @@ Call the function FN after each frame.  Use it in
       (should (equal id (rary-popover)))
       (funcall hover nil)
       (should-not (rary-popover))
-      (funcall hover (list 'node "h9" 'body))
+      (funcall hover (list 'node "d0:h9" 'body))
       (should-not (rary-popover))
       ;; A badge gives the popover of its entry.
       (let ((devis (tadidy-test--node-of "Envoyer devis client")))
@@ -616,7 +627,7 @@ Call the function FN after each frame.  Use it in
       (should (equal (list (plist-get it :x) (plist-get it :y))
                      (list (rary-node-x (rary-node id)) (rary-node-y (rary-node id)))))
       ;; A selection of a node that is not an item does not stay.
-      (rary-select (list "h9"))
+      (rary-select (list "d0:h9"))
       (should-not (rary-selected-nodes))
       (rary-select (list "player" id))
       (should (equal (list id) (rary-selected-nodes)))
@@ -734,15 +745,35 @@ Call the function FN after each frame.  Use it in
     (should (eq 'tadidy-mouse-down (lookup-key tadidy-mode-map [down-mouse-1])))))
 
 (ert-deftest tadidy-test-game-days ()
+  ;; f and b: a loaded day, the player goes to its start.  The origin stays.
   (tadidy-test--with-game
-    (tadidy-next)
-    (tadidy-next-day)
-    (should (equal '(10 9 2026) tadidy--date))
-    (should (equal "Vendredi 9 octobre" (car (nth 0 rary--hud))))
-    (should-not tadidy--at)
-    (should (= (rary-node-x (rary-node "player")) (- -10 (car (tadidy--player-size)))))
-    (tadidy-previous-day)
-    (should (equal "Jeudi 8 octobre" (car (nth 0 rary--hud))))))
+    (let ((origin tadidy--origin)
+          (w (tadidy--day-width)))
+      (tadidy-next)
+      (tadidy-next-day)
+      (should (equal '(10 9 2026) tadidy--date))
+      (should (= 1 tadidy--day))
+      (should (equal "Vendredi 9 octobre" (car (nth 0 rary--hud))))
+      (should-not tadidy--at)
+      (should-not tadidy--goal)
+      (should (= (rary-node-x (rary-node "player")) w))
+      (should (= origin tadidy--origin))
+      (should (memq 2 (tadidy--loaded)))
+      (tadidy-previous-day)
+      (should (equal "Jeudi 8 octobre" (car (nth 0 rary--hud))))
+      (should (= (rary-node-x (rary-node "player")) 0))
+      ;; A far day starts the road again: it is the day index 0.
+      (cl-letf (((symbol-function 'org-read-date)
+                 (lambda (&rest _) (encode-time (list 0 0 0 20 12 2026)))))
+        (tadidy-goto-date))
+      (should (equal '(12 20 2026) tadidy--date))
+      (should (= (calendar-absolute-from-gregorian '(12 20 2026)) tadidy--origin))
+      (should (equal '(-1 0 1) (tadidy--loaded)))
+      (should (= (tadidy--start-x 0) (tadidy-motion-state-x tadidy--body)))
+      ;; Today (1 January 2026 in the tests) is far too.
+      (tadidy-today)
+      (should (equal '(1 1 2026) tadidy--date))
+      (should (equal "Jeudi 1 janvier" (car (nth 0 rary--hud)))))))
 
 ;;;; Editor, drag, capture, live update
 
@@ -936,9 +967,274 @@ BOTTOM (default the ground).  EVENT is the last event of the drag."
                    rary--image-label-style))
     (should (= 4 rary--text-min-px))
     (should (equal '(nil 0) rary--hud-style))
-    (should (eq 'caption (rary-node-kind (rary-node "h9"))))
+    (should (eq 'caption (rary-node-kind (rary-node "d0:h9"))))
     ;; The help line is at the bottom of the canvas.
     (should (< (nth 2 (nth 1 rary--hud)) 0))))
+
+;;;; Road: a window of days and the week view
+
+(defun tadidy-test--walk-to (x)
+  "Put the player on the ground at X, follow its day and load the days."
+  (let ((b (tadidy-motion-state-copy tadidy--body)))
+    (setf (tadidy-motion-state-x b) (float x)
+          (tadidy-motion-state-y b) 0.0
+          (tadidy-motion-state-mode b) 'ground
+          (tadidy-motion-state-surface b) tadidy-motion-ground)
+    (setq tadidy--body b))
+  (tadidy--follow)
+  (tadidy--sync-window))
+
+(defun tadidy-test--check-ids ()
+  "Check that the nodes of the days are the nodes of the loaded days, once."
+  (let ((ids (delq nil (mapcar (lambda (n) (and (tadidy--id-day (rary-node-id n)) (rary-node-id n)))
+                               (rary-nodes)))))
+    (should (= (length ids) (length (delete-dups (copy-sequence ids)))))
+    (should (= (length ids) (hash-table-count tadidy--nodes)))
+    (dolist (k (tadidy--loaded))
+      (should (equal (sort (copy-sequence (plist-get (gethash k tadidy--days) :ids)) #'string<)
+                     (sort (seq-filter (lambda (id) (eql k (tadidy--id-day id))) ids) #'string<))))
+    (dolist (id ids)
+      (should (memq (tadidy--id-day id) (tadidy--loaded))))))
+
+(ert-deftest tadidy-test-road-window ()
+  (tadidy-test--with-game
+    (let ((w (tadidy--day-width))
+          (inhibit-message t))
+      ;; The player starts in the first third of day 0: the day before
+      ;; the previous day loads after the first frame.
+      (should (equal '(-1 0 1) (tadidy--loaded)))
+      (should (timerp tadidy--sync-timer))
+      (let ((n3 (length rary--decor)))
+        (tadidy--sync-window)
+        (should (equal '(-2 -1 0 1) (tadidy--loaded)))
+        (let ((inhibit-message nil))
+          (message "tadidy road: decor %d items for 3 days, %d for 4 days" n3 (length rary--decor))))
+      (should (< (length rary--decor) 600))
+      (tadidy-test--check-ids)
+      (should (string-prefix-p "d-2:" (car (plist-get (gethash -2 tadidy--days) :ids))))
+      ;; The middle of the day: no change.
+      (tadidy-test--walk-to (/ w 2.0))
+      (should (equal '(-2 -1 0 1) (tadidy--loaded)))
+      ;; The last third: the day after the next day.
+      (tadidy-test--walk-to (- w (/ w 3.0) -10))
+      (should (equal '(-2 -1 0 1 2) (tadidy--loaded)))
+      (should (= 0 tadidy--day))
+      (tadidy-test--check-ids)
+      ;; Midnight: the date changes, and the day 3 days away goes.
+      (tadidy-test--walk-to (+ w 10))
+      (should (= 1 tadidy--day))
+      (should (equal '(10 9 2026) tadidy--date))
+      (should (equal "Vendredi 9 octobre" (car (nth 0 rary--hud))))
+      (should (equal '(-1 0 1 2) (tadidy--loaded)))
+      (tadidy-test--check-ids)
+      ;; The world has the surfaces of the loaded days only.
+      (should (equal (tadidy--window-world) tadidy--world))
+      ;; Back to the left: the far right day goes.
+      (tadidy-test--walk-to (- (* 2 w)))
+      (should (= -2 tadidy--day))
+      (should (equal '(-4 -3 -2 -1 0) (tadidy--loaded)))
+      (tadidy-test--check-ids))))
+
+(ert-deftest tadidy-test-road-midnight ()
+  ;; The player runs over midnight: the HUD and `tadidy--date' change
+  ;; without a new scene.  No node of day 0 changes.
+  (tadidy-test--with-game
+    (tadidy-test--with-clock
+      (tadidy-test--with-keys
+        (let ((w (tadidy--day-width))
+              (ids (plist-get (gethash 0 tadidy--days) :ids))
+              (dates nil))
+          (tadidy-test--walk-to (- w 200))
+          (setq keys '("Right"))
+          (tadidy-right)
+          (tadidy-test--frames 1.0 (lambda () (cl-pushnew (car (nth 0 rary--hud)) dates :test #'equal)))
+          (setq keys nil)
+          (tadidy-test--frames 0.5)
+          (should (> (tadidy-motion-state-x tadidy--body) (+ w 100)))
+          (should (equal '("Vendredi 9 octobre" "Jeudi 8 octobre") dates))
+          (should (equal '(10 9 2026) tadidy--date))
+          (should (= 1 tadidy--day))
+          (should (equal ids (plist-get (gethash 0 tadidy--days) :ids)))
+          ;; The sync timer loads the day after the next day.
+          (tadidy--sync-window)
+          (should (memq 2 (tadidy--loaded))))))))
+
+(defmacro tadidy-test--count-loads (&rest body)
+  "Run BODY and return the list of the days that `tadidy--load-day' drew."
+  (declare (indent 0))
+  `(let ((loads nil)
+         (load (symbol-function 'tadidy--load-day)))
+     (cl-letf (((symbol-function 'tadidy--load-day)
+                (lambda (k entries) (push k loads) (funcall load k entries))))
+       ,@body)
+     (sort loads #'<)))
+
+(ert-deftest tadidy-test-road-verbs ()
+  ;; A verb draws only the days that changed.
+  (tadidy-test--with-game
+    (let ((inhibit-message t))
+      (should (equal '(0) (tadidy-test--count-loads
+                            (rary-select (list (tadidy-test--node-of "Lire RFC")))
+                            (tadidy-done))))
+      (should (plist-get (tadidy--item (tadidy-test--node-of "Lire RFC")) :done))
+      ;; The live update after the verb: nothing changed.
+      (should-not (tadidy-test--count-loads (tadidy--live-update)))
+      ;; A change of an entry of day 1 in Org: only day 1.
+      (should (equal '(1) (tadidy-test--count-loads
+                            (with-current-buffer (find-buffer-visiting file)
+                              (goto-char (point-min))
+                              (re-search-forward "Autre jour")
+                              (replace-match "Autre jour encore" t t))
+                            (tadidy--live-update))))
+      (should (tadidy-test--node-of "Autre jour encore"))
+      ;; Reschedule to the next day: the two days.
+      (should (equal '(0 1) (tadidy-test--count-loads
+                              (cl-letf (((symbol-function 'org-read-date)
+                                         (lambda (&rest _) (encode-time (list 0 0 0 9 10 2026)))))
+                                (tadidy--reschedule (tadidy-test--node-of "Appeler Rado"))))))
+      (should (eql 1 (tadidy--id-day (tadidy-test--node-of "Appeler Rado"))))
+      ;; A drop on another day changes nothing.  A drop on the day of
+      ;; the item uses the date of that day.
+      (tadidy-test--drag "Appeler Rado" 600)
+      (should (eql 1 (tadidy--id-day (tadidy-test--node-of "Appeler Rado"))))
+      (should (string-search "Hors des heures" (with-current-buffer (messages-buffer) (buffer-string))))
+      (let ((id (tadidy-test--node-of "Autre jour encore")))
+        (rary-move-node id (- (tadidy-time-x 840 1) 20) -45)
+        (let ((last-input-event '(mouse-1 nil)))
+          (run-hook-with-args 'rary-drop-functions (list id))))
+      ;; The Org buffer has the changes of the test: Tadidy does not save it.
+      (should (string-match-p "Autre jour encore\nSCHEDULED: <2026-10-09 [^ >]+ 14:00>"
+                              (with-current-buffer (find-buffer-visiting file) (buffer-string))))
+      ;; g draws all the loaded days.
+      (should (equal (tadidy--loaded) (tadidy-test--count-loads (tadidy-refresh)))))))
+
+(ert-deftest tadidy-test-road-cache ()
+  ;; A day reads Org one time while the file does not change.
+  (tadidy-test--with-game
+    (let ((reads 0)
+          (read (symbol-function 'tadidy--read-file)))
+      (cl-letf (((symbol-function 'tadidy--read-file)
+                 (lambda (f abs) (cl-incf reads) (funcall read f abs))))
+        (tadidy-day-entries tadidy-test--date)
+        (tadidy-day-entries tadidy-test--date)
+        (tadidy--build)
+        (should (= 0 reads))
+        (with-current-buffer (find-buffer-visiting file)
+          (goto-char (point-max))
+          (insert "\n* TODO Nouvelle\nSCHEDULED: <2026-10-08 Thu>\n"))
+        (should (= 10 (length (tadidy-day-entries tadidy-test--date))))
+        (should (= 1 reads))
+        (tadidy-day-entries tadidy-test--date)
+        (should (= 1 reads)))
+      ;; The entries keep their markers, for the verbs.
+      (should (markerp (plist-get (car (tadidy-day-entries tadidy-test--date)) :marker)))
+      ;; The cache keeps only the days near the loaded days.
+      (tadidy-test--walk-to (* 30 (tadidy--day-width)))
+      (maphash (lambda (key _) (should (<= (abs (- (cdr key) (tadidy--k-abs 30))) 10)))
+               tadidy--cache))))
+
+(ert-deftest tadidy-test-road-week ()
+  (tadidy-test--with-game
+    (let ((inhibit-message t)
+          (start (float-time)))
+      (should (eq 'tadidy-week (key-binding "w")))
+      (execute-kbd-macro "-")
+      (let ((inhibit-message nil))
+        (message "tadidy road: game to week %.1f ms" (* 1000 (- (float-time) start))))
+      (should (eq 'open tadidy--week))
+      (should tadidy-week-mode)
+      ;; Thursday 8 October: the week from Monday 5 to Sunday 11.
+      (should (= -3 tadidy--week-first))
+      (should (equal '(-3 -2 -1 0 1 2 3) (tadidy--loaded)))
+      (should (equal "Semaine du lundi 5 octobre" (car (nth 0 rary--hud))))
+      (should (= 0 rary--text-min-px))
+      (should-not (rary-node "d0:h9"))
+      (should-not (rary-node "d0:e0"))
+      (dolist (k (tadidy--loaded))
+        (let ((ids (plist-get (gethash k tadidy--days) :ids)))
+          (should (eq 'week (plist-get (gethash k tadidy--days) :lod)))
+          (should (<= (length ids) 8))
+          (should (rary-node (format "d%d:label" k)))))
+      (should (string-match-p ">Jeu 8<" (rary-node-text (rary-node "d0:label"))))
+      ;; Day 0: the done entry first (its victory image), then the monster.
+      (should (string-suffix-p "assets/task-done.svg" (rary-node-image (rary-node "d0:w0"))))
+      (should (string-suffix-p "assets/monster.svg" (rary-node-image (rary-node "d0:w1"))))
+      (should (= 9 (plist-get (gethash 0 tadidy--days) :total)))
+      (should (= 1 (plist-get (gethash 0 tadidy--days) :done)))
+      ;; Two gauges (days 0 and 1), one fill (day 0: 1/9).
+      (let* ((done (tadidy--color :done (tadidy--dark-p)))
+             (fills (seq-filter (lambda (it) (equal (nth 3 it) (list done 1.0))) rary--decor)))
+        (should (= 1 (length fills)))
+        (pcase-let ((`(,x0 ,_ ,x1) (nth 2 (car fills))))
+          (should (< (abs (- (- x1 x0) (/ 1400 9.0))) 1e-6))))
+      (should (< (length rary--decor) 60))
+      ;; The arrows select a day, the keys of the game do nothing.
+      (should (eq 'tadidy-week-next-day (key-binding (kbd "<right>"))))
+      (execute-kbd-macro (kbd "<right>"))
+      (should (= 1 tadidy--week-day))
+      (execute-kbd-macro (kbd "SPC"))
+      (should (tadidy-motion-rest-p tadidy--body))
+      ;; m: the month of the selected day.
+      (require 'tadidy-month)
+      (let (shown)
+        (cl-letf (((symbol-function 'tadidy-month) (lambda (date) (setq shown date))))
+          (execute-kbd-macro "m"))
+        (should (equal '(10 9 2026) shown)))
+      ;; b: the previous week, the same day of the week.
+      (execute-kbd-macro "b")
+      (should (= -10 tadidy--week-first))
+      (should (= -6 tadidy--week-day))
+      (execute-kbd-macro "f")
+      (should (= -3 tadidy--week-first))
+      ;; RET: back to the game on the selected day, at its start.
+      (setq start (float-time))
+      (execute-kbd-macro (kbd "RET"))
+      (let ((inhibit-message nil))
+        (message "tadidy road: week to game %.1f ms" (* 1000 (- (float-time) start))))
+      (should-not tadidy--week)
+      (should-not tadidy-week-mode)
+      (should (= 4 rary--text-min-px))
+      (should (= 1 tadidy--day))
+      (should (equal '(10 9 2026) tadidy--date))
+      (should (equal '(0 1 2) (tadidy--loaded)))
+      (should (rary-node "d1:h9"))
+      (should (= (tadidy--start-x 1) (tadidy-motion-state-x tadidy--body)))
+      (should (eq 'tadidy-right (key-binding (kbd "<right>"))))
+      (should (equal "Vendredi 9 octobre" (car (nth 0 rary--hud))))
+      (tadidy-test--check-ids)
+      ;; w and + on the day of the player: the player stays.
+      (tadidy-test--walk-to (+ (tadidy--day-width) 900))
+      (execute-kbd-macro "w")
+      (should (eq 'open tadidy--week))
+      (execute-kbd-macro "+")
+      (should-not tadidy--week)
+      (should (= (+ (tadidy--day-width) 900) (tadidy-motion-state-x tadidy--body))))))
+
+(ert-deftest tadidy-test-road-memory ()
+  ;; A walk of 7 days: the nodes, the days and the cache stay bounded.
+  (tadidy-test--with-game
+    (let ((w (tadidy--day-width))
+          (most-nodes 0) (most-days 0) (most-cache 0)
+          (start (float-time)) (loads 0))
+      (tadidy--sync-window)
+      (let ((load (symbol-function 'tadidy--load-day)))
+        (cl-letf (((symbol-function 'tadidy--load-day)
+                   (lambda (k entries) (cl-incf loads) (funcall load k entries))))
+          (dolist (x (append (number-sequence 0 (* 7 w) 300) (list (+ (* 7 w) 10))))
+            (tadidy-test--walk-to x)
+            (setq most-nodes (max most-nodes (length (rary-nodes)))
+                  most-days (max most-days (hash-table-count tadidy--days))
+                  most-cache (max most-cache (hash-table-count tadidy--cache)))
+            (should (= (hash-table-count tadidy--nodes) (- (length (rary-nodes)) 2))))))
+      (let ((inhibit-message nil))
+        (message "tadidy road: walk of 7 days, %d loads, %.1f ms a load, nodes %d at most, days %d, cache %d"
+                 loads (/ (* 1000 (- (float-time) start)) (max 1 loads)) most-nodes most-days most-cache))
+      (should (= 7 tadidy--day))
+      (should (<= most-days 5))
+      (should (<= most-nodes (+ (* 5 (1+ (- tadidy-day-end tadidy-day-start))) 9 2 1 2)))
+      (should (<= most-cache 20))
+      (should (equal (tadidy--loaded) '(5 6 7 8)))
+      (tadidy-test--check-ids))))
 
 ;;;; Film
 
