@@ -5,6 +5,7 @@
 ;;; Commentary:
 
 ;; ERT tests on test/fixture.org only.  Run with "make test".
+;; The game tests change a copy of the fixture, never the fixture.
 
 ;;; Code:
 
@@ -172,7 +173,7 @@ THIS-YEAR is the current year for the date text (default 2026)."
     (should-not (equal rects (plist-get (tadidy-scene layout tadidy-test--date t) :backdrop)))))
 
 (ert-deftest tadidy-test-scene-hud-and-pure ()
-  (should (equal '(("Jeudi 8 octobre" 0.5 18 "center" 22 nil))
+  (should (equal '(("Jeudi 8 octobre" 0.5 18 center 22 nil))
                  (plist-get (tadidy-test--scene) :hud)))
   (should (equal "Jeudi 8 octobre 2026"
                  (caar (plist-get (tadidy-test--scene nil 2027) :hud))))
@@ -190,6 +191,175 @@ THIS-YEAR is the current year for the date text (default 2026)."
             (should (string-suffix-p "assets/phone.svg" (tadidy-asset-file 'phone)))
             (should-not (tadidy-asset-file 'unknown))))
       (delete-directory dir t))))
+
+;;;; Game
+
+(defmacro tadidy-test--with-game (&rest body)
+  "Run BODY in the game buffer of the fixture day, on a copy of the fixture.
+The variable `file' is the copy.  Animations are off."
+  (declare (indent 0))
+  `(let* ((dir (make-temp-file "tadidy-game-" t))
+          (file (expand-file-name "fixture.org" dir))
+          (org-agenda-files (list file))
+          (rary-animate nil)
+          (tadidy--need-graphic nil))
+     (copy-file tadidy-test--fixture file)
+     (cl-letf (((symbol-function 'org-today)
+                (lambda () (calendar-absolute-from-gregorian tadidy-test--date)))
+               ((symbol-function 'calendar-current-date)
+                (lambda (&rest _) (list 1 1 2026))))
+       (unwind-protect
+           (with-current-buffer (tadidy tadidy-test--date)
+             ,@body)
+         (when (get-buffer tadidy--buffer)
+           (kill-buffer tadidy--buffer))
+         (when-let* ((buf (find-buffer-visiting file)))
+           (with-current-buffer buf
+             (set-buffer-modified-p nil))
+           (kill-buffer buf))
+         (delete-directory dir t)))))
+
+(defun tadidy-test--node-of (title)
+  "Return the node ID of the item with TITLE."
+  (seq-find (lambda (id) (equal title (plist-get (tadidy--item id) :title)))
+            (hash-table-keys tadidy--nodes)))
+
+(defun tadidy-test--items-by-x ()
+  "Return the item node IDs sorted by center x."
+  (sort (seq-filter #'tadidy--item (hash-table-keys tadidy--nodes))
+        :key (lambda (id) (let ((it (tadidy--item id)))
+                            (list (+ (plist-get it :x) (/ (plist-get it :w) 2.0)) id)))))
+
+(defun tadidy-test--player-on (id)
+  "Return non-nil when the player stands on item ID."
+  (let ((p (rary-node "player"))
+        (it (tadidy--item id)))
+    (and (= (+ (rary-node-x p) (/ (rary-node-w p) 2.0))
+            (+ (plist-get it :x) (/ (plist-get it :w) 2.0)))
+         (= (+ (rary-node-y p) (rary-node-h p))
+            (+ (plist-get it :y) (plist-get it :h))))))
+
+(ert-deftest tadidy-test-game-needs-graphic ()
+  (let ((tadidy--need-graphic t))
+    (should-error (tadidy) :type 'user-error)))
+
+(ert-deftest tadidy-test-game-scene ()
+  (tadidy-test--with-game
+    (should (derived-mode-p 'tadidy-mode))
+    (should rary-inhibit-undo)
+    (should (= (length (rary-nodes)) (+ 9 (1+ (- tadidy-day-end tadidy-day-start)) 1)))
+    (let ((p (rary-node "player")))
+      (should (eq 'image (rary-node-kind p)))
+      (should (= (+ (rary-node-y p) (rary-node-h p)) 0))
+      (should (= (+ (rary-node-x p) (rary-node-w p)) -10))
+      (should (eq p (car (last (rary-nodes))))))
+    (should (equal "Jeudi 8 octobre" (car (nth 0 rary--hud))))
+    (should (equal (tadidy--help-line) (car (nth 1 rary--hud))))
+    (should (string-match-p "→ marcher +RET ouvrir +t fait +f/b jour +\\? aide"
+                            (car (nth 1 rary--hud))))
+    (should rary--backdrop)))
+
+(ert-deftest tadidy-test-game-walk ()
+  (tadidy-test--with-game
+    (let ((ids (tadidy-test--items-by-x)))
+      (tadidy-next)
+      (should (tadidy-test--player-on (nth 0 ids)))
+      (tadidy-next)
+      (should (tadidy-test--player-on (nth 1 ids)))
+      (should (equal (list (nth 1 ids)) (rary-selected-nodes)))
+      (should-not (rary-node-flip (rary-node "player")))
+      (tadidy-previous)
+      (should (tadidy-test--player-on (nth 0 ids)))
+      (should (equal (list (nth 0 ids)) (rary-selected-nodes)))
+      (should (rary-node-flip (rary-node "player")))
+      ;; No entry before the first one: nothing moves.
+      (tadidy-previous)
+      (should (tadidy-test--player-on (nth 0 ids)))
+      ;; A jump to a platform: the feet end on the platform.
+      (let ((zoe (tadidy-test--node-of "MEETING with Zoé")))
+        (tadidy--walk zoe)
+        (should (tadidy-test--player-on zoe))))))
+
+(ert-deftest tadidy-test-game-done ()
+  (tadidy-test--with-game
+    (rary-select (list (tadidy-test--node-of "Lire RFC")))
+    (tadidy-done)
+    (should (string-match-p "^\\* DONE Lire RFC"
+                            (with-temp-buffer (insert-file-contents file) (buffer-string))))
+    (let ((id (tadidy-test--node-of "Lire RFC")))
+      (should (plist-get (tadidy--item id) :done))
+      (should (= (plist-get (alist-get (frame-parameter nil 'background-mode) tadidy--palettes)
+                            :done)
+                 (rary-node-tint (rary-node id))))
+      ;; The selection stays after the new scene.
+      (should (equal (list id) (rary-selected-nodes))))))
+
+(ert-deftest tadidy-test-game-hover-and-drop ()
+  (tadidy-test--with-game
+    (let* ((id (tadidy-test--node-of "Appeler Rado"))
+           (it (tadidy--item id)))
+      (should (equal "Rado" (rary-node-title (rary-node id))))
+      (run-hook-with-args 'rary-hover-functions (list 'node id 'body) 1.0 1.0)
+      (should (equal "Appeler Rado" (rary-node-title (rary-node id))))
+      (run-hook-with-args 'rary-hover-functions nil nil nil)
+      (should (equal "Rado" (rary-node-title (rary-node id))))
+      (rary-move-node id 999 999)
+      (run-hook-with-args 'rary-drop-functions (list id))
+      (should (equal (list (plist-get it :x) (plist-get it :y))
+                     (list (rary-node-x (rary-node id)) (rary-node-y (rary-node id)))))
+      ;; A selection of a node that is not an item does not stay.
+      (rary-select (list "h9"))
+      (should-not (rary-selected-nodes))
+      (rary-select (list "player" id))
+      (should (equal (list id) (rary-selected-nodes)))
+      ;; The player gives the item where it stands.
+      (tadidy-next)
+      (rary-select nil)
+      (rary-select (list "player"))
+      (should (equal (list tadidy--at) (rary-selected-nodes)))
+      (should (equal "Ouvrir" (nth 1 (alist-get 'open (cdr (rary-context-menu
+                                                               '(node "player" body) 0 0)))))))))
+
+(ert-deftest tadidy-test-game-menu ()
+  (tadidy-test--with-game
+    (let ((names (lambda (map)
+                   (let (names)
+                     (map-keymap (lambda (_ v) (push (nth 1 v) names)) map)
+                     (nreverse names))))
+          (rapport (tadidy-test--node-of "Rapport")))
+      (should (equal '("Ouvrir" "Fait" "--" "Copier le titre")
+                     (funcall names (rary-context-menu
+                                     (list 'node (tadidy-test--node-of "Lire RFC") 'body) 0 0))))
+      ;; Rapport is done: the item "Fait" is not active.
+      (let ((done (alist-get 'done (cdr (rary-context-menu (list 'node rapport 'body) 0 0)))))
+        (should (eq 'tadidy-done (nth 2 done)))
+        (should-not (plist-get (nthcdr 3 done) :enable)))
+      (should (equal '("Actualiser" "Aujourd'hui" "Aller à une date…")
+                     (funcall names (rary-context-menu nil 0 0)))))))
+
+(ert-deftest tadidy-test-game-keys ()
+  (tadidy-test--with-game
+    (dolist (command '(rary-new-node rary-delete-selection rary-rename rary-set-color rary-link
+                       rary-edit-edge-label rary-layout rary-duplicate rary-copy rary-cut
+                       rary-paste rary-undo rary-redo rary-nudge))
+      (should (eq 'tadidy-refuse-edit (command-remapping command nil (list tadidy-mode-map)))))
+    (dolist (key '("C-w" "M-w" "C-y" "C-/" "n" "DEL" "S-<left>"))
+      (should (eq 'tadidy-refuse-edit (key-binding (kbd key) nil nil (point-min)))))
+    (should (eq 'tadidy-next (key-binding (kbd "<right>"))))
+    (should (eq 'tadidy-previous (key-binding (kbd "C-b"))))
+    (should (eq 'tadidy-mouse-open (lookup-key tadidy-mode-map [double-mouse-1])))
+    (should (eq 'rary-select-next (key-binding (kbd "TAB"))))))
+
+(ert-deftest tadidy-test-game-days ()
+  (tadidy-test--with-game
+    (tadidy-next)
+    (tadidy-next-day)
+    (should (equal '(10 9 2026) tadidy--date))
+    (should (equal "Vendredi 9 octobre" (car (nth 0 rary--hud))))
+    (should-not tadidy--at)
+    (should (= (rary-node-x (rary-node "player")) -80))
+    (tadidy-previous-day)
+    (should (equal "Jeudi 8 octobre" (car (nth 0 rary--hud))))))
 
 (provide 'tadidy-test)
 ;;; tadidy-test.el ends here
