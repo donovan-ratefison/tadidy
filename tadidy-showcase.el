@@ -15,10 +15,11 @@
 
 ;; `tadidy-showcase' copies demo/demo.org to a temporary directory,
 ;; puts the dates of today and tomorrow in the copy, and opens
-;; `tadidy' on it.  Then it plays a film of about 50 seconds: the
+;; `tadidy' on it.  Then it plays a film of about 60 seconds: the
 ;; player runs, jumps on a platform, falls off its end, goes to an
-;; entry with TAB and with a click, shows an entry, marks an entry as
-;; done and changes the day.  The film holds the keys down as a person
+;; entry with TAB and with a click, opens an entry in the editor of
+;; rary, marks an entry as done, drags an entry to a new time and
+;; changes the day.  The film holds the keys down as a person
 ;; does: a first event, then the repeats of the keyboard.  The echo area tells what happens and gives the
 ;; key.  The film changes the copy only.
 ;;
@@ -65,6 +66,8 @@ Replace each token @JN@ with the date of today plus N days, as YYYY-MM-DD."
             (hash-table-keys tadidy--nodes)))
 
 (defvar tadidy-showcase--hold-timer nil "Timer of the key that the film holds down, or nil.")
+(defvar tadidy-showcase--drag-timer nil "Timer of the drag that the film does, or nil.")
+(defvar tadidy-showcase--editor nil "Editor buffer that the film opens, or nil.")
 
 (defun tadidy-showcase--still-p ()
   "Return non-nil when the player stands still and the film holds no key."
@@ -92,6 +95,35 @@ keyboard, then a repeat every 0.04 seconds.  Stop after 6 seconds."
                         (setq tadidy-showcase--hold-timer
                               (run-with-timer delay nil #'tick 0.04)))))))
       (tick (tadidy--repeat-delay)))))
+
+(defun tadidy-showcase--drag (title minutes)
+  "Drag the item with TITLE to the ground at MINUTES, as the mouse does.
+The drag takes 1.2 seconds and shows the target time.  The drop is the
+next step of the film."
+  (let* ((id (tadidy-showcase--id title))
+         (n (rary-node id))
+         (x0 (rary-node-x n))
+         (y0 (rary-node-y n))
+         (x1 (- (tadidy-time-x minutes) (/ (rary-node-w n) 2.0)))
+         (y1 (- (rary-node-h n)))
+         (k 0))
+    (setq tadidy--dragging t)
+    (cl-labels ((tick ()
+                  (setq tadidy-showcase--drag-timer nil)
+                  (when (buffer-live-p (get-buffer tadidy--buffer))
+                    (with-current-buffer tadidy--buffer
+                      (let ((f (- 1 (expt (- 1 (/ (cl-incf k) 30.0)) 2))))
+                        (rary-move-node id (+ x0 (* f (- x1 x0))) (+ y0 (* f (- y1 y0)))))
+                      (when (< k 30)
+                        (setq tadidy-showcase--drag-timer (run-with-timer 0.04 nil #'tick)))))))
+      (tick))))
+
+(defun tadidy-showcase--drop (title)
+  "Drop the item with TITLE that `tadidy-showcase--drag' moved."
+  (setq tadidy--dragging nil)
+  (when (rary-node "drag")
+    (rary-delete-node "drag"))
+  (tadidy--drop-entry (tadidy-showcase--id title)))
 
 (defun tadidy-showcase--platform ()
   "Return the first platform of the day, as a surface (X0 X1 Y)."
@@ -137,19 +169,27 @@ player stands still.  Then the film waits PAUSE seconds."
                   (tadidy-showcase--id "Migration base de données"))))
     ("monstre-fin-survol" 1.5 "Le pointeur part : la bulle se ferme."
      ,(lambda () (tadidy-showcase--hover nil)))
-    ("entree-ouverte" 3.5 "RET : l'entrée Org s'ouvre à droite."
-     tadidy-open-entry)
-    ("entree-fermee" 1.5 "L'entrée se ferme. Le jeu reprend toute la fenêtre."
-     ,(lambda () (when-let* ((win (get-buffer-window tadidy--entry-buffer)))
-                   (delete-window win))))
+    ("entree-ouverte" 3.0 "RET : l'entrée Org s'ouvre dans l'éditeur flottant, au-dessus de l'objet."
+     ,(lambda () (setq tadidy-showcase--editor (tadidy-open-entry))))
+    ("editeur" 3.0 "C-c C-d : l'éditeur passe à droite. L'en-tête porte Save, Cancel et Move."
+     ,(lambda () (with-current-buffer tadidy-showcase--editor
+                   (rary-text-edit-cycle-display))))
+    ("entree-fermee" 1.5 "Cancel : l'éditeur se ferme et le jeu se redessine."
+     ,(lambda () (with-current-buffer tadidy-showcase--editor
+                   (rary-text-edit-abort))))
     ("clic" 2.0 "Clic sur une entrée : le personnage y va, par le sol et par un saut."
      ,(lambda () (tadidy--go (tadidy-showcase--id "Lire la RFC 9110"))))
     ("fait" 3.5 "t : l'entrée passe à DONE dans Org. Une coche verte s'ajoute."
      tadidy-done)
+    ("glisser" 0.5 "Glisser une entrée : « Ranger le bureau » descend de son nuage au sol, vers 16:00."
+     ,(lambda () (tadidy-showcase--drag "Ranger le bureau" (* 16 60)))
+     ,(lambda () (not tadidy-showcase--drag-timer)))
+    ("replanifie" 3.0 "Relâcher : Org replanifie l'entrée à 16:00 et le jeu se redessine."
+     ,(lambda () (tadidy-showcase--drop "Ranger le bureau")))
     ("jour-suivant" 1.5 "f : jour suivant. La date change en haut." tadidy-next-day)
     ("demain" 2.0 "TAB : la première entrée de demain." tadidy-next)
     ("jour-precedent" 2.0 "b : retour au jour précédent." tadidy-previous-day)
-    ("fin" 0 "À vous : ←→ marcher, SPC sauter, TAB objet suivant, clic, RET ouvrir, t fait, f/b jour, q quitter"
+    ("fin" 0 "À vous : ←→ marcher, SPC sauter, TAB objet suivant, RET ouvrir, t fait, c créer, glisser replanifier, f/b jour, q quitter"
      ignore)))
 
 (defun tadidy-showcase--guard (fn &rest args)
@@ -200,16 +240,24 @@ next step after PAUSE."
   "Stop the film.  The game stays open and the keys work."
   (interactive)
   (remove-hook 'pre-command-hook #'tadidy-showcase--input)
-  (dolist (timer (list tadidy-showcase--timer tadidy-showcase--hold-timer))
+  (dolist (timer (list tadidy-showcase--timer tadidy-showcase--hold-timer
+                       tadidy-showcase--drag-timer))
     (when (timerp timer)
       (cancel-timer timer)))
+  ;; A drag of the film stops: the item goes back to its place.
+  (when-let* ((buf (get-buffer tadidy--buffer)))
+    (with-current-buffer buf
+      (when tadidy--dragging
+        (setq tadidy--dragging nil)
+        (tadidy--build))))
   (setq tadidy-showcase--timer nil
         tadidy-showcase--hold-timer nil
+        tadidy-showcase--drag-timer nil
         tadidy-showcase--steps nil))
 
 ;;;###autoload
 (defun tadidy-showcase ()
-  "Play a film of about 50 seconds that shows Tadidy on a demo agenda.
+  "Play a film of about 60 seconds that shows Tadidy on a demo agenda.
 Copy demo/demo.org to a temporary directory, set `org-agenda-files'
 to the copy and open `tadidy'.  The film changes the copy only.  Any
 key or mouse press stops the film."

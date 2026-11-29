@@ -164,7 +164,7 @@ NOW and DARK are the arguments of `tadidy-scene'."
   (let* ((layout (tadidy-layout (tadidy-test--entries)))
          (nodes (plist-get (tadidy-test--scene) :nodes))
          (items (seq-filter (lambda (n) (plist-get (plist-get n :data) :entry)) nodes))
-         (hours (seq-filter (lambda (n) (eq 'text (plist-get n :kind))) nodes)))
+         (hours (seq-filter (lambda (n) (eq 'caption (plist-get n :kind))) nodes)))
     (should (= (length items) (length (plist-get layout :items))))
     (should (equal "e0" (plist-get (car items) :id)))
     (dolist (n nodes)
@@ -187,7 +187,10 @@ NOW and DARK are the arguments of `tadidy-scene'."
       (should (string-match-p ">11:40<" (plist-get (seq-find (lambda (n) (equal "now" (plist-get n :id)))
                                                               nodes)
                                                     :text))))
+    ;; The hours and the time of now are captions, centered on their x.
     (should (= (length hours) (1+ (- tadidy-day-end tadidy-day-start))))
+    (let ((h9 (seq-find (lambda (n) (equal "h9" (plist-get n :id))) hours)))
+      (should (= (tadidy-time-x 540) (+ (plist-get h9 :x) (/ (plist-get h9 :w) 2.0)))))
     (should (string-match-p ">9 h<" (plist-get (seq-find (lambda (n) (equal "h9" (plist-get n :id)))
                                                           hours)
                                                 :text)))))
@@ -320,7 +323,7 @@ the bottom of the item, 10 units from its side, no overlap in x."
       (should (eq p (car (last (rary-nodes))))))
     (should (equal "Jeudi 8 octobre" (car (nth 0 rary--hud))))
     (should (equal (tadidy--help-line) (car (nth 1 rary--hud))))
-    (should (equal "←→ marcher · SPC sauter · TAB objet suivant · RET ouvrir · t fait"
+    (should (equal "←→ marcher · SPC sauter · TAB objet suivant · RET ouvrir · t fait · c créer"
                    (car (nth 1 rary--hud))))
     (should rary--backdrop)
     (should (< 0 (length rary--decor) 250))
@@ -533,13 +536,15 @@ motion loop at the time of the clock."
       (let ((rado (tadidy-test--node-of "Appeler Rado")))
         (run-hook-with-args 'rary-popover-functions rado 'done)
         (should (string-match-p "^\\* DONE Appeler Rado" (funcall read))))
-      ;; Open: the entry shows on the right and has the focus.
+      ;; Open: the entry shows in the editor of rary, with the focus.
       (let ((zoe (tadidy-test--node-of "MEETING with Zoé")))
         (run-hook-with-args 'rary-popover-functions zoe 'open)
-        (should (equal tadidy--entry-buffer (buffer-name (window-buffer (selected-window)))))
-        (should (string-prefix-p "* MEETING with Zoé"
-                                 (with-current-buffer tadidy--entry-buffer (buffer-string))))
-        (kill-buffer tadidy--entry-buffer)))))
+        (let ((editor (window-buffer (selected-window))))
+          (should (buffer-local-value 'rary-text-edit-mode editor))
+          (should (string-prefix-p "* MEETING with Zoé"
+                                   (with-current-buffer editor (buffer-string))))
+          (with-current-buffer editor
+            (rary-text-edit-abort)))))))
 
 (ert-deftest tadidy-test-game-menu ()
   (tadidy-test--with-game
@@ -564,15 +569,19 @@ motion loop at the time of the clock."
                        rary-edit-edge-label rary-layout rary-duplicate rary-copy rary-cut
                        rary-paste rary-undo rary-redo rary-nudge))
       (should (eq 'tadidy-refuse-edit (command-remapping command nil (list tadidy-mode-map)))))
-    (dolist (key '("C-w" "M-w" "C-y" "C-/" "n" "DEL" "S-<left>"))
+    ;; The keys of rary-text change nodes: refused too.
+    (dolist (key '("C-w" "M-w" "C-y" "C-/" "n" "DEL" "S-<left>"
+                   "o" "C-c C-f" "C-c C-o" "C-c C-j"))
       (should (eq 'tadidy-refuse-edit (key-binding (kbd key) nil nil (point-min)))))
     (pcase-dolist (`(,key . ,command)
                    '(("<right>" . tadidy-right) ("C-f" . tadidy-right) ("<left>" . tadidy-left)
                      ("C-b" . tadidy-left) ("SPC" . tadidy-jump) ("<up>" . tadidy-up)
                      ("C-p" . tadidy-up) ("<down>" . tadidy-down) ("C-n" . tadidy-down)
-                     ("TAB" . tadidy-next) ("<backtab>" . tadidy-previous)))
+                     ("TAB" . tadidy-next) ("<backtab>" . tadidy-previous)
+                     ("c" . tadidy-capture)))
       (should (eq command (key-binding (kbd key)))))
-    (should (eq 'tadidy-mouse-open (lookup-key tadidy-mode-map [double-mouse-1])))))
+    (should (eq 'tadidy-mouse-open (lookup-key tadidy-mode-map [double-mouse-1])))
+    (should (eq 'tadidy-mouse-down (lookup-key tadidy-mode-map [down-mouse-1])))))
 
 (ert-deftest tadidy-test-game-days ()
   (tadidy-test--with-game
@@ -585,6 +594,202 @@ motion loop at the time of the clock."
     (tadidy-previous-day)
     (should (equal "Jeudi 8 octobre" (car (nth 0 rary--hud))))))
 
+;;;; Editor, drag, capture, live update
+
+(defun tadidy-test--read (file)
+  "Return the text of FILE."
+  (with-temp-buffer (insert-file-contents file) (buffer-string)))
+
+(defun tadidy-test--editors ()
+  "Return the live editor buffers of rary-text."
+  (seq-filter (lambda (b) (buffer-local-value 'rary-text-edit-mode b)) (buffer-list)))
+
+(ert-deftest tadidy-test-game-editor ()
+  (tadidy-test--with-game
+    (let* ((zoe (tadidy-test--node-of "MEETING with Zoé"))
+           (edit (symbol-function 'rary-text-edit-entry))
+           (build (symbol-function 'tadidy--build))
+           (args nil)
+           (builds 0))
+      ;; No function of rary-text: no node editor and no node menu items.
+      (should (equal (list #'tadidy--activate) rary-node-activate-functions))
+      (should (equal (list #'tadidy--menu) rary-context-menu-functions))
+      ;; RET and double click on the player open nothing.
+      (tadidy-next)
+      (run-hook-with-args 'rary-node-activate-functions "player")
+      (should-not (tadidy-test--editors))
+      (cl-letf (((symbol-function 'rary-text-edit-entry)
+                 (lambda (&rest a) (setq args a) (apply edit a)))
+                ((symbol-function 'tadidy--build)
+                 (lambda () (cl-incf builds) (funcall build))))
+        ;; RET on an entry: the editor of rary on its heading, with the focus.
+        ;; In batch, the floating frame is a window.
+        (rary-select (list zoe))
+        (rary-activate)
+        (should (equal (list (plist-get (tadidy--item zoe) :marker) nil "MEETING with Zoé" zoe)
+                       args))
+        (let ((editor (window-buffer (selected-window))))
+          (should (equal (list editor) (tadidy-test--editors)))
+          (should (eq (find-buffer-visiting file) (buffer-base-buffer editor)))
+          (should (string-prefix-p "* MEETING with Zoé" (with-current-buffer editor (buffer-string))))
+          (should-not (string-search "Déjeuner" (with-current-buffer editor (buffer-string))))
+          ;; A close draws the day again.
+          (setq builds 0)
+          (with-current-buffer editor
+            (rary-text-edit-abort))
+          (should-not (buffer-live-p editor))
+          (should (= 1 builds))
+          (should (eq (current-buffer) (window-buffer (selected-window)))))))))
+
+(defun tadidy-test--drag (title minutes &optional bottom event)
+  "Drag the item with TITLE and release it.
+The center of the sprite goes to the x of MINUTES and its bottom to
+BOTTOM (default the ground).  EVENT is the last event of the drag."
+  (let* ((id (tadidy-test--node-of title))
+         (n (rary-node id))
+         (last-input-event (or event '(mouse-1 nil))))
+    (rary-move-node id (- (tadidy-time-x minutes) (/ (rary-node-w n) 2.0))
+                    (- (or bottom 0) (rary-node-h n)))
+    (run-hook-with-args 'rary-drop-functions (list id))
+    id))
+
+(ert-deftest tadidy-test-game-drag ()
+  (tadidy-test--with-game
+    (let ((read (lambda () (tadidy-test--read file)))
+          (messages (lambda () (with-current-buffer (messages-buffer) (buffer-string)))))
+      (should (= 600 (tadidy--target (tadidy-time-x 600) 0)))
+      (should-not (tadidy--target (tadidy-time-x 600) -400))
+      (should (eq 'out (tadidy--target 100 0)))
+      ;; During a drag, a caption shows the target time.
+      (let* ((id (tadidy-test--node-of "Migration DB"))
+             (n (rary-node id)))
+        (setq tadidy--dragging t)
+        (rary-move-node id (- (tadidy-time-x 840) (/ (rary-node-w n) 2.0)) (rary-node-y n))
+        (should (eq 'caption (rary-node-kind (rary-node "drag"))))
+        (should (string-search ">14:00<" (rary-node-text (rary-node "drag"))))
+        (setq tadidy--dragging nil)
+        (rary-delete-node "drag"))
+      ;; SCHEDULED with a range: org-schedule, the duration stays.
+      (tadidy-test--drag "Migration DB" 840)
+      (should (string-match-p "^\\* TODO Migration DB\nSCHEDULED: <2026-10-08 [^ >]+ 14:00-16:00>"
+                              (funcall read)))
+      (should (string-search "Replanifié à 14:00. Dans Org : C-c C-s" (funcall messages)))
+      (let ((it (tadidy--item (tadidy-test--node-of "Migration DB"))))
+        (should (equal '(840 960) (list (plist-get it :start) (plist-get it :end)))))
+      ;; An appointment (an active timestamp): the range moves.
+      (tadidy-test--drag "MEETING with Zoé" 900)
+      (should (string-match-p "with Zoé +:MEETING:\n<2026-10-08 Thu 15:00-16:00>" (funcall read)))
+      (should (string-search "Replanifié à 15:00. Dans Org : C-c ." (funcall messages)))
+      ;; In the sky: no time.
+      (tadidy-test--drag "Appeler Rado" 600 -400)
+      (should (string-match-p "^\\* TODO Appeler Rado\nSCHEDULED: <2026-10-08 [^ >]+>" (funcall read)))
+      (should-not (plist-get (tadidy--item (tadidy-test--node-of "Appeler Rado")) :start))
+      (should (string-search "Heure retirée. Dans Org : C-c C-s" (funcall messages)))
+      ;; An entry without time on the ground gets a time.
+      (tadidy-test--drag "Lire RFC" 810)
+      (should (string-match-p "^\\* TODO Lire RFC\nSCHEDULED: <2026-10-08 [^ >]+ 13:30>" (funcall read)))
+      ;; A deadline: org-deadline.
+      (with-current-buffer (find-buffer-visiting file)
+        (goto-char (point-max))
+        (insert "* TODO Échéance\nDEADLINE: <2026-10-08 Thu 18:00>\n")
+        (save-buffer))
+      (tadidy-refresh)
+      (tadidy-test--drag "Échéance" 1140)
+      (should (string-match-p "^\\* TODO Échéance\nDEADLINE: <2026-10-08 [^ >]+ 19:00>" (funcall read)))
+      (should (string-search "Dans Org : C-c C-d" (funcall messages)))
+      ;; No change in Org: Escape, out of the day, the player, a badge.
+      (let ((before (funcall read))
+            (dejeuner (tadidy-test--node-of "Déjeuner")))
+        (tadidy-test--drag "Déjeuner" 600 0 'escape)
+        (should (string-search "Replanification annulée" (funcall messages)))
+        (tadidy-test--drag "Déjeuner" (* 60 (- tadidy-day-start 4)))
+        (let ((n (gethash dejeuner tadidy--nodes)))
+          (should (equal (list (plist-get n :x) (plist-get n :y))
+                         (list (rary-node-x (rary-node dejeuner)) (rary-node-y (rary-node dejeuner))))))
+        ;; A press on the player or a badge selects the item, which does not move.
+        (dolist (from (list "player" (concat (tadidy-test--node-of "Rapport") "-badge-done")))
+          (tadidy--go (tadidy-test--node-of "Rapport"))
+          (setq tadidy--dragging t tadidy--fixed nil)
+          (rary-select (list from))
+          (should tadidy--fixed)
+          (let* ((id (car (rary-selected-nodes)))
+                 (n (gethash id tadidy--nodes)))
+            (should (equal id (tadidy-test--node-of "Rapport")))
+            (rary-move-node id 1500 -300)
+            (should (= (plist-get n :x) (rary-node-x (rary-node id))))
+            (let ((last-input-event '(mouse-1 nil)))
+              (run-hook-with-args 'rary-drop-functions (list id))))
+          (setq tadidy--dragging nil tadidy--fixed nil))
+        (should (equal before (funcall read)))))))
+
+(ert-deftest tadidy-test-game-capture ()
+  (tadidy-test--with-game
+    (let ((templates (copy-tree org-capture-templates))
+          (capture (lambda (minutes title)
+                     (tadidy--create minutes)
+                     (with-current-buffer (seq-find (lambda (b) (string-prefix-p "CAPTURE-" (buffer-name b)))
+                                                    (buffer-list))
+                       (insert title)
+                       (org-capture-finalize)))))
+      (should (equal (list 'file file) (tadidy--capture-target)))
+      (funcall capture 930 "Appeler la banque")
+      (should (string-match-p "^\\* TODO Appeler la banque\nSCHEDULED: <2026-10-08 [^ >]+ 15:30>"
+                              (tadidy-test--read file)))
+      (should (string-search "Créée. Dans Org : M-x org-capture"
+                             (with-current-buffer (messages-buffer) (buffer-string))))
+      ;; The day draws again with the new entry.
+      (should (equal 930 (plist-get (tadidy--item (tadidy-test--node-of "Appeler la banque")) :start)))
+      ;; In the sky or on a cloud: no time.
+      (funcall capture nil "Trier les photos")
+      (should (string-match-p "^\\* TODO Trier les photos\nSCHEDULED: <2026-10-08 [^ >:]+>"
+                              (tadidy-test--read file)))
+      (should (tadidy-test--node-of "Trier les photos"))
+      (should (equal templates org-capture-templates)))))
+
+(ert-deftest tadidy-test-game-live ()
+  (tadidy-test--with-game
+    (let ((org (find-buffer-visiting file))
+          (fire (lambda ()
+                  (should (timerp tadidy--live-timer))
+                  (cancel-timer tadidy--live-timer)
+                  (tadidy--live-update))))
+      ;; A new scene does not start the timer.
+      (should-not tadidy--live-timer)
+      (with-current-buffer org
+        (goto-char (point-min))
+        (re-search-forward "Lire RFC")
+        (replace-match "Lire la RFC 9110" t t))
+      (should (tadidy-test--node-of "Lire RFC"))
+      ;; During a drag: no new scene, the timer starts again.
+      (setq tadidy--dragging t)
+      (funcall fire)
+      (should (tadidy-test--node-of "Lire RFC"))
+      (setq tadidy--dragging nil)
+      (funcall fire)
+      (should (tadidy-test--node-of "Lire la RFC 9110"))
+      (should-not tadidy--live-timer)
+      ;; A save starts the timer too.
+      (with-current-buffer org
+        (save-buffer))
+      (funcall fire)
+      ;; The game buffer dies: the watch stops.
+      (kill-buffer tadidy--buffer)
+      (should-not (memq #'tadidy--source-changed (buffer-local-value 'after-change-functions org)))
+      (with-current-buffer org
+        (insert " "))
+      (should-not tadidy--live-timer))))
+
+(ert-deftest tadidy-test-game-style ()
+  (tadidy-test--with-game
+    (should (equal (list :mode 'text :color (tadidy--color :label (tadidy--dark-p))
+                         :outline (tadidy--color :label-line (tadidy--dark-p)) :size 13)
+                   rary--image-label-style))
+    (should (= 4 rary--text-min-px))
+    (should (equal '(nil 0) rary--hud-style))
+    (should (eq 'caption (rary-node-kind (rary-node "h9"))))
+    ;; The help line is at the bottom of the canvas.
+    (should (< (nth 2 (nth 1 rary--hud)) 0))))
+
 ;;;; Film
 
 (ert-deftest tadidy-test-showcase ()
@@ -594,6 +799,7 @@ motion loop at the time of the clock."
          (rary-animate nil)
          (tadidy--need-graphic nil)
          (tadidy-showcase-pause-scale 0)
+         (rary-text--edit-place nil)
          (tadidy--repeat-delay 0.45)
          (inhibit-message t)
          (names nil)
@@ -609,11 +815,12 @@ motion loop at the time of the clock."
           (should (equal (list tadidy-showcase--file) org-agenda-files))
           (should (string-match-p "^\\* DONE Lire la RFC 9110"
                                   (funcall read tadidy-showcase--file)))
+          (should (string-match-p "^\\* TODO Ranger le bureau\nSCHEDULED: <[-0-9]+ [^ >]+ 16:00>"
+                                  (funcall read tadidy-showcase--file)))
           (should (equal demo (funcall read tadidy-showcase--demo))))
       (tadidy-showcase-stop)
-      (dolist (name (list tadidy--buffer tadidy--entry-buffer))
-        (when (get-buffer name)
-          (kill-buffer name)))
+      (when (get-buffer tadidy--buffer)
+        (kill-buffer tadidy--buffer))
       (when-let* ((buf (find-buffer-visiting tadidy-showcase--file)))
         (kill-buffer buf))
       (delete-directory (file-name-directory tadidy-showcase--file) t))))

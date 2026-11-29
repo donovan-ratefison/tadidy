@@ -38,9 +38,11 @@
 (require 'color)
 (require 'org)
 (require 'org-agenda)
+(require 'org-capture)
 (require 'org-habit)
 (require 'calendar)
 (require 'rary)
+(require 'rary-text)
 (require 'tadidy-motion)
 
 (defgroup tadidy nil
@@ -410,6 +412,7 @@ platform is (X Y W).  Each ladder is (X Y-TOP Y-BOTTOM)."
            :ink #x3a3852 :coral #xe8705e :gold #xf3b847 :done #x4e8b66
            :hud #x3a3852 :muted #x6b6880 :cloud #xfff7ea :haze #xfff7ea
            :veil #xfff7ea :sun #xf3b847 :line #x3a3852 :float #xfff7ea
+           :label #xfff7ea :label-line #x5a3a28
            ;; Opacities.
            :haze-a 0.8 :cloud-a 0.75 :far-a 0.22 :mid-a 0.55 :veil-a 0.12
            :dirt-a0 0.12 :dirt-a1 0.5)
@@ -418,6 +421,7 @@ platform is (X Y W).  Each ladder is (X Y-TOP Y-BOTTOM)."
           :ink #x12121f :coral #xe8705e :gold #xf3b847 :done #x4fa374
           :hud #xece4d4 :muted #xa7a4bd :cloud #x5c78a8 :haze #x5c78a8
           :veil #x12121f :sun #xece4d4 :line #xece4d4 :float #x4a5577
+          :label #xece4d4 :label-line #x2e1d14
           :haze-a 0.35 :cloud-a 0.3 :far-a 0.3 :mid-a 0.7 :veil-a 0.18
           :dirt-a0 0.35 :dirt-a1 0.7))
   "Colors #xRRGGBB and opacities of the scene for the light and the dark theme.")
@@ -485,11 +489,11 @@ entry without TODO keyword (an event) is never late."
     (and (plist-get item :todo) (not (plist-get item :done))
          (< (or (plist-get item :end) (+ start tadidy-default-duration)) minutes))))
 
-(defun tadidy--text-node (id x y markup)
-  "Return a node plist for a text node ID with MARKUP.
-The text starts at world X, Y.  The node is not an item: a click does nothing."
-  ;; rary draws the text of a node 10 units from its corner.
-  (list :id id :kind 'text :x (- x 10) :y (- y 10) :w 120 :h 40
+(defun tadidy--caption (id x y h markup)
+  "Return a node plist for a caption node ID with MARKUP.
+The text is centered on world X, in the box from Y to Y + H.  The
+pointer, the selection and TAB skip a caption."
+  (list :id id :kind 'caption :x (- x 40) :y y :w 80 :h h
         :title "" :text markup :format 'tadidy-markup))
 
 (defun tadidy-scene (layout date &optional dark now)
@@ -714,15 +718,14 @@ the same for the same date."
                 nodes))))
     ;; Hour labels below the ground, and the time of now.
     (dolist (h (number-sequence tadidy-day-start tadidy-day-end))
-      (let ((text (format "%d h" h)))
-        (push (tadidy--text-node (format "h%d" h) (- (funcall hour-x h) (* 2.7 (length text))) 44
-                                 (format "<span size=\"8pt\" foreground=\"#%06x\" alpha=\"55%%\">%s</span>"
-                                         (funcall c :cream) text))
-              nodes)))
+      (push (tadidy--caption (format "h%d" h) (funcall hour-x h) 42 16
+                             (format "<span size=\"8pt\" foreground=\"#%06x\" alpha=\"55%%\">%d h</span>"
+                                     (funcall c :cream) h))
+            nodes))
     (when now-x
-      (push (tadidy--text-node "now" (- now-x 14) 25
-                               (format "<span size=\"8pt\" weight=\"bold\" foreground=\"#%06x\">%s</span>"
-                                       (tadidy--color :ink) (tadidy--hhmm clock)))
+      (push (tadidy--caption "now" now-x 24 17
+                             (format "<span size=\"8pt\" weight=\"bold\" foreground=\"#%06x\">%s</span>"
+                                     (tadidy--color :ink) (tadidy--hhmm clock)))
             nodes))
     (list :nodes (nreverse nodes)
           :backdrop (list (list -1e6 -1e6 1e6 0 sky sky))
@@ -737,8 +740,19 @@ The tests set it to nil.")
 
 (defconst tadidy--buffer "*tadidy*" "Name of the game buffer.")
 
-(defconst tadidy--entry-buffer "*tadidy-entrée*"
-  "Name of the indirect buffer that shows one Org entry.")
+(defcustom tadidy-capture-target nil
+  "Target of the entries that Tadidy makes, as in `org-capture-templates'.
+For example (file \"~/org/tasks.org\").  Nil means
+\(file `org-default-notes-file') when this file is an agenda file,
+else the first file of `org-agenda-files'.  A new entry must be in
+an agenda file to show in the game."
+  :type '(choice (const :tag "Notes or first agenda file" nil) sexp))
+
+(defconst tadidy--live-delay 0.4
+  "Idle time in seconds after a change of an agenda buffer before a new scene.")
+
+(defvar tadidy--live-timer nil
+  "Timer of the next scene after a change of an agenda buffer, or nil.")
 
 (defcustom tadidy-key-hold 0.12
   "Time in seconds that a key stays down after one of its repeats.
@@ -771,7 +785,13 @@ goal at once: the control did not find a path.")
 (defvar-local tadidy--at nil
   "ID of the current item: the item near the player or the goal of the
 automatic control.  Nil when no item is near.")
-(defvar-local tadidy--show-timer nil "Timer that shows an entry after a click, or nil.")
+(defvar-local tadidy--dragging nil
+  "Non-nil from a mouse press on the board to its release.")
+(defvar-local tadidy--fixed nil
+  "Non-nil when the mouse press is on the player or a badge: no drag.")
+(defvar-local tadidy--click nil
+  "Item that the mouse press selected: the player goes to it after a click.")
+(defvar-local tadidy--dropped nil "Non-nil when the mouse press ended in a drop.")
 (defvar-local tadidy--world nil
   "World of the motion engine: (:surfaces SURFACES :ladders LADDERS).")
 (defvar-local tadidy--body nil "State of the player, a `tadidy-motion-state'.")
@@ -794,9 +814,12 @@ the control in seconds, :limit the maximum time.")
 
 (defvar tadidy--quiet nil
   "Non-nil while Tadidy selects an item itself.
-Then the selection hook does not walk and does not open the entry.")
+Then the selection hook does not record a click.")
+
+(defvar org-note-abort)
 
 (defvar-keymap tadidy-mode-map
+  "<down-mouse-1>" #'tadidy-mouse-down
   "<right>" #'tadidy-right
   "C-f" #'tadidy-right
   "<left>" #'tadidy-left
@@ -809,6 +832,7 @@ Then the selection hook does not walk and does not open the entry.")
   "TAB" #'tadidy-next
   "<backtab>" #'tadidy-previous
   "t" #'tadidy-done
+  "c" #'tadidy-capture
   "g" #'tadidy-refresh
   "f" #'tadidy-next-day
   "b" #'tadidy-previous-day
@@ -816,7 +840,12 @@ Then the selection hook does not walk and does not open the entry.")
   "j" #'tadidy-goto-date
   "?" #'describe-mode
   "q" #'quit-window
-  "<double-mouse-1>" #'tadidy-mouse-open)
+  "<double-mouse-1>" #'tadidy-mouse-open
+  ;; The keys of rary-text change nodes, not Org.
+  "o" #'tadidy-refuse-edit
+  "C-c C-f" #'tadidy-refuse-edit
+  "C-c C-o" #'tadidy-refuse-edit
+  "C-c C-j" #'tadidy-refuse-edit)
 
 ;; The edit commands of rary change the board only, not Org.  A remap
 ;; is not recursive, so the remaps of rary-mode-map need a remap too.
@@ -877,9 +906,10 @@ The arrow keys show as arrows."
 
 (defun tadidy--help-line ()
   "Return the help line of the HUD, made from the keys of `tadidy-mode-map'."
-  (format "%s%s marcher · %s sauter · %s objet suivant · %s ouvrir · %s fait"
+  (format "%s%s marcher · %s sauter · %s objet suivant · %s ouvrir · %s fait · %s créer"
           (tadidy--key 'tadidy-left) (tadidy--key 'tadidy-right) (tadidy--key 'tadidy-jump)
-          (tadidy--key 'tadidy-next) (tadidy--key 'rary-activate) (tadidy--key 'tadidy-done)))
+          (tadidy--key 'tadidy-next) (tadidy--key 'rary-activate) (tadidy--key 'tadidy-done)
+          (tadidy--key 'tadidy-capture)))
 
 (defun tadidy--now ()
   "Return (TODAY . MINUTES) for `tadidy-scene': the date and time of now."
@@ -926,17 +956,24 @@ of a day, the player is left of the day."
                                                              :marker))
                                          (plist-get n :id)))
                                   (plist-get scene :nodes))))))
+    (when (timerp tadidy--live-timer)
+      (cancel-timer tadidy--live-timer)
+      (setq tadidy--live-timer nil))
+    (tadidy--watch)
     (rary-stop-animation 'tadidy-motion)
     (rary-hide-popover)
     (rary-clear)
     (clrhash tadidy--nodes)
     (rary-set-backdrop (plist-get scene :backdrop))
     (rary-set-decor (plist-get scene :decor))
+    (rary-set-image-label-style :mode 'text :color (tadidy--color :label dark)
+                                :outline (tadidy--color :label-line dark) :size 13)
+    (rary-set-text-min-px 4)
+    ;; No outline: the title is on the sky and the help line on the ground.
+    (rary-set-hud-style nil 0)
     (rary-set-hud (append (plist-get scene :hud)
-                          ;; At the top: rary draws an outline in the
-                          ;; background color, and it is not readable on the ground.
-                          (list (list (tadidy--help-line) 0.5 50 'center 10
-                                      (tadidy--color :muted dark)))))
+                          (list (list (tadidy--help-line) 0.5 -12 'center 10
+                                      (tadidy--color :cream dark)))))
     (dolist (n (plist-get scene :nodes))
       (puthash (plist-get n :id) n tadidy--nodes)
       (apply #'rary-add-node n))
@@ -1261,45 +1298,54 @@ gives the item of its entry."
 
 (defun tadidy--selection-changed ()
   "Keep only items in the selection.
-After a click on one item, move the player to it and show its entry."
+A mouse press on the player or on a badge selects its item and sets
+`tadidy--fixed'.  A mouse press that selects one item sets
+`tadidy--click'."
   (let* ((ids (rary-selected-nodes))
          (items (delete-dups (delq nil (mapcar #'tadidy--item-id ids)))))
-    (cond ((not (equal items ids)) (rary-select items))
-          ((and (= (length ids) 1) (not tadidy--quiet)
-                (eq (event-basic-type last-input-event) 'mouse-1))
-           (tadidy--go (car ids))
-           (tadidy--show-soon (car ids))))))
+    (cond ((not (equal items ids))
+           (when tadidy--dragging
+             (setq tadidy--fixed t))
+           (rary-select items))
+          ((and (= (length ids) 1) tadidy--dragging (not tadidy--quiet))
+           (setq tadidy--click (car ids))))))
 
-(defun tadidy--show-soon (id)
-  "Show the entry of item ID after the time of a double click.
-A new window under the pointer would take the second click of a
-double click."
-  (when (timerp tadidy--show-timer)
-    (cancel-timer tadidy--show-timer))
-  (let ((buf (current-buffer)))
-    (setq tadidy--show-timer
-          (run-with-timer (if (numberp double-click-time) (/ double-click-time 1000.0) 0) nil
-                          (lambda ()
-                            (when (buffer-live-p buf)
-                              (with-current-buffer buf
-                                (setq tadidy--show-timer nil)
-                                (when (tadidy--item id)
-                                  (tadidy--show id nil)))))))))
+(defun tadidy-mouse-down (event)
+  "Run `rary-mouse-down' for the mouse press EVENT.
+A click on an item moves the player to it.  A drag of an item
+reschedules its entry: see `tadidy--drop'.  The player and the badges
+do not move."
+  (interactive "e")
+  (setq tadidy--dragging t
+        tadidy--fixed nil
+        tadidy--click nil
+        tadidy--dropped nil)
+  (unwind-protect
+      (rary-mouse-down event)
+    (setq tadidy--dragging nil)
+    (when (rary-node "drag")
+      (rary-delete-node "drag"))
+    (when (and tadidy--click (not tadidy--dropped) (tadidy--item tadidy--click))
+      (tadidy--go tadidy--click))))
 
 (defun tadidy--activate (id)
-  "Show the entry of item ID and select its window.
-This is in `rary-node-activate-functions'."
-  (when (timerp tadidy--show-timer)
-    (cancel-timer tadidy--show-timer)
-    (setq tadidy--show-timer nil))
+  "Open the entry of item ID in the editor of rary.
+This is the only function of `rary-node-activate-functions' in the
+game buffer: the node editor of rary-text does not open."
   (when (tadidy--item id)
-    (tadidy--show id t)))
+    (tadidy--show id)))
 
-(defun tadidy-mouse-open ()
-  "Show the entry of the selected item.  On the background, do nothing.
-The first click of a double click selects the item."
-  (interactive)
-  (rary-activate))
+(defun tadidy-mouse-open (event)
+  "Act on the double click EVENT.
+On an item, open its entry.  On the background, make an entry at the
+time of the point with `org-capture'.  See `tadidy--target'."
+  (interactive "e")
+  ;; ponytail: rary has no public function for the canvas pixel of an event.
+  (pcase-let ((`(,px . ,py) (rary--event-xy event)))
+    (cond ((rary--minimap-map px py) nil)
+          ((rary-hit px py) (rary-activate event))
+          (t (let ((w (rary-pixel-to-world px py)))
+               (tadidy--create (tadidy--target (car w) (cdr w))))))))
 
 (defun tadidy--popover (id)
   "Show the popover of item ID: its full title, time, place and buttons."
@@ -1341,13 +1387,84 @@ This is in `rary-popover-functions'."
     (pcase key
       ('done (tadidy--done id))
       ('reschedule (tadidy--reschedule id))
-      ('open (tadidy--show id t)))))
+      ('open (tadidy--show id)))))
+
+(defun tadidy--put-back (id)
+  "Put node ID back to its place in the scene."
+  (when-let* ((n (gethash id tadidy--nodes)))
+    (rary-move-node id (plist-get n :x) (plist-get n :y))))
+
+(defun tadidy--target (x y)
+  "Return the time on the day of the world point X, Y.
+The value is minutes after midnight, rounded to 5 minutes; nil (no
+time) when Y is above the clouds; `out' when X is out of the hours of
+the day."
+  (cond ((not (and (<= tadidy-routine-zone x) (< x (tadidy--day-width)))) 'out)
+        ((< y (- 25 tadidy-float-height)) nil)
+        (t (cdr (tadidy-x-time x)))))
+
+(defun tadidy--node-target (id)
+  "Return `tadidy--target' at the bottom center of the sprite of node ID."
+  (let ((n (rary-node id)))
+    (tadidy--target (+ (rary-node-x n) (/ (rary-node-w n) 2.0))
+                    (+ (rary-node-y n) (rary-node-h n)))))
+
+(defun tadidy--moved (op type id)
+  "Follow the drag of item ID.  This is in `rary-change-functions'.
+Show the target time above the sprite.  When the drag started on the
+player or a badge, keep the item at its place.  OP and TYPE are the
+change."
+  (when-let* (((and tadidy--dragging (eq op 'update) (eq type 'node)))
+              (n (and (tadidy--item id) (gethash id tadidy--nodes)))
+              (node (rary-node id))
+              ((not (and (= (rary-node-x node) (plist-get n :x))
+                         (= (rary-node-y node) (plist-get n :y))))))
+    (if tadidy--fixed
+        (tadidy--put-back id)
+      (let ((x (+ (rary-node-x node) (/ (rary-node-w node) 2.0)))
+            (y (- (rary-node-y node) 24))
+            (text (format "<span size=\"10pt\" weight=\"bold\" foreground=\"#%06x\">%s</span>"
+                          (tadidy--color :hud (tadidy--dark-p))
+                          (pcase (tadidy--node-target id)
+                            ('out "hors de la journée")
+                            ('nil "sans heure")
+                            (m (tadidy--hhmm m))))))
+        (if (rary-node "drag")
+            (progn (rary-move-node "drag" (- x 40) y)
+                   (rary-update-node "drag" :text text))
+          (apply #'rary-add-node (tadidy--caption "drag" x y 20 text)))))))
 
 (defun tadidy--drop (ids)
-  "Put the nodes IDS back to their place after a drag."
-  (dolist (id ids)
-    (when-let* ((n (gethash id tadidy--nodes)))
-      (rary-move-node id (plist-get n :x) (plist-get n :y)))))
+  "Reschedule the entry of the dragged item IDS, or put IDS back.
+This is in `rary-drop-functions'.  A key during the drag (for example
+\`<escape>'), a drag from the player or a badge, and a drag of several
+nodes change nothing."
+  (setq tadidy--dropped t)
+  (cond ((or tadidy--fixed (cdr ids) (not (tadidy--item (car ids))))
+         (mapc #'tadidy--put-back ids))
+        ((not (mouse-event-p last-input-event))
+         (tadidy--put-back (car ids))
+         (message "Replanification annulée"))
+        (t (tadidy--drop-entry (car ids)))))
+
+(defun tadidy--drop-entry (id)
+  "Reschedule the entry of item ID to the place of its node.
+The center x of the sprite gives the time and the bottom of the sprite
+the height: see `tadidy--target'.  A place out of the hours of the day
+changes nothing.  The rules are in `tadidy--retime'."
+  (let ((item (tadidy--item id))
+        (target (tadidy--node-target id)))
+    (cond ((eq target 'out)
+           (tadidy--put-back id)
+           (message "Hors des heures de la journée : rien ne change"))
+          ((equal target (plist-get item :start)) (tadidy--put-back id))
+          ((or (plist-get item :habit) (eq (plist-get item :kind) 'sexp))
+           (tadidy--put-back id)
+           (message "Cette entrée se replanifie dans Org"))
+          (t (condition-case err
+                 (tadidy--retime id target)
+               (error (tadidy--put-back id)
+                      (message "%s" (error-message-string err))))))))
 
 (defun tadidy--raise-player ()
   "Put the player above all nodes.  A click raises the clicked node."
@@ -1365,7 +1482,7 @@ in `rary-context-menu-functions'."
     (if item
         (progn
           (define-key-after map [open]
-            `(menu-item "Ouvrir" ,(lambda () (interactive) (tadidy--show id t))
+            `(menu-item "Ouvrir" ,(lambda () (interactive) (tadidy--show id))
                         :keys "\\[rary-activate]"))
           (define-key-after map [done]
             `(menu-item "Fait" ,(lambda () (interactive) (tadidy--done id))
@@ -1381,41 +1498,30 @@ in `rary-context-menu-functions'."
 
 ;;;;; Verbs
 
-(defun tadidy--show (id focus)
-  "Show the subtree of item ID in a window right of the board.
-Use one indirect buffer narrowed to the entry, so the Org buffer of
-the user does not change.  FOCUS non-nil selects the window."
-  (let* ((m (plist-get (tadidy--item id) :marker))
-         (base (marker-buffer m))
-         (buf (get-buffer tadidy--entry-buffer))
-         (win (and buf (get-buffer-window buf))))
-    (unless (and buf (eq (buffer-base-buffer buf) base))
-      (when buf
-        (kill-buffer buf))
-      (setq buf (make-indirect-buffer base tadidy--entry-buffer t)))
+(defun tadidy--show (id)
+  "Open the entry of item ID in the editor of rary, and return the editor.
+`rary-text-edit-display' gives the place: by default a floating frame
+over the sprite.  The editor has the focus.  At its close, the day
+draws again."
+  (let* ((item (tadidy--item id))
+         (buf (rary-text-edit-entry (plist-get item :marker) nil (plist-get item :title) id)))
     (with-current-buffer buf
-      (widen)
-      (goto-char m)
-      (org-narrow-to-subtree)
-      (org-fold-show-subtree))
-    (setq win (if (window-live-p win)
-                  (progn (set-window-buffer win buf) win)
-                (display-buffer buf `(display-buffer-in-direction
-                                      (window . ,(get-buffer-window nil t))
-                                      (direction . right) (window-width . 0.4)))))
-    (when win
-      (set-window-point win (with-current-buffer buf (point-min)))
-      ;; The board window is narrower now: keep the player in sight.
-      (tadidy--camera)
-      (when focus
-        (select-window win)))
-    win))
+      (add-hook 'rary-text-edit-closed-functions #'tadidy--editor-closed nil t))
+    ;; A side window makes the board window narrower: keep the player in sight.
+    (tadidy--camera)
+    buf))
 
-(defun tadidy-open-entry (&optional focus)
-  "Show the Org entry of the selected item in a window on the right.
-Interactively, or when FOCUS is non-nil, select that window."
-  (interactive (list t))
-  (tadidy--show (tadidy--selected-or-error) focus))
+(defun tadidy--editor-closed (_base)
+  "Draw the day again.  This is in `rary-text-edit-closed-functions' of an editor."
+  (when-let* ((buf (get-buffer tadidy--buffer)))
+    (with-current-buffer buf
+      (tadidy--build))))
+
+(defun tadidy-open-entry ()
+  "Open the Org entry of the selected item in the editor of rary.
+Return the editor buffer."
+  (interactive)
+  (tadidy--show (tadidy--selected-or-error)))
 
 (defun tadidy--change (id fn)
   "Call FN at the entry of item ID, save, and draw the day again.
@@ -1440,6 +1546,116 @@ Save the Org buffer only when it had no changes before."
   (tadidy--change id (lambda () (org-schedule nil)))
   (message "Replanifié. Dans Org : %s"
            (substitute-command-keys "\\<org-mode-map>\\[org-schedule]")))
+
+(defun tadidy--org-date (start &optional end)
+  "Return the date of the buffer with the time START to END as text.
+START and END are minutes after midnight or nil.  The text is for
+`org-read-date', for example \"2026-10-08 15:30-16:30\"."
+  (pcase-let ((`(,month ,day ,year) tadidy--date))
+    (concat (format "%04d-%02d-%02d" year month day)
+            (and start (concat " " (tadidy--hhmm start)))
+            (and start end (concat "-" (tadidy--hhmm end))))))
+
+(defun tadidy--stamp-time (stamp start end)
+  "Return the Org timestamp STAMP with the time START to END.
+START and END are minutes after midnight or nil.  START nil removes
+the time.  The date, the day name and the repeater stay."
+  (unless (string-match org-ts-regexp0 stamp)
+    (error "Not an Org timestamp: %s" stamp))
+  (let ((head (or (match-end 5) (match-end 4)))
+        (rest (match-end 0)))
+    (when (and (match-end 6)
+               (eql rest (string-match "-[0-9]\\{1,2\\}:[0-9]\\{2\\}" stamp rest)))
+      (setq rest (match-end 0)))
+    (concat (substring stamp 0 head)
+            (and start (concat " " (tadidy--hhmm start)))
+            (and start end (concat "-" (tadidy--hhmm end)))
+            (substring stamp rest))))
+
+(defun tadidy--retime-stamp (start end)
+  "Set the time START to END in the first active timestamp of the entry at point.
+The timestamps of the planning line do not count.  A date range
+signals a `user-error'."
+  (let ((limit (org-entry-end-position))
+        found)
+    (org-back-to-heading t)
+    (while (and (not found) (re-search-forward org-ts-regexp limit t))
+      (setq found (not (save-match-data
+                         (save-excursion
+                           (beginning-of-line)
+                           (looking-at-p org-planning-line-re))))))
+    (unless found
+      (user-error "Aucun horodatage actif dans l'entrée"))
+    (when (or (looking-at-p "--<")
+              (save-match-data
+                (save-excursion
+                  (goto-char (match-beginning 0))
+                  (looking-back ">--" (- (point) 3)))))
+      (user-error "Plage de dates : modifiez-la dans Org"))
+    (replace-match (save-match-data (tadidy--stamp-time (match-string 0) start end)) t t)))
+
+(defun tadidy--retime (id start)
+  "Give the entry of item ID the time START on the day, or no time.
+START is minutes after midnight, or nil to remove the time.  The
+duration stays.  The Org command depends on the kind of the entry:
+SCHEDULED uses `org-schedule' and a deadline uses `org-deadline', with
+the date of the buffer.  An active timestamp gets the new time, as
+`org-timestamp' does.  Then save, draw the day and show the key."
+  (let* ((item (tadidy--item id))
+         (old (plist-get item :start))
+         (duration (and start old (plist-get item :end) (- (plist-get item :end) old)))
+         (start (and start (min start (- (* 24 60) 5 (or duration 0)))))
+         (end (and duration (+ start duration)))
+         (date (tadidy--org-date start end))
+         (command (pcase (plist-get item :kind)
+                    ('scheduled 'org-schedule)
+                    ('deadline 'org-deadline)
+                    (_ 'org-timestamp))))
+    (tadidy--change id (lambda ()
+                         (if (eq command 'org-timestamp)
+                             (tadidy--retime-stamp start end)
+                           (funcall command nil date))))
+    (message "%s Dans Org : %s"
+             (if start (format "Replanifié à %s." (tadidy--hhmm start)) "Heure retirée.")
+             (substitute-command-keys (format "\\<org-mode-map>\\[%s]" command)))))
+
+(defun tadidy--capture-target ()
+  "Return the capture target of the new entries.  See `tadidy-capture-target'."
+  (or tadidy-capture-target
+      (let ((files (org-agenda-files t))
+            (notes (and org-default-notes-file (expand-file-name org-default-notes-file))))
+        (list 'file (if (or (member notes files) (not files)) notes (car files))))))
+
+(defun tadidy--create (minutes)
+  "Make a TODO entry on the day of the buffer with `org-capture'.
+MINUTES is the time, minutes after midnight, or nil or `out' for no
+time.  A temporary template gives the entry: the variable
+`org-capture-templates' of the user does not change.  After the
+capture, the day draws again."
+  (let* ((board (current-buffer))
+         (minutes (and (numberp minutes) minutes))
+         (time (pcase-let ((`(,month ,day ,year) tadidy--date))
+                 (encode-time (list 0 (% (or minutes 0) 60) (/ (or minutes 0) 60) day month year))))
+         (org-capture-templates
+          `(("tadidy" "Tadidy" entry ,(tadidy--capture-target)
+             ,(concat "* TODO %?\nSCHEDULED: "
+                      (format-time-string (org-time-stamp-format minutes) time))
+             :after-finalize
+             ,(lambda ()
+                (when (buffer-live-p board)
+                  (with-current-buffer board
+                    (tadidy--build)))
+                (unless org-note-abort
+                  (message "Créée. Dans Org : %s" (substitute-command-keys "\\[org-capture]")))))))
+         (org-capture-templates-contexts nil))
+    (org-capture nil "tadidy")))
+
+(defun tadidy-capture ()
+  "Make a TODO entry at the time of the player with `org-capture'.
+On a cloud, or out of the hours of the day, the entry has no time."
+  (interactive)
+  (tadidy--create (tadidy--target (tadidy-motion-state-x tadidy--body)
+                                  (tadidy-motion-state-y tadidy--body))))
 
 (defun tadidy-done ()
   "Mark the entry of the selected item as done with `org-todo'.
@@ -1491,12 +1707,67 @@ next date, as in Org."
   (interactive)
   (message "Tadidy modifie Org par ses verbes"))
 
+;;;;; Live update
+
+(defconst tadidy--watch-hooks '(after-change-functions after-save-hook after-revert-hook)
+  "Local hooks of the agenda buffers that start a new scene.")
+
+(defun tadidy--watch ()
+  "Watch the buffers of the agenda files: a change draws the day again."
+  (dolist (file (org-agenda-files t))
+    (when-let* ((buf (find-buffer-visiting file)))
+      (with-current-buffer buf
+        (dolist (hook tadidy--watch-hooks)
+          (add-hook hook #'tadidy--source-changed nil t))))))
+
+(defun tadidy--unwatch ()
+  "Stop the watch of all buffers and cancel the next scene.
+This is in `kill-buffer-hook' of the game buffer."
+  (when (timerp tadidy--live-timer)
+    (cancel-timer tadidy--live-timer)
+    (setq tadidy--live-timer nil))
+  (dolist (buf (buffer-list))
+    (with-current-buffer buf
+      (dolist (hook tadidy--watch-hooks)
+        (remove-hook hook #'tadidy--source-changed t)))))
+
+(defun tadidy--source-changed (&rest _)
+  "Draw the day again after `tadidy--live-delay' seconds of idle time.
+A new change starts the delay again."
+  (when (get-buffer tadidy--buffer)
+    (tadidy--live-schedule t)))
+
+;; Keep the watch when the agenda buffer changes its major mode, for
+;; example at a revert.
+(put 'tadidy--source-changed 'permanent-local-hook t)
+
+(defun tadidy--live-schedule (idle)
+  "Start the timer of the next scene, in `tadidy--live-delay' seconds.
+IDLE non-nil means seconds of idle time."
+  (when (timerp tadidy--live-timer)
+    (cancel-timer tadidy--live-timer))
+  (setq tadidy--live-timer
+        (funcall (if idle #'run-with-idle-timer #'run-with-timer)
+                 tadidy--live-delay nil #'tadidy--live-update)))
+
+(defun tadidy--live-update ()
+  "Draw the day again.
+During a drag or an automatic walk, try again later: the scene does
+not change under the pointer or under the player."
+  (setq tadidy--live-timer nil)
+  (when-let* ((buf (get-buffer tadidy--buffer)))
+    (with-current-buffer buf
+      (if (or tadidy--dragging tadidy--goal)
+          (tadidy--live-schedule nil)
+        (tadidy--build)))))
+
 ;;;;; Mode
 
 (define-derived-mode tadidy-mode rary-mode "Tadidy"
   "Major mode that shows the Org agenda of one day as a platform game.
 Org is the only source of data.  Each verb runs the Org command on
-the entry, then draws the day again.
+the entry, then draws the day again.  A change in an agenda buffer,
+a save or a revert draws the day again after a short idle time.
 
 Keys:
 - \\`<right>' and \\`<left>' (or \\[tadidy-right] and \\[tadidy-left]) run while the key is
@@ -1505,14 +1776,25 @@ Keys:
   or a cloud.
 - \\[tadidy-next] and \\[tadidy-previous] move the player to the next and the previous entry.
 - The entry near the player is the selected item.
-- \\[rary-activate] shows the entry of the selected item and selects its window.
+- \\[rary-activate] opens the entry of the selected item in the editor of rary:
+  a floating frame over the sprite.  In the editor, \\`C-c C-d' moves it
+  to the right, to the bottom, then back to the floating frame.  The
+  header line has the buttons Save, Cancel and Move.  A press out of
+  the floating frame saves and closes it.
 - \\[tadidy-done] marks the entry as done, as `org-todo'.
+- \\[tadidy-capture] makes a TODO entry at the time of the player, with `org-capture'.
 - \\[tadidy-next-day] and \\[tadidy-previous-day] show the next and the previous day.  \\[tadidy-today] shows
   today, \\[tadidy-goto-date] reads a date.  \\[tadidy-refresh] reads the day again.
 
 Mouse:
-- Click an item: the player goes to it and the entry shows on the
-  right.  Double click an item to select the window of the entry.
+- Click an item: the player goes to it.  Double click an item to open
+  its entry.
+- Drag an item and release it to reschedule its entry: the x of the
+  sprite gives the time, the duration stays.  Above the clouds, the
+  entry has no time.  \\`<escape>' during the drag, or a release out of
+  the hours of the day, changes nothing.
+- Double click the ground to make an entry at that time, the sky or a
+  cloud to make an entry without time.
 - Point at an item to see its popover: the full title, the time, the
   place, and the buttons done, reschedule and open.
 - The right button opens the menu of the item or of the day.
@@ -1522,15 +1804,19 @@ The edit commands of rary do nothing here.
 \\{tadidy-mode-map}"
   (setq-local rary-inhibit-undo t)
   (setq-local rary-theme-function #'tadidy--theme)
-  (rary--send-theme)
+  (rary-refresh-theme)
   (setq tadidy--nodes (make-hash-table :test #'equal))
+  ;; Without the global functions of rary-text: its node editor and its
+  ;; menu items are for cards, not for the sprites.
+  (setq-local rary-node-activate-functions (list #'tadidy--activate))
+  (setq-local rary-context-menu-functions (list #'tadidy--menu))
   (add-hook 'rary-selection-changed-hook #'tadidy--selection-changed nil t)
-  (add-hook 'rary-node-activate-functions #'tadidy--activate nil t)
   (add-hook 'rary-hover-functions #'tadidy--hover nil t)
   (add-hook 'rary-popover-functions #'tadidy--popover-click nil t)
   (add-hook 'rary-drop-functions #'tadidy--drop nil t)
-  (add-hook 'rary-context-menu-functions #'tadidy--menu nil t)
-  (add-hook 'post-command-hook #'tadidy--raise-player nil t))
+  (add-hook 'rary-change-functions #'tadidy--moved nil t)
+  (add-hook 'post-command-hook #'tadidy--raise-player nil t)
+  (add-hook 'kill-buffer-hook #'tadidy--unwatch nil t))
 
 ;;;###autoload
 (defun tadidy (&optional date)
