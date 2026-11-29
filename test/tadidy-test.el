@@ -118,5 +118,78 @@ today to the fixture day."
           (should (or (<= fx1 (plist-get g :x))
                       (>= fx0 (+ (plist-get g :x) (plist-get g :w))))))))))
 
+(defun tadidy-test--scene (&optional date this-year)
+  "Return the scene of the fixture day, drawn on DATE.
+THIS-YEAR is the current year for the date text (default 2026)."
+  (cl-letf (((symbol-function 'calendar-current-date)
+             (lambda (&rest _) (list 1 1 (or this-year 2026)))))
+    (tadidy-scene (tadidy-layout (tadidy-test--entries)) (or date tadidy-test--date))))
+
+(ert-deftest tadidy-test-scene-nodes ()
+  (let* ((layout (tadidy-layout (tadidy-test--entries)))
+         (nodes (plist-get (tadidy-scene layout tadidy-test--date) :nodes))
+         (images (seq-filter (lambda (n) (eq 'image (plist-get n :kind))) nodes))
+         (hours (seq-filter (lambda (n) (eq 'text (plist-get n :kind))) nodes))
+         (tint (lambda (title)
+                 (plist-get (seq-find (lambda (n) (equal title (plist-get
+                                                                (plist-get (plist-get n :data) :entry)
+                                                                :title)))
+                                      images)
+                            :tint))))
+    (should (= (length images) (length (plist-get layout :items))))
+    (should (equal "e0" (plist-get (car images) :id)))
+    (dolist (n images)
+      (should (file-exists-p (plist-get n :image))))
+    (should (= #x16a34a (funcall tint "Rapport")))
+    (should (= #xb91c1c (funcall tint "Migration DB")))
+    (should (= #x334155 (funcall tint "Lire RFC")))
+    (should (= (length hours) (1+ (- tadidy-day-end tadidy-day-start))))
+    (should (equal "9 h" (plist-get (seq-find (lambda (n) (equal "h9" (plist-get n :id))) hours)
+                                    :text)))))
+
+(ert-deftest tadidy-test-scene-backdrop ()
+  (let* ((layout (tadidy-layout (tadidy-test--entries)))
+         (rects (plist-get (tadidy-scene layout tadidy-test--date) :backdrop))
+         (rungs (apply #'+ (mapcar (pcase-lambda (`(,_ ,top ,bottom))
+                                     (length (number-sequence (+ top 16) (- bottom 5) 32)))
+                                   (plist-get layout :ladders))))
+         (floats (seq-count (lambda (it) (plist-get it :floating))
+                            (plist-get layout :items))))
+    (should (> rungs 0))
+    ;; Sky, ground, routines zone, grass, hour ticks, platforms (2 each),
+    ;; ladders (2 rails and the rungs) and clouds.
+    (should (= (length rects)
+               (+ 4 (1+ (- tadidy-day-end tadidy-day-start))
+                  (* 2 (length (plist-get layout :platforms)))
+                  (* 2 (length (plist-get layout :ladders))) rungs
+                  floats)))
+    (dolist (r rects)
+      (should (= 6 (length r))))
+    ;; The sky of Thursday is not the sky of Friday.
+    (should-not (equal (car rects)
+                       (car (plist-get (tadidy-scene layout '(10 9 2026)) :backdrop))))
+    ;; Dark theme: other colors.
+    (should-not (equal rects (plist-get (tadidy-scene layout tadidy-test--date t) :backdrop)))))
+
+(ert-deftest tadidy-test-scene-hud-and-pure ()
+  (should (equal '(("Jeudi 8 octobre" 0.5 18 "center" 22 nil))
+                 (plist-get (tadidy-test--scene) :hud)))
+  (should (equal "Jeudi 8 octobre 2026"
+                 (caar (plist-get (tadidy-test--scene nil 2027) :hud))))
+  (should (equal (tadidy-test--scene) (tadidy-test--scene))))
+
+(ert-deftest tadidy-test-asset-file ()
+  (let ((dir (make-temp-file "tadidy-test-" t)))
+    (unwind-protect
+        (progn
+          (should (string-suffix-p "assets/person.svg" (tadidy-asset-file 'person)))
+          (should (file-name-absolute-p (tadidy-asset-file 'player)))
+          (write-region "" nil (expand-file-name "person.png" dir))
+          (let ((tadidy-asset-directories (list dir)))
+            (should (equal (expand-file-name "person.png" dir) (tadidy-asset-file 'person)))
+            (should (string-suffix-p "assets/phone.svg" (tadidy-asset-file 'phone)))
+            (should-not (tadidy-asset-file 'unknown))))
+      (delete-directory dir t))))
+
 (provide 'tadidy-test)
 ;;; tadidy-test.el ends here

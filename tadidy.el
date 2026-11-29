@@ -36,6 +36,7 @@
 (require 'org)
 (require 'org-agenda)
 (require 'org-habit)
+(require 'calendar)
 
 (defgroup tadidy nil
   "Org agenda as a 2D platform game."
@@ -67,6 +68,25 @@ ignores case."
     (clinic 180 . 170) (restaurant 200 . 170) (monster 150 . 150)
     (routine 80 . 100) (task 80 . 90))
   "Alist of asset symbol to sprite size (W . H) in world units.")
+
+(defcustom tadidy-asset-directories nil
+  "List of directories with asset files.
+An asset file is ASSET.svg or ASSET.png, for example person.svg.  A
+file in these directories replaces the default asset of the package."
+  :type '(repeat directory))
+
+(defconst tadidy--asset-directory
+  (expand-file-name "assets" (file-name-directory (macroexp-file-name)))
+  "Directory of the default assets.")
+
+(defun tadidy-asset-file (asset)
+  "Return the absolute file name of the image for the symbol ASSET, or nil.
+Search `tadidy-asset-directories', then the default assets."
+  (when-let* ((file (locate-file (symbol-name asset)
+                                 (append tadidy-asset-directories
+                                         (list tadidy--asset-directory))
+                                 '(".svg" ".png"))))
+    (expand-file-name file)))
 
 ;;;; Layout options
 
@@ -325,6 +345,107 @@ platform is (X Y W).  Each ladder is (X Y-TOP Y-BOTTOM)."
           :x0 x0
           :x1 (apply #'max hx1 (mapcar (lambda (it) (+ (plist-get it :x) (plist-get it :w)))
                                        items)))))
+
+;;;; Scene
+
+(defconst tadidy--palettes
+  '((light :ink #x334155 :done #x16a34a :monster #xb91c1c
+           :ground #x86b26b :grass #xa3c98a :routine-ground #x7aa35f :tick #x3f6212
+           :wood #x92400e :wood-edge #xb45309 :cloud #xf8fafc
+           ;; Sky (TOP . BOTTOM) for each day of the week, Sunday first.
+           :skies [(#xe879f9 . #xfae8ff) (#x60a5fa . #xdbeafe) (#x818cf8 . #xe0e7ff)
+                   (#xa78bfa . #xede9fe) (#x2dd4bf . #xccfbf1) (#x22d3ee . #xcffafe)
+                   (#x38bdf8 . #xe0f2fe)])
+    (dark :ink #xcbd5e1 :done #x4ade80 :monster #xf87171
+          :ground #x1f3a26 :grass #x2d5236 :routine-ground #x1a3121 :tick #x4b7a55
+          :wood #xb45309 :wood-edge #xd97706 :cloud #x475569
+          :skies [(#x1a0820 . #x701a75) (#x0b1120 . #x1e3a8a) (#x0f0d24 . #x312e81)
+                  (#x140b24 . #x4c1d95) (#x041714 . #x134e4a) (#x031519 . #x164e63)
+                  (#x06121f . #x0c4a6e)]))
+  "Colors #xRRGGBB of the scene for the light and the dark theme.")
+
+(defconst tadidy--day-names
+  ["Dimanche" "Lundi" "Mardi" "Mercredi" "Jeudi" "Vendredi" "Samedi"]
+  "French day names, Sunday first, as `calendar-day-of-week'.")
+
+(defconst tadidy--month-names
+  ["janvier" "février" "mars" "avril" "mai" "juin" "juillet" "août"
+   "septembre" "octobre" "novembre" "décembre"]
+  "French month names.")
+
+(defun tadidy--date-text (date)
+  "Return DATE (MONTH DAY YEAR) as French text, for example \"Jeudi 8 octobre\".
+Add the year when it is not the current year."
+  (pcase-let ((`(,month ,day ,year) date))
+    (concat (format "%s %d %s" (aref tadidy--day-names (calendar-day-of-week date))
+                    day (aref tadidy--month-names (1- month)))
+            (if (= year (calendar-extract-year (calendar-current-date)))
+                ""
+              (format " %d" year)))))
+
+(defun tadidy-scene (layout date &optional dark)
+  "Return the scene of LAYOUT as data, without side effects.
+LAYOUT is a value of `tadidy-layout'.  DATE is (MONTH DAY YEAR).
+DARK non-nil gives the colors of the dark theme.  The value is
+\(:nodes NODES :backdrop RECTS :hud ITEMS).
+NODES is a list of node plists for `rary-add-node', with the extra
+keys :image and :tint.  RECTS is a list of (X0 Y0 X1 Y1 TOP BOTTOM)
+in world units, from the back to the front.  ITEMS is a list of
+\(TEXT FX PY ALIGN SIZE COLOR)."
+  (let* ((pal (alist-get (if dark 'dark 'light) tadidy--palettes))
+         (color (lambda (key) (plist-get pal key)))
+         (x0 (plist-get layout :x0))
+         (x1 (plist-get layout :x1))
+         (wx0 (- x0 4000))
+         (wx1 (+ x1 4000))
+         (sky (aref (funcall color :skies) (calendar-day-of-week date)))
+         (hours (mapcar (lambda (h) (cons h (+ x0 (tadidy-time-x (* 60 h)))))
+                        (number-sequence tadidy-day-start tadidy-day-end)))
+         (flat (lambda (ax ay bx by key)
+                 (let ((c (funcall color key))) (list ax ay bx by c c))))
+         (i -1)
+         nodes rects)
+    ;; Entries.
+    (dolist (it (plist-get layout :items))
+      (push (list :id (format "e%d" (setq i (1+ i))) :kind 'image
+                  :x (plist-get it :x) :y (plist-get it :y)
+                  :w (plist-get it :w) :h (plist-get it :h)
+                  :title (or (plist-get it :label) "")
+                  :image (tadidy-asset-file (plist-get it :asset))
+                  :tint (funcall color (cond ((plist-get it :done) :done)
+                                             ((eq (plist-get it :asset) 'monster) :monster)
+                                             (t :ink)))
+                  :data (list :entry it))
+            nodes))
+    ;; Hour labels below the ground.
+    (pcase-dolist (`(,h . ,x) hours)
+      (push (list :id (format "h%d" h) :kind 'text :x (- x 30) :y 14 :w 60 :h 28
+                  :title "" :text (format "%d h" h))
+            nodes))
+    ;; Backdrop, from the back to the front.
+    (push (list wx0 -2400 wx1 0 (car sky) (cdr sky)) rects)
+    (push (funcall flat wx0 0 wx1 1600 :ground) rects)
+    (push (funcall flat x0 0 (+ x0 tadidy-routine-zone) 1600 :routine-ground) rects)
+    (push (funcall flat wx0 0 wx1 10 :grass) rects)
+    (pcase-dolist (`(,_ . ,x) hours)
+      (push (funcall flat (1- x) 0 (+ x 2) 12 :tick) rects))
+    (pcase-dolist (`(,x ,y ,w) (plist-get layout :platforms))
+      (push (funcall flat x y (+ x w) (+ y 16) :wood) rects)
+      (push (funcall flat x y (+ x w) (+ y 4) :wood-edge) rects))
+    (pcase-dolist (`(,x ,top ,bottom) (plist-get layout :ladders))
+      (push (funcall flat (+ x 8) top (+ x 14) bottom :wood) rects)
+      (push (funcall flat (+ x 40) top (+ x 46) bottom :wood) rects)
+      (dolist (y (number-sequence (+ top 16) (- bottom 5) 32))
+        (push (funcall flat (+ x 8) y (+ x 46) (+ y 5) :wood) rects)))
+    (dolist (it (plist-get layout :items))
+      (when (plist-get it :floating)
+        (let ((x (plist-get it :x)) (bottom (+ (plist-get it :y) (plist-get it :h))))
+          (push (funcall flat (- x 12) bottom (+ x (plist-get it :w) 12) (+ bottom 22)
+                         :cloud)
+                rects))))
+    (list :nodes (nreverse nodes)
+          :backdrop (nreverse rects)
+          :hud (list (list (tadidy--date-text date) 0.5 18 "center" 22 nil)))))
 
 (provide 'tadidy)
 ;;; tadidy.el ends here
