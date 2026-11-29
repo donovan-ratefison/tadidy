@@ -718,14 +718,14 @@ Call the function FN after each frame.  Use it in
                      (map-keymap (lambda (_ v) (push (nth 1 v) names)) map)
                      (nreverse names))))
           (rapport (tadidy-test--node-of "Rapport")))
-      (should (equal '("Ouvrir" "Fait" "--" "Copier le titre")
+      (should (equal '("Ouvrir" "Fait" "Changer l'image…" "--" "Copier le titre")
                      (funcall names (rary-context-menu
                                      (list 'node (tadidy-test--node-of "Lire RFC") 'body) 0 0))))
       ;; Rapport is done: the item "Fait" is not active.
       (let ((done (alist-get 'done (cdr (rary-context-menu (list 'node rapport 'body) 0 0)))))
         (should (commandp (nth 2 done)))
         (should-not (plist-get (nthcdr 3 done) :enable)))
-      (should (equal '("Actualiser" "Aujourd'hui" "Aller à une date…")
+      (should (equal '("Ajouter ici (sans heure)" "--" "Actualiser" "Aujourd'hui" "Aller à une date…")
                      (funcall names (rary-context-menu nil 0 0)))))))
 
 (ert-deftest tadidy-test-game-keys ()
@@ -1266,6 +1266,8 @@ BOTTOM (default the ground).  EVENT is the last event of the drag."
           (should (string-match-p "^\\* DONE Lire la RFC 9110"
                                   (funcall read tadidy-showcase--file)))
           (should (string-match-p "^\\* TODO Ranger le bureau\nSCHEDULED: <[-0-9]+ [^ >]+ 16:00>"
+                                  (funcall read tadidy-showcase--file)))
+          (should (string-match-p "^\\* TODO Appeler la mairie :appel:\nSCHEDULED: <[-0-9]+ [^ >]+ [0-9:]+>"
                                   (funcall read tadidy-showcase--file)))
           (should (equal demo (funcall read tadidy-showcase--demo))))
       (tadidy-showcase-stop)

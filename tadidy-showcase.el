@@ -22,7 +22,7 @@
 ;; TAB and with a click, opens an entry in the editor of rary, marks
 ;; an entry as done (confetti), meets a phone that rings and a
 ;; reminder that it reads, sees birds, drags an entry to a new time,
-;; runs over midnight to the next day, shows the week view and changes
+;; adds a call as the right click menu does, runs over midnight to the next day, shows the week view and changes
 ;; the day.
 ;; The film holds keys down with `tadidy--intent-function', as the key
 ;; tracking of rary does: it sends no key event.  The echo area tells
@@ -155,6 +155,30 @@ next step of the film."
   (rary-core-set-toolbar-hover rary--board (and key (symbol-name key)))
   (rary-redraw))
 
+(defun tadidy-showcase--free-x ()
+  "Return the x of a free place on the ground near the center of the view.
+No item of the day of the player is within 60 units of it."
+  (let* ((size (or (tadidy--window-size) '(800 . 600)))
+         (x0 (+ (car (rary-view)) (* 0.5 (car size))))
+         (busy (lambda (x)
+                 (seq-some (lambda (id)
+                             (when-let* ((it (tadidy--item id)))
+                               (and (< (- (plist-get it :x) 60) x (+ (plist-get it :x) (plist-get it :w) 60))
+                                    (<= (- tadidy-level-height) (plist-get it :y)))))
+                           (hash-table-keys tadidy--nodes)))))
+    (or (seq-find (lambda (x) (and (numberp (tadidy--target x -20)) (not (funcall busy x))))
+                  (mapcar (lambda (i) (+ x0 (* 40 i))) (number-sequence 0 20)))
+        x0)))
+
+(defun tadidy-showcase--add (title)
+  "Add the call TITLE on the ground near the center of the view.
+This is what the menu \"Ajouter ici\" does: the menu reads the kind
+and the title, the film gives them."
+  (let* ((x (tadidy-showcase--free-x))
+         (minutes (tadidy--target x -20)))
+    (tadidy--create (if (numberp minutes) minutes (* 60 15)) (tadidy--k-date (floor x (tadidy--day-width)))
+                    (tadidy--kind-spec (assoc "Appel" tadidy--kinds)) title)))
+
 (defun tadidy-showcase--life ()
   "Make a flock of birds and a butterfly come now."
   (setq tadidy--next-birds tadidy--life-time
@@ -256,6 +280,8 @@ film waits PAUSE seconds."
      ,(lambda () (not tadidy-showcase--drag-timer)))
     ("replanifie" 3.0 "Relâcher : Org replanifie l'entrée à 16:00 et le jeu se redessine."
      ,(lambda () (tadidy-showcase--drop "Ranger le bureau")))
+    ("ajout" 3.0 "Bouton droit sur le sol : « Ajouter ici » à l'heure du point. Un type, un titre : l'appel est créé dans Org."
+     ,(lambda () (tadidy-showcase--add "Appeler la mairie")))
     ("minuit" 1.5 "→ tenu jusqu'à minuit : la route continue avec le jour suivant. La date change en haut."
      ,(lambda ()
         (let ((x (+ (* (1+ tadidy--day) (tadidy--day-width)) 150)))

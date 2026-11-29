@@ -37,6 +37,25 @@ hook=$(cat <<'ELISP'
   (set-frame-size nil 1600 1000 t)
   (add-hook 'tadidy-showcase-step-functions
             (lambda (name)
+              ;; The right click menu, open on "Ajouter ici": a process
+              ;; opens the submenu, takes the screenshot and closes the
+              ;; submenu (Left) and the menu (Escape).
+              (when (equal name "ajout")
+                (let* ((x (tadidy-showcase--free-x))
+                       (y -20)
+                       (v (rary-view)))
+                  ;; The menu is modal: show the new entry first.
+                  (sit-for 0.3)
+                  (start-process "shot" nil "sh" "-c"
+                                 (format "sleep 1; xdotool key Down; sleep 0.3; xdotool key Right; sleep 0.8; import -display %s -window root %s/17-ajout%s.png; xdotool key Left; sleep 0.3; xdotool key Escape"
+                                         (getenv "DISPLAY") (getenv "SHOTS_DIR") (getenv "SHOTS_SUFFIX")))
+                  ;; A menu closed without a choice signals a quit.
+                  (condition-case nil
+                      (popup-menu (rary-context-menu nil x y)
+                                  (list (list (round (* (- x (nth 0 v)) (nth 2 v)))
+                                              (round (* (- y (nth 1 v)) (nth 2 v))))
+                                        (selected-window)))
+                    (quit nil))))
               (when-let* ((file (cdr (assoc name '(("ouverture" . "01-ouverture")
                                                    ("monstre-survol" . "02-monstre-survol")
                                                    ("plateforme" . "03-plateforme")
@@ -71,7 +90,7 @@ env -u WAYLAND_DISPLAY GDK_BACKEND=x11 DISPLAY=:$n SHOTS_DIR="$out" SHOTS_SUFFIX
   || { echo "shots: the film did not end (status $?)" >&2; exit 1; }
 for f in 01-ouverture 02-monstre-survol 03-plateforme 04-entree-ouverte 05-fait 06-jour-suivant \
          07-saut 08-chute 09-replanifie 10-editeur 11-minuit 12-semaine 13-barre 14-fait \
-         15-proximite 16-semaine; do
+         15-proximite 16-semaine 17-ajout; do
   [ -s "$out/$f$suffix.png" ] || { echo "shots: $out/$f$suffix.png is missing" >&2; exit 1; }
   echo "$out/$f$suffix.png"
 done

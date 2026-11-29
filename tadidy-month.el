@@ -645,12 +645,18 @@ The month shows its selection with its own halo."
       (tadidy-month--select abs))))
 
 (defun tadidy-month--menu (_menu hit _x _y)
-  "Return the context menu of the month for HIT, in place of the menu of rary."
+  "Return the context menu of the month for HIT, in place of the menu of rary.
+On a day, the menu opens the day or adds an entry to it, without time."
   (let ((map (make-sparse-keymap))
         (abs (and (eq (car hit) 'node) (tadidy-month--node-day (cadr hit)))))
     (when abs
       (define-key-after map [open]
-        `(menu-item "Ouvrir le jour" ,(lambda () (interactive) (tadidy-month--open abs)))))
+        `(menu-item "Ouvrir le jour" ,(lambda () (interactive) (tadidy-month--open abs))))
+      (define-key-after map [add]
+        `(menu-item "Ajouter ce jour-là…"
+                    ,(tadidy--kind-menu (lambda (kind)
+                                          (tadidy--add kind nil (calendar-gregorian-from-absolute abs))))))
+      (define-key-after map [sep-add] '(menu-item "--")))
     (define-key-after map [today] '(menu-item "Mois courant" tadidy-month-this-month))
     (define-key-after map [goto] '(menu-item "Aller à un mois" tadidy-month-goto-date))
     map))

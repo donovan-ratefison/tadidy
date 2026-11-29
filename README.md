@@ -166,23 +166,26 @@ ou un délai court dans les réglages du clavier du bureau.
 
 Chaque entrée prend une image. Les règles, dans l'ordre :
 
-1. une étiquette de `tadidy-tag-assets` (`:meeting:` donne la
+1. la propriété `:TADIDY_IMAGE:` (votre image) puis la propriété
+   `:TADIDY_ASSET:` (le nom d'une image connue), voir « Ajouter avec le
+   clic droit » ;
+2. une étiquette de `tadidy-tag-assets` (`:meeting:` donne la
    personne, `:note:`, `:rappel:` et `:reminder:` le panneau) ;
-2. une habitude prend l'image de son titre (`tadidy-habit-assets`) :
+3. une habitude prend l'image de son titre (`tadidy-habit-assets`) :
    sport, gym, courir, marche, yoga (haltère) ; arroser, plantes,
    jardin (arrosoir) ; lire, lecture, livre (livre) ; méditer,
    méditation, respiration (coussins) ; eau, boire, hydratation
    (verre) ; journal, écrire, gratitude (carnet) ; dormir, coucher,
    sommeil (lit). Les mots anglais marchent aussi. Une habitude sans
    mot connu reste une pousse ;
-3. un lien `tel:` (téléphone) ou `mailto:` (boîte aux lettres) ;
-4. un mot du titre (`tadidy-word-assets`) : appel, courriel, dentiste,
+4. un lien `tel:` (téléphone) ou `mailto:` (boîte aux lettres) ;
+5. un mot du titre (`tadidy-word-assets`) : appel, courriel, dentiste,
    déjeuner, réunion... ;
-5. un rappel : une entrée sans mot-clé TODO et sans heure est un
+6. un rappel : une entrée sans mot-clé TODO et sans heure est un
    panneau ;
-6. une tâche lourde (effort de 2 h ou plus, ou priorité A) est un
+7. une tâche lourde (effort de 2 h ou plus, ou priorité A) est un
    monstre ;
-7. un rendez-vous à heure fixe est une personne ; le reste est une
+8. un rendez-vous à heure fixe est une personne ; le reste est une
    tâche (un coffre).
 
 Quand le personnage passe devant un panneau, le panneau se lit : une
@@ -248,10 +251,12 @@ passe à l'aube du jour suivant, et les collines se raccordent.
 du personnage, du lundi au dimanche. `-` et la molette vers le bas font
 de même.
 
-- Chaque jour montre son nom (« Lun 30 ») en haut, la météo de sa
-  charge en dessous (soleil, nuage, orage, comme la vue du mois), six
-  images au plus sur le sol et une jauge des entrées faites dans le
-  sol. Les images suivent la règle de la vue du mois : les entrées
+- Chaque jour montre six images au plus sur le sol, sur deux colonnes
+  et trois rangées, son nom (« Lun 30 ») juste au-dessus, la météo de
+  sa charge au-dessus du nom (soleil, nuage, orage, comme la vue du
+  mois) et une jauge des entrées faites dans le sol. Les noms de la
+  semaine sont sur une ligne, juste au-dessus des images les plus
+  hautes. Les images suivent la règle de la vue du mois : les entrées
   faites d'abord (leur image de victoire, plus grande, sur une lueur
   or), puis les tâches lourdes, puis les rendez-vous à venir.
 - Le décor reprend le style du jeu en plus simple : un ciel en
@@ -274,8 +279,8 @@ Souris : un clic choisit un jour, un double clic l'ouvre dans le jeu.
 
 Sur un écran de moins de 1 700 pixels de large, le zoom minimal de
 rary coupe un peu le bord des colonnes du lundi et du dimanche. Les
-images restent entières. Dans une fenêtre
-de moins de 600 pixels de haut, les noms des jours sortent du haut de
+images restent entières. Dans une fenêtre de moins de 560 pixels de
+haut, la météo d'une semaine à trois rangées d'images sort du haut de
 la vue.
 
 ## Lecture de la scène
@@ -290,8 +295,9 @@ la vue.
   même surface. Elle est sélectionnée et la zone d'écho donne son heure
   et son titre. `RET`, `t`, la bulle et le menu agissent sur elle.
 - Avec `TAB` ou un clic, le personnage va seul à l'entrée : il marche,
-  saute et descend. Il s'arrête à côté de l'entrée. Une touche de
-  déplacement reprend la main.
+  saute et descend. Il s'arrête à côté de l'entrée. Cette entrée reste
+  l'entrée courante, avec sa bulle, même si une voisine est plus
+  proche. Une touche de déplacement reprend la main.
 - Le soleil (la lune en thème sombre) et le trait vertical marquent
   l'heure actuelle. Le décor du passé est grisé. Un jour passé est
   tout gris.
@@ -408,8 +414,65 @@ est fermé.
   Org) et Ouvrir.
 - Clic sur un badge : comme un clic sur son entrée.
 - Bouton droit sur une entrée, un badge ou la bulle : menu de l'entrée
-  (Ouvrir, Fait, Copier le titre). Ailleurs : menu du jour
-  (Actualiser, Aujourd'hui, Aller à une date).
+  (Ouvrir, Fait, Changer l'image, Copier le titre). Ailleurs : Ajouter
+  ici, puis le menu du jour (Actualiser, Aujourd'hui, Aller à une
+  date). Voir « Ajouter avec le clic droit ».
+
+## Ajouter avec le clic droit
+
+Bouton droit sur le sol, le ciel, un nuage vide ou une plateforme : le
+menu commence par « Ajouter ici (10:30) », à l'heure du point, ou
+« Ajouter ici (sans heure) » dans le ciel, sur un nuage et dans
+l'enclos des habitudes. Choisissez un type, puis tapez le titre dans
+le minibuffer. L'entrée est créée par `org-capture`, avec un modèle
+temporaire : `SCHEDULED` au jour et à l'heure du point. Le message
+donne la touche Org : « Créée. Dans Org : C-c c » (ou `M-x
+org-capture`).
+
+| Type | Ce qui est écrit dans Org | Image |
+|---|---|---|
+| Tâche | `TODO` | coffre, ou l'image du titre |
+| Rendez-vous | étiquette `:meeting:` | personne |
+| Appel | `TODO`, étiquette `:appel:` | téléphone |
+| Courrier | `TODO`, étiquette `:mail:` | boîte aux lettres |
+| Rappel | étiquette `:rappel:` | panneau |
+| Repas | étiquette `:restaurant:` | restaurant |
+| Médecin | étiquette `:medecin:` | cabinet |
+| Tâche lourde | `TODO`, `:TADIDY_ASSET: monster` | monstre |
+| Habitude (Sport, Plantes, Lecture, Méditation, Eau, Journal, Sommeil) | `TODO`, répétition `.+1d`, `:STYLE: habit`, `:TADIDY_ASSET: habit-exercise` (ou `habit-plants`...) | l'image de l'habitude |
+| Image personnelle… | `TODO`, `:TADIDY_IMAGE: ~/chemin/image.svg` | votre image |
+
+Exemple, Rendez-vous à 10:30 :
+
+```org
+* Point avec Hery :meeting:
+SCHEDULED: <2026-10-08 jeu. 10:30>
+```
+
+Image personnelle : choisissez un fichier SVG ou PNG, puis le titre.
+Tadidy écrit le chemin du fichier (avec `~`) dans la propriété
+`:TADIDY_IMAGE:`. Il ne copie pas le fichier : gardez-le à sa place.
+L'image tient dans 120 x 80 unités et garde ses proportions. Faite,
+elle grandit comme les autres victoires.
+
+Sur une entrée, « Changer l'image… » propose les mêmes types. Le choix
+écrit ou remplace la propriété avec `org-entry-put` (dans Org :
+`C-c C-x p`) : `:TADIDY_ASSET:` pour un type, `:TADIDY_IMAGE:` pour
+une image personnelle (l'autre propriété est retirée). « Image par
+défaut » retire les deux. Seul le jour de l'entrée se redessine.
+
+Dans la vue semaine et dans la vue du mois, le bouton droit sur un
+jour donne « Ajouter ce jour-là… » : le même menu, sans heure.
+
+Les deux propriétés, à la main :
+
+- `:TADIDY_IMAGE:` : un fichier SVG ou PNG. Si le fichier n'existe
+  pas, les autres règles s'appliquent.
+- `:TADIDY_ASSET:` : le nom d'une image connue (voir « Images
+  personnelles »), par exemple `person`, `monster`, `habit-water`.
+  Un nom sans fichier est ignoré.
+
+Les menus d'Emacs n'affichent pas d'image : les types sont en texte.
 
 ## Images personnelles
 
