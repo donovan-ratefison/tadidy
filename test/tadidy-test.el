@@ -65,12 +65,32 @@ today to the fixture day."
                      ("Envoyer devis client" mailbox nil)
                      ("Sport" routine nil)
                      ("Lire RFC" task nil)
-                     ("Rapport" task nil)))
+                     ("Rapport" task-done nil)))
       (let ((e (tadidy-test--find title entries)))
         (should (eq asset (tadidy-asset-for e)))
         (should (equal label (tadidy-label e)))))
+    (should (eq 'routine-grown (tadidy-asset-for '(:title "Sport" :habit t :done t))))
     (should (equal "Abcdefghijklm…"
                    (tadidy-label '(:title "Call" :person "Abcdefghijklmnop"))))))
+
+(ert-deftest tadidy-test-habit-done-today ()
+  ;; A habit with a done date on the day shows on that day, done.
+  (let ((file (make-temp-file "tadidy-habit-" nil ".org")))
+    (unwind-protect
+        (progn
+          (with-temp-file file
+            (insert "* TODO Sport\nSCHEDULED: <2026-10-09 Fri .+1d>\n"
+                    ":PROPERTIES:\n:STYLE: habit\n:LAST_REPEAT: [2026-10-08 Thu 08:00]\n:END:\n"
+                    "- State \"DONE\"       from \"TODO\"       [2026-10-08 Thu 08:00]\n"))
+          (cl-letf (((symbol-function 'org-today)
+                     (lambda () (calendar-absolute-from-gregorian tadidy-test--date))))
+            (let ((sport (car (tadidy-day-entries tadidy-test--date (list file)))))
+              (should (equal "Sport" (plist-get sport :title)))
+              (should (plist-get sport :done))
+              (should (eq 'routine-grown (tadidy-asset-for sport))))))
+      (when-let* ((buf (find-buffer-visiting file)))
+        (kill-buffer buf))
+      (delete-file file))))
 
 (ert-deftest tadidy-test-time-x-round-trip ()
   (dolist (day '(0 1 3))
@@ -121,61 +141,85 @@ today to the fixture day."
           (should (or (<= fx1 (plist-get g :x))
                       (>= fx0 (+ (plist-get g :x) (plist-get g :w))))))))))
 
-(defun tadidy-test--scene (&optional date this-year)
+(defun tadidy-test--scene (&optional date this-year now dark)
   "Return the scene of the fixture day, drawn on DATE.
-THIS-YEAR is the current year for the date text (default 2026)."
+THIS-YEAR is the current year for the date text (default 2026).
+NOW and DARK are the arguments of `tadidy-scene'."
   (cl-letf (((symbol-function 'calendar-current-date)
              (lambda (&rest _) (list 1 1 (or this-year 2026)))))
-    (tadidy-scene (tadidy-layout (tadidy-test--entries)) (or date tadidy-test--date))))
+    (tadidy-scene (tadidy-layout (tadidy-test--entries)) (or date tadidy-test--date) dark now)))
+
+(defun tadidy-test--entry-node (title nodes)
+  "Return the item node of the entry with TITLE in NODES."
+  (seq-find (lambda (n) (equal title (plist-get (plist-get (plist-get n :data) :entry) :title)))
+            nodes))
+
+(defun tadidy-test--badges (title nodes)
+  "Return the badge assets of the entry with TITLE in NODES, as symbols."
+  (let ((id (plist-get (tadidy-test--entry-node title nodes) :id)))
+    (mapcar (lambda (n) (intern (file-name-base (plist-get n :image))))
+            (seq-filter (lambda (n) (equal id (plist-get (plist-get n :data) :of))) nodes))))
 
 (ert-deftest tadidy-test-scene-nodes ()
   (let* ((layout (tadidy-layout (tadidy-test--entries)))
-         (nodes (plist-get (tadidy-scene layout tadidy-test--date) :nodes))
-         (images (seq-filter (lambda (n) (eq 'image (plist-get n :kind))) nodes))
-         (hours (seq-filter (lambda (n) (eq 'text (plist-get n :kind))) nodes))
-         (tint (lambda (title)
-                 (plist-get (seq-find (lambda (n) (equal title (plist-get
-                                                                (plist-get (plist-get n :data) :entry)
-                                                                :title)))
-                                      images)
-                            :tint))))
-    (should (= (length images) (length (plist-get layout :items))))
-    (should (equal "e0" (plist-get (car images) :id)))
-    (dolist (n images)
-      (should (file-exists-p (plist-get n :image))))
-    (should (= #x16a34a (funcall tint "Rapport")))
-    (should (= #xb91c1c (funcall tint "Migration DB")))
-    (should (= #x334155 (funcall tint "Lire RFC")))
+         (nodes (plist-get (tadidy-test--scene) :nodes))
+         (items (seq-filter (lambda (n) (plist-get (plist-get n :data) :entry)) nodes))
+         (hours (seq-filter (lambda (n) (eq 'text (plist-get n :kind))) nodes)))
+    (should (= (length items) (length (plist-get layout :items))))
+    (should (equal "e0" (plist-get (car items) :id)))
+    (dolist (n nodes)
+      ;; Sprites keep their colors: no node has a tint.
+      (should-not (plist-member n :tint))
+      (when (eq 'image (plist-get n :kind))
+        (should (file-exists-p (plist-get n :image)))))
+    (should (string-suffix-p "assets/task-done.svg"
+                             (plist-get (tadidy-test--entry-node "Rapport" nodes) :image)))
+    ;; Badges: done, priority A.  No late badge on a day that is not today.
+    (should (equal '(badge-done) (tadidy-test--badges "Rapport" nodes)))
+    (should (equal '(badge-priority) (tadidy-test--badges "Envoyer devis client" nodes)))
+    (should-not (tadidy-test--badges "Appeler Rado" nodes))
+    ;; Late: a TODO entry of today with its end in the past.  An event is never late.
+    (let ((nodes (plist-get (tadidy-test--scene nil nil (cons tadidy-test--date 700)) :nodes)))
+      (should (equal '(badge-late) (tadidy-test--badges "Appeler Rado" nodes)))
+      (should-not (tadidy-test--badges "MEETING with Zoé" nodes))
+      (should-not (tadidy-test--badges "Migration DB" nodes))
+      (should (plist-get (plist-get (tadidy-test--entry-node "Appeler Rado" nodes) :data) :late))
+      (should (string-match-p ">11:40<" (plist-get (seq-find (lambda (n) (equal "now" (plist-get n :id)))
+                                                              nodes)
+                                                    :text))))
     (should (= (length hours) (1+ (- tadidy-day-end tadidy-day-start))))
-    (should (equal "9 h" (plist-get (seq-find (lambda (n) (equal "h9" (plist-get n :id))) hours)
-                                    :text)))))
+    (should (string-match-p ">9 h<" (plist-get (seq-find (lambda (n) (equal "h9" (plist-get n :id)))
+                                                          hours)
+                                                :text)))))
 
-(ert-deftest tadidy-test-scene-backdrop ()
-  (let* ((layout (tadidy-layout (tadidy-test--entries)))
-         (rects (plist-get (tadidy-scene layout tadidy-test--date) :backdrop))
-         (rungs (apply #'+ (mapcar (pcase-lambda (`(,_ ,top ,bottom))
-                                     (length (number-sequence (+ top 16) (- bottom 5) 32)))
-                                   (plist-get layout :ladders))))
-         (floats (seq-count (lambda (it) (plist-get it :floating))
-                            (plist-get layout :items))))
-    (should (> rungs 0))
-    ;; Sky, ground, routines zone, grass, hour ticks, platforms (2 each),
-    ;; ladders (2 rails and the rungs) and clouds.
-    (should (= (length rects)
-               (+ 4 (1+ (- tadidy-day-end tadidy-day-start))
-                  (* 2 (length (plist-get layout :platforms)))
-                  (* 2 (length (plist-get layout :ladders))) rungs
-                  floats)))
-    (dolist (r rects)
-      (should (= 6 (length r))))
-    ;; The sky of Thursday is not the sky of Friday.
-    (should-not (equal (car rects)
-                       (car (plist-get (tadidy-scene layout '(10 9 2026)) :backdrop))))
-    ;; Dark theme: other colors.
-    (should-not (equal rects (plist-get (tadidy-scene layout tadidy-test--date t) :backdrop)))))
+(ert-deftest tadidy-test-scene-decor ()
+  (let* ((decor (lambda (&optional date now dark)
+                  (plist-get (tadidy-test--scene date nil now dark) :decor)))
+         (sun (lambda (items) (seq-filter (lambda (d) (eq 'front (car d))) items)))
+         (gray (lambda (items) (seq-find (lambda (d) (eq 'saturation (nth 5 d))) items)))
+         (future (funcall decor))
+         (today (funcall decor nil (cons tadidy-test--date 600)))
+         (past (funcall decor nil '((10 20 2026) . 600))))
+    (dolist (items (list future today past (funcall decor nil nil t)
+                         (funcall decor nil (cons tadidy-test--date 600) t)))
+      (should (< 0 (length items) 250))
+      (dolist (d items)
+        (should (= 6 (length d)))))
+    ;; Today: a sun, and the past is gray up to now.
+    (should (funcall sun today))
+    (should (= (tadidy-time-x 600) (nth 2 (nth 2 (funcall gray today)))))
+    ;; A past day is all gray, without sun.  A future day has neither.
+    (should-not (funcall sun past))
+    (should (= 1e6 (nth 2 (nth 2 (funcall gray past)))))
+    (should-not (funcall sun future))
+    (should-not (funcall gray future))
+    ;; Each day looks different, the dark theme too.  The same day is the same.
+    (should-not (equal future (funcall decor '(10 9 2026))))
+    (should-not (equal future (funcall decor nil nil t)))
+    (should (equal future (funcall decor)))))
 
 (ert-deftest tadidy-test-scene-hud-and-pure ()
-  (should (equal '(("Jeudi 8 octobre" 0.5 18 center 22 nil))
+  (should (equal '(("Jeudi 8 octobre" 0.5 20 center 15 #x3a3852))
                  (plist-get (tadidy-test--scene) :hud)))
   (should (equal "Jeudi 8 octobre 2026"
                  (caar (plist-get (tadidy-test--scene nil 2027) :hud))))
@@ -245,13 +289,17 @@ The variable `file' is the copy.  Animations are off."
                             (list (+ (plist-get it :x) (/ (plist-get it :w) 2.0)) id)))))
 
 (defun tadidy-test--player-on (id)
-  "Return non-nil when the player stands on item ID."
-  (let ((p (rary-node "player"))
-        (it (tadidy--item id)))
-    (and (= (+ (rary-node-x p) (/ (rary-node-w p) 2.0))
-            (+ (plist-get it :x) (/ (plist-get it :w) 2.0)))
-         (= (+ (rary-node-y p) (rary-node-h p))
-            (+ (plist-get it :y) (plist-get it :h))))))
+  "Return the side of item ID where the player stands: `left' or `right'.
+Return nil when the player is not beside item ID.  Beside: the feet on
+the bottom of the item, 10 units from its side, no overlap in x."
+  (let* ((p (rary-node "player"))
+         (it (tadidy--item id))
+         (x0 (plist-get it :x))
+         (x1 (+ x0 (plist-get it :w))))
+    (and (= (+ (rary-node-y p) (rary-node-h p))
+            (+ (plist-get it :y) (plist-get it :h)))
+         (cond ((= (+ (rary-node-x p) (rary-node-w p)) (- x0 10)) 'left)
+               ((= (rary-node-x p) (+ x1 10)) 'right)))))
 
 (ert-deftest tadidy-test-game-needs-graphic ()
   (let ((tadidy--need-graphic t))
@@ -261,7 +309,9 @@ The variable `file' is the copy.  Animations are off."
   (tadidy-test--with-game
     (should (derived-mode-p 'tadidy-mode))
     (should rary-inhibit-undo)
-    (should (= (length (rary-nodes)) (+ 9 (1+ (- tadidy-day-end tadidy-day-start)) 1)))
+    ;; 9 entries, 2 badges, the hour labels and the player.
+    (should (= (length (rary-nodes)) (+ 9 2 (1+ (- tadidy-day-end tadidy-day-start)) 1)))
+    (should-not (rary-node-tint (rary-node "player")))
     (let ((p (rary-node "player")))
       (should (eq 'image (rary-node-kind p)))
       (should (= (+ (rary-node-y p) (rary-node-h p)) 0))
@@ -269,30 +319,57 @@ The variable `file' is the copy.  Animations are off."
       (should (eq p (car (last (rary-nodes))))))
     (should (equal "Jeudi 8 octobre" (car (nth 0 rary--hud))))
     (should (equal (tadidy--help-line) (car (nth 1 rary--hud))))
-    (should (string-match-p "→ marcher +RET ouvrir +t fait +f/b jour +\\? aide"
-                            (car (nth 1 rary--hud))))
-    (should rary--backdrop)))
+    (should (equal "→ marcher · RET ouvrir · t fait · f/b jour · ? aide"
+                   (car (nth 1 rary--hud))))
+    (should rary--backdrop)
+    (should (< 0 (length rary--decor) 250))
+    ;; Theme: the font of Tadidy and a gold selection.
+    (let ((theme (funcall rary-theme-function)))
+      (should (equal tadidy-font (aref theme 7)))
+      (should (= #xf3b847 (aref theme 6))))))
 
 (ert-deftest tadidy-test-game-walk ()
   (tadidy-test--with-game
     (let ((ids (tadidy-test--items-by-x)))
+      ;; From the left: the player stands left of the entry and looks right.
       (tadidy-next)
-      (should (tadidy-test--player-on (nth 0 ids)))
+      (should (eq 'left (tadidy-test--player-on (nth 0 ids))))
       (tadidy-next)
-      (should (tadidy-test--player-on (nth 1 ids)))
+      (should (eq 'left (tadidy-test--player-on (nth 1 ids))))
       (should (equal (list (nth 1 ids)) (rary-selected-nodes)))
       (should-not (rary-node-flip (rary-node "player")))
+      (should (string-suffix-p "assets/player.svg" (rary-node-image (rary-node "player"))))
+      ;; From the right: right of the entry, and a mirror image.
       (tadidy-previous)
-      (should (tadidy-test--player-on (nth 0 ids)))
+      (should (eq 'right (tadidy-test--player-on (nth 0 ids))))
       (should (equal (list (nth 0 ids)) (rary-selected-nodes)))
       (should (rary-node-flip (rary-node "player")))
       ;; No entry before the first one: nothing moves.
       (tadidy-previous)
-      (should (tadidy-test--player-on (nth 0 ids)))
+      (should (eq 'right (tadidy-test--player-on (nth 0 ids))))
       ;; A jump to a platform: the feet end on the platform.
       (let ((zoe (tadidy-test--node-of "MEETING with Zoé")))
         (tadidy--walk zoe)
+        (should (tadidy-test--player-on zoe))
+        ;; The player stays there after a new scene.
+        (tadidy-refresh)
         (should (tadidy-test--player-on zoe))))))
+
+(ert-deftest tadidy-test-game-walk-images ()
+  ;; The walk shows the two walk images in turn, then the rest image.
+  (tadidy-test--with-game
+    (let ((rary-animate t)
+          (frames nil)
+          (clock 0.0))
+      (cl-letf (((symbol-function 'rary--visible-p) #'always)
+                ((symbol-function 'float-time) (lambda (&rest _) clock)))
+        (tadidy--walk (tadidy-test--node-of "Rapport"))
+        (dolist (s '(0.05 0.17 0.29))
+          (funcall (cdr (assoc 'tadidy-walk rary--anims)) s)
+          (push (file-name-base (rary-node-image (rary-node "player"))) frames))
+        (rary-stop-animation 'tadidy-walk t))
+      (should (equal '("player-walk1" "player-walk2" "player-walk1") (nreverse frames)))
+      (should (equal "player" (file-name-base (rary-node-image (rary-node "player"))))))))
 
 (ert-deftest tadidy-test-game-done ()
   (tadidy-test--with-game
@@ -302,21 +379,35 @@ The variable `file' is the copy.  Animations are off."
                             (with-temp-buffer (insert-file-contents file) (buffer-string))))
     (let ((id (tadidy-test--node-of "Lire RFC")))
       (should (plist-get (tadidy--item id) :done))
-      (should (= (plist-get (alist-get (frame-parameter nil 'background-mode) tadidy--palettes)
-                            :done)
-                 (rary-node-tint (rary-node id))))
+      (should-not (rary-node-tint (rary-node id)))
+      (should (string-suffix-p "assets/task-done.svg" (rary-node-image (rary-node id))))
+      (should (rary-node (concat id "-badge-done")))
       ;; The selection stays after the new scene.
       (should (equal (list id) (rary-selected-nodes))))))
 
 (ert-deftest tadidy-test-game-hover-and-drop ()
   (tadidy-test--with-game
     (let* ((id (tadidy-test--node-of "Appeler Rado"))
-           (it (tadidy--item id)))
+           (it (tadidy--item id))
+           (hover (lambda (hit) (run-hook-with-args 'rary-hover-functions hit 1.0 1.0))))
+      ;; The label stays short; the popover gives the full title.
       (should (equal "Rado" (rary-node-title (rary-node id))))
-      (run-hook-with-args 'rary-hover-functions (list 'node id 'body) 1.0 1.0)
-      (should (equal "Appeler Rado" (rary-node-title (rary-node id))))
-      (run-hook-with-args 'rary-hover-functions nil nil nil)
+      (funcall hover (list 'node id 'body))
+      (should (equal id (rary-popover)))
       (should (equal "Rado" (rary-node-title (rary-node id))))
+      ;; From the item to its popover: the popover stays.
+      (funcall hover (list 'popover id nil))
+      (should (equal id (rary-popover)))
+      (funcall hover (list 'popover id 'open))
+      (should (equal id (rary-popover)))
+      (funcall hover nil)
+      (should-not (rary-popover))
+      (funcall hover (list 'node "h9" 'body))
+      (should-not (rary-popover))
+      ;; A badge gives the popover of its entry.
+      (let ((devis (tadidy-test--node-of "Envoyer devis client")))
+        (funcall hover (list 'node (concat devis "-badge-priority") 'body))
+        (should (equal devis (rary-popover))))
       (rary-move-node id 999 999)
       (run-hook-with-args 'rary-drop-functions (list id))
       (should (equal (list (plist-get it :x) (plist-get it :y))
@@ -334,6 +425,72 @@ The variable `file' is the copy.  Animations are off."
       (should (equal "Ouvrir" (nth 1 (alist-get 'open (cdr (rary-context-menu
                                                                '(node "player" body) 0 0)))))))))
 
+(ert-deftest tadidy-test-game-badges ()
+  (tadidy-test--with-game
+    (let* ((rapport (tadidy-test--node-of "Rapport"))
+           (badge (concat rapport "-badge-done"))
+           (n (rary-node badge)))
+      ;; Small, at the top right of the sprite.
+      (should (eq 'image (rary-node-kind n)))
+      (should (< (rary-node-w n) 30))
+      (should (> (+ (rary-node-x n) (rary-node-w n))
+                 (+ (rary-node-x (rary-node rapport)) (/ (rary-node-w (rary-node rapport)) 2.0))))
+      ;; A click on a badge selects its entry, a right click gives its menu.
+      (rary-select (list badge))
+      (should (equal (list rapport) (rary-selected-nodes)))
+      (should (equal "Copier le titre"
+                     (nth 1 (alist-get 'copy (cdr (rary-context-menu (list 'node badge 'body) 0 0)))))))))
+
+(ert-deftest tadidy-test-game-popover-buttons ()
+  (tadidy-test--with-game
+    (let* ((read (lambda () (with-temp-buffer (insert-file-contents file) (buffer-string))))
+           (lire (tadidy-test--node-of "Lire RFC"))
+           (shown nil)
+           (show (symbol-function 'rary-show-popover)))
+      ;; The popover: full title, time, accent and the buttons of the state.
+      (cl-letf (((symbol-function 'rary-show-popover)
+                 (lambda (&rest args) (setq shown args) (apply show args))))
+        (run-hook-with-args 'rary-hover-functions (list 'node lire 'body) 1.0 1.0)
+        ;; The batch frame is dark.
+        (should (equal (list lire "Lire RFC" "sans heure" (tadidy--color :slate (tadidy--dark-p))
+                             '(done reschedule open))
+                       (append (seq-take shown 4) (list (mapcar #'car (nth 4 shown))))))
+        (dolist (b (nth 4 shown))
+          (should (file-exists-p (cdr b))))
+        (run-hook-with-args 'rary-hover-functions
+                            (list 'node (tadidy-test--node-of "Rapport") 'body) 1.0 1.0)
+        (should (equal (list "16:00" (tadidy--color :done (tadidy--dark-p)) '(reschedule open))
+                       (list (nth 2 shown) (nth 3 shown) (mapcar #'car (nth 4 shown)))))
+        (run-hook-with-args 'rary-hover-functions
+                            (list 'node (tadidy-test--node-of "Migration DB") 'body) 1.0 1.0)
+        (should (equal (list "10:00-12:00" #xe8705e) (list (nth 2 shown) (nth 3 shown))))
+        (run-hook-with-args 'rary-hover-functions
+                            (list 'node (tadidy-test--node-of "Appeler Rado") 'body) 1.0 1.0)
+        (should (equal "09:00 · Rado" (nth 2 shown))))
+      ;; Right click on the popover: the menu of its entry.
+      (should (equal "Ouvrir" (nth 1 (alist-get 'open (cdr (rary-context-menu
+                                                               (list 'popover lire nil) 0 0))))))
+      ;; Reschedule: org-schedule reads the date with org-read-date.
+      (cl-letf (((symbol-function 'org-read-date)
+                 (lambda (&rest _) (encode-time (list 0 0 0 12 10 2026)))))
+        (run-hook-with-args 'rary-popover-functions lire 'reschedule))
+      (should (string-match-p "^\\* TODO Lire RFC\nSCHEDULED: <2026-10-12" (funcall read)))
+      (should (string-search "Replanifié. Dans Org : C-c C-s"
+                             (with-current-buffer (messages-buffer) (buffer-string))))
+      ;; Lire RFC is not on the day anymore.
+      (should-not (tadidy-test--node-of "Lire RFC"))
+      ;; Done.
+      (let ((rado (tadidy-test--node-of "Appeler Rado")))
+        (run-hook-with-args 'rary-popover-functions rado 'done)
+        (should (string-match-p "^\\* DONE Appeler Rado" (funcall read))))
+      ;; Open: the entry shows on the right and has the focus.
+      (let ((zoe (tadidy-test--node-of "MEETING with Zoé")))
+        (run-hook-with-args 'rary-popover-functions zoe 'open)
+        (should (equal tadidy--entry-buffer (buffer-name (window-buffer (selected-window)))))
+        (should (string-prefix-p "* MEETING with Zoé"
+                                 (with-current-buffer tadidy--entry-buffer (buffer-string))))
+        (kill-buffer tadidy--entry-buffer)))))
+
 (ert-deftest tadidy-test-game-menu ()
   (tadidy-test--with-game
     (let ((names (lambda (map)
@@ -346,7 +503,7 @@ The variable `file' is the copy.  Animations are off."
                                      (list 'node (tadidy-test--node-of "Lire RFC") 'body) 0 0))))
       ;; Rapport is done: the item "Fait" is not active.
       (let ((done (alist-get 'done (cdr (rary-context-menu (list 'node rapport 'body) 0 0)))))
-        (should (eq 'tadidy-done (nth 2 done)))
+        (should (commandp (nth 2 done)))
         (should-not (plist-get (nthcdr 3 done) :enable)))
       (should (equal '("Actualiser" "Aujourd'hui" "Aller à une date…")
                      (funcall names (rary-context-menu nil 0 0)))))))
@@ -371,7 +528,7 @@ The variable `file' is the copy.  Animations are off."
     (should (equal '(10 9 2026) tadidy--date))
     (should (equal "Vendredi 9 octobre" (car (nth 0 rary--hud))))
     (should-not tadidy--at)
-    (should (= (rary-node-x (rary-node "player")) -80))
+    (should (= (rary-node-x (rary-node "player")) -45))
     (tadidy-previous-day)
     (should (equal "Jeudi 8 octobre" (car (nth 0 rary--hud))))))
 

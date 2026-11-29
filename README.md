@@ -55,7 +55,21 @@ l'agenda Org (`C-c a` si la touche est liée).
 | `q` | Fermer la fenêtre |
 
 `TAB`, la molette (zoom), `+`, `-` et `m` (mini-carte) restent ceux de
-rary. Les commandes d'édition de rary sont désactivées : Tadidy modifie
+rary.
+
+## Lecture de la scène
+
+- La première vue montre la journée de 7 h à 20 h sur toute la largeur.
+  Le personnage marche d'une entrée à l'autre et la vue le suit.
+- Le soleil (la lune en thème sombre) et le trait vertical marquent
+  l'heure actuelle. Le décor du passé est grisé. Un jour passé est
+  tout gris.
+- Les habitudes poussent dans l'enclos à gauche. Une habitude faite
+  aujourd'hui a fleuri.
+- Un badge en haut à droite d'une entrée donne son état : coche verte
+  (fait), horloge (en retard : tâche à heure fixe dont la fin est
+  passée), « A » (priorité A).
+- Chaque jour de la semaine a des teintes un peu différentes. Les commandes d'édition de rary sont désactivées : Tadidy modifie
 Org seulement par ses verbes.
 
 ## Souris
@@ -63,9 +77,14 @@ Org seulement par ses verbes.
 - Clic sur une entrée : le joueur marche jusqu'à elle, et l'entrée
   s'affiche à droite.
 - Double clic sur une entrée : l'entrée s'ouvre et prend le focus.
-- Pointeur sur une entrée : le titre complet s'affiche.
-- Bouton droit : menu de l'entrée (Ouvrir, Fait, Copier le titre) ou du
-  jour (Actualiser, Aujourd'hui, Aller à une date).
+- Pointeur sur une entrée : une bulle donne le titre complet, l'heure,
+  le lieu ou la personne, et trois boutons : Fait (`org-todo`),
+  Replanifier (`org-schedule`, la date se choisit dans le calendrier
+  Org) et Ouvrir.
+- Clic sur un badge : comme un clic sur son entrée.
+- Bouton droit sur une entrée, un badge ou la bulle : menu de l'entrée
+  (Ouvrir, Fait, Copier le titre). Ailleurs : menu du jour
+  (Actualiser, Aujourd'hui, Aller à une date).
 - Glisser une entrée ne change rien : elle revient à sa place.
 
 ## Images personnelles
@@ -77,5 +96,23 @@ Une image remplace une image par défaut quand elle a le même nom
 (setq tadidy-asset-directories '("~/images/tadidy"))
 ```
 
-Les noms : `person`, `phone`, `mailbox`, `clinic`, `restaurant`,
-`monster`, `routine`, `task` et `player`. Formats SVG ou PNG.
+Les noms :
+
+- entrées : `person`, `phone`, `mailbox`, `clinic`, `restaurant`,
+  `monster`, `routine`, `routine-grown` (habitude faite), `task` et
+  `task-done` (tâche faite) ;
+- personnage : `player` (au repos), `player-walk1` et `player-walk2`
+  (marche) ;
+- badges : `badge-done`, `badge-late`, `badge-priority` ;
+- boutons de la bulle : `icon-done`, `icon-reschedule`, `icon-open`.
+
+Formats SVG ou PNG. Pour le thème sombre, `NOM-dark.svg` remplace
+`NOM.svg` quand il existe.
+
+## Réglages
+
+| Option | Défaut | Rôle |
+|---|---|---|
+| `tadidy-view-start`, `tadidy-view-end` | 7, 20 | Heures de la première vue |
+| `tadidy-font` | `"Noto Sans 10"` | Police des étiquettes et de la bulle |
+| `tadidy-asset-directories` | aucun | Dossiers des images personnelles |

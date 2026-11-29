@@ -81,9 +81,9 @@ end of the walk, then waits PAUSE seconds."
     ("nuage" 1.3 "→ : une tâche sans heure flotte sur un nuage." tadidy-next)
     ("appel" 1.3 "→ : un appel, reconnu par son lien tel:." tadidy-next)
     ("monstre" 1.5 "→ : une grosse tâche (Effort 3:00) devient un monstre." tadidy-next)
-    ("monstre-survol" 3.0 "Pointeur sur une entrée : le titre complet s'affiche."
+    ("monstre-survol" 3.0 "Pointeur sur une entrée : une bulle donne le titre complet, l'heure et trois boutons."
      ,(lambda () (tadidy-showcase--hover tadidy--at)))
-    ("monstre-fin-survol" 1.5 "Le pointeur part : le titre court revient."
+    ("monstre-fin-survol" 1.5 "Le pointeur part : la bulle se ferme."
      ,(lambda () (tadidy-showcase--hover nil)))
     ("plateforme" 2.5 "→ : une réunion en même temps. Le personnage saute sur la plateforme."
      tadidy-next)
@@ -94,7 +94,8 @@ end of the walk, then waits PAUSE seconds."
                    (delete-window win))))
     ("retour-nuage" 2.0 "Clic sur une entrée : le personnage y va."
      ,(lambda () (tadidy--walk (tadidy-showcase--id "Lire la RFC 9110"))))
-    ("fait" 3.5 "t : l'entrée passe à DONE dans Org et devient verte." tadidy-done)
+    ("fait" 3.5 "t : l'entrée passe à DONE dans Org. Le coffre s'ouvre, une coche verte s'ajoute."
+     tadidy-done)
     ("jour-suivant" 1.5 "f : jour suivant. La date change en haut." tadidy-next-day)
     ("demain" 2.0 "→ : la première entrée de demain." tadidy-next)
     ("jour-precedent" 2.0 "b : retour au jour précédent." tadidy-previous-day)
