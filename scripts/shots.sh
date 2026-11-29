@@ -42,7 +42,9 @@ hook=$(cat <<'ELISP'
                                                    ("plateforme" . "03-plateforme")
                                                    ("entree-ouverte" . "04-entree-ouverte")
                                                    ("fait" . "05-fait")
-                                                   ("demain" . "06-jour-suivant"))))))
+                                                   ("demain" . "06-jour-suivant")
+                                                   ("saut" . "07-saut")
+                                                   ("chute" . "08-chute"))))))
                 (sit-for 0.3)
                 (unless (eql 0 (call-process "import" nil nil nil "-display" (getenv "DISPLAY")
                                              "-window" "root"
@@ -59,7 +61,8 @@ ELISP
 env -u WAYLAND_DISPLAY GDK_BACKEND=x11 DISPLAY=:$n SHOTS_DIR="$out" SHOTS_SUFFIX="$suffix" \
   timeout 120 "$@" --eval "$hook" >/dev/null 2>&1 \
   || { echo "shots: the film did not end (status $?)" >&2; exit 1; }
-for f in 01-ouverture 02-monstre-survol 03-plateforme 04-entree-ouverte 05-fait 06-jour-suivant; do
+for f in 01-ouverture 02-monstre-survol 03-plateforme 04-entree-ouverte 05-fait 06-jour-suivant \
+         07-saut 08-chute; do
   [ -s "$out/$f$suffix.png" ] || { echo "shots: $out/$f$suffix.png is missing" >&2; exit 1; }
   echo "$out/$f$suffix.png"
 done

@@ -260,6 +260,7 @@ The variable `file' is the copy.  Animations are off."
           (file (expand-file-name "fixture.org" dir))
           (org-agenda-files (list file))
           (rary-animate nil)
+          (tadidy--repeat-delay 0.45)
           (tadidy--need-graphic nil))
      (copy-file tadidy-test--fixture file)
      (cl-letf (((symbol-function 'org-today)
@@ -319,7 +320,7 @@ the bottom of the item, 10 units from its side, no overlap in x."
       (should (eq p (car (last (rary-nodes))))))
     (should (equal "Jeudi 8 octobre" (car (nth 0 rary--hud))))
     (should (equal (tadidy--help-line) (car (nth 1 rary--hud))))
-    (should (equal "→ marcher · RET ouvrir · t fait · f/b jour · ? aide"
+    (should (equal "←→ marcher · SPC sauter · TAB objet suivant · RET ouvrir · t fait"
                    (car (nth 1 rary--hud))))
     (should rary--backdrop)
     (should (< 0 (length rary--decor) 250))
@@ -347,29 +348,78 @@ the bottom of the item, 10 units from its side, no overlap in x."
       ;; No entry before the first one: nothing moves.
       (tadidy-previous)
       (should (eq 'right (tadidy-test--player-on (nth 0 ids))))
-      ;; A jump to a platform: the feet end on the platform.
+      ;; To a platform: the feet end on the platform.
       (let ((zoe (tadidy-test--node-of "MEETING with Zoé")))
-        (tadidy--walk zoe)
+        (tadidy--go zoe)
         (should (tadidy-test--player-on zoe))
         ;; The player stays there after a new scene.
         (tadidy-refresh)
         (should (tadidy-test--player-on zoe))))))
 
-(ert-deftest tadidy-test-game-walk-images ()
-  ;; The walk shows the two walk images in turn, then the rest image.
+(defmacro tadidy-test--with-clock (&rest body)
+  "Run BODY with animations on and a clock that BODY sets.
+The variable `clock' is the time.  `frame' runs one frame of the
+motion loop at the time of the clock."
+  (declare (indent 0))
+  `(let ((rary-animate t)
+         (clock 1000.0))
+     (cl-letf (((symbol-function 'rary--visible-p) #'always)
+               ((symbol-function 'float-time) (lambda (&rest _) clock)))
+       (cl-flet ((frame () (when-let* ((a (assoc 'tadidy-motion rary--anims)))
+                             (unless (funcall (cdr a) clock)
+                               (setq rary--anims (delq a rary--anims)))
+                             t)))
+         ,@body))))
+
+(ert-deftest tadidy-test-game-keyboard ()
+  ;; A short press of right: a small step with the walk images, then
+  ;; the rest image.  The loop stops at rest.
   (tadidy-test--with-game
-    (let ((rary-animate t)
-          (frames nil)
-          (clock 0.0))
-      (cl-letf (((symbol-function 'rary--visible-p) #'always)
-                ((symbol-function 'float-time) (lambda (&rest _) clock)))
-        (tadidy--walk (tadidy-test--node-of "Rapport"))
-        (dolist (s '(0.05 0.17 0.29))
-          (funcall (cdr (assoc 'tadidy-walk rary--anims)) s)
-          (push (file-name-base (rary-node-image (rary-node "player"))) frames))
-        (rary-stop-animation 'tadidy-walk t))
-      (should (equal '("player-walk1" "player-walk2" "player-walk1") (nreverse frames)))
-      (should (equal "player" (file-name-base (rary-node-image (rary-node "player"))))))))
+    (tadidy-test--with-clock
+      (let ((x0 (rary-node-x (rary-node "player")))
+            (images nil))
+        (tadidy-right)
+        (while (frame)
+          (push (file-name-base (rary-node-image (rary-node "player"))) images)
+          (setq clock (+ clock (/ 1.0 60))))
+        (should (< 20 (- (rary-node-x (rary-node "player")) x0) 75))
+        (should (member "player-walk1" images))
+        (should (equal "player" (file-name-base (rary-node-image (rary-node "player")))))
+        (should-not tadidy--running)
+        ;; Left: a mirror image.
+        (tadidy-left)
+        (frame)
+        (setq clock (+ clock 0.05))
+        (frame)
+        (should (rary-node-flip (rary-node "player")))
+        ;; A key stops the automatic control.
+        (tadidy-next)
+        (should tadidy--goal)
+        (tadidy-jump)
+        (should-not tadidy--goal)
+        (rary-stop-animation 'tadidy-motion)))))
+
+(ert-deftest tadidy-test-game-current-item ()
+  ;; The entry near the player becomes the selection, without a new window.
+  (tadidy-test--with-game
+    (let* ((rado (tadidy-test--node-of "Appeler Rado"))
+           (it (tadidy--item rado))
+           (b (tadidy-motion-state-copy tadidy--body)))
+      (setf (tadidy-motion-state-x b) (- (plist-get it :x) 40.0))
+      (setq tadidy--body b)
+      (tadidy--motion-update nil 0.0)
+      (should (equal rado tadidy--at))
+      (should (equal (list rado) (rary-selected-nodes)))
+      (should (string-search "09:00 Appeler Rado"
+                             (with-current-buffer (messages-buffer) (buffer-string))))
+      (should (= 1 (length (window-list))))
+      ;; Far from all entries: no current item, the selection stays.
+      (setq b (tadidy-motion-state-copy tadidy--body))
+      (setf (tadidy-motion-state-x b) (- (plist-get it :x) 200.0))
+      (setq tadidy--body b)
+      (tadidy--motion-update nil 0.0)
+      (should-not tadidy--at)
+      (should (equal (list rado) (rary-selected-nodes))))))
 
 (ert-deftest tadidy-test-game-done ()
   (tadidy-test--with-game
@@ -516,10 +566,13 @@ the bottom of the item, 10 units from its side, no overlap in x."
       (should (eq 'tadidy-refuse-edit (command-remapping command nil (list tadidy-mode-map)))))
     (dolist (key '("C-w" "M-w" "C-y" "C-/" "n" "DEL" "S-<left>"))
       (should (eq 'tadidy-refuse-edit (key-binding (kbd key) nil nil (point-min)))))
-    (should (eq 'tadidy-next (key-binding (kbd "<right>"))))
-    (should (eq 'tadidy-previous (key-binding (kbd "C-b"))))
-    (should (eq 'tadidy-mouse-open (lookup-key tadidy-mode-map [double-mouse-1])))
-    (should (eq 'rary-select-next (key-binding (kbd "TAB"))))))
+    (pcase-dolist (`(,key . ,command)
+                   '(("<right>" . tadidy-right) ("C-f" . tadidy-right) ("<left>" . tadidy-left)
+                     ("C-b" . tadidy-left) ("SPC" . tadidy-jump) ("<up>" . tadidy-up)
+                     ("C-p" . tadidy-up) ("<down>" . tadidy-down) ("C-n" . tadidy-down)
+                     ("TAB" . tadidy-next) ("<backtab>" . tadidy-previous)))
+      (should (eq command (key-binding (kbd key)))))
+    (should (eq 'tadidy-mouse-open (lookup-key tadidy-mode-map [double-mouse-1])))))
 
 (ert-deftest tadidy-test-game-days ()
   (tadidy-test--with-game
@@ -541,13 +594,14 @@ the bottom of the item, 10 units from its side, no overlap in x."
          (rary-animate nil)
          (tadidy--need-graphic nil)
          (tadidy-showcase-pause-scale 0)
+         (tadidy--repeat-delay 0.45)
          (inhibit-message t)
          (names nil)
          (tadidy-showcase-step-functions (list (lambda (name) (push name names)))))
     (unwind-protect
         (progn
           (tadidy-showcase)
-          (with-timeout (20 (error "The film does not end"))
+          (with-timeout (60 (error "The film does not end"))
             (while tadidy-showcase--timer
               (accept-process-output nil 0.01)))
           ;; Each step ran: an error stops the film before the end.

@@ -9,7 +9,7 @@ commande Org, et Tadidy affiche son raccourci.
 Prérequis : Emacs 32 avec le canevas et le dépôt rary à côté
 (`RARY=/chemin/vers/rary` sinon). Rien n'est installé ni modifié.
 
-- `make showcase` : ouvre un Emacs propre et joue un film de 40
+- `make showcase` : ouvre un Emacs propre et joue un film de 50
   secondes sur un agenda fictif (`demo/demo.org`). La zone d'écho
   explique chaque étape et donne la touche. Une touche ou un clic
   arrête le film et vous laisse jouer.
@@ -44,8 +44,12 @@ l'agenda Org (`C-c a` si la touche est liée).
 
 | Touche | Action |
 |---|---|
-| `→` ou `C-f`, `←` ou `C-b` | Marcher jusqu'à l'entrée suivante ou précédente |
-| `RET` | Ouvrir l'entrée à droite et y aller |
+| `→` ou `C-f`, `←` ou `C-b` | Courir tant que la touche est enfoncée. Un appui bref fait un petit pas |
+| `SPC` | Sauter |
+| `↑` ou `C-p` | Monter à l'échelle. Sans échelle : sauter |
+| `↓` ou `C-n` | Descendre l'échelle, ou traverser la plateforme ou le nuage vers le bas |
+| `TAB`, `S-TAB` | Aller à l'entrée suivante ou précédente |
+| `RET` | Ouvrir l'entrée courante à droite |
 | `t` | Marquer l'entrée comme faite (`org-todo`) |
 | `g` | Relire le jour dans Org |
 | `f`, `b` | Jour suivant, jour précédent |
@@ -54,13 +58,31 @@ l'agenda Org (`C-c a` si la touche est liée).
 | `?` | Aide du mode |
 | `q` | Fermer la fenêtre |
 
-`TAB`, la molette (zoom), `+`, `-` et `m` (mini-carte) restent ceux de
-rary.
+La molette (zoom), `+`, `-` et `m` (mini-carte) restent ceux de rary.
+
+### Clavier : délai de répétition
+
+Emacs ne reçoit pas le relâchement d'une touche. Tadidy considère une
+touche enfoncée tant qu'elle se répète. Avant la première répétition,
+le personnage marche lentement : un appui bref fait un petit pas. Avec
+un délai de répétition long, la course démarre tard. Tadidy lit ce
+délai avec `xset q` sous X, sinon il prend `tadidy-key-repeat-delay`.
+Réglage conseillé : `xset r rate 220 40`, ou un délai court dans les
+réglages du clavier du bureau.
 
 ## Lecture de la scène
 
 - La première vue montre la journée de 7 h à 20 h sur toute la largeur.
-  Le personnage marche d'une entrée à l'autre et la vue le suit.
+  Le personnage court et saute librement, et la vue le suit.
+- Le sol, le dessus des plateformes et le dessus des nuages portent le
+  personnage. Il traverse une plateforme ou un nuage par en dessous et
+  par les côtés. Au bout d'une plateforme, il tombe.
+- L'entrée courante est l'entrée la plus proche du personnage, sur la
+  même surface. Elle est sélectionnée et la zone d'écho donne son heure
+  et son titre. `RET`, `t`, la bulle et le menu agissent sur elle.
+- Avec `TAB` ou un clic, le personnage va seul à l'entrée : il marche,
+  saute et descend. Il s'arrête à côté de l'entrée. Une touche de
+  déplacement reprend la main.
 - Le soleil (la lune en thème sombre) et le trait vertical marquent
   l'heure actuelle. Le décor du passé est grisé. Un jour passé est
   tout gris.
@@ -74,7 +96,7 @@ Org seulement par ses verbes.
 
 ## Souris
 
-- Clic sur une entrée : le joueur marche jusqu'à elle, et l'entrée
+- Clic sur une entrée : le personnage va jusqu'à elle, et l'entrée
   s'affiche à droite.
 - Double clic sur une entrée : l'entrée s'ouvre et prend le focus.
 - Pointeur sur une entrée : une bulle donne le titre complet, l'heure,
@@ -116,3 +138,5 @@ Formats SVG ou PNG. Pour le thème sombre, `NOM-dark.svg` remplace
 | `tadidy-view-start`, `tadidy-view-end` | 7, 20 | Heures de la première vue |
 | `tadidy-font` | `"Noto Sans 10"` | Police des étiquettes et de la bulle |
 | `tadidy-asset-directories` | aucun | Dossiers des images personnelles |
+| `tadidy-key-hold` | 0,12 | Secondes où une touche reste enfoncée après une répétition |
+| `tadidy-key-repeat-delay` | 0,45 | Délai de répétition du clavier en secondes, quand `xset` ne répond pas |

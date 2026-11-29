@@ -41,6 +41,7 @@
 (require 'org-habit)
 (require 'calendar)
 (require 'rary)
+(require 'tadidy-motion)
 
 (defgroup tadidy nil
   "Org agenda as a 2D platform game."
@@ -739,30 +740,74 @@ The tests set it to nil.")
 (defconst tadidy--entry-buffer "*tadidy-entrée*"
   "Name of the indirect buffer that shows one Org entry.")
 
-(defconst tadidy--walk-speed 550.0 "Walk speed of the player in world units per second.")
-(defconst tadidy--jump-time 0.35 "Duration of a jump in seconds.")
-(defconst tadidy--jump-height 40 "Height of a jump above the higher surface.")
-(defconst tadidy--jump-run 60 "Horizontal length of a jump in world units.")
-(defconst tadidy--step-time 0.12 "Time in seconds of one walk image of the player.")
+(defcustom tadidy-key-hold 0.12
+  "Time in seconds that a key stays down after one of its repeats.
+Emacs does not get the release of a key.  The player runs while the
+key repeats, and stops this time after the last repeat."
+  :type 'number)
+
+(defcustom tadidy-key-repeat-delay 0.45
+  "Delay in seconds before the keyboard repeats a key.
+Tadidy reads the delay with \"xset q\" on X.  It uses this value when
+it cannot read it.  After the first event of a key, the key stays down
+for this delay, so a long press has no stop."
+  :type 'number)
+
+(defconst tadidy--near 30
+  "Maximum distance in world units from the player to its current item.")
+
+(defconst tadidy--auto-time 5.0
+  "Maximum time in seconds of the automatic control, plus the run time.
+The run time is the time to run the distance in x to the goal at
+`tadidy-motion-run-speed'.  After this time, the player goes to the
+goal at once: the control did not find a path.")
+
+(defvar tadidy--repeat-delay nil
+  "The repeat delay of the keyboard in seconds, or nil before the first read.")
 
 (defvar-local tadidy--date nil "Date (MONTH DAY YEAR) of the game buffer.")
 (defvar-local tadidy--nodes nil
   "Hash table from node ID to the node plist of `tadidy-scene'.")
 (defvar-local tadidy--at nil
-  "ID of the item where the player is or walks to, or nil at the start.")
-(defvar-local tadidy--side -1
-  "Side of the item `tadidy--at' where the player stands: -1 left, 1 right.")
+  "ID of the current item: the item near the player or the goal of the
+automatic control.  Nil when no item is near.")
 (defvar-local tadidy--show-timer nil "Timer that shows an entry after a click, or nil.")
+(defvar-local tadidy--world nil
+  "World of the motion engine: (:surfaces SURFACES :ladders LADDERS).")
+(defvar-local tadidy--body nil "State of the player, a `tadidy-motion-state'.")
+(defvar-local tadidy--keys nil
+  "Alist of key symbol to (FIRST . LAST): the times of the first and the
+last event of the press.  The keys are `left', `right', `up', `down'
+and `jump'.")
+(defvar-local tadidy--jump-press nil "Non-nil when a jump key waits for the next step.")
+(defvar-local tadidy--goal nil
+  "Goal of the automatic control, or nil.
+A plist: :id the item, :x and :surface for `tadidy-motion-auto',
+:side -1 (left of the item) or 1 (right of it), :time the time of
+the control in seconds, :limit the maximum time.")
+(defvar-local tadidy--clock nil "Time of the last motion step in seconds.")
+(defvar-local tadidy--running nil "Non-nil while the motion loop runs.")
+(defvar-local tadidy--images nil
+  "Alist of image symbol to file for the player, for the theme of the scene.")
+(defvar-local tadidy--shown nil "(FILE . FLIP): the image of the player node.")
+(defvar-local tadidy--view-min nil "Minimum x of the view: the left of the first view.")
 
 (defvar tadidy--quiet nil
   "Non-nil while Tadidy selects an item itself.
 Then the selection hook does not walk and does not open the entry.")
 
 (defvar-keymap tadidy-mode-map
-  "<right>" #'tadidy-next
-  "C-f" #'tadidy-next
-  "<left>" #'tadidy-previous
-  "C-b" #'tadidy-previous
+  "<right>" #'tadidy-right
+  "C-f" #'tadidy-right
+  "<left>" #'tadidy-left
+  "C-b" #'tadidy-left
+  "SPC" #'tadidy-jump
+  "<up>" #'tadidy-up
+  "C-p" #'tadidy-up
+  "<down>" #'tadidy-down
+  "C-n" #'tadidy-down
+  "TAB" #'tadidy-next
+  "<backtab>" #'tadidy-previous
   "t" #'tadidy-done
   "g" #'tadidy-refresh
   "f" #'tadidy-next-day
@@ -832,10 +877,9 @@ The arrow keys show as arrows."
 
 (defun tadidy--help-line ()
   "Return the help line of the HUD, made from the keys of `tadidy-mode-map'."
-  (format "%s marcher · %s ouvrir · %s fait · %s/%s jour · %s aide"
-          (tadidy--key 'tadidy-next) (tadidy--key 'rary-activate) (tadidy--key 'tadidy-done)
-          (tadidy--key 'tadidy-next-day) (tadidy--key 'tadidy-previous-day)
-          (tadidy--key 'describe-mode)))
+  (format "%s%s marcher · %s sauter · %s objet suivant · %s ouvrir · %s fait"
+          (tadidy--key 'tadidy-left) (tadidy--key 'tadidy-right) (tadidy--key 'tadidy-jump)
+          (tadidy--key 'tadidy-next) (tadidy--key 'rary-activate) (tadidy--key 'tadidy-done)))
 
 (defun tadidy--now ()
   "Return (TODAY . MINUTES) for `tadidy-scene': the date and time of now."
@@ -844,36 +888,45 @@ The arrow keys show as arrows."
 
 ;;;;; Scene in the board
 
-(defun tadidy--spot (id side)
-  "Return the top left (X . Y) of the player beside item ID.
-SIDE -1 is left of the item, 1 is right of it.  There are
-`tadidy--gap' units between the player and the item, and the feet of
-the player are on the bottom of the item."
-  (let ((item (tadidy--item id))
-        (size (alist-get 'player tadidy--asset-size)))
-    (cons (if (< side 0)
-              (- (plist-get item :x) tadidy--gap (car size))
-            (+ (plist-get item :x) (plist-get item :w) tadidy--gap))
-          (- (+ (plist-get item :y) (plist-get item :h)) (cdr size)))))
+(defun tadidy--world-of (layout)
+  "Return the world of the motion engine for LAYOUT.
+The surfaces are the ground, the top of each platform and the top of
+each cloud.  A cloud has the x range of the cloud that `tadidy-scene'
+draws, and its top is at the bottom of its entry."
+  (list :surfaces
+        (append (list tadidy-motion-ground)
+                (mapcar (pcase-lambda (`(,x ,y ,w)) (list x (+ x w) y))
+                        (plist-get layout :platforms))
+                (mapcan (lambda (it)
+                          (when (plist-get it :floating)
+                            (list (list (- (plist-get it :x) tadidy--room)
+                                        (+ (plist-get it :x) (plist-get it :w) tadidy--room)
+                                        (+ (plist-get it :y) (plist-get it :h))))))
+                        (plist-get layout :items)))
+        :ladders (plist-get layout :ladders)))
+
+(defun tadidy--player-size ()
+  "Return the size (W . H) of the player in world units."
+  (alist-get 'player tadidy--asset-size))
 
 (defun tadidy--build ()
   "Read the day of the buffer and draw its scene again.
-Keep the selected item and the player position when their entry
-is still in the day."
+Keep the selected item and the position of the player.  At the start
+of a day, the player is left of the day."
   (let* ((marker (lambda (id) (and id (tadidy--item id) (plist-get (tadidy--item id) :marker))))
          (selected (funcall marker (tadidy--selected)))
          (at (funcall marker tadidy--at))
          (dark (tadidy--dark-p))
          (layout (tadidy-layout (tadidy-day-entries tadidy--date)))
          (scene (tadidy-scene layout tadidy--date dark (tadidy--now)))
-         (size (alist-get 'player tadidy--asset-size))
+         (size (tadidy--player-size))
          (find (lambda (m)
                  (and m (seq-some (lambda (n)
                                     (and (equal m (plist-get (plist-get (plist-get n :data) :entry)
                                                              :marker))
                                          (plist-get n :id)))
                                   (plist-get scene :nodes))))))
-    (rary-stop-animation 'tadidy-walk)
+    (rary-stop-animation 'tadidy-motion)
     (rary-hide-popover)
     (rary-clear)
     (clrhash tadidy--nodes)
@@ -887,18 +940,38 @@ is still in the day."
     (dolist (n (plist-get scene :nodes))
       (puthash (plist-get n :id) n tadidy--nodes)
       (apply #'rary-add-node n))
-    (setq tadidy--at (funcall find at))
-    (let ((spot (if tadidy--at
-                    (tadidy--spot tadidy--at tadidy--side)
-                  (cons (- (plist-get layout :x0) (car size) tadidy--gap) (- (cdr size))))))
-      (rary-add-node :id "player" :kind 'image :image (tadidy-asset-file 'player dark)
-                     :x (car spot) :y (cdr spot) :w (car size) :h (cdr size) :title ""
-                     :flip (and tadidy--at (> tadidy--side 0))))
+    (setq tadidy--at (funcall find at)
+          tadidy--goal nil
+          tadidy--world (tadidy--world-of layout)
+          tadidy--view-min (- (plist-get layout :x0) 60)
+          tadidy--images (mapcar (lambda (image) (cons image (tadidy-asset-file image dark)))
+                                 '(player player-walk1 player-walk2))
+          tadidy--shown nil)
+    (if (not tadidy--body)
+        (setq tadidy--body (tadidy-motion-state-make
+                            :x (- (plist-get layout :x0) tadidy--gap (/ (car size) 2.0))))
+      ;; The surface or the ladder of the player can be out of the new day.
+      (let ((b (tadidy-motion-state-copy tadidy--body)))
+        (pcase (tadidy-motion-state-mode b)
+          ('ground (setf (tadidy-motion-state-surface b)
+                         (tadidy-motion-surface-at tadidy--world (tadidy-motion-state-x b)
+                                                   (tadidy-motion-state-y b))))
+          ('ladder (unless (member (tadidy-motion-state-ladder b)
+                                   (plist-get tadidy--world :ladders))
+                     (setf (tadidy-motion-state-ladder b) nil))))
+        (unless (or (tadidy-motion-state-surface b) (tadidy-motion-state-ladder b))
+          (setf (tadidy-motion-state-mode b) 'air))
+        (setq tadidy--body b)))
+    (rary-add-node :id "player" :kind 'image :x 0 :y 0 :w (car size) :h (cdr size) :title ""
+                   :image (alist-get 'player tadidy--images))
+    (tadidy--place-player)
     (rary-raise-node "player")
     (when-let* ((id (funcall find selected)))
       (let ((tadidy--quiet t))
         (rary-select (list id))))
-    (tadidy--hover (rary-hovered) nil nil)))
+    (tadidy--hover (rary-hovered) nil nil)
+    (unless (tadidy-motion-rest-p tadidy--body)
+      (tadidy--motion-start))))
 
 (defun tadidy--window-size (&optional zoom)
   "Return the size (W . H) of the board window in world units at ZOOM, or nil.
@@ -918,117 +991,261 @@ and half an hour on the right stays free."
            (zoom (/ (window-body-width win t) (float (max 1 (- x1 x0))))))
       (rary-set-view x0 (- (* 0.8 (cdr (tadidy--window-size zoom)))) zoom))))
 
-(defun tadidy--follow (surface &optional goal)
-  "Move the view to keep the player in sight.  Keep the zoom.
-The player center stays from 20% to 60% of the width.  GOAL is the x
-of the center of the player at the end of its walk, or nil: then the
-view moves only in the direction of the walk, or to show GOAL.  When
-SURFACE, the y of the feet of the player, is out of 30% to 85% of the
-height, put it at 80%."
+(defun tadidy--camera (&optional dt)
+  "Move the view to the player after a step of DT seconds.  Keep the zoom.
+The center of the player stays from 30% to 60% of the width, and the
+view does not go left of `tadidy--view-min'.  The ground stays at 80%
+of the height, but the head of the player stays in the low half.  The
+view moves part of the way at each step; DT nil moves it all the way.
+Return non-nil when the view must move again."
   (when-let* ((size (tadidy--window-size)))
     (pcase-let* ((`(,vx ,vy ,zoom) (rary-view))
                  (`(,w . ,h) size)
-                 (p (rary-node "player"))
-                 (cx (+ (rary-node-x p) (/ (rary-node-w p) 2.0)))
-                 (lo (max cx (or goal cx)))
-                 (hi (min cx (or goal cx)))
-                 (x (cond ((< lo (+ vx (* 0.2 w))) (- lo (* 0.2 w)))
-                          ((> hi (+ vx (* 0.6 w))) (- hi (* 0.6 w)))
-                          (t vx)))
-                 (y (if (<= 0.3 (/ (- surface vy) h) 0.85) vy (- surface (* 0.8 h)))))
-      (unless (and (= x vx) (= y vy))
-        (rary-set-view x y zoom)))))
+                 (x (tadidy-motion-state-x tadidy--body))
+                 (head (- (tadidy-motion-state-y tadidy--body) (cdr (tadidy--player-size))))
+                 (tx (max (or tadidy--view-min -1.0e7)
+                          (cond ((< x (+ vx (* 0.3 w))) (- x (* 0.3 w)))
+                                ((> x (+ vx (* 0.6 w))) (- x (* 0.6 w)))
+                                (t vx))))
+                 (ty (min (- (* 0.8 h)) (- head (* 0.5 h))))
+                 (k (if dt (- 1 (exp (* -6 dt))) 1.0))
+                 (nx (if (< (abs (- tx vx)) 0.5) tx (+ vx (* k (- tx vx)))))
+                 (ny (if (< (abs (- ty vy)) 0.5) ty (+ vy (* k (- ty vy))))))
+      (unless (and (= nx vx) (= ny vy))
+        (rary-set-view nx ny zoom))
+      (not (and (= nx tx) (= ny ty))))))
 
-;;;;; Walk
+;;;;; Motion
 
-(defun tadidy--ease (u)
-  "Return the ease-in-out value of U, from 0 to 1."
-  (* u u (- 3 (* 2 u))))
+(defun tadidy--place-player ()
+  "Put the player node at the state `tadidy--body', with its image."
+  (let* ((b tadidy--body)
+         (size (tadidy--player-size))
+         (shown (cons (alist-get (tadidy-motion-image b) tadidy--images)
+                      (< (tadidy-motion-state-dir b) 0))))
+    (rary-move-node "player" (- (tadidy-motion-state-x b) (/ (car size) 2.0))
+                    (- (tadidy-motion-state-y b) (cdr size)))
+    (unless (equal shown tadidy--shown)
+      (setq tadidy--shown shown)
+      (rary-update-node "player" :image (car shown) :flip (cdr shown)))))
+
+(defun tadidy--repeat-delay ()
+  "Return the repeat delay of the keyboard in seconds.
+On X, read it once with \"xset q\".  Else, or when xset does not
+answer, return `tadidy-key-repeat-delay'."
+  (or tadidy--repeat-delay
+      (setq tadidy--repeat-delay
+            (or (and (not (string-empty-p (or (getenv "DISPLAY") "")))
+                     (executable-find "xset")
+                     (with-temp-buffer
+                       (and (eql 0 (ignore-errors (call-process "xset" nil t nil "q")))
+                            (progn (goto-char (point-min))
+                                   (re-search-forward "auto repeat delay: *\\([0-9]+\\)" nil t))
+                            (/ (string-to-number (match-string 1)) 1000.0))))
+                tadidy-key-repeat-delay))))
+
+(defun tadidy--held-p (key now)
+  "Return non-nil when KEY is down at time NOW."
+  (tadidy-motion-held-p key tadidy--keys now (tadidy--repeat-delay) tadidy-key-hold))
+
+(defun tadidy--input (now)
+  "Return the input of the motion engine at time NOW and use the jump key.
+The automatic control gives the input when it has a goal."
+  (if tadidy--goal
+      (tadidy-motion-auto tadidy--body tadidy--goal tadidy--world)
+    (list :move (tadidy-motion-keys-move tadidy--keys now (tadidy--repeat-delay) tadidy-key-hold)
+          :jump (prog1 tadidy--jump-press (setq tadidy--jump-press nil))
+          :up (tadidy--held-p 'up now)
+          :down (tadidy--held-p 'down now))))
 
 (defun tadidy--arrive (id)
-  "Select item ID and show its time and title in the echo area."
+  "Make item ID the current item: select it and show its time and title."
+  (setq tadidy--at id)
   (let ((tadidy--quiet t))
     (rary-select (list id)))
   (message "%s" (tadidy--describe (tadidy--item id))))
 
-(defun tadidy--walk (id)
-  "Walk the player to item ID, then select it.
-The player stops beside the item, on the side where it comes from,
-and looks at the item.  It walks on its surface, then jumps when the
-item is on a different surface.  The walk replaces a walk that runs
-and starts from the current position."
-  (let* ((p (rary-node "player"))
-         (ph (rary-node-h p))
-         (ax (rary-node-x p))
-         (ay (+ (rary-node-y p) ph))
-         (item (tadidy--item id))
-         (side (if (<= (+ ax (/ (rary-node-w p) 2.0))
-                       (+ (plist-get item :x) (/ (plist-get item :w) 2.0)))
-                   -1 1))
-         (spot (tadidy--spot id side))
-         (bx (car spot))
-         (by (+ (cdr spot) ph))
-         (dir (if (< bx ax) -1 1))
-         (jump (/= ay by))
-         ;; JX: the x where the jump starts.
-         (jx (if jump (- bx (* dir (min tadidy--jump-run (abs (- bx ax))))) bx))
-         (tw (/ (abs (- jx ax)) tadidy--walk-speed))
-         (tj (if jump tadidy--jump-time 0))
-         ;; The parabola y = AY + B u + A u^2 goes from AY to BY with
-         ;; its top at TOP, for u from 0 to 1.
-         (top (- (min ay by) tadidy--jump-height))
-         (b (* -2 (+ (- ay top) (sqrt (* (- ay top) (- by top))))))
-         (a (- by ay b))
-         (dark (tadidy--dark-p))
-         (rest (tadidy-asset-file 'player dark))
-         (steps (list (tadidy-asset-file 'player-walk1 dark) (tadidy-asset-file 'player-walk2 dark)))
-         (image rest)
-         (start (float-time)))
-    (setq tadidy--at id
-          tadidy--side side)
-    (unless (= ax bx)
-      (rary-update-node "player" :flip (< dir 0)))
-    (rary-run-animation
-     'tadidy-walk
-     (lambda (now)
-       (let* ((s (and now (- now start)))
-              (u (and s (cond ((< s tw) (tadidy--ease (/ s tw)))
-                              ((< s (+ tw tj)) (/ (- s tw) tj)))))
-              (next (if u (nth (mod (floor s tadidy--step-time) 2) steps) rest)))
-         (unless (equal next image)
-           (setq image next)
-           (rary-update-node "player" :image next))
-         (when now
-           (cond ((< s tw) (rary-move-node "player" (+ ax (* u (- jx ax))) (- ay ph)))
-                 (u (rary-move-node "player" (+ jx (* u (- bx jx))) (- (+ ay (* b u) (* a u u)) ph)))
-                 (t (rary-move-node "player" bx (- by ph))
-                    (rary-update-node "player" :flip (> side 0))))
-           (tadidy--follow (if (< s tw) ay by) (+ bx (/ (rary-node-w p) 2.0)))
-           (or u (progn (tadidy--arrive id) nil))))))))
+(defun tadidy--near-item ()
+  "Return the ID of the item nearest to the player on its surface, or nil.
+The item is at `tadidy--near' units at most from the sprite of the
+player."
+  (let* ((b tadidy--body)
+         (half (/ (car (tadidy--player-size)) 2.0))
+         (x0 (- (tadidy-motion-state-x b) half))
+         (x1 (+ (tadidy-motion-state-x b) half))
+         best dist)
+    (when (eq (tadidy-motion-state-mode b) 'ground)
+      (maphash (lambda (id n)
+                 (when-let* ((it (plist-get (plist-get n :data) :entry))
+                             ((= (+ (plist-get it :y) (plist-get it :h)) (tadidy-motion-state-y b))))
+                   (let ((d (max 0 (- (plist-get it :x) x1)
+                                 (- x0 (+ (plist-get it :x) (plist-get it :w))))))
+                     (when (and (<= d tadidy--near) (or (not dist) (< d dist)))
+                       (setq best id dist d)))))
+               tadidy--nodes))
+    best))
+
+(defun tadidy--goal-done (teleport)
+  "End the automatic control at its goal.
+TELEPORT non-nil puts the player at the goal at once, with a fade."
+  (let* ((goal tadidy--goal)
+         (b (tadidy-motion-state-copy tadidy--body)))
+    (setf (tadidy-motion-state-x b) (float (plist-get goal :x))
+          (tadidy-motion-state-vx b) 0.0
+          (tadidy-motion-state-dir b) (- (plist-get goal :side)))
+    (when teleport
+      (setf (tadidy-motion-state-y b) (float (nth 2 (plist-get goal :surface)))
+            (tadidy-motion-state-vy b) 0.0
+            (tadidy-motion-state-mode b) 'ground
+            (tadidy-motion-state-surface b) (plist-get goal :surface)
+            (tadidy-motion-state-ladder b) nil
+            (tadidy-motion-state-buffer b) 0.0)
+      (rary-fade-node "player" 0.0 1.0 0.25))
+    (setq tadidy--body b
+          tadidy--goal nil)
+    (tadidy--arrive (plist-get goal :id))
+    (when teleport
+      (message "Le personnage n'a pas trouvé de chemin : il est placé à côté de l'entrée"))))
+
+(defun tadidy--motion-update (dt now)
+  "Move the player for a step of DT seconds that ends at time NOW.
+Then move the node, the current item and the view.  DT nil is a step
+without a view on the screen: the view goes to its end at once.
+Return non-nil when the view must move again."
+  (setq tadidy--body (tadidy-motion-step tadidy--body (tadidy--input now) (or dt (/ 1.0 60))
+                                         tadidy--world))
+  (when tadidy--goal
+    (plist-put tadidy--goal :time (+ (plist-get tadidy--goal :time) (or dt (/ 1.0 60))))
+    (cond ((tadidy-motion-arrived-p tadidy--body tadidy--goal) (tadidy--goal-done nil))
+          ((> (plist-get tadidy--goal :time) (plist-get tadidy--goal :limit))
+           (tadidy--goal-done t))))
+  (tadidy--place-player)
+  (unless tadidy--goal
+    (let ((id (tadidy--near-item)))
+      (unless (equal id tadidy--at)
+        (if id (tadidy--arrive id) (setq tadidy--at nil)))))
+  (tadidy--camera dt))
+
+(defun tadidy--motion-frame (now)
+  "Run one frame of the motion loop at time NOW.
+This is the animation `tadidy-motion' of `rary-run-animation'.  NOW
+1.0e+INF is a frame without a screen: a step of 1/60 second.  NOW nil
+stops the loop.  Return non-nil while the player moves, a key is down,
+the automatic control runs or the view moves."
+  (if (not now)
+      (setq tadidy--running nil)
+    (let* ((screen (/= now 1.0e+INF))
+           (now (if screen now (+ tadidy--clock (/ 1.0 60))))
+           (dt (- now tadidy--clock)))
+      (setq tadidy--clock now)
+      (let ((view (tadidy--motion-update (and screen dt) now)))
+        (or (and view screen)
+            tadidy--goal tadidy--jump-press
+            (not (tadidy-motion-rest-p tadidy--body))
+            (seq-some (lambda (key) (tadidy--held-p (car key) now)) tadidy--keys)
+            (setq tadidy--running nil))))))
+
+(defun tadidy--motion-start ()
+  "Start the motion loop when it does not run."
+  (unless tadidy--running
+    (setq tadidy--running t
+          tadidy--clock (float-time))
+    (rary-run-animation 'tadidy-motion #'tadidy--motion-frame)))
+
+(defun tadidy--press (key)
+  "Take an event of KEY: `left', `right', `up', `down' or `jump'.
+An event in the time where KEY is down is a repeat.  A jump starts
+only on the first event of a press.  Stop the automatic control."
+  (let* ((now (float-time))
+         (old (alist-get key tadidy--keys))
+         (repeat (and old (tadidy--held-p key now))))
+    (setf (alist-get key tadidy--keys) (cons (if repeat (car old) now) now))
+    (when (and (eq key 'jump) (not repeat))
+      (setq tadidy--jump-press t))
+    (setq tadidy--goal nil)
+    (tadidy--motion-start)))
+
+(defun tadidy-right ()
+  "Run to the right while the key is down."
+  (interactive)
+  (tadidy--press 'right))
+
+(defun tadidy-left ()
+  "Run to the left while the key is down."
+  (interactive)
+  (tadidy--press 'left))
+
+(defun tadidy-jump ()
+  "Jump.  On a ladder, jump off the ladder."
+  (interactive)
+  (tadidy--press 'jump))
+
+(defun tadidy-up ()
+  "Climb the ladder at the player.  Without a ladder, jump."
+  (interactive)
+  (let ((b tadidy--body))
+    (tadidy--press (if (or (eq (tadidy-motion-state-mode b) 'ladder)
+                           (tadidy--held-p 'up (float-time))
+                           (tadidy-motion-ladder-up tadidy--world (tadidy-motion-state-x b)
+                                                    (tadidy-motion-state-y b)))
+                       'up
+                     'jump))))
+
+(defun tadidy-down ()
+  "Go down the ladder, or go down through the platform or the cloud."
+  (interactive)
+  (tadidy--press 'down))
+
+;;;;; Move to an item
+
+(defun tadidy--go (id)
+  "Move the player to item ID with the automatic control, then select it.
+The control uses the keys of the motion engine: it walks, jumps and
+goes down.  The player stops beside the item, on the side where it
+comes from, and looks at the item."
+  (let* ((item (tadidy--item id))
+         (x (tadidy-motion-state-x tadidy--body))
+         (half (/ (car (tadidy--player-size)) 2.0))
+         (side (if (<= x (+ (plist-get item :x) (/ (plist-get item :w) 2.0))) -1 1))
+         (gx (if (< side 0)
+                 (- (plist-get item :x) tadidy--gap half)
+               (+ (plist-get item :x) (plist-get item :w) tadidy--gap half)))
+         (gy (+ (plist-get item :y) (plist-get item :h))))
+    (setq tadidy--keys nil
+          tadidy--jump-press nil
+          tadidy--at id
+          tadidy--goal (list :id id :x gx :side side :time 0.0
+                             :limit (+ tadidy--auto-time
+                                       (/ (abs (- gx x)) tadidy-motion-run-speed))
+                             :surface (or (tadidy-motion-surface-at tadidy--world gx gy)
+                                          (tadidy-motion-surface-at
+                                           tadidy--world (+ (plist-get item :x) half) gy)
+                                          tadidy-motion-ground)))
+    (tadidy--motion-start)))
 
 (defun tadidy--step (dir)
-  "Walk to the next item in direction DIR, 1 or -1, by center x."
+  "Move to the next item in direction DIR, 1 or -1, by center x.
+Start from the current item, else from the player."
   (let* ((cx (lambda (id) (let ((it (tadidy--item id)))
                             (+ (plist-get it :x) (/ (plist-get it :w) 2.0)))))
          (ids (sort (seq-filter #'tadidy--item (hash-table-keys tadidy--nodes))
                     :key (lambda (id) (list (funcall cx id) id))))
          (pos (seq-position ids tadidy--at))
-         (p (rary-node "player"))
-         (px (+ (rary-node-x p) (/ (rary-node-w p) 2.0)))
+         (px (tadidy-motion-state-x tadidy--body))
          (target (cond (pos (and (>= (+ pos dir) 0) (nth (+ pos dir) ids)))
                        ((> dir 0) (seq-find (lambda (id) (> (funcall cx id) px)) ids))
                        (t (seq-find (lambda (id) (< (funcall cx id) px)) (reverse ids))))))
     (if target
-        (tadidy--walk target)
+        (tadidy--go target)
       (message (if (> dir 0) "Aucune entrée plus loin" "Aucune entrée avant")))))
 
 (defun tadidy-next ()
-  "Walk to the next entry of the day."
+  "Move the player to the next entry of the day."
   (interactive)
   (tadidy--step 1))
 
 (defun tadidy-previous ()
-  "Walk to the previous entry of the day."
+  "Move the player to the previous entry of the day."
   (interactive)
   (tadidy--step -1))
 
@@ -1044,13 +1261,13 @@ gives the item of its entry."
 
 (defun tadidy--selection-changed ()
   "Keep only items in the selection.
-After a click on one item, walk to it and show its entry."
+After a click on one item, move the player to it and show its entry."
   (let* ((ids (rary-selected-nodes))
          (items (delete-dups (delq nil (mapcar #'tadidy--item-id ids)))))
     (cond ((not (equal items ids)) (rary-select items))
           ((and (= (length ids) 1) (not tadidy--quiet)
                 (eq (event-basic-type last-input-event) 'mouse-1))
-           (tadidy--walk (car ids))
+           (tadidy--go (car ids))
            (tadidy--show-soon (car ids))))))
 
 (defun tadidy--show-soon (id)
@@ -1189,8 +1406,7 @@ the user does not change.  FOCUS non-nil selects the window."
     (when win
       (set-window-point win (with-current-buffer buf (point-min)))
       ;; The board window is narrower now: keep the player in sight.
-      (let ((p (rary-node "player")))
-        (tadidy--follow (+ (rary-node-y p) (rary-node-h p))))
+      (tadidy--camera)
       (when focus
         (select-window win)))
     win))
@@ -1240,7 +1456,9 @@ next date, as in Org."
 (defun tadidy-goto (date)
   "Show DATE (MONTH DAY YEAR).  The player starts at the start of the day."
   (setq tadidy--date date
-        tadidy--at nil)
+        tadidy--at nil
+        tadidy--body nil
+        tadidy--keys nil)
   (rary-select nil)
   (tadidy--build)
   (tadidy--start-view))
@@ -1281,15 +1499,19 @@ Org is the only source of data.  Each verb runs the Org command on
 the entry, then draws the day again.
 
 Keys:
-- \\`<right>' and \\`<left>' (or \\[tadidy-next] and \\[tadidy-previous]) walk to the
-  next and the previous entry.
+- \\`<right>' and \\`<left>' (or \\[tadidy-right] and \\[tadidy-left]) run while the key is
+  down.  \\[tadidy-jump] jumps.  \\`<up>' climbs a ladder, or jumps without a
+  ladder.  \\`<down>' goes down a ladder, or goes down through a platform
+  or a cloud.
+- \\[tadidy-next] and \\[tadidy-previous] move the player to the next and the previous entry.
+- The entry near the player is the selected item.
 - \\[rary-activate] shows the entry of the selected item and selects its window.
 - \\[tadidy-done] marks the entry as done, as `org-todo'.
 - \\[tadidy-next-day] and \\[tadidy-previous-day] show the next and the previous day.  \\[tadidy-today] shows
   today, \\[tadidy-goto-date] reads a date.  \\[tadidy-refresh] reads the day again.
 
 Mouse:
-- Click an item: the player walks to it and the entry shows on the
+- Click an item: the player goes to it and the entry shows on the
   right.  Double click an item to select the window of the entry.
 - Point at an item to see its popover: the full title, the time, the
   place, and the buttons done, reschedule and open.

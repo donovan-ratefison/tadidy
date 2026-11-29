@@ -15,9 +15,11 @@
 
 ;; `tadidy-showcase' copies demo/demo.org to a temporary directory,
 ;; puts the dates of today and tomorrow in the copy, and opens
-;; `tadidy' on it.  Then it plays a film of about 40 seconds: the
-;; player walks, jumps, shows an entry, marks an entry as done and
-;; changes the day.  The echo area tells what happens and gives the
+;; `tadidy' on it.  Then it plays a film of about 50 seconds: the
+;; player runs, jumps on a platform, falls off its end, goes to an
+;; entry with TAB and with a click, shows an entry, marks an entry as
+;; done and changes the day.  The film holds the keys down as a person
+;; does: a first event, then the repeats of the keyboard.  The echo area tells what happens and gives the
 ;; key.  The film changes the copy only.
 ;;
 ;; One timer plays the steps, so Emacs stays free.  Any input stops
@@ -62,44 +64,93 @@ Replace each token @JN@ with the date of today plus N days, as YYYY-MM-DD."
   (seq-find (lambda (id) (equal title (plist-get (tadidy--item id) :title)))
             (hash-table-keys tadidy--nodes)))
 
-(defun tadidy-showcase--walking-p ()
-  "Return non-nil while the player walks to an item."
-  (and tadidy--at (not (equal (rary-selected-nodes) (list tadidy--at)))))
+(defvar tadidy-showcase--hold-timer nil "Timer of the key that the film holds down, or nil.")
+
+(defun tadidy-showcase--still-p ()
+  "Return non-nil when the player stands still and the film holds no key."
+  (not (or tadidy--running tadidy-showcase--hold-timer)))
 
 (defun tadidy-showcase--hover (id)
   "Point at node ID, or at nothing when ID is nil, as the mouse does."
   (run-hook-with-args 'rary-hover-functions (and id (list 'node id 'body)) 0 0))
 
+(defun tadidy-showcase--x ()
+  "Return the x of the feet of the player."
+  (tadidy-motion-state-x tadidy--body))
+
+(defun tadidy-showcase--hold (key until)
+  "Hold KEY down until UNTIL returns non-nil, as a person at the keyboard.
+Give a first event of KEY, then a repeat after the repeat delay of the
+keyboard, then a repeat every 0.04 seconds.  Stop after 6 seconds."
+  (let ((end (+ (float-time) 6)))
+    (cl-labels ((tick (delay)
+                  (setq tadidy-showcase--hold-timer nil)
+                  (when (buffer-live-p (get-buffer tadidy--buffer))
+                    (with-current-buffer tadidy--buffer
+                      (unless (or (funcall until) (> (float-time) end))
+                        (tadidy--press key)
+                        (setq tadidy-showcase--hold-timer
+                              (run-with-timer delay nil #'tick 0.04)))))))
+      (tick (tadidy--repeat-delay)))))
+
+(defun tadidy-showcase--platform ()
+  "Return the first platform of the day, as a surface (X0 X1 Y)."
+  (seq-find (lambda (s) (= (nth 2 s) (- tadidy-level-height)))
+            (plist-get tadidy--world :surfaces)))
+
+(defun tadidy-showcase--rising-top-p ()
+  "Return non-nil when the player is in the air near the top of its jump."
+  (and (eq 'air (tadidy-motion-state-mode tadidy--body))
+       (> (tadidy-motion-state-vy tadidy--body) -120)))
+
+(defun tadidy-showcase--falling-p ()
+  "Return non-nil when the player falls and is 40 units below the platform."
+  (and (eq 'air (tadidy-motion-state-mode tadidy--body))
+       (> (tadidy-motion-state-y tadidy--body) (+ (- tadidy-level-height) 40))))
+
 (defun tadidy-showcase--script ()
-  "Return the steps of the film as a list (NAME PAUSE TEXT FUNCTION).
-The film shows TEXT, calls FUNCTION in the game buffer, waits for the
-end of the walk, then waits PAUSE seconds."
+  "Return the steps of the film as a list (NAME PAUSE TEXT FUNCTION [READY]).
+The film shows TEXT and calls FUNCTION in the game buffer.  The step
+ends when the function READY returns non-nil, by default when the
+player stands still.  Then the film waits PAUSE seconds."
   `(("ouverture" 2.0 "Tadidy : votre journée Org en jeu de plateforme. Une touche arrête le film."
      ignore)
-    ("routine-1" 1.3 "→ : le personnage va à l'entrée suivante. Ici, une habitude Org." tadidy-next)
-    ("routine-2" 1.3 "→ : une deuxième habitude, dans la zone des routines." tadidy-next)
-    ("nuage" 1.3 "→ : une tâche sans heure flotte sur un nuage." tadidy-next)
-    ("appel" 1.3 "→ : un appel, reconnu par son lien tel:." tadidy-next)
-    ("monstre" 1.5 "→ : une grosse tâche (Effort 3:00) devient un monstre." tadidy-next)
+    ("course" 1.0 "→ tenu : le personnage court. Il passe devant les entrées."
+     ,(lambda () (tadidy-showcase--hold
+                  'right (lambda () (>= (tadidy-showcase--x)
+                                        (- (nth 0 (tadidy-showcase--platform)) 45))))))
+    ("saut" 0.3 "SPC : il saute et traverse la plateforme par en dessous."
+     ,(lambda () (tadidy--press 'jump))
+     tadidy-showcase--rising-top-p)
+    ("plateforme" 2.5 "Il retombe sur la plateforme : la réunion avec Zoé est l'entrée courante."
+     ignore)
+    ("chute" 0.3 "→ tenu : au bout de la plateforme, il tombe au sol."
+     ,(lambda () (tadidy-showcase--hold
+                  'right (lambda () (> (tadidy-showcase--x)
+                                       (+ (nth 1 (tadidy-showcase--platform))
+                                          tadidy-motion-foot 4)))))
+     tadidy-showcase--falling-p)
+    ("sol" 1.0 "Il atterrit et s'arrête." ignore)
+    ("nuage" 2.0 "TAB : il va à l'objet suivant. Ici, il saute sur un nuage." tadidy-next)
     ("monstre-survol" 3.0 "Pointeur sur une entrée : une bulle donne le titre complet, l'heure et trois boutons."
-     ,(lambda () (tadidy-showcase--hover tadidy--at)))
+     ,(lambda () (tadidy-showcase--hover
+                  (tadidy-showcase--id "Migration base de données"))))
     ("monstre-fin-survol" 1.5 "Le pointeur part : la bulle se ferme."
      ,(lambda () (tadidy-showcase--hover nil)))
-    ("plateforme" 2.5 "→ : une réunion en même temps. Le personnage saute sur la plateforme."
-     tadidy-next)
-    ("entree-ouverte" 3.5 "Clic ou RET : l'entrée Org s'ouvre à droite."
+    ("entree-ouverte" 3.5 "RET : l'entrée Org s'ouvre à droite."
      tadidy-open-entry)
     ("entree-fermee" 1.5 "L'entrée se ferme. Le jeu reprend toute la fenêtre."
      ,(lambda () (when-let* ((win (get-buffer-window tadidy--entry-buffer)))
                    (delete-window win))))
-    ("retour-nuage" 2.0 "Clic sur une entrée : le personnage y va."
-     ,(lambda () (tadidy--walk (tadidy-showcase--id "Lire la RFC 9110"))))
-    ("fait" 3.5 "t : l'entrée passe à DONE dans Org. Le coffre s'ouvre, une coche verte s'ajoute."
+    ("clic" 2.0 "Clic sur une entrée : le personnage y va, par le sol et par un saut."
+     ,(lambda () (tadidy--go (tadidy-showcase--id "Lire la RFC 9110"))))
+    ("fait" 3.5 "t : l'entrée passe à DONE dans Org. Une coche verte s'ajoute."
      tadidy-done)
     ("jour-suivant" 1.5 "f : jour suivant. La date change en haut." tadidy-next-day)
-    ("demain" 2.0 "→ : la première entrée de demain." tadidy-next)
+    ("demain" 2.0 "TAB : la première entrée de demain." tadidy-next)
     ("jour-precedent" 2.0 "b : retour au jour précédent." tadidy-previous-day)
-    ("fin" 0 "À vous : → ← marcher, clic, t fait, f/b jour, ? aide, q quitter" ignore)))
+    ("fin" 0 "À vous : ←→ marcher, SPC sauter, TAB objet suivant, clic, RET ouvrir, t fait, f/b jour, q quitter"
+     ignore)))
 
 (defun tadidy-showcase--guard (fn &rest args)
   "Call FN with ARGS in the game buffer.  On an error, stop the film."
@@ -119,20 +170,25 @@ end of the walk, then waits PAUSE seconds."
   "Run the next step of the film, or stop the film after the last step."
   (pcase (pop tadidy-showcase--steps)
     ('nil (tadidy-showcase-stop))
-    (`(,name ,pause ,text ,fn)
+    (`(,name ,pause ,text ,fn . ,ready)
      (message "%s" text)
      (funcall fn)
-     (tadidy-showcase--settle name pause text (+ (float-time) 3)))))
+     (tadidy-showcase--settle name pause text (or (car ready) #'tadidy-showcase--still-p)
+                              (+ (float-time) (if ready 3 8))))))
 
-(defun tadidy-showcase--settle (name pause text deadline)
-  "End the step NAME when the player stands still or at DEADLINE.
+(defun tadidy-showcase--settle (name pause text ready deadline)
+  "End the step NAME when READY returns non-nil or at DEADLINE.
 Show TEXT with the message of Tadidy, call
-`tadidy-showcase-step-functions', and run the next step after PAUSE."
-  (if (and (tadidy-showcase--walking-p) (< (float-time) deadline))
-      (tadidy-showcase--later 0.1 #'tadidy-showcase--settle name pause text deadline)
+`tadidy-showcase-step-functions' with the motion stopped, and run the
+next step after PAUSE."
+  (if (and (not (funcall ready)) (< (float-time) deadline))
+      (tadidy-showcase--later 0.02 #'tadidy-showcase--settle name pause text ready deadline)
     (let ((msg (current-message)))
       (message "%s" (if (and msg (not (equal msg text))) (format "%s   (%s)" text msg) text)))
+    ;; A screenshot takes time: the player waits for it.
+    (rary-stop-animation 'tadidy-motion)
     (run-hook-with-args 'tadidy-showcase-step-functions name)
+    (tadidy--motion-start)
     (tadidy-showcase--later (* pause tadidy-showcase-pause-scale) #'tadidy-showcase--run)))
 
 (defun tadidy-showcase--input ()
@@ -144,14 +200,16 @@ Show TEXT with the message of Tadidy, call
   "Stop the film.  The game stays open and the keys work."
   (interactive)
   (remove-hook 'pre-command-hook #'tadidy-showcase--input)
-  (when (timerp tadidy-showcase--timer)
-    (cancel-timer tadidy-showcase--timer))
+  (dolist (timer (list tadidy-showcase--timer tadidy-showcase--hold-timer))
+    (when (timerp timer)
+      (cancel-timer timer)))
   (setq tadidy-showcase--timer nil
+        tadidy-showcase--hold-timer nil
         tadidy-showcase--steps nil))
 
 ;;;###autoload
 (defun tadidy-showcase ()
-  "Play a film of about 40 seconds that shows Tadidy on a demo agenda.
+  "Play a film of about 50 seconds that shows Tadidy on a demo agenda.
 Copy demo/demo.org to a temporary directory, set `org-agenda-files'
 to the copy and open `tadidy'.  The film changes the copy only.  Any
 key or mouse press stops the film."
