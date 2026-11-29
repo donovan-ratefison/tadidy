@@ -156,7 +156,7 @@ after each step."
 (defun tadidy-motion-test--fall-and-jump (before)
   "Fall from 100 units, press jump BEFORE seconds before the landing.
 Return the state 0.25 seconds after the landing time."
-  (let* ((fall (sqrt (/ (* 2 100) tadidy-motion-gravity)))
+  (let* ((fall (sqrt (/ (* 2 100) (* tadidy-motion-fall-factor tadidy-motion-gravity))))
          (press (- fall before)))
     (tadidy-motion-test--run
      (tadidy-motion-state-make :x 400.0 :y -100.0 :mode 'air :surface nil)
@@ -187,16 +187,139 @@ Return the state 0.25 seconds after the landing time."
         (should (> rise (- (nth 2 from) (nth 2 target))))
         (should (equal target (tadidy-motion-state-surface s)))))))
 
-(ert-deftest tadidy-motion-test-images ()
-  (let ((s (tadidy-motion-test--on 0 tadidy-motion-ground)))
-    (should (eq 'player (tadidy-motion-image s)))
-    (setf (tadidy-motion-state-vx s) 300.0)
-    (should (equal '(player-walk1 player-walk2 player-walk1)
-                   (mapcar (lambda (d) (setf (tadidy-motion-state-stride s) d)
-                             (tadidy-motion-image s))
-                           '(5.0 40.0 80.0))))
-    (setf (tadidy-motion-state-mode s) 'air)
-    (should (eq 'player-walk1 (tadidy-motion-image s)))))
+(ert-deftest tadidy-motion-test-start-speed ()
+  ;; A start has no friction: the run speed in less than 0.1 seconds.
+  (let (full)
+    (tadidy-motion-test--run (tadidy-motion-test--on 0 tadidy-motion-ground) '(:move 1) 0.3
+                             (lambda (time s)
+                               (when (and (not full) (= tadidy-motion-run-speed
+                                                        (tadidy-motion-state-vx s)))
+                                 (setq full time))))
+    (should (< full 0.1)))
+  ;; A stop and a turn are fast too.
+  (let ((run (tadidy-motion-test--run (tadidy-motion-test--on 0 tadidy-motion-ground)
+                                      '(:move 1) 0.3)))
+    (should (tadidy-motion-rest-p (tadidy-motion-test--run run nil 0.08)))
+    (should (= (- tadidy-motion-run-speed)
+               (tadidy-motion-state-vx (tadidy-motion-test--run run '(:move -1) 0.12))))))
+
+(ert-deftest tadidy-motion-test-run-and-jump ()
+  ;; Run and jump keys down together: the player goes right at each
+  ;; step, in the air and after the landing.
+  (let ((air nil) (prev nil))
+    (let ((s (tadidy-motion-test--run
+              (tadidy-motion-test--on 1000 tadidy-motion-ground)
+              (lambda (time _) (list :move 1 :jump (< time 0.02)))
+              1.5
+              (lambda (_ s)
+                (when (eq 'air (tadidy-motion-state-mode s)) (setq air t))
+                (when prev (should (> (tadidy-motion-state-x s) (tadidy-motion-state-x prev))))
+                (setq prev s)))))
+      (should air)
+      (should (eq 'ground (tadidy-motion-state-mode s)))
+      (should (= tadidy-motion-run-speed (tadidy-motion-state-vx s))))))
+
+(defun tadidy-motion-test--jump-top (release)
+  "Return the height of a jump from the ground when the key goes up at RELEASE.
+RELEASE nil keeps the key down."
+  (let ((top 0))
+    (tadidy-motion-test--run
+     (tadidy-motion-test--on 1000 tadidy-motion-ground)
+     (lambda (time _) (list :jump (< time 0.02) :release (and release (>= time release))))
+     1.2
+     (lambda (_ s) (setq top (max top (- (tadidy-motion-state-y s))))))
+    top))
+
+(ert-deftest tadidy-motion-test-variable-jump ()
+  ;; A short press gives a low jump, a long press a high jump.
+  (let ((tap (tadidy-motion-test--jump-top 0.02))
+        (short (tadidy-motion-test--jump-top 0.12))
+        (long (tadidy-motion-test--jump-top nil)))
+    (should (< 80 tap 110))
+    (should (< tap short long))
+    (should (< 240 long (+ tadidy-motion-jump-height 1)))
+    ;; A release after the top changes nothing.
+    (should (= long (tadidy-motion-test--jump-top 0.6)))))
+
+(ert-deftest tadidy-motion-test-air-momentum ()
+  ;; In the air without a key, the player keeps most of its speed.
+  (let* ((run (tadidy-motion-test--run (tadidy-motion-test--on 1000 tadidy-motion-ground)
+                                       '(:move 1) 0.3))
+         (s (tadidy-motion-test--run
+             run (lambda (time _) (list :jump (< time 0.02))) 1.0
+             (lambda (_ s)
+               (when (eq 'air (tadidy-motion-state-mode s))
+                 (should (> (tadidy-motion-state-vx s) (* 0.7 tadidy-motion-run-speed))))))))
+    (should (eq 'ground (tadidy-motion-state-mode s)))
+    ;; The air control is weaker than the control on a surface.
+    (let ((air (tadidy-motion-test--run (tadidy-motion-test--run run '(:jump t) 0.02)
+                                        '(:move -1) 0.05))
+          (ground (tadidy-motion-test--run run '(:move -1) 0.05)))
+      (should (> (tadidy-motion-state-vx air) (tadidy-motion-state-vx ground))))))
+
+;;;; Animation
+
+(defun tadidy-motion-test--pose (&rest slots)
+  "Return the pose of a state with SLOTS and a new animation."
+  (tadidy-motion-pose (apply #'tadidy-motion-state-make slots) (tadidy-motion-anim-make)))
+
+(ert-deftest tadidy-motion-test-poses ()
+  (should (eq 'player-idle-0 (tadidy-motion-test--pose)))
+  (should (equal '(player-idle-0 player-idle-1 player-idle-2 player-idle-1 player-idle-3)
+                 (mapcar (lambda (time)
+                           (tadidy-motion-pose (tadidy-motion-state-make)
+                                               (tadidy-motion-anim-make :idle time)))
+                         '(0.1 0.5 0.9 1.3 4.5))))
+  ;; The run image changes with the distance, not with the time.
+  (should (equal '(player-run-0 player-run-1 player-run-7 player-run-0)
+                 (mapcar (lambda (d) (tadidy-motion-test--pose :vx 300.0 :stride d))
+                         (list 5.0 (+ tadidy-run-stride 1) (* 7.5 tadidy-run-stride)
+                               (* 8.2 tadidy-run-stride)))))
+  (should (eq 'player-jump-up (tadidy-motion-test--pose :mode 'air :vy -600.0)))
+  (should (eq 'player-jump-apex (tadidy-motion-test--pose :mode 'air :vy 100.0)))
+  (should (eq 'player-fall (tadidy-motion-test--pose :mode 'air :vy 400.0)))
+  (should (eq 'player-land (tadidy-motion-pose (tadidy-motion-state-make :vx 300.0)
+                                               (tadidy-motion-anim-make :land 0.05))))
+  (should (eq 'player-walk2 (tadidy-motion-test--pose :mode 'ladder :vy -200.0 :stride 40.0))))
+
+(defun tadidy-motion-test--sy (anim)
+  "Return the scale in y of ANIM for a player at rest."
+  (cdr (tadidy-motion-scale (tadidy-motion-state-make) anim)))
+
+(ert-deftest tadidy-motion-test-squash ()
+  (let* ((ground (tadidy-motion-test--on 1000 tadidy-motion-ground))
+         (air (tadidy-motion-test--run ground '(:jump t) (/ 1.0 60)))
+         (dt (/ 1.0 60))
+         (a (tadidy-motion-animate (tadidy-motion-anim-make) ground air dt)))
+    ;; The jump stretches the sprite, and its area stays.
+    (should (< (abs (- 1.12 (tadidy-motion-test--sy a))) 1e-9))
+    (should (< (abs (- 1 (* 1.12 (car (tadidy-motion-scale air a))))) 1e-9))
+    (setq a (tadidy-motion-animate a air air 0.05))
+    (should (< (abs (- 1.12 (tadidy-motion-test--sy a))) 1e-9))
+    ;; The landing squashes it, then a spring gives the normal height.
+    (setq a (tadidy-motion-animate a air ground dt))
+    (should (< (abs (- 0.82 (tadidy-motion-test--sy a))) 1e-9))
+    (should (equal '(land) (mapcar #'car (tadidy-motion-anim-events a))))
+    (should (eq 'player-land (tadidy-motion-pose ground a)))
+    (let ((top 0) (at-015 nil) (time 0.0))
+      (while (< time 0.5)
+        (setq a (tadidy-motion-animate a ground ground dt)
+              time (+ time dt)
+              top (max top (tadidy-motion-test--sy a)))
+        (when (and (not at-015) (>= time 0.15))
+          (setq at-015 (tadidy-motion-test--sy a))))
+      (should (< 1.0 top 1.05))
+      (should (< (abs (- at-015 1)) 0.04))
+      (should (= 1 (tadidy-motion-test--sy a)))
+      (should-not (tadidy-motion-anim-active-p a)))))
+
+(ert-deftest tadidy-motion-test-events ()
+  (let ((rest (tadidy-motion-test--on 1000 tadidy-motion-ground))
+        (run (tadidy-motion-state-make :x 1000.0 :vx 100.0))
+        (back (tadidy-motion-state-make :x 1000.0 :vx 50.0 :dir -1)))
+    (should (equal '((start . 1)) (tadidy-motion--events rest run)))
+    (should (equal '((turn . -1)) (tadidy-motion--events run back)))
+    (should-not (tadidy-motion--events run run))))
 
 ;;;; Keyboard
 
@@ -218,24 +341,39 @@ EVENTS is a list of times.  SPEEDS is a list of (TIME . VX)."
       (cons (tadidy-motion-state-x s) (nreverse speeds)))))
 
 (ert-deftest tadidy-motion-test-short-press ()
-  ;; One event: a small step, then a stop.
+  ;; One event: a run for the repeat delay, then a stop.
   (pcase-let ((`(,distance . ,speeds) (tadidy-motion-test--keys '(0.0) 2.0)))
-    (should (< 20 distance 75))
+    (should (< 150 distance 190))
+    (should (= tadidy-motion-run-speed (cdr (seq-find (lambda (ts) (>= (car ts) 0.1)) speeds))))
     (should (= 0 (cdar (last speeds))))))
 
 (ert-deftest tadidy-motion-test-long-press ()
   ;; A first event, then repeats every 0.04 s after the delay: the
-  ;; speed never drops before the last repeat, and gets the run speed.
+  ;; speed never drops before the last repeat.
   (pcase-let ((`(,distance . ,speeds)
                (tadidy-motion-test--keys (cons 0.0 (number-sequence 0.45 1.5 0.04)) 2.5)))
-    (let ((prev 0))
-      (dolist (ts speeds)
-        (when (< (car ts) 1.5)
-          (should (>= (cdr ts) prev))
-          (setq prev (cdr ts)))))
-    (should (= tadidy-motion-run-speed (cdr (seq-find (lambda (ts) (>= (car ts) 1.2)) speeds))))
-    (should (> distance 350))
+    (dolist (ts speeds)
+      (when (<= 0.1 (car ts) 1.5)
+        (should (= tadidy-motion-run-speed (cdr ts)))))
+    (should (> distance 500))
     (should (= 0 (cdar (last speeds))))))
+
+(ert-deftest tadidy-motion-test-keys-of ()
+  (should (equal '(right jump) (tadidy-motion-keys-of '("Right" "space"))))
+  (should (equal '(left up) (tadidy-motion-keys-of '("Up" "b" "Control_R"))))
+  (should (equal '(right down) (tadidy-motion-keys-of '("Control_L" "f" "n"))))
+  (should-not (tadidy-motion-keys-of '("f" "b" "p" "n"))))
+
+(ert-deftest tadidy-motion-test-latch ()
+  ;; The direction at the jump key stays in the air and for the delay
+  ;; plus 0.05 seconds after the landing.
+  (should (equal '(1 1) (tadidy-motion-latch 0 '(1) t 5.0 0.45)))
+  (should (equal '(1 1 . 5.5) (tadidy-motion-latch 0 '(1) nil 5.0 0.45)))
+  (should (equal '(1 1 . 5.5) (tadidy-motion-latch 0 '(1 . 5.5) nil 5.4 0.45)))
+  (should (equal '(0) (tadidy-motion-latch 0 '(1 . 5.5) nil 5.5 0.45)))
+  ;; The other arrow ends it.
+  (should (equal '(-1) (tadidy-motion-latch -1 '(1) t 5.0 0.45)))
+  (should (equal '(0) (tadidy-motion-latch 0 nil t 5.0 0.45))))
 
 ;;;; Automatic control
 

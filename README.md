@@ -45,8 +45,8 @@ l'agenda Org (`C-c a` si la touche est liée).
 
 | Touche | Action |
 |---|---|
-| `→` ou `C-f`, `←` ou `C-b` | Courir tant que la touche est enfoncée. Un appui bref fait un petit pas |
-| `SPC` | Sauter |
+| `→` ou `C-f`, `←` ou `C-b` | Courir tant que la touche est enfoncée. La course part à pleine vitesse |
+| `SPC` | Sauter. Un appui bref fait un petit saut, un appui long un grand saut |
 | `↑` ou `C-p` | Monter à l'échelle. Sans échelle : sauter |
 | `↓` ou `C-n` | Descendre l'échelle, ou traverser la plateforme ou le nuage vers le bas |
 | `TAB`, `S-TAB` | Aller à l'entrée suivante ou précédente |
@@ -62,15 +62,51 @@ l'agenda Org (`C-c a` si la touche est liée).
 
 La molette (zoom), `+`, `-` et `m` (mini-carte) restent ceux de rary.
 
-### Clavier : délai de répétition
+### Clavier : suivi des touches
 
-Emacs ne reçoit pas le relâchement d'une touche. Tadidy considère une
-touche enfoncée tant qu'elle se répète. Avant la première répétition,
-le personnage marche lentement : un appui bref fait un petit pas. Avec
-un délai de répétition long, la course démarre tard. Tadidy lit ce
-délai avec `xset q` sous X, sinon il prend `tadidy-key-repeat-delay`.
-Réglage conseillé : `xset r rate 220 40`, ou un délai court dans les
-réglages du clavier du bureau.
+Emacs ne reçoit pas le relâchement d'une touche. Tadidy lit donc
+l'état réel des touches avec le suivi des touches de rary
+(`rary-key-tracking-start`). Ce suivi demande un Emacs GTK pur
+(`pgtk`). Avec le suivi :
+
+- deux touches marchent ensemble : courir et sauter, ou changer de
+  sens en pleine course ;
+- la hauteur du saut suit la durée de l'appui sur `SPC` : environ
+  90 unités pour un appui bref, 250 pour un appui long ;
+- le suivi s'arrête quand la fenêtre perd le focus et quand le tampon
+  `*tadidy*` est fermé. Il reprend au retour du focus.
+
+Sans le suivi (par exemple un Emacs compilé pour X), Tadidy
+considère une touche enfoncée tant qu'elle se répète :
+
+- après le premier appui, la touche reste enfoncée pendant le délai de
+  répétition. Un appui bref fait donc une courte course ;
+- le clavier ne répète que la dernière touche. Pendant un saut, la
+  direction de la course reste donc active jusqu'à l'atterrissage, puis
+  encore pendant le délai de répétition plus 0,05 s ;
+- le saut a toujours sa hauteur maximale.
+
+Tadidy lit le délai de répétition avec `xset q` sous X, sinon il prend
+`tadidy-key-repeat-delay`. Réglage conseillé : `xset r rate 220 40`,
+ou un délai court dans les réglages du clavier du bureau.
+
+### Mouvement et animation
+
+- Au sol, la course atteint sa pleine vitesse en 0,08 s et s'arrête en
+  0,06 s. Un demi-tour est deux fois plus rapide qu'un départ.
+- En l'air, le personnage garde son élan. Les flèches le dirigent avec
+  moins de force qu'au sol. La chute est plus rapide que la montée.
+- Un saut reste possible juste après le bord d'une plateforme, et un
+  appui sur `SPC` juste avant l'atterrissage fait sauter dès
+  l'atterrissage.
+- Le personnage respire au repos et cligne des yeux. En course, ses
+  pas suivent la distance parcourue : les pieds ne glissent pas. Le
+  saut, le sommet, la chute et la réception ont chacun leur image.
+- Le personnage s'étire au départ d'un saut et s'écrase à la
+  réception, puis reprend sa taille avec un léger rebond.
+- Un peu de poussière part des pieds au départ, au demi-tour et à la
+  réception. Une ombre au sol rétrécit et pâlit avec la hauteur.
+- La vue avance devant le personnage dans le sens de la course.
 
 ## Lecture de la scène
 
@@ -170,8 +206,14 @@ Les noms :
 - entrées : `person`, `phone`, `mailbox`, `clinic`, `restaurant`,
   `monster`, `routine`, `routine-grown` (habitude faite), `task` et
   `task-done` (tâche faite) ;
-- personnage : `player` (au repos), `player-walk1` et `player-walk2`
-  (marche) ;
+- personnage (image de 80 x 120, pieds en bas et au centre) :
+  `player-idle-0` à `player-idle-3` (repos), `player-run-0` à
+  `player-run-7` (course), `player-jump-up` (montée),
+  `player-jump-apex` (sommet), `player-fall` (chute), `player-land`
+  (réception), `player-walk1` et `player-walk2` (échelle). Une image
+  absente reprend `player` (repos et réception) ou `player-walk1` et
+  `player-walk2` (course et saut) ;
+- effets : `dust` (poussière), `shadow` (ombre) ;
 - badges : `badge-done`, `badge-late`, `badge-priority` ;
 - boutons de la bulle : `icon-done`, `icon-reschedule`, `icon-open`.
 
@@ -186,5 +228,5 @@ Formats SVG ou PNG. Pour le thème sombre, `NOM-dark.svg` remplace
 | `tadidy-font` | `"Noto Sans 10"` | Police des étiquettes et de la bulle |
 | `tadidy-asset-directories` | aucun | Dossiers des images personnelles |
 | `tadidy-capture-target` | nil | Cible des entrées créées, au format de `org-capture-templates`. Avec nil : `org-default-notes-file` s'il est un fichier d'agenda, sinon le premier fichier d'agenda |
-| `tadidy-key-hold` | 0,12 | Secondes où une touche reste enfoncée après une répétition |
-| `tadidy-key-repeat-delay` | 0,45 | Délai de répétition du clavier en secondes, quand `xset` ne répond pas |
+| `tadidy-key-hold` | 0,12 | Sans le suivi des touches : secondes où une touche reste enfoncée après une répétition |
+| `tadidy-key-repeat-delay` | 0,45 | Sans le suivi des touches : délai de répétition du clavier en secondes, quand `xset` ne répond pas |

@@ -74,7 +74,7 @@ ignores case."
   '((person 40 . 70) (phone 45 . 85) (mailbox 35 . 55)
     (clinic 90 . 85) (restaurant 100 . 85) (monster 75 . 75)
     (routine 40 . 50) (routine-grown 40 . 50) (task 40 . 45) (task-done 40 . 53)
-    (player 35 . 60) (badge 18 . 18))
+    (player 40 . 60) (badge 18 . 18))
   "Alist of asset symbol to sprite size (W . H) in world units.
 At the default zoom, one world unit is about one pixel.")
 
@@ -756,15 +756,18 @@ an agenda file to show in the game."
 
 (defcustom tadidy-key-hold 0.12
   "Time in seconds that a key stays down after one of its repeats.
-Emacs does not get the release of a key.  The player runs while the
-key repeats, and stops this time after the last repeat."
+This is for an Emacs without the key tracking of rary: then Emacs
+does not get the release of a key.  The player runs while the key
+repeats, and stops this time after the last repeat."
   :type 'number)
 
 (defcustom tadidy-key-repeat-delay 0.45
   "Delay in seconds before the keyboard repeats a key.
-Tadidy reads the delay with \"xset q\" on X.  It uses this value when
-it cannot read it.  After the first event of a key, the key stays down
-for this delay, so a long press has no stop."
+This is for an Emacs without the key tracking of rary.  Tadidy reads
+the delay with \"xset q\" on X.  It uses this value when it cannot
+read it.  After the first event of a key, the key stays down for this
+delay, so a long press has no stop.  After a jump, the direction of
+the run stays for this delay plus 0.05 seconds after the landing."
   :type 'number)
 
 (defconst tadidy--near 30
@@ -776,8 +779,27 @@ The run time is the time to run the distance in x to the goal at
 `tadidy-motion-run-speed'.  After this time, the player goes to the
 goal at once: the control did not find a path.")
 
+(defconst tadidy--look-ahead 0.15
+  "Part of the width of the view ahead of the player in the direction of its run.")
+
+(defconst tadidy--dust-time 0.3
+  "Life of a puff of dust in seconds.")
+
+(defconst tadidy--shadow-width 44.0
+  "Width of the shadow of the player on the ground, in world units.")
+
 (defvar tadidy--repeat-delay nil
   "The repeat delay of the keyboard in seconds, or nil before the first read.")
+
+(defvar tadidy--tracking nil
+  "Non-nil while rary sees the keys go down and up for Tadidy.")
+
+(defvar tadidy--idle-timer nil
+  "Timer of the rest images of the player while the motion loop does not run.")
+
+(declare-function rary-key-tracking-start "rary")
+(declare-function rary-key-tracking-stop "rary")
+(declare-function rary-keys-down "rary")
 
 (defvar-local tadidy--date nil "Date (MONTH DAY YEAR) of the game buffer.")
 (defvar-local tadidy--nodes nil
@@ -800,6 +822,18 @@ automatic control.  Nil when no item is near.")
 last event of the press.  The keys are `left', `right', `up', `down'
 and `jump'.")
 (defvar-local tadidy--jump-press nil "Non-nil when a jump key waits for the next step.")
+(defvar-local tadidy--move 0 "The last input :move from the key events.")
+(defvar-local tadidy--latch nil
+  "Direction of the run at the last jump key, see `tadidy-motion-latch'.")
+(defvar-local tadidy--intent-function nil
+  "Function that returns the keys of the game that are down, or nil.
+When non-nil, it replaces the key tracking of rary: see `tadidy--intent'.
+The film uses it to hold keys.")
+(defvar-local tadidy--held nil "The keys of the game that were down at the last step.")
+(defvar-local tadidy--jump-held nil "Non-nil when the jump key was down at the last step.")
+(defvar-local tadidy--up nil
+  "What the up key does from its press to its release: `up' (climb) or `jump'.")
+(defvar-local tadidy--last-dir 1 "Direction of the last arrow that went down: 1 or -1.")
 (defvar-local tadidy--goal nil
   "Goal of the automatic control, or nil.
 A plist: :id the item, :x and :surface for `tadidy-motion-auto',
@@ -809,7 +843,14 @@ the control in seconds, :limit the maximum time.")
 (defvar-local tadidy--running nil "Non-nil while the motion loop runs.")
 (defvar-local tadidy--images nil
   "Alist of image symbol to file for the player, for the theme of the scene.")
-(defvar-local tadidy--shown nil "(FILE . FLIP): the image of the player node.")
+(defvar-local tadidy--anim nil "State of the animation of the player, a `tadidy-motion-anim'.")
+(defvar-local tadidy--shown nil
+  "(FILE FLIP W H X Y): the image and the box of the player node.")
+(defvar-local tadidy--shadow nil
+  "(W X Y ALPHA) of the shadow node, (nil) for a new node, nil without a shadow.")
+(defvar-local tadidy--dust nil "List of the puffs of dust, see `tadidy--puff-show'.")
+(defvar-local tadidy--dust-count 0 "Count of the puffs of dust, for their IDs.")
+(defvar-local tadidy--look 0.0 "Distance in x from the player to the look point of the view.")
 (defvar-local tadidy--view-min nil "Minimum x of the view: the left of the first view.")
 
 (defvar tadidy--quiet nil
@@ -981,9 +1022,11 @@ of a day, the player is left of the day."
           tadidy--goal nil
           tadidy--world (tadidy--world-of layout)
           tadidy--view-min (- (plist-get layout :x0) 60)
-          tadidy--images (mapcar (lambda (image) (cons image (tadidy-asset-file image dark)))
-                                 '(player player-walk1 player-walk2))
-          tadidy--shown nil)
+          tadidy--images (tadidy--player-images dark)
+          tadidy--anim (tadidy-motion-anim-make)
+          tadidy--shown nil
+          tadidy--shadow nil
+          tadidy--dust nil)
     (if (not tadidy--body)
         (setq tadidy--body (tadidy-motion-state-make
                             :x (- (plist-get layout :x0) tadidy--gap (/ (car size) 2.0))))
@@ -999,8 +1042,12 @@ of a day, the player is left of the day."
         (unless (or (tadidy-motion-state-surface b) (tadidy-motion-state-ladder b))
           (setf (tadidy-motion-state-mode b) 'air))
         (setq tadidy--body b)))
+    (when-let* ((file (tadidy-asset-file 'shadow dark)))
+      (rary-add-node :id "shadow" :kind 'image :x 0 :y 0 :w tadidy--shadow-width
+                     :h (/ tadidy--shadow-width 5) :title "" :image file)
+      (setq tadidy--shadow (list nil)))
     (rary-add-node :id "player" :kind 'image :x 0 :y 0 :w (car size) :h (cdr size) :title ""
-                   :image (alist-get 'player tadidy--images))
+                   :image (alist-get 'player-idle-0 tadidy--images))
     (tadidy--place-player)
     (rary-raise-node "player")
     (when-let* ((id (funcall find selected)))
@@ -1028,43 +1075,140 @@ and half an hour on the right stays free."
            (zoom (/ (window-body-width win t) (float (max 1 (- x1 x0))))))
       (rary-set-view x0 (- (* 0.8 (cdr (tadidy--window-size zoom)))) zoom))))
 
+(defun tadidy--ease (from to rate dt)
+  "Return FROM moved to TO for a step of DT seconds at RATE per second.
+DT nil, or a distance less than 0.5, gives TO."
+  (if (or (not dt) (< (abs (- to from)) 0.5))
+      to
+    (+ from (* (- 1 (exp (- (* rate dt)))) (- to from)))))
+
 (defun tadidy--camera (&optional dt)
   "Move the view to the player after a step of DT seconds.  Keep the zoom.
-The center of the player stays from 30% to 60% of the width, and the
-view does not go left of `tadidy--view-min'.  The ground stays at 80%
-of the height, but the head of the player stays in the low half.  The
-view moves part of the way at each step; DT nil moves it all the way.
-Return non-nil when the view must move again."
+The view looks ahead of the player in the direction of its run: the
+player is `tadidy--look-ahead' of the width behind the center of the
+view.  The look ahead changes only during a run, so the view does
+not move after a stop.  The view does not go left of
+`tadidy--view-min'.  The ground stays at 80% of the height, but the
+head of the player stays in the low half.  The view moves part of the
+way at each step; DT nil moves it all the way.  Return non-nil when
+the view must move again."
   (when-let* ((size (tadidy--window-size)))
+    (let ((speed (tadidy-motion-state-vx tadidy--body)))
+      (when (> (abs speed) (* 0.5 tadidy-motion-run-speed))
+        (setq tadidy--look (tadidy--ease tadidy--look
+                                         (* tadidy--look-ahead (car size) (cl-signum speed))
+                                         2.5 dt))))
     (pcase-let* ((`(,vx ,vy ,zoom) (rary-view))
                  (`(,w . ,h) size)
-                 (x (tadidy-motion-state-x tadidy--body))
                  (head (- (tadidy-motion-state-y tadidy--body) (cdr (tadidy--player-size))))
                  (tx (max (or tadidy--view-min -1.0e7)
-                          (cond ((< x (+ vx (* 0.3 w))) (- x (* 0.3 w)))
-                                ((> x (+ vx (* 0.6 w))) (- x (* 0.6 w)))
-                                (t vx))))
+                          (- (+ (tadidy-motion-state-x tadidy--body) tadidy--look) (* 0.5 w))))
                  (ty (min (- (* 0.8 h)) (- head (* 0.5 h))))
-                 (k (if dt (- 1 (exp (* -6 dt))) 1.0))
-                 (nx (if (< (abs (- tx vx)) 0.5) tx (+ vx (* k (- tx vx)))))
-                 (ny (if (< (abs (- ty vy)) 0.5) ty (+ vy (* k (- ty vy))))))
+                 (nx (tadidy--ease vx tx 6 dt))
+                 (ny (tadidy--ease vy ty 6 dt)))
       (unless (and (= nx vx) (= ny vy))
         (rary-set-view nx ny zoom))
       (not (and (= nx tx) (= ny ty))))))
 
 ;;;;; Motion
 
+(defun tadidy--player-images (dark)
+  "Return the alist of image symbol to file for the player in theme DARK.
+A pose without its file uses the file of `tadidy-motion-old-pose'."
+  (mapcar (lambda (pose)
+            (cons pose (or (tadidy-asset-file pose dark)
+                           (tadidy-asset-file (tadidy-motion-old-pose pose) dark))))
+          tadidy-motion-poses))
+
 (defun tadidy--place-player ()
-  "Put the player node at the state `tadidy--body', with its image."
-  (let* ((b tadidy--body)
-         (size (tadidy--player-size))
-         (shown (cons (alist-get (tadidy-motion-image b) tadidy--images)
-                      (< (tadidy-motion-state-dir b) 0))))
-    (rary-move-node "player" (- (tadidy-motion-state-x b) (/ (car size) 2.0))
-                    (- (tadidy-motion-state-y b) (cdr size)))
-    (unless (equal shown tadidy--shown)
-      (setq tadidy--shown shown)
-      (rary-update-node "player" :image (car shown) :flip (cdr shown)))))
+  "Put the player node at the state `tadidy--body', with its image and squash.
+The feet and the center in x of the sprite stay at the state.  Send
+only the changes to rary.  Then put the shadow under the player."
+  (pcase-let* ((b tadidy--body)
+               (`(,w0 . ,h0) (tadidy--player-size))
+               (`(,sx . ,sy) (tadidy-motion-scale b tadidy--anim))
+               ;; ponytail: rary keeps the proportions of an image, so the
+               ;; height gives the scale and SX has no effect.  Use (* w0 sx)
+               ;; when rary can stretch an image.
+               (w (fround (* w0 (max sx sy))))
+               (h (fround (* h0 sy)))
+               (shown (list (alist-get (tadidy-motion-pose b tadidy--anim) tadidy--images)
+                            (< (tadidy-motion-state-dir b) 0) w h
+                            (- (tadidy-motion-state-x b) (/ w 2)) (- (tadidy-motion-state-y b) h)))
+               (old (or tadidy--shown (make-list 6 nil)))
+               (props (cl-loop for key in '(:image :flip :w :h)
+                               for new in shown for prev in old
+                               unless (equal new prev) append (list key new))))
+    (cond (props (apply #'rary-update-node "player" :x (nth 4 shown) :y (nth 5 shown) props))
+          ((not (equal (last shown 2) (last old 2)))
+           (rary-move-node "player" (nth 4 shown) (nth 5 shown))))
+    (setq tadidy--shown shown)
+    (tadidy--place-shadow)))
+
+(defun tadidy--place-shadow ()
+  "Put the shadow on the surface under the player.
+The shadow gets smaller and paler with the height of the player."
+  (when tadidy--shadow
+    (let* ((x (tadidy-motion-state-x tadidy--body))
+           (y (tadidy-motion-state-y tadidy--body))
+           (ground (tadidy-motion-surface-below tadidy--world x y))
+           (f (max 0.45 (- 1 (/ (- ground y) 400.0))))
+           (w (fround (* tadidy--shadow-width f)))
+           (h (/ w 5))
+           (alpha (/ (fround (* 20 (+ 0.45 (* 0.55 f)))) 20))
+           (shown (list w (- x (/ w 2)) (- ground (/ h 2)) alpha))
+           (old tadidy--shadow))
+      (unless (equal shown old)
+        (if (equal (car shown) (car old))
+            (rary-move-node "shadow" (nth 1 shown) (nth 2 shown))
+          (rary-update-node "shadow" :x (nth 1 shown) :y (nth 2 shown) :w w :h h))
+        (unless (equal alpha (nth 3 old))
+          (rary-fade-node "shadow" (or (nth 3 old) alpha) alpha 0.05))
+        (setq tadidy--shadow shown)))))
+
+(defun tadidy--puff-show (puff &optional new)
+  "Send the box of the dust PUFF to rary.  NEW non-nil adds its node.
+PUFF is a vector [ID X Y VX AGE SIZE]: X, Y the bottom center, VX the
+speed in x.  The puff gets bigger and goes up with its age."
+  (let* ((u (/ (aref puff 4) tadidy--dust-time))
+         (w (fround (* (aref puff 5) (+ 0.6 (* 0.8 u)))))
+         (h (fround (* w (/ 2.0 3))))
+         (x (- (aref puff 1) (/ w 2)))
+         (y (- (aref puff 2) h (* 18 u))))
+    (if new
+        (rary-add-node :id (aref puff 0) :kind 'image :x x :y y :w w :h h :title ""
+                       :image new)
+      (rary-update-node (aref puff 0) :x x :y y :w w :h h))))
+
+(defun tadidy--dust (x y dir n scale)
+  "Add N puffs of dust at the feet X, Y, at SCALE of their size.
+DIR 1 or -1 throws them to the opposite side, DIR 0 to the two sides.
+Each puff gets bigger, goes up a little and fades in
+`tadidy--dust-time', then goes away.  Without the image `dust', do
+nothing."
+  (when-let* ((file (tadidy-asset-file 'dust (tadidy--dark-p))))
+    (dotimes (i n)
+      (let ((puff (vector (format "dust-%d" (cl-incf tadidy--dust-count)) x y
+                          (* (if (= dir 0) (if (cl-evenp i) 1 -1) (- dir)) (+ 40 (* 35 i)))
+                          0.0 (* scale (+ 14 (* 3 (% i 2)))))))
+        (tadidy--puff-show puff file)
+        (rary-fade-node (aref puff 0) 0.9 0.0 tadidy--dust-time)
+        (push puff tadidy--dust)))
+    (rary-raise-node "player")))
+
+(defun tadidy--move-dust (dt)
+  "Move the puffs of dust for a step of DT seconds.  Delete the old puffs."
+  (setq tadidy--dust
+        (seq-filter (lambda (puff)
+                      (let ((age (+ (aref puff 4) dt)))
+                        (if (>= age tadidy--dust-time)
+                            (progn (rary-delete-node (aref puff 0)) nil)
+                          (aset puff 1 (+ (aref puff 1)
+                                          (* (aref puff 3) dt (- 1 (/ age tadidy--dust-time)))))
+                          (aset puff 4 age)
+                          (tadidy--puff-show puff)
+                          t)))
+                    tadidy--dust)))
 
 (defun tadidy--repeat-delay ()
   "Return the repeat delay of the keyboard in seconds.
@@ -1082,18 +1226,97 @@ answer, return `tadidy-key-repeat-delay'."
                 tadidy-key-repeat-delay))))
 
 (defun tadidy--held-p (key now)
-  "Return non-nil when KEY is down at time NOW."
+  "Return non-nil when KEY is down at time NOW, from the key events."
   (tadidy-motion-held-p key tadidy--keys now (tadidy--repeat-delay) tadidy-key-hold))
 
-(defun tadidy--input (now)
-  "Return the input of the motion engine at time NOW and use the jump key.
-The automatic control gives the input when it has a goal."
-  (if tadidy--goal
-      (tadidy-motion-auto tadidy--body tadidy--goal tadidy--world)
-    (list :move (tadidy-motion-keys-move tadidy--keys now (tadidy--repeat-delay) tadidy-key-hold)
+(defun tadidy--track (on)
+  "Start the key tracking of rary when ON is non-nil, else stop it.
+Without the key tracking in rary, do nothing."
+  (if (and on (fboundp 'rary-key-tracking-start))
+      (setq tadidy--tracking (and (rary-key-tracking-start) t))
+    (when (and tadidy--tracking (fboundp 'rary-key-tracking-stop))
+      (rary-key-tracking-stop))
+    (setq tadidy--tracking nil)))
+
+(defun tadidy--focus-changed ()
+  "Stop the key tracking when the frame of the game loses the focus.
+Start it again when the frame gets the focus.  This is in
+`after-focus-change-function'."
+  (when-let* ((win (get-buffer-window tadidy--buffer t)))
+    (pcase (frame-focus-state (window-frame win))
+      ('t (unless tadidy--tracking (tadidy--track t)))
+      ('nil (when tadidy--tracking (tadidy--track nil))))))
+
+(defun tadidy--keys-seen-p ()
+  "Return non-nil when a source gives the keys that are down.
+The source is `tadidy--intent-function' or the key tracking of rary.
+Else the key events give the input."
+  (or tadidy--intent-function
+      (and tadidy--tracking (bound-and-true-p rary-key-tracking-p))))
+
+(defun tadidy--intent ()
+  "Return the keys of the game that are down, or `none'.
+The keys are `left', `right', `jump', `up' and `down'.  The source is
+`tadidy--intent-function', else the key tracking of rary.  Return
+`none' without a source."
+  (cond (tadidy--intent-function (funcall tadidy--intent-function))
+        ((tadidy--keys-seen-p) (tadidy-motion-keys-of (rary-keys-down)))
+        (t 'none)))
+
+(defun tadidy--held-input (held)
+  "Return the input of the motion engine for the keys HELD that are down.
+With the two arrows down, the last one wins.  A new press of up
+climbs the ladder at the player, or jumps without a ladder, until its
+release.  The release of the jump key cuts the rise of the jump."
+  (let* ((b tadidy--body)
+         (new (lambda (key) (and (memq key held) (not (memq key tadidy--held)))))
+         (left (memq 'left held))
+         (right (memq 'right held)))
+    (cond ((not (memq 'up held)) (setq tadidy--up nil))
+          ((funcall new 'up)
+           (setq tadidy--up (if (or (eq (tadidy-motion-state-mode b) 'ladder)
+                                    (tadidy-motion-ladder-up tadidy--world (tadidy-motion-state-x b)
+                                                             (tadidy-motion-state-y b)))
+                                'up
+                              'jump))))
+    (when (funcall new 'right) (setq tadidy--last-dir 1))
+    (when (funcall new 'left) (setq tadidy--last-dir -1))
+    (let ((jump (or (and (memq 'jump held) t) (eq tadidy--up 'jump))))
+      (prog1 (list :move (cond ((and left right) tadidy--last-dir) (right 1) (left -1) (t 0))
+                   :jump (and jump (not tadidy--jump-held))
+                   :release (not jump)
+                   :up (eq tadidy--up 'up)
+                   :down (and (memq 'down held) t))
+        (setq tadidy--held held
+              tadidy--jump-held jump)))))
+
+(defun tadidy--event-input (now)
+  "Return the input of the motion engine at time NOW from the key events.
+Use the jump key.  In the air, and a short time after the landing,
+the direction at the jump key stays: see `tadidy-motion-latch'."
+  (let* ((delay (tadidy--repeat-delay))
+         (m (tadidy-motion-latch (tadidy-motion-keys-move tadidy--keys now delay tadidy-key-hold)
+                                 tadidy--latch (eq (tadidy-motion-state-mode tadidy--body) 'air)
+                                 now delay)))
+    (setq tadidy--move (car m)
+          tadidy--latch (cdr m))
+    (list :move (car m)
           :jump (prog1 tadidy--jump-press (setq tadidy--jump-press nil))
           :up (tadidy--held-p 'up now)
           :down (tadidy--held-p 'down now))))
+
+(defun tadidy--input (now)
+  "Return the input of the motion engine at time NOW.
+The automatic control gives the input when it has a goal.  A key
+that is down stops the control."
+  (let ((held (tadidy--intent)))
+    (when (and tadidy--goal (consp held))
+      (setq tadidy--goal nil))
+    (cond (tadidy--goal
+           (setq tadidy--held nil)
+           (tadidy-motion-auto tadidy--body tadidy--goal tadidy--world))
+          ((listp held) (tadidy--held-input held))
+          (t (tadidy--event-input now)))))
 
 (defun tadidy--arrive (id)
   "Make item ID the current item: select it and show its time and title."
@@ -1146,16 +1369,25 @@ TELEPORT non-nil puts the player at the goal at once, with a fade."
 
 (defun tadidy--motion-update (dt now)
   "Move the player for a step of DT seconds that ends at time NOW.
-Then move the node, the current item and the view.  DT nil is a step
-without a view on the screen: the view goes to its end at once.
-Return non-nil when the view must move again."
-  (setq tadidy--body (tadidy-motion-step tadidy--body (tadidy--input now) (or dt (/ 1.0 60))
-                                         tadidy--world))
-  (when tadidy--goal
-    (plist-put tadidy--goal :time (+ (plist-get tadidy--goal :time) (or dt (/ 1.0 60))))
-    (cond ((tadidy-motion-arrived-p tadidy--body tadidy--goal) (tadidy--goal-done nil))
-          ((> (plist-get tadidy--goal :time) (plist-get tadidy--goal :limit))
-           (tadidy--goal-done t))))
+Then move the node, the animation, the dust, the current item and the
+view.  DT nil is a step without a view on the screen: the view goes
+to its end at once.  Return non-nil when the view must move again."
+  (let ((before tadidy--body)
+        (step (or dt (/ 1.0 60))))
+    (setq tadidy--body (tadidy-motion-step before (tadidy--input now) step tadidy--world)
+          tadidy--anim (tadidy-motion-animate tadidy--anim before tadidy--body step))
+    (tadidy--move-dust step)
+    (let ((x (tadidy-motion-state-x tadidy--body))
+          (y (tadidy-motion-state-y tadidy--body)))
+      (pcase-dolist (`(,kind . ,value) (tadidy-motion-anim-events tadidy--anim))
+        (if (eq kind 'land)
+            (if (> value 1100) (tadidy--dust x y 0 4 1.4) (tadidy--dust x y 0 3 1.0))
+          (tadidy--dust x y value 2 0.8))))
+    (when tadidy--goal
+      (plist-put tadidy--goal :time (+ (plist-get tadidy--goal :time) step))
+      (cond ((tadidy-motion-arrived-p tadidy--body tadidy--goal) (tadidy--goal-done nil))
+            ((> (plist-get tadidy--goal :time) (plist-get tadidy--goal :limit))
+             (tadidy--goal-done t)))))
   (tadidy--place-player)
   (unless tadidy--goal
     (let ((id (tadidy--near-item)))
@@ -1168,7 +1400,8 @@ Return non-nil when the view must move again."
 This is the animation `tadidy-motion' of `rary-run-animation'.  NOW
 1.0e+INF is a frame without a screen: a step of 1/60 second.  NOW nil
 stops the loop.  Return non-nil while the player moves, a key is down,
-the automatic control runs or the view moves."
+the automatic control runs, the sprite or the dust moves, or the view
+moves."
   (if (not now)
       (setq tadidy--running nil)
     (let* ((screen (/= now 1.0e+INF))
@@ -1177,8 +1410,9 @@ the automatic control runs or the view moves."
       (setq tadidy--clock now)
       (let ((view (tadidy--motion-update (and screen dt) now)))
         (or (and view screen)
-            tadidy--goal tadidy--jump-press
+            tadidy--goal tadidy--jump-press tadidy--latch tadidy--dust tadidy--held
             (not (tadidy-motion-rest-p tadidy--body))
+            (tadidy-motion-anim-active-p tadidy--anim)
             (seq-some (lambda (key) (tadidy--held-p (car key) now)) tadidy--keys)
             (setq tadidy--running nil))))))
 
@@ -1189,18 +1423,34 @@ the automatic control runs or the view moves."
           tadidy--clock (float-time))
     (rary-run-animation 'tadidy-motion #'tadidy--motion-frame)))
 
+(defun tadidy--idle-tick (buf)
+  "Show the next rest image of the player in the game buffer BUF.
+This is the function of `tadidy--idle-timer'.  The motion loop shows
+the images while it runs."
+  (if (not (buffer-live-p buf))
+      (cancel-timer tadidy--idle-timer)
+    (with-current-buffer buf
+      (when (and (not tadidy--running) tadidy--anim (get-buffer-window buf 'visible))
+        (cl-incf (tadidy-motion-anim-idle tadidy--anim) tadidy-motion-idle-time)
+        (tadidy--place-player)))))
+
 (defun tadidy--press (key)
   "Take an event of KEY: `left', `right', `up', `down' or `jump'.
-An event in the time where KEY is down is a repeat.  A jump starts
-only on the first event of a press.  Stop the automatic control."
-  (let* ((now (float-time))
-         (old (alist-get key tadidy--keys))
-         (repeat (and old (tadidy--held-p key now))))
-    (setf (alist-get key tadidy--keys) (cons (if repeat (car old) now) now))
-    (when (and (eq key 'jump) (not repeat))
-      (setq tadidy--jump-press t))
-    (setq tadidy--goal nil)
-    (tadidy--motion-start)))
+When a source gives the keys that are down (see
+`tadidy--keys-seen-p'), only start the motion loop: the loop reads
+the keys.  Else an event in the time where KEY is down is a repeat.
+A jump starts only on the first event of a press, and keeps the
+direction of the run.  The event stops the automatic control."
+  (unless (tadidy--keys-seen-p)
+    (let* ((now (float-time))
+           (old (alist-get key tadidy--keys))
+           (repeat (and old (tadidy--held-p key now))))
+      (setf (alist-get key tadidy--keys) (cons (if repeat (car old) now) now))
+      (when (and (eq key 'jump) (not repeat))
+        (setq tadidy--jump-press t
+              tadidy--latch (and (/= tadidy--move 0) (list (cl-signum tadidy--move)))))
+      (setq tadidy--goal nil)))
+  (tadidy--motion-start))
 
 (defun tadidy-right ()
   "Run to the right while the key is down."
@@ -1250,6 +1500,7 @@ comes from, and looks at the item."
          (gy (+ (plist-get item :y) (plist-get item :h))))
     (setq tadidy--keys nil
           tadidy--jump-press nil
+          tadidy--latch nil
           tadidy--at id
           tadidy--goal (list :id id :x gx :side side :time 0.0
                              :limit (+ tadidy--auto-time
@@ -1674,7 +1925,9 @@ next date, as in Org."
   (setq tadidy--date date
         tadidy--at nil
         tadidy--body nil
-        tadidy--keys nil)
+        tadidy--keys nil
+        tadidy--latch nil
+        tadidy--look 0.0)
   (rary-select nil)
   (tadidy--build)
   (tadidy--start-view))
@@ -1771,9 +2024,12 @@ a save or a revert draws the day again after a short idle time.
 
 Keys:
 - \\`<right>' and \\`<left>' (or \\[tadidy-right] and \\[tadidy-left]) run while the key is
-  down.  \\[tadidy-jump] jumps.  \\`<up>' climbs a ladder, or jumps without a
-  ladder.  \\`<down>' goes down a ladder, or goes down through a platform
-  or a cloud.
+  down.  \\[tadidy-jump] jumps: hold it down for a high jump.  \\`<up>' climbs a
+  ladder, or jumps without a ladder.  \\`<down>' goes down a ladder, or
+  goes down through a platform or a cloud.  With the key tracking of
+  rary (a pgtk Emacs), two keys work together and a short press of the
+  jump key gives a low jump.  Else Emacs sees only the repeats of the
+  last key: see `tadidy-key-repeat-delay'.
 - \\[tadidy-next] and \\[tadidy-previous] move the player to the next and the previous entry.
 - The entry near the player is the selected item.
 - \\[rary-activate] opens the entry of the selected item in the editor of rary:
@@ -1816,7 +2072,22 @@ The edit commands of rary do nothing here.
   (add-hook 'rary-drop-functions #'tadidy--drop nil t)
   (add-hook 'rary-change-functions #'tadidy--moved nil t)
   (add-hook 'post-command-hook #'tadidy--raise-player nil t)
-  (add-hook 'kill-buffer-hook #'tadidy--unwatch nil t))
+  (add-hook 'kill-buffer-hook #'tadidy--unwatch nil t)
+  (add-hook 'kill-buffer-hook #'tadidy--stop-keys nil t)
+  (tadidy--track t)
+  (add-function :after after-focus-change-function #'tadidy--focus-changed)
+  (unless (or noninteractive (timerp tadidy--idle-timer))
+    (setq tadidy--idle-timer (run-with-timer tadidy-motion-idle-time tadidy-motion-idle-time
+                                             #'tadidy--idle-tick (current-buffer)))))
+
+(defun tadidy--stop-keys ()
+  "Stop the key tracking, the focus function and the rest images.
+This is in `kill-buffer-hook' of the game buffer."
+  (tadidy--track nil)
+  (remove-function after-focus-change-function #'tadidy--focus-changed)
+  (when (timerp tadidy--idle-timer)
+    (cancel-timer tadidy--idle-timer)
+    (setq tadidy--idle-timer nil)))
 
 ;;;###autoload
 (defun tadidy (&optional date)

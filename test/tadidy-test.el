@@ -313,8 +313,9 @@ the bottom of the item, 10 units from its side, no overlap in x."
   (tadidy-test--with-game
     (should (derived-mode-p 'tadidy-mode))
     (should rary-inhibit-undo)
-    ;; 9 entries, 2 badges, the hour labels and the player.
-    (should (= (length (rary-nodes)) (+ 9 2 (1+ (- tadidy-day-end tadidy-day-start)) 1)))
+    ;; 9 entries, 2 badges, the hour labels, the shadow and the player.
+    (should (= (length (rary-nodes)) (+ 9 2 (1+ (- tadidy-day-end tadidy-day-start)) 2)))
+    (should (eq 'image (rary-node-kind (rary-node "shadow"))))
     (should-not (rary-node-tint (rary-node "player")))
     (let ((p (rary-node "player")))
       (should (eq 'image (rary-node-kind p)))
@@ -342,7 +343,8 @@ the bottom of the item, 10 units from its side, no overlap in x."
       (should (eq 'left (tadidy-test--player-on (nth 1 ids))))
       (should (equal (list (nth 1 ids)) (rary-selected-nodes)))
       (should-not (rary-node-flip (rary-node "player")))
-      (should (string-suffix-p "assets/player.svg" (rary-node-image (rary-node "player"))))
+      (should (equal (alist-get 'player-idle-0 tadidy--images)
+                     (rary-node-image (rary-node "player"))))
       ;; From the right: right of the entry, and a mirror image.
       (tadidy-previous)
       (should (eq 'right (tadidy-test--player-on (nth 0 ids))))
@@ -374,9 +376,20 @@ motion loop at the time of the clock."
                              t)))
          ,@body))))
 
+(defmacro tadidy-test--frames (seconds &optional fn)
+  "Run the motion loop for SECONDS of frames of 1/60 second.
+Call the function FN after each frame.  Use it in
+`tadidy-test--with-clock'."
+  `(let ((end (+ clock ,seconds)))
+     (while (< clock end)
+       (setq clock (+ clock (/ 1.0 60)))
+       (frame)
+       ,@(and fn `((funcall ,fn))))))
+
 (ert-deftest tadidy-test-game-keyboard ()
-  ;; A short press of right: a small step with the walk images, then
-  ;; the rest image.  The loop stops at rest.
+  ;; Without the key tracking: a short press of right runs for the
+  ;; repeat delay, with the run images, then the rest image.  The loop
+  ;; stops at rest.
   (tadidy-test--with-game
     (tadidy-test--with-clock
       (let ((x0 (rary-node-x (rary-node "player")))
@@ -385,9 +398,10 @@ motion loop at the time of the clock."
         (while (frame)
           (push (file-name-base (rary-node-image (rary-node "player"))) images)
           (setq clock (+ clock (/ 1.0 60))))
-        (should (< 20 (- (rary-node-x (rary-node "player")) x0) 75))
-        (should (member "player-walk1" images))
-        (should (equal "player" (file-name-base (rary-node-image (rary-node "player")))))
+        (should (< 120 (- (rary-node-x (rary-node "player")) x0) 200))
+        (should (member "player-run-3" images))
+        (should (string-prefix-p "player-idle-"
+                                 (file-name-base (rary-node-image (rary-node "player")))))
         (should-not tadidy--running)
         ;; Left: a mirror image.
         (tadidy-left)
@@ -401,6 +415,115 @@ motion loop at the time of the clock."
         (tadidy-jump)
         (should-not tadidy--goal)
         (rary-stop-animation 'tadidy-motion)))))
+
+(ert-deftest tadidy-test-game-jump-keeps-run ()
+  ;; Without the key tracking: the keyboard repeats the jump key, not
+  ;; the arrow.  The run goes on during the jump, and for the repeat
+  ;; delay plus 0.05 seconds after the landing.
+  (tadidy-test--with-game
+    (tadidy-test--with-clock
+      (let ((start clock) xs landed)
+        (tadidy-right)
+        (dolist (at (number-sequence 0.45 1.0 0.04))
+          (tadidy-test--frames (- (+ start at) clock))
+          (tadidy-right))
+        (tadidy-jump)
+        (let ((jump clock))
+          (tadidy-test--frames
+           2.0 (lambda ()
+                 (push (cons clock (tadidy-motion-state-x tadidy--body)) xs)
+                 (when (and (not landed) (> clock (+ jump 0.1))
+                            (eq 'ground (tadidy-motion-state-mode tadidy--body)))
+                   (setq landed clock))))
+          (setq xs (nreverse xs))
+          (should landed)
+          ;; Each frame from the jump to the landing plus 0.45 s moves right.
+          (cl-loop for (a b) on xs while b
+                   when (< (car b) (+ landed 0.45))
+                   do (should (> (cdr b) (cdr a))))
+          (should (tadidy-motion-rest-p tadidy--body))
+          (should-not tadidy--latch))))))
+
+(defvar rary-key-tracking-p)
+
+(defmacro tadidy-test--with-keys (&rest body)
+  "Run BODY with the key tracking on and the keys of the variable `keys' down."
+  (declare (indent 0))
+  `(let ((tadidy--tracking t)
+         (rary-key-tracking-p t)
+         (keys nil))
+     (cl-letf (((symbol-function 'rary-keys-down) (lambda () keys)))
+       ,@body)))
+
+(ert-deftest tadidy-test-game-tracked-keys ()
+  ;; With the key tracking of rary, the keys that are down give the input.
+  (tadidy-test--with-game
+    (tadidy-test--with-clock
+      (tadidy-test--with-keys
+        (setq keys '("Right" "space"))
+        (should (equal '(right jump) (tadidy--intent)))
+        (should (equal '(:move 1 :jump t :release nil :up nil :down nil)
+                       (tadidy--held-input (tadidy--intent))))
+        (setq tadidy--held nil tadidy--jump-held nil)
+        ;; A command only starts the loop: no key event is kept.
+        (tadidy-right)
+        (should tadidy--running)
+        (should-not tadidy--keys)
+        (let ((x0 (tadidy-motion-state-x tadidy--body))
+              (air nil) (shadow nil) (dust nil) (min-h 60) (feet t))
+          (tadidy-test--frames
+           1.4 (lambda ()
+                 (let ((p (rary-node "player")) (b tadidy--body))
+                   (when (eq 'air (tadidy-motion-state-mode b))
+                     (setq air t)
+                     (when (< (rary-node-w (rary-node "shadow")) tadidy--shadow-width)
+                       (setq shadow t)))
+                   (when (rary-node "dust-1") (setq dust t))
+                   (setq min-h (min min-h (rary-node-h p)))
+                   ;; The feet and the center of the sprite stay at the state.
+                   (unless (and (< (abs (- (+ (rary-node-y p) (rary-node-h p)) (tadidy-motion-state-y b)))
+                                        1e-6)
+                                (< (abs (- (+ (rary-node-x p) (/ (rary-node-w p) 2.0))
+                                           (tadidy-motion-state-x b)))
+                                   1e-6))
+                     (setq feet nil)))))
+          (should air)
+          (should shadow)
+          (should dust)
+          (should feet)
+          ;; The landing squashes the sprite.
+          (should (< min-h 55))
+          (should (> (tadidy-motion-state-x tadidy--body) (+ x0 300)))
+          (should (eq 'ground (tadidy-motion-state-mode tadidy--body)))
+          (should (= tadidy-motion-run-speed (tadidy-motion-state-vx tadidy--body)))
+          ;; The dust and the shadow are not items.
+          (should-not (tadidy--item-id "shadow"))
+          (should-not (tadidy--item-id "dust-1")))
+        ;; The keys go up: the player stops, the dust goes away, the loop ends.
+        (setq keys nil)
+        (tadidy-test--frames 1.0)
+        (should (tadidy-motion-rest-p tadidy--body))
+        (should-not tadidy--dust)
+        (should-not (seq-some (lambda (n) (string-prefix-p "dust-" (rary-node-id n))) (rary-nodes)))
+        (should-not tadidy--running)))))
+
+(ert-deftest tadidy-test-game-player-images ()
+  ;; A pose without its file uses the image of the first set.
+  (cl-letf (((symbol-function 'tadidy-asset-file)
+             (lambda (asset &optional _dark)
+               (and (memq asset '(player player-walk1 player-walk2)) (format "/a/%s.svg" asset)))))
+    (let ((images (tadidy--player-images nil)))
+      (pcase-dolist (`(,pose . ,file) '((player-idle-2 . "/a/player.svg")
+                                       (player-land . "/a/player.svg")
+                                       (player-run-0 . "/a/player-walk1.svg")
+                                       (player-run-5 . "/a/player-walk2.svg")
+                                       (player-jump-up . "/a/player-walk1.svg")
+                                       (player-fall . "/a/player-walk1.svg")))
+        (should (equal file (alist-get pose images))))))
+  ;; With all the files: each pose has its own file.
+  (let ((images (tadidy--player-images nil)))
+    (dolist (pose tadidy-motion-poses)
+      (should (string-suffix-p (format "assets/%s.svg" pose) (alist-get pose images))))))
 
 (ert-deftest tadidy-test-game-current-item ()
   ;; The entry near the player becomes the selection, without a new window.
@@ -590,7 +713,7 @@ motion loop at the time of the clock."
     (should (equal '(10 9 2026) tadidy--date))
     (should (equal "Vendredi 9 octobre" (car (nth 0 rary--hud))))
     (should-not tadidy--at)
-    (should (= (rary-node-x (rary-node "player")) -45))
+    (should (= (rary-node-x (rary-node "player")) (- -10 (car (tadidy--player-size)))))
     (tadidy-previous-day)
     (should (equal "Jeudi 8 octobre" (car (nth 0 rary--hud))))))
 

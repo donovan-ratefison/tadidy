@@ -20,9 +20,11 @@
 ;; lands on them only when it falls on them.
 ;;
 ;; `tadidy-motion-step' gives the next state from an input and a time
-;; step.  The keyboard functions change the key events into an input.
+;; step.  The keyboard functions change the keys into an input.
 ;; `tadidy-motion-auto' gives the input that brings the player to a
 ;; goal: it moves the player as a person at the keyboard does.
+;; `tadidy-motion-animate', `tadidy-motion-pose' and
+;; `tadidy-motion-scale' give the image and the squash of the sprite.
 ;;
 ;; Units: world units (one hour is 120 units) and seconds.  The y axis
 ;; goes down, the ground is at y = 0.
@@ -33,35 +35,56 @@
 
 ;;;; Constants
 
-(defconst tadidy-motion-run-speed 330.0
-  "Run speed in world units per second: about 2.7 hours of the day each second.")
+;; The values come from a test of the film at 60 frames per second.
+;; Change them here to tune the feel of the game.
 
-(defconst tadidy-motion-walk-speed 120.0
-  "Speed while a key did not repeat yet, in world units per second.
-A short key press thus gives a small step.  When the key repeats, the
-player runs at `tadidy-motion-run-speed'.")
+(defconst tadidy-motion-run-speed 360.0
+  "Run speed in world units per second: three hours of the day each second.")
 
-(defconst tadidy-motion-accel 2200.0
-  "Acceleration to the run speed in world units per second squared.
-The player gets the run speed in 0.15 seconds.")
+(defconst tadidy-motion-accel 4500.0
+  "Acceleration on a surface in world units per second squared.
+The player gets the run speed in 0.08 seconds: a start has no friction.")
 
-(defconst tadidy-motion-brake 2600.0
-  "Deceleration in world units per second squared.
-From the run speed, the player stops in 0.13 seconds and 21 units.")
+(defconst tadidy-motion-brake 6000.0
+  "Deceleration on a surface without a key, in world units per second squared.
+From the run speed, the player stops in 0.06 seconds and 11 units.")
 
-(defconst tadidy-motion-gravity 1900.0
-  "Gravity in world units per second squared.")
+(defconst tadidy-motion-turn 2.0
+  "Factor of `tadidy-motion-accel' when the key is opposite to the speed.
+A turn is thus fast.")
 
-(defconst tadidy-motion-jump-height 240.0
-  "Height of a jump in world units.
+(defconst tadidy-motion-air-control 0.65
+  "Factor of the acceleration in the air.")
+
+(defconst tadidy-motion-air-drag 0.3
+  "Drag in the air without a key, a fraction of the speed in x per second.
+The player keeps most of its speed until it lands.")
+
+(defconst tadidy-motion-gravity 2600.0
+  "Gravity while the player goes up, in world units per second squared.")
+
+(defconst tadidy-motion-fall-factor 1.6
+  "Factor of `tadidy-motion-gravity' while the player goes down.
+The fall is faster than the rise: the arc of a jump is quick.")
+
+(defconst tadidy-motion-jump-height 250.0
+  "Height of a full jump in world units.
 A cloud is 210 units above the ground and a platform level is 160
-units above the level below it: a jump gets to the two.")
+units above the level below it: a full jump gets to the two.")
 
 (defconst tadidy-motion-jump-speed
   (sqrt (* 2 tadidy-motion-gravity tadidy-motion-jump-height))
   "Start speed of a jump in world units per second.")
 
-(defconst tadidy-motion-max-fall 1100.0
+(defconst tadidy-motion-jump-cut 0.45
+  "Factor of the speed up when the jump key goes up during the rise.
+A short press thus gives a low jump.")
+
+(defconst tadidy-motion-jump-min-time 0.05
+  "Minimum time in seconds before the jump key can cut the rise.
+The lowest jump is thus about 90 units high.")
+
+(defconst tadidy-motion-max-fall 1200.0
   "Maximum fall speed in world units per second.")
 
 (defconst tadidy-motion-climb-speed 200.0
@@ -90,9 +113,6 @@ than this distance out of the surface.")
 (defconst tadidy-motion-ladder-reach 14.0
   "Maximum distance in x from the player to the center of a ladder to climb it.")
 
-(defconst tadidy-motion-stride 36.0
-  "Length in world units of one walk image of the player.")
-
 (defconst tadidy-motion-ground '(-1.0e7 1.0e7 0)
   "The ground surface: (X0 X1 Y).")
 
@@ -116,10 +136,12 @@ is `ground', `air' or `ladder'.  SURFACE is the surface under the
 feet in mode `ground', LADDER the ladder in mode `ladder'.  FROM is
 the last surface under the feet.  DIR is 1 (right) or -1 (left).
 COYOTE and BUFFER are the times left of `tadidy-motion-coyote-time'
-and `tadidy-motion-jump-buffer'.  STRIDE is the walked distance."
+and `tadidy-motion-jump-buffer'.  STRIDE is the walked distance.
+JUMP is the time since the jump while the jump key can cut the rise,
+else nil.  JUMPS is the count of jumps."
   (x 0.0) (y 0.0) (vx 0.0) (vy 0.0) (mode 'ground)
   (surface tadidy-motion-ground) ladder from (dir 1)
-  (coyote 0.0) (buffer 0.0) (stride 0.0))
+  (coyote 0.0) (buffer 0.0) (stride 0.0) jump (jumps 0))
 
 ;;;; World
 
@@ -133,6 +155,15 @@ WORLD is (:surfaces SURFACES :ladders LADDERS).  Each surface is (X0
 X1 Y), each ladder is (X Y-TOP Y-BOTTOM)."
   (seq-find (lambda (s) (and (= (nth 2 s) y) (tadidy-motion--on-p x s)))
             (plist-get world :surfaces)))
+
+(defun tadidy-motion-surface-below (world x y)
+  "Return the y of the highest surface of WORLD at Y or below, under X.
+Return 0 (the ground) when no surface is there."
+  (let ((best 0))
+    (dolist (s (plist-get world :surfaces))
+      (when (and (<= y (nth 2 s) best) (tadidy-motion--on-p x s))
+        (setq best (nth 2 s))))
+    best))
 
 (defun tadidy-motion--ladder-center (ladder)
   "Return the x of the center of LADDER."
@@ -168,16 +199,28 @@ X1 Y), each ladder is (X Y-TOP Y-BOTTOM)."
         (tadidy-motion-state-surface s) nil
         (tadidy-motion-state-ladder s) nil
         (tadidy-motion-state-buffer s) 0.0
-        (tadidy-motion-state-coyote s) 0.0))
+        (tadidy-motion-state-coyote s) 0.0
+        (tadidy-motion-state-jump s) 0.0)
+  (cl-incf (tadidy-motion-state-jumps s)))
 
 (defun tadidy-motion--run (s move h)
-  "Change the speed in x of state S to MOVE times the run speed, for time H."
+  "Change the speed in x of state S to MOVE times the run speed, for time H.
+On a surface: `tadidy-motion-accel' to a higher speed in the same
+direction, `tadidy-motion-turn' times more to the opposite direction,
+`tadidy-motion-brake' to a lower speed.  In the air: the same times
+`tadidy-motion-air-control', and only `tadidy-motion-air-drag' without
+a key."
   (let* ((vx (tadidy-motion-state-vx s))
+         (air (eq (tadidy-motion-state-mode s) 'air))
          (target (* move tadidy-motion-run-speed))
-         (faster (and (/= target 0) (>= (* target vx) 0) (> (abs target) (abs vx)))))
+         (rate (cond ((= move 0) (and (not air) tadidy-motion-brake))
+                     ((< (* target vx) 0) (* tadidy-motion-turn tadidy-motion-accel))
+                     ((> (abs target) (abs vx)) tadidy-motion-accel)
+                     (t tadidy-motion-brake))))
     (setf (tadidy-motion-state-vx s)
-          (tadidy-motion--approach vx target (* h (if faster tadidy-motion-accel
-                                                    tadidy-motion-brake))))))
+          (if rate
+              (tadidy-motion--approach vx target (* h rate (if air tadidy-motion-air-control 1)))
+            (* vx (max 0.0 (- 1 (* tadidy-motion-air-drag h))))))))
 
 (defun tadidy-motion--land (s y0 world)
   "Put the player of state S on the highest surface it crossed from Y0 down.
@@ -194,7 +237,8 @@ Change S.  Return the surface, or nil."
             (tadidy-motion-state-vy s) 0.0
             (tadidy-motion-state-mode s) 'ground
             (tadidy-motion-state-surface s) best
-            (tadidy-motion-state-coyote s) 0.0))
+            (tadidy-motion-state-coyote s) 0.0
+            (tadidy-motion-state-jump s) nil))
     best))
 
 (defun tadidy-motion--ladder-step (s input h world)
@@ -223,6 +267,29 @@ Change S.  Return the surface, or nil."
                   (tadidy-motion-state-ladder s) nil
                   (tadidy-motion-state-vy s) 0.0))))))))
 
+(defun tadidy-motion--air-step (s input h world)
+  "Move the player of state S in the air for time H with INPUT.  Change S."
+  (let ((x (tadidy-motion-state-x s))
+        (y (tadidy-motion-state-y s)))
+    (when (and (> (tadidy-motion-state-buffer s) 0) (> (tadidy-motion-state-coyote s) 0))
+      (tadidy-motion--jump s))
+    (when-let* ((jump (tadidy-motion-state-jump s)))
+      (cond ((>= (tadidy-motion-state-vy s) 0)
+             (setf (tadidy-motion-state-jump s) nil))
+            ((and (plist-get input :release) (>= jump tadidy-motion-jump-min-time))
+             (setf (tadidy-motion-state-vy s) (* tadidy-motion-jump-cut (tadidy-motion-state-vy s))
+                   (tadidy-motion-state-jump s) nil))
+            (t (setf (tadidy-motion-state-jump s) (+ jump h)))))
+    (let* ((vy0 (tadidy-motion-state-vy s))
+           (g (if (< vy0 0) tadidy-motion-gravity
+                (* tadidy-motion-fall-factor tadidy-motion-gravity)))
+           (vy (min tadidy-motion-max-fall (+ vy0 (* g h)))))
+      (setf (tadidy-motion-state-vy s) vy
+            (tadidy-motion-state-x s) (+ x (* (tadidy-motion-state-vx s) h))
+            (tadidy-motion-state-y s) (+ y (* vy h)))
+      (when (> vy 0)
+        (tadidy-motion--land s y world)))))
+
 (defun tadidy-motion--substep (s input h world)
   "Move the player of state S for the time H with INPUT in WORLD.  Change S."
   (let* ((move (or (plist-get input :move) 0))
@@ -246,18 +313,21 @@ Change S.  Return the surface, or nil."
             (tadidy-motion-state-vy s) 0.0
             (tadidy-motion-state-surface s) nil
             (tadidy-motion-state-from s) nil
-            (tadidy-motion-state-coyote s) 0.0))
+            (tadidy-motion-state-coyote s) 0.0
+            (tadidy-motion-state-jump s) nil))
      ((eq mode 'ground)
-      (tadidy-motion--run s move h)
       (cond
        ((and (plist-get input :down) (not (equal surface tadidy-motion-ground)))
         ;; Go down through a one-way surface.
+        (tadidy-motion--run s move h)
         (setf (tadidy-motion-state-y s) (+ y 0.5)
               (tadidy-motion-state-mode s) 'air
               (tadidy-motion-state-from s) surface
               (tadidy-motion-state-surface s) nil))
+       ;; A jump keeps the speed in x.
        ((> (tadidy-motion-state-buffer s) 0) (tadidy-motion--jump s))
        (t
+        (tadidy-motion--run s move h)
         (let ((dx (* (tadidy-motion-state-vx s) h)))
           (setf (tadidy-motion-state-x s) (+ x dx))
           (cl-incf (tadidy-motion-state-stride s) (abs dx))
@@ -269,25 +339,19 @@ Change S.  Return the surface, or nil."
                   (tadidy-motion-state-coyote s) tadidy-motion-coyote-time))))))
      (t
       (tadidy-motion--run s move h)
-      (when (and (> (tadidy-motion-state-buffer s) 0) (> (tadidy-motion-state-coyote s) 0))
-        (tadidy-motion--jump s))
-      (let ((vy (min tadidy-motion-max-fall
-                     (+ (tadidy-motion-state-vy s) (* tadidy-motion-gravity h)))))
-        (setf (tadidy-motion-state-vy s) vy
-              (tadidy-motion-state-x s) (+ x (* (tadidy-motion-state-vx s) h))
-              (tadidy-motion-state-y s) (+ y (* vy h)))
-        (when (> vy 0)
-          (tadidy-motion--land s y world)))))
+      (tadidy-motion--air-step s input h world)))
     (setf (tadidy-motion-state-buffer s) (max 0.0 (- (tadidy-motion-state-buffer s) h))
           (tadidy-motion-state-coyote s) (max 0.0 (- (tadidy-motion-state-coyote s) h)))))
 
 (defun tadidy-motion-step (state input dt world)
   "Return the state after STATE when INPUT stays for DT seconds in WORLD.
 Do not change STATE.  INPUT is a plist: :move from -1 (run left) to
-1 (run right), :jump non-nil for a new jump key, :up and :down non-nil
-while these keys are down.  DT is at most `tadidy-motion-max-dt'.  The
-step has sub-steps of `tadidy-motion-substep' at most, so the player
-does not go through a surface."
+1 (run right), :jump non-nil for a new jump key, :release non-nil
+while the jump key is up (only an input that sees the release of the
+keys gives it), :up and :down non-nil while these keys are down.  DT
+is at most `tadidy-motion-max-dt'.  The step has sub-steps of
+`tadidy-motion-substep' at most, so the player does not go through a
+surface."
   (let* ((s (tadidy-motion-state-copy state))
          (dt (min (max (float dt) 0.0) tadidy-motion-max-dt))
          (n (max 1 (ceiling dt tadidy-motion-substep))))
@@ -304,25 +368,211 @@ does not go through a surface."
        (= 0 (tadidy-motion-state-vy state))
        (= 0 (tadidy-motion-state-buffer state))))
 
-(defun tadidy-motion-image (state)
-  "Return the image symbol of the player in STATE.
-At rest: `player'.  In the air: `player-walk1'.  On a surface or a
-ladder: `player-walk1' and `player-walk2' in turn, one for each
-`tadidy-motion-stride' units."
-  (pcase (tadidy-motion-state-mode state)
-    ('air 'player-walk1)
-    ((and 'ground (guard (< (abs (tadidy-motion-state-vx state)) 1.0))) 'player)
-    ((and 'ladder (guard (= 0 (tadidy-motion-state-vy state)))) 'player-walk1)
-    (_ (if (zerop (mod (floor (tadidy-motion-state-stride state) tadidy-motion-stride) 2))
-           'player-walk1
-         'player-walk2))))
+;;;; Animation
+
+;; The animation of the player is a state machine over the motion
+;; state: rest, run, rise, top, fall, land and ladder.  The squash is
+;; a damped spring: the sprite is higher (squash > 0) or lower
+;; (squash < 0) than its normal height, and keeps its area.
+
+(defconst tadidy-run-stride 11.7
+  "Run distance in world units for each of the 8 run images.
+A foot of the run images moves 23.4 units of the 80 units of the
+image for each image, so 11.7 world units for a sprite 40 units wide:
+the feet do not slide.")
+
+(defconst tadidy-motion-idle-time 0.4
+  "Time in seconds of each rest image.")
+
+(defconst tadidy-motion-idle-cycle [0 1 2 1 0 1 2 1 0 1 2 3]
+  "Order of the rest images: a breath, and a blink (image 3) one time in three.")
+
+(defconst tadidy-motion-land-time 0.08
+  "Time in seconds of the land image after a landing.")
+
+(defconst tadidy-motion-moving 15.0
+  "Lowest speed in x in world units per second for the run images.")
+
+(defconst tadidy-motion-top-speed 150.0
+  "Speed in y in world units per second that limits the top of a jump.
+Up faster: the rise image.  Down faster: the fall image.  Between:
+the top image.")
+
+(defconst tadidy-motion-stretch 0.12
+  "Squash at the start of a jump: the sprite is 12% higher.")
+
+(defconst tadidy-motion-stretch-time 0.08
+  "Time in seconds of the stretch at the start of a jump.")
+
+(defconst tadidy-motion-squash -0.18
+  "Squash at a landing: the sprite is 18% lower.")
+
+(defconst tadidy-motion-spring 30.0
+  "Frequency of the squash spring in radians per second.
+The sprite gets its normal height again in about 0.15 seconds.")
+
+(defconst tadidy-motion-damping 0.5
+  "Damping ratio of the squash spring.  Less than 1: a small bounce.")
+
+(defconst tadidy-motion-bob 0.03
+  "Squash of the run at the run speed, two times for each 8 run images.")
+
+(defconst tadidy-motion-poses
+  (append '(player-jump-up player-jump-apex player-fall player-land player-walk1 player-walk2)
+          (mapcar (lambda (i) (intern (format "player-idle-%d" i))) (number-sequence 0 3))
+          (mapcar (lambda (i) (intern (format "player-run-%d" i))) (number-sequence 0 7)))
+  "All the image symbols of the player that `tadidy-motion-pose' returns.")
+
+(cl-defstruct (tadidy-motion-anim
+               (:constructor tadidy-motion-anim-make)
+               (:copier tadidy-motion-anim-copy))
+  "State of the animation of the player.
+IDLE is the time at rest.  LAND is the time left of the land image.
+SQUASH and RATE are the value and the speed of the squash spring,
+HOLD the time left before the spring moves.  EVENTS is the list of
+the events of the last step: (land . VY) at a landing with the speed
+VY, (start . DIR) at the start of a run and (turn . DIR) at a turn."
+  (idle 0.0) (land 0.0) (squash 0.0) (rate 0.0) (hold 0.0) events)
+
+(defun tadidy-motion--events (before after)
+  "Return the animation events from the state BEFORE to the state AFTER."
+  (let ((ground (eq (tadidy-motion-state-mode after) 'ground))
+        (dir (tadidy-motion-state-dir after)))
+    (delq nil
+          (list (and ground (eq (tadidy-motion-state-mode before) 'air)
+                     (cons 'land (tadidy-motion-state-vy before)))
+                (and ground (eq (tadidy-motion-state-mode before) 'ground)
+                     (cond ((/= dir (tadidy-motion-state-dir before)) (cons 'turn dir))
+                           ((and (< (abs (tadidy-motion-state-vx before)) tadidy-motion-moving)
+                                 (>= (abs (tadidy-motion-state-vx after)) tadidy-motion-moving))
+                            (cons 'start dir))))))))
+
+(defun tadidy-motion-animate (anim before after dt)
+  "Return the animation after ANIM for a step of DT seconds.
+BEFORE and AFTER are the motion states at the start and at the end of
+the step.  Do not change ANIM."
+  (let* ((a (tadidy-motion-anim-copy anim))
+         (events (tadidy-motion--events before after))
+         (n (max 1 (ceiling dt tadidy-motion-substep)))
+         (h (/ dt n))
+         (k (* tadidy-motion-spring tadidy-motion-spring))
+         (c (* 2 tadidy-motion-damping tadidy-motion-spring)))
+    (dotimes (_ n)
+      (if (> (tadidy-motion-anim-hold a) 0)
+          (cl-decf (tadidy-motion-anim-hold a) h)
+        (cl-incf (tadidy-motion-anim-rate a)
+                 (* h (- (+ (* k (tadidy-motion-anim-squash a)) (* c (tadidy-motion-anim-rate a))))))
+        (cl-incf (tadidy-motion-anim-squash a) (* h (tadidy-motion-anim-rate a)))))
+    (when (and (<= (tadidy-motion-anim-hold a) 0)
+               (< (abs (tadidy-motion-anim-squash a)) 0.002)
+               (< (abs (tadidy-motion-anim-rate a)) 0.05))
+      (setf (tadidy-motion-anim-squash a) 0.0
+            (tadidy-motion-anim-rate a) 0.0
+            (tadidy-motion-anim-hold a) 0.0))
+    (setf (tadidy-motion-anim-land a) (max 0.0 (- (tadidy-motion-anim-land a) dt))
+          (tadidy-motion-anim-events a) events)
+    (when (> (tadidy-motion-state-jumps after) (tadidy-motion-state-jumps before))
+      (setf (tadidy-motion-anim-squash a) tadidy-motion-stretch
+            (tadidy-motion-anim-rate a) 0.0
+            (tadidy-motion-anim-hold a) tadidy-motion-stretch-time))
+    (when (assq 'land events)
+      (setf (tadidy-motion-anim-squash a) tadidy-motion-squash
+            (tadidy-motion-anim-rate a) 0.0
+            (tadidy-motion-anim-hold a) 0.0
+            (tadidy-motion-anim-land a) tadidy-motion-land-time))
+    (setf (tadidy-motion-anim-idle a)
+          (if (eq 'idle (tadidy-motion--kind after a))
+              (+ (tadidy-motion-anim-idle anim) dt)
+            0.0))
+    a))
+
+(defun tadidy-motion-anim-active-p (anim)
+  "Return non-nil while ANIM changes without a motion: a squash or a landing."
+  (or (> (tadidy-motion-anim-land anim) 0)
+      (/= 0 (tadidy-motion-anim-squash anim))
+      (> (tadidy-motion-anim-hold anim) 0)))
+
+(defun tadidy-motion--kind (state anim)
+  "Return the kind of image of the player in STATE with ANIM.
+The kind is `ladder', `rise', `top', `fall', `land', `run' or `idle'."
+  (let ((vy (tadidy-motion-state-vy state)))
+    (pcase (tadidy-motion-state-mode state)
+      ('ladder 'ladder)
+      ('air (cond ((< vy (- tadidy-motion-top-speed)) 'rise)
+                  ((<= vy tadidy-motion-top-speed) 'top)
+                  (t 'fall)))
+      (_ (cond ((> (tadidy-motion-anim-land anim) 0) 'land)
+               ((>= (abs (tadidy-motion-state-vx state)) tadidy-motion-moving) 'run)
+               (t 'idle))))))
+
+(defun tadidy-motion-pose (state anim)
+  "Return the image symbol of the player in STATE with ANIM.
+Rest: `player-idle-0' to `player-idle-3' in the order of
+`tadidy-motion-idle-cycle', each for `tadidy-motion-idle-time'.
+Run: `player-run-0' to `player-run-7', one for each
+`tadidy-run-stride' units.  Air: `player-jump-up',
+`player-jump-apex' or `player-fall'.  Landing: `player-land'.
+Ladder: `player-walk1' and `player-walk2' in turn."
+  (let ((stride (tadidy-motion-state-stride state)))
+    (pcase (tadidy-motion--kind state anim)
+      ('ladder (if (zerop (mod (floor stride 36) 2)) 'player-walk1 'player-walk2))
+      ('rise 'player-jump-up)
+      ('top 'player-jump-apex)
+      ('fall 'player-fall)
+      ('land 'player-land)
+      ('run (intern (format "player-run-%d" (mod (floor stride tadidy-run-stride) 8))))
+      (_ (intern (format "player-idle-%d"
+                         (aref tadidy-motion-idle-cycle
+                               (mod (floor (tadidy-motion-anim-idle anim) tadidy-motion-idle-time)
+                                    (length tadidy-motion-idle-cycle)))))))))
+
+(defun tadidy-motion-old-pose (pose)
+  "Return the image symbol of the first image set for POSE.
+The first set has `player' (rest), `player-walk1' and
+`player-walk2'.  A pose without its image file uses it."
+  (let ((name (symbol-name pose)))
+    (cond ((string-match "\\`player-run-\\([0-9]\\)\\'" name)
+           (if (< (string-to-number (match-string 1 name)) 4) 'player-walk1 'player-walk2))
+          ((or (string-prefix-p "player-idle-" name) (eq pose 'player-land)) 'player)
+          ((memq pose '(player-jump-up player-jump-apex player-fall)) 'player-walk1)
+          (t pose))))
+
+(defun tadidy-motion-scale (state anim)
+  "Return the scale (SX . SY) of the sprite of the player in STATE with ANIM.
+SY is the squash plus a small bob of the run on a surface.  SX keeps
+the area: SX = 1 / SY."
+  (let* ((run (and (eq (tadidy-motion-state-mode state) 'ground)
+                   (/ (abs (tadidy-motion-state-vx state)) tadidy-motion-run-speed)))
+         (sy (+ 1 (tadidy-motion-anim-squash anim)
+                (if run
+                    (* tadidy-motion-bob run run
+                       (sin (/ (* float-pi (tadidy-motion-state-stride state))
+                               (* 2 tadidy-run-stride))))
+                  0))))
+    (cons (/ 1 sy) sy)))
 
 ;;;; Keyboard
 
-;; Emacs does not get the release of a key.  A key is down for a time
-;; after each of its events: the repeat delay of the keyboard after the
-;; first event, so a long press has no stop before the first repeat,
-;; and HOLD after a repeat.
+;; Two sources give the keys.  When rary sees the keys go down and
+;; up, `tadidy-motion-keys-of' gives the keys that are down.  Else
+;; Emacs gets only the key events: a key is down for a time after each
+;; of its events, the repeat delay of the keyboard after the first
+;; event, so a long press has no stop before the first repeat, and
+;; HOLD after a repeat.  The repeat of the keyboard repeats only the
+;; last key: `tadidy-motion-latch' keeps the direction of a jump.
+
+(defun tadidy-motion-keys-of (names)
+  "Return the keys of the game for the key NAMES that are down.
+NAMES are the GDK names of `rary-keys-down', for example \"Right\" or
+\"space\".  The keys of the game are `left', `right', `jump', `up'
+and `down'.  C-b, C-f, C-p and C-n are the arrows."
+  (let ((ctrl (or (member "Control_L" names) (member "Control_R" names))))
+    (cl-flet ((key (name letter) (or (member name names) (and ctrl (member letter names)))))
+      (delq nil (list (and (key "Left" "b") 'left)
+                      (and (key "Right" "f") 'right)
+                      (and (member "space" names) 'jump)
+                      (and (key "Up" "p") 'up)
+                      (and (key "Down" "n") 'down))))))
 
 (defun tadidy-motion-key-end (first last delay hold)
   "Return the time when a key stops to be down.
@@ -342,8 +592,7 @@ for DELAY and HOLD."
 
 (defun tadidy-motion-keys-move (keys now delay hold)
   "Return the input :move of the keys `left' and `right' in KEYS at NOW.
-When the two keys are down, the key with the last event wins.  A key
-that did not repeat yet gives the walk speed.  See
+When the two keys are down, the key with the last event wins.  See
 `tadidy-motion-held-p' for KEYS, DELAY and HOLD."
   (let ((best nil) (move 0))
     (dolist (key '(left right))
@@ -351,11 +600,24 @@ that did not repeat yet gives the walk speed.  See
         (when (and (tadidy-motion-held-p key keys now delay hold)
                    (or (not best) (> (cdr times) (cdr best))))
           (setq best times
-                move (* (if (eq key 'left) -1 1)
-                        (if (= (car times) (cdr times))
-                            (/ tadidy-motion-walk-speed tadidy-motion-run-speed)
-                          1.0))))))
+                move (if (eq key 'left) -1 1)))))
     move))
+
+(defun tadidy-motion-latch (move latch air now delay)
+  "Return (MOVE . LATCH): the input :move with the direction of a jump.
+MOVE is the input :move of the keys.  LATCH is nil, or (DIR . END):
+DIR the direction at the jump key, END nil in the air, else the time
+when DIR stops.  AIR is non-nil while the player is in the air.  In
+the air, and for DELAY plus 0.05 seconds after the landing, DIR
+replaces a MOVE of 0: the keyboard repeats the jump key, not the
+arrow.  A MOVE to the other direction ends LATCH."
+  (cond ((or (not latch) (and (/= move 0) (/= (cl-signum move) (car latch))))
+         (cons move nil))
+        (air (cons (if (= move 0) (car latch) move) (list (car latch))))
+        (t (let ((end (or (cdr latch) (+ now delay 0.05))))
+             (if (< now end)
+                 (cons (if (= move 0) (car latch) move) (cons (car latch) end))
+               (cons move nil))))))
 
 ;;;; Automatic control
 
