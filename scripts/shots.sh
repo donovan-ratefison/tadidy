@@ -1,0 +1,65 @@
+#!/bin/sh
+# Play the film of Tadidy on a private Xvfb server and write screenshots.
+# Usage: scripts/shots.sh OUT SUFFIX EMACS ARGS...
+# EMACS ARGS is the command of "make showcase".  Emacs takes the
+# screenshots itself at the end of the steps, then exits.
+set -eu
+out=$1 suffix=$2
+shift 2
+
+n=140
+while [ -e /tmp/.X11-unix/X$n ] || [ -e /tmp/.X$n-lock ]; do
+  n=$((n + 1))
+  if [ $n -gt 160 ]; then
+    echo "shots: no free display from :140 to :160" >&2
+    exit 1
+  fi
+done
+
+mkdir -p "$out"
+out=$(realpath "$out")
+Xvfb :$n -screen 0 1600x1000x24 -nolisten tcp >/dev/null 2>&1 &
+xvfb=$!
+trap 'kill $xvfb 2>/dev/null || true' EXIT
+trap 'exit 130' INT TERM
+i=0
+until [ -e /tmp/.X11-unix/X$n ]; do
+  kill -0 $xvfb 2>/dev/null || { echo "shots: Xvfb :$n does not start" >&2; exit 1; }
+  i=$((i + 1))
+  [ $i -lt 50 ] || { echo "shots: Xvfb :$n does not start" >&2; exit 1; }
+  sleep 0.1
+done
+
+hook=$(cat <<'ELISP'
+(progn
+  (set-frame-parameter nil 'fullscreen nil)
+  (set-frame-position nil 0 0)
+  (set-frame-size nil 1600 1000 t)
+  (add-hook 'tadidy-showcase-step-functions
+            (lambda (name)
+              (when-let* ((file (cdr (assoc name '(("ouverture" . "01-ouverture")
+                                                   ("monstre-survol" . "02-monstre-survol")
+                                                   ("plateforme" . "03-plateforme")
+                                                   ("entree-ouverte" . "04-entree-ouverte")
+                                                   ("fait" . "05-fait")
+                                                   ("demain" . "06-jour-suivant"))))))
+                (sit-for 0.3)
+                (unless (eql 0 (call-process "import" nil nil nil "-display" (getenv "DISPLAY")
+                                             "-window" "root"
+                                             (format "%s/%s%s.png" (getenv "SHOTS_DIR") file
+                                                     (getenv "SHOTS_SUFFIX"))))
+                  (kill-emacs 2)))
+              (when (equal name "fin")
+                (kill-emacs 0)))))
+ELISP
+)
+
+# Emacs is a pgtk build: without WAYLAND_DISPLAY and with GDK_BACKEND=x11,
+# it opens on the private X server, not on the desktop.
+env -u WAYLAND_DISPLAY GDK_BACKEND=x11 DISPLAY=:$n SHOTS_DIR="$out" SHOTS_SUFFIX="$suffix" \
+  timeout 120 "$@" --eval "$hook" >/dev/null 2>&1 \
+  || { echo "shots: the film did not end (status $?)" >&2; exit 1; }
+for f in 01-ouverture 02-monstre-survol 03-plateforme 04-entree-ouverte 05-fait 06-jour-suivant; do
+  [ -s "$out/$f$suffix.png" ] || { echo "shots: $out/$f$suffix.png is missing" >&2; exit 1; }
+  echo "$out/$f$suffix.png"
+done

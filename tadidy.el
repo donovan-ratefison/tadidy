@@ -827,6 +827,9 @@ the user does not change.  FOCUS non-nil selects the window."
                                       (direction . right) (window-width . 0.4)))))
     (when win
       (set-window-point win (with-current-buffer buf (point-min)))
+      ;; The board window is narrower now: keep the player in sight.
+      (let ((p (rary-node "player")))
+        (tadidy--follow (+ (rary-node-y p) (rary-node-h p))))
       (when focus
         (select-window win)))
     win))

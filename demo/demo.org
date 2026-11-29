@@ -1,0 +1,73 @@
+#+TITLE: Tadidy, agenda de démonstration
+
+# Données fictives.  Le film remplace les jetons de date au lancement :
+# @J0@ aujourd'hui, @J1@ demain, @J-7@ il y a 7 jours.
+
+* TODO Sport
+SCHEDULED: <@J-7@ .+1d>
+:PROPERTIES:
+:STYLE: habit
+:END:
+
+* TODO Méditation
+SCHEDULED: <@J-7@ .+1d>
+:PROPERTIES:
+:STYLE: habit
+:END:
+
+* TODO Appeler Rado
+SCHEDULED: <@J0@ 09:00>
+:PROPERTIES:
+:PERSON: Rado
+:END:
+Numéro : [[tel:+261340000000][Rado]]
+
+* TODO Migration base de données
+SCHEDULED: <@J0@ 10:00-12:00>
+:PROPERTIES:
+:Effort: 3:00
+:END:
+Copier la base, migrer le schéma, vérifier les index.
+
+* Réunion avec Zoé                                                  :meeting:
+<@J0@ 10:30-11:30>
+Ordre du jour : planning du trimestre.
+
+* Déjeuner
+:PROPERTIES:
+:LOCATION: Chez Lalao
+:END:
+<@J0@ 12:30>
+
+* Dentiste
+<@J0@ 15:00>
+
+* TODO [#A] Envoyer le devis
+SCHEDULED: <@J0@>
+Adresse : [[mailto:client@example.com][client]]
+
+* TODO Lire la RFC 9110
+SCHEDULED: <@J0@>
+Sémantique HTTP, sections 9 à 15.
+
+* TODO Ranger le bureau
+SCHEDULED: <@J0@>
+
+* DONE Rapport mensuel
+SCHEDULED: <@J0@ 17:00>
+
+* Réunion d'équipe                                                  :meeting:
+<@J1@ 09:30-10:30>
+
+* TODO Appeler le garage
+SCHEDULED: <@J1@ 11:00>
+Numéro : [[tel:+261320000000][garage]]
+
+* TODO Préparer la présentation
+SCHEDULED: <@J1@>
+:PROPERTIES:
+:Effort: 1:00
+:END:
+
+* Dîner avec Hery
+<@J1@ 19:30>

@@ -4,14 +4,16 @@
 
 ;;; Commentary:
 
-;; ERT tests on test/fixture.org only.  Run with "make test".
+;; ERT tests on test/fixture.org and demo/demo.org.  Run with "make test".
 ;; The game tests change a copy of the fixture, never the fixture.
+;; The film test changes a copy of the demo, never the demo.
 
 ;;; Code:
 
 (require 'ert)
 (require 'cl-lib)
 (require 'tadidy)
+(require 'tadidy-showcase)
 
 (defconst tadidy-test--fixture
   (expand-file-name "fixture.org" (file-name-directory
@@ -360,6 +362,38 @@ The variable `file' is the copy.  Animations are off."
     (should (= (rary-node-x (rary-node "player")) -80))
     (tadidy-previous-day)
     (should (equal "Jeudi 8 octobre" (car (nth 0 rary--hud))))))
+
+;;;; Film
+
+(ert-deftest tadidy-test-showcase ()
+  (let* ((read (lambda (file) (with-temp-buffer (insert-file-contents file) (buffer-string))))
+         (demo (funcall read tadidy-showcase--demo))
+         (org-agenda-files nil)
+         (rary-animate nil)
+         (tadidy--need-graphic nil)
+         (tadidy-showcase-pause-scale 0)
+         (inhibit-message t)
+         (names nil)
+         (tadidy-showcase-step-functions (list (lambda (name) (push name names)))))
+    (unwind-protect
+        (progn
+          (tadidy-showcase)
+          (with-timeout (20 (error "The film does not end"))
+            (while tadidy-showcase--timer
+              (accept-process-output nil 0.01)))
+          ;; Each step ran: an error stops the film before the end.
+          (should (equal (mapcar #'car (tadidy-showcase--script)) (nreverse names)))
+          (should (equal (list tadidy-showcase--file) org-agenda-files))
+          (should (string-match-p "^\\* DONE Lire la RFC 9110"
+                                  (funcall read tadidy-showcase--file)))
+          (should (equal demo (funcall read tadidy-showcase--demo))))
+      (tadidy-showcase-stop)
+      (dolist (name (list tadidy--buffer tadidy--entry-buffer))
+        (when (get-buffer name)
+          (kill-buffer name)))
+      (when-let* ((buf (find-buffer-visiting tadidy-showcase--file)))
+        (kill-buffer buf))
+      (delete-directory (file-name-directory tadidy-showcase--file) t))))
 
 (provide 'tadidy-test)
 ;;; tadidy-test.el ends here
