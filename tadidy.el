@@ -81,14 +81,21 @@ file in these directories replaces the default asset of the package."
   (expand-file-name "assets" (file-name-directory (macroexp-file-name)))
   "Directory of the default assets.")
 
-(defun tadidy-asset-file (asset)
+(defun tadidy-asset-file (asset &optional dark)
   "Return the absolute file name of the image for the symbol ASSET, or nil.
-Search `tadidy-asset-directories', then the default assets."
-  (when-let* ((file (locate-file (symbol-name asset)
-                                 (append tadidy-asset-directories
-                                         (list tadidy--asset-directory))
-                                 '(".svg" ".png"))))
-    (expand-file-name file)))
+Search `tadidy-asset-directories', then the default assets.  In each
+directory, DARK non-nil tries ASSET-dark.svg and ASSET-dark.png first,
+then ASSET.svg and ASSET.png.  Thus a file of the user replaces the
+default asset in the two themes."
+  (let ((names (if dark
+                   (list (format "%s-dark" asset) (symbol-name asset))
+                 (list (symbol-name asset)))))
+    (seq-some (lambda (dir)
+                (seq-some (lambda (name)
+                            (when-let* ((file (locate-file name (list dir) '(".svg" ".png"))))
+                              (expand-file-name file)))
+                          names))
+              (append tadidy-asset-directories (list tadidy--asset-directory)))))
 
 ;;;; Layout options
 

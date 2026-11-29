@@ -191,7 +191,19 @@ THIS-YEAR is the current year for the date text (default 2026)."
           (let ((tadidy-asset-directories (list dir)))
             (should (equal (expand-file-name "person.png" dir) (tadidy-asset-file 'person)))
             (should (string-suffix-p "assets/phone.svg" (tadidy-asset-file 'phone)))
-            (should-not (tadidy-asset-file 'unknown))))
+            (should-not (tadidy-asset-file 'unknown))
+            ;; Dark: the dark file first, else the normal file.
+            (should (string-suffix-p "assets/phone-dark.svg" (tadidy-asset-file 'phone t)))
+            (should (string-suffix-p "assets/monster.svg" (tadidy-asset-file 'monster t)))
+            (should (string-suffix-p "assets/player-walk1.svg" (tadidy-asset-file 'player-walk1 t)))
+            ;; A file of the user wins over the default dark file.
+            (should (equal (expand-file-name "person.png" dir) (tadidy-asset-file 'person t)))
+            (write-region "" nil (expand-file-name "clinic.svg" dir))
+            (should (equal (expand-file-name "clinic.svg" dir) (tadidy-asset-file 'clinic t)))
+            (write-region "" nil (expand-file-name "clinic-dark.png" dir))
+            (should (equal (expand-file-name "clinic-dark.png" dir) (tadidy-asset-file 'clinic t)))
+            (should (equal (expand-file-name "clinic.svg" dir) (tadidy-asset-file 'clinic)))
+            (should-not (tadidy-asset-file 'unknown t))))
       (delete-directory dir t))))
 
 ;;;; Game
