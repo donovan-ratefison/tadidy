@@ -991,8 +991,6 @@ des captures de `make shots`.
   version récente de rary.
 - rary colore toutes les étiquettes d'objet de la même façon :
   l'étiquette d'un objet marqué est un texte à part, sans contour.
-- rary ne compte pas l'étiquette sous un objet dans l'objet : un appui
-  sur l'étiquette déplace la vue, pas l'objet.
 - Un défilement de la vue par rary (`Maj` et la molette) ne passe pas
   par la caméra de Tadidy : la vue n'est alignée sur les pixels qu'au
   déplacement suivant du personnage.

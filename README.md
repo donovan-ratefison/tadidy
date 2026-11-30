@@ -988,8 +988,6 @@ screenshots of `make shots`.
   of the popover buttons need a recent rary version.
 - rary colors all object labels in the same way: the label of a marked
   object is a separate text, with no outline.
-- rary does not count the label below an object as part of the object:
-  a press on the label moves the view, not the object.
 - A scroll of the view by rary (`Shift` and the wheel) does not go
   through the Tadidy camera: the view aligns on the pixels only at the
   next move of the character.
