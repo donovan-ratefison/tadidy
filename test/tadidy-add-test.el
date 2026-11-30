@@ -39,7 +39,7 @@
 
 (defconst tadidy-add-test--kinds
   '("Tâche" "Rendez-vous" "Appel" "Courrier" "Rappel" "Repas" "Médecin" "Tâche lourde"
-    "Habitude" "--" "Image personnelle…")
+    "Habitude" "--" "Image personnelle…" "Gérer mes images…")
   "The items of the menu of the kinds.")
 
 (defun tadidy-add-test--svg (dir name w h)
@@ -213,6 +213,7 @@
     (let* ((inhibit-message t)
            (image (tadidy-add-test--svg dir "chat.svg" 300 100)))
       (cl-letf (((symbol-function 'read-file-name) (lambda (&rest _) image))
+                ((symbol-function 'y-or-n-p) #'ignore)
                 ((symbol-function 'read-string) (lambda (&rest _) "Nourrir le chat")))
         (tadidy-add-test--choose (rary-context-menu nil (tadidy-time-x 840) -10) 'add 'image))
       (should (string-match-p (concat "^\\* TODO Nourrir le chat\nSCHEDULED: <2026-10-08 [^ >]+ 14:00>\n"
@@ -252,7 +253,8 @@
         (should (eq (cdr b) (gethash (car b) tadidy--days))))
       (tadidy-test--check-ids)
       ;; An image of the user replaces the asset.
-      (cl-letf (((symbol-function 'read-file-name) (lambda (&rest _) image)))
+      (cl-letf (((symbol-function 'read-file-name) (lambda (&rest _) image))
+                ((symbol-function 'y-or-n-p) #'ignore))
         (tadidy-add-test--choose (funcall menu) 'image))
       (let ((text (tadidy-test--read file)))
         (should (string-search (concat ":TADIDY_IMAGE: " (abbreviate-file-name image)) text))
@@ -265,6 +267,111 @@
       (tadidy-add-test--choose (funcall menu) 'default)
       (should-not (string-search ":TADIDY_" (tadidy-test--read file)))
       (should (eq 'task (funcall asset))))))
+
+;;;; Image library
+
+(ert-deftest tadidy-add-test-library ()
+  (tadidy-test--with-game
+    (let* ((inhibit-message t)
+           (chat (tadidy-add-test--svg dir "chat.svg" 300 100))
+           (chat-b (progn (make-directory (expand-file-name "b" dir))
+                          (tadidy-add-test--svg (expand-file-name "b" dir) "chat.svg" 50 50)))
+           (plante (tadidy-add-test--svg dir "plante.svg" 100 100))
+           (lib (lambda (name) (expand-file-name name tadidy-image-library)))
+           (prop (lambda (f) (concat ":TADIDY_IMAGE: " (abbreviate-file-name f))))
+           (item-menu (lambda (title)
+                        (tadidy-add-test--sub
+                         (rary-context-menu (list 'node (tadidy-test--node-of title) 'body) 0 0)
+                         'image)))
+           (asset (lambda (title) (plist-get (tadidy--item (tadidy-test--node-of title)) :asset)))
+           (questions nil)
+           (answer t)
+           (strings nil))
+      (cl-letf (((symbol-function 'y-or-n-p) (lambda (q) (push q questions) answer))
+                ((symbol-function 'read-string) (lambda (&rest _) (pop strings))))
+        ;; No library: no image in the menus, "Gérer mes images…" is off.
+        (should-not (file-exists-p tadidy-image-library))
+        (should-not (plist-get (nthcdr 3 (alist-get 'images (cdr (funcall item-menu "Lire RFC")))) :enable))
+        (should-error (tadidy-images) :type 'user-error)
+        ;; "Image personnelle…" and yes: a copy in the library, named by the entry.
+        (setq strings (list "Nourrir le chat"))
+        (cl-letf (((symbol-function 'read-file-name) (lambda (&rest _) chat)))
+          (tadidy-add-test--choose (rary-context-menu nil (tadidy-time-x 840) -10) 'add 'image))
+        (should (equal '("Garder cette image dans votre bibliothèque ? ") questions))
+        (should (file-exists-p (funcall lib "chat.svg")))
+        (should (string-search (funcall prop (funcall lib "chat.svg")) (tadidy-test--read file)))
+        (should (equal (funcall lib "chat.svg") (funcall asset "Nourrir le chat")))
+        ;; The same name: chat-2.svg.  The change of the image asks too.
+        (cl-letf (((symbol-function 'read-file-name) (lambda (&rest _) chat-b)))
+          (tadidy-add-test--choose (funcall item-menu "Lire RFC") 'image))
+        (should (= 2 (length questions)))
+        (should (file-exists-p (funcall lib "chat-2.svg")))
+        (should (string-search (funcall prop (funcall lib "chat-2.svg")) (tadidy-test--read file)))
+        ;; The answer no: no copy, the property names the file.
+        (setq answer nil)
+        (cl-letf (((symbol-function 'read-file-name) (lambda (&rest _) plante)))
+          (tadidy-add-test--choose (funcall item-menu "Déjeuner") 'image))
+        (should (equal (list (funcall lib "chat.svg") (funcall lib "chat-2.svg")) (tadidy--library-images)))
+        (should (string-search (funcall prop plante) (tadidy-test--read file)))
+        ;; A file of the library: no question.
+        (setq questions nil)
+        (cl-letf (((symbol-function 'read-file-name) (lambda (&rest _) (funcall lib "chat.svg"))))
+          (should (equal (funcall lib "chat.svg") (tadidy--read-image))))
+        (should-not questions)
+        ;; The menus list the images by name, before "Image personnelle…".
+        (let ((names (append (butlast tadidy-add-test--kinds 2)
+                             '("chat" "chat-2" "Image personnelle…" "Gérer mes images…"))))
+          (should (equal names (tadidy-add-test--names
+                                (tadidy-add-test--sub (rary-context-menu nil (tadidy-time-x 840) -10) 'add))))
+          (should (equal (append names '("--" "Image par défaut"))
+                         (tadidy-add-test--names (funcall item-menu "Appeler Rado")))))
+        ;; A choice uses the image at once: no file to read, no question.
+        (cl-letf (((symbol-function 'read-file-name) (lambda (&rest _) (error "No read"))))
+          (tadidy-add-test--choose (funcall item-menu "Appeler Rado") (intern (concat "image:" (funcall lib "chat-2.svg"))))
+          (setq strings (list "Caresser le chat"))
+          (tadidy-add-test--choose (rary-context-menu nil (tadidy-time-x 900) -10)
+                                   'add (intern (concat "image:" (funcall lib "chat.svg")))))
+        (should-not questions)
+        (should (equal (funcall lib "chat-2.svg") (funcall asset "Appeler Rado")))
+        (should (string-match-p (concat "^\\* TODO Caresser le chat\nSCHEDULED: <2026-10-08 [^ >]+ 15:00>\n:PROPERTIES:\n"
+                                        (regexp-quote (funcall prop (funcall lib "chat.svg"))))
+                                (tadidy-test--read file)))
+        ;; "Gérer mes images…": rename.  The entries get the new name.
+        (should (plist-get (nthcdr 3 (alist-get 'images (cdr (funcall item-menu "Lire RFC")))) :enable))
+        (let ((choices (list "chat-2.svg" "Renommer")))
+          (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) (pop choices))))
+            (setq strings (list "chat gris"))
+            (tadidy-images)))
+        (should-not (file-exists-p (funcall lib "chat-2.svg")))
+        (should (file-exists-p (funcall lib "chat gris.svg")))
+        (let ((text (tadidy-test--read file)))
+          (should (= 2 (cl-count-if (lambda (line) (equal line (funcall prop (funcall lib "chat gris.svg"))))
+                                    (split-string text "\n"))))
+          (should-not (string-search "chat-2" text)))
+        (should (equal (funcall lib "chat gris.svg") (funcall asset "Lire RFC")))
+        ;; A name of the library: refused.
+        (let ((choices (list "chat gris.svg" "Renommer")))
+          (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) (pop choices))))
+            (setq strings (list "chat"))
+            (should-error (tadidy-images) :type 'user-error)))
+        ;; Remove: the question gives the count of the entries.
+        (setq answer t questions nil)
+        (let ((choices (list "chat.svg" "Retirer de la bibliothèque")))
+          (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) (pop choices))))
+            (tadidy-images)))
+        (should (string-search "2 entrées de vos fichiers d'agenda l'utilisent encore" (car questions)))
+        (should-not (file-exists-p (funcall lib "chat.svg")))
+        ;; The entries get their default image.
+        (should (eq 'task (funcall asset "Nourrir le chat")))
+        (should (eq 'task (funcall asset "Caresser le chat")))
+        (should (equal (list (funcall lib "chat gris.svg")) (tadidy--library-images)))
+        ;; The answer no: the image stays.
+        (setq answer nil questions nil)
+        (let ((choices (list "chat gris.svg" "Retirer de la bibliothèque")))
+          (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) (pop choices))))
+            (tadidy-images)))
+        (should (string-search "2 entrées" (car questions)))
+        (should (file-exists-p (funcall lib "chat gris.svg")))))))
 
 ;;;; Current item, week view
 

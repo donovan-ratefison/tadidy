@@ -246,16 +246,20 @@ Souris :
   flottant.
 - Glisser une entrée puis la relâcher : l'entrée est replanifiée.
   Pendant le glisser, l'heure visée s'affiche au-dessus de l'objet.
-  - Le centre de l'objet donne l'heure, arrondie à 5 minutes. La
-    durée reste.
+  - Le centre de l'objet donne le jour et l'heure, arrondie à
+    5 minutes. La hauteur ne compte pas : relâcher au sol, sur une
+    plateforme ou dans le ciel donne la même heure. La durée reste.
+  - Une entrée sans heure (sur un nuage) prend l'heure du relâcher.
+    Pour retirer l'heure : « Retirer l'heure » dans le menu de
+    l'entrée (bouton droit).
   - Entrée planifiée (`SCHEDULED`) : `org-schedule` à la date du jour
-    affiché et à la nouvelle heure. Échéance seule : `org-deadline`.
-    Rendez-vous (horodatage actif) : l'horodatage prend la nouvelle
-    heure, comme avec `C-c .`.
-  - Relâcher au-dessus des nuages retire l'heure. Relâcher au sol une
-    entrée sans heure lui en donne une.
-  - `Échap` pendant le glisser, ou un relâcher hors des heures de la
-    journée, ne change rien : l'objet revient à sa place.
+    du relâcher et à la nouvelle heure. Échéance seule :
+    `org-deadline`. Rendez-vous (horodatage actif) : l'horodatage
+    prend la nouvelle heure (et la nouvelle date sur un autre jour),
+    comme avec `C-c .`.
+  - `Échap` pendant le glisser, ou un relâcher dans l'enclos des
+    habitudes ou hors des heures d'un jour, ne change rien : l'objet
+    revient à sa place.
   - Le message donne le raccourci Org, par exemple « Replanifié à
     15:30. Dans Org : C-c C-s ».
   - Le personnage, les badges et les habitudes ne se replanifient
@@ -275,8 +279,9 @@ Souris :
   l'objet. Voir [Taille et marques](#taille-et-marques).
 - Clic sur un badge : comme un clic sur son entrée.
 - Bouton droit sur une entrée, un badge ou la bulle : menu de l'entrée
-  (Ouvrir, Fait, Changer l'image, Taille, Marquer, Supprimer…,
-  Archiver, Copier le titre). Ailleurs : Ajouter ici, puis le menu du
+  (Ouvrir, Fait, Retirer l'heure pour une entrée avec une heure,
+  Changer l'image, Taille, Marquer, Supprimer…, Archiver, Copier le
+  titre). Ailleurs : Ajouter ici, puis le menu du
   jour (Actualiser, Aujourd'hui, Aller à une date). Voir [Ajouter avec
   le clic droit](#ajouter-avec-le-clic-droit).
 
@@ -300,8 +305,8 @@ passe à l'aube du jour suivant, et les collines se raccordent.
 - `TAB` passe aussi à l'entrée suivante d'un autre jour chargé.
 - Un verbe (fait, replanifier, glisser, créer) et la mise à jour en
   direct ne redessinent que les jours qui ont changé.
-- Glisser une entrée sur un autre jour ne change rien : elle se
-  replanifie dans les heures de son jour.
+- Glisser une entrée sur un autre jour la déplace sur ce jour, à
+  l'heure du relâcher.
 
 ## Lecture de la scène
 
@@ -476,6 +481,7 @@ Le week-end a une teinte d'aurore.
 | Flèches | Choisir un jour. Au bord du mois, le mois voisin s'affiche |
 | `TAB`, `S-TAB` | Jour suivant ou précédent avec des entrées |
 | `RET` | Ouvrir le jour choisi dans la route |
+| `w` | Semaine du jour choisi, dans la vue semaine de la route. Là, `m` revient au mois |
 | `n` ou `f`, `p` ou `b` | Mois suivant, mois précédent |
 | `.` | Mois courant |
 | `j` | Aller au mois d'une date |
@@ -487,7 +493,8 @@ Souris : un clic ou un double clic sur une tuile ouvre le jour. Le clic
 simple attend le délai du double clic, pour que le second clic n'agisse
 pas dans la route. Le pointeur sur une tuile ouvre une bulle : la date,
 « 4/7 faits · 2 rendez-vous · charge légère » et le bouton Ouvrir. La
-barre en haut à droite reprend les touches `p`, `n`, `.`, `j` et `?`.
+barre en haut à droite reprend les touches `p`, `n`, `.`, `j`, `w` et
+`?`.
 Le bouton droit sur une tuile donne « Ajouter ce jour-là… ».
 
 La lecture d'un mois passe par l'agenda Org, jour par jour (environ
@@ -544,8 +551,10 @@ SCHEDULED: <2026-10-08 jeu. 10:30>
 ```
 
 Image personnelle : choisissez un fichier SVG ou PNG, puis le titre.
-Tadidy écrit le chemin du fichier (avec `~`) dans la propriété
-`:TADIDY_IMAGE:`. Il ne copie pas le fichier : gardez-le à sa place.
+Tadidy propose de garder l'image dans votre bibliothèque (voir
+[Bibliothèque d'images](#bibliothèque-dimages)). Puis il écrit le
+chemin du fichier (avec `~`) dans la propriété `:TADIDY_IMAGE:`. Sans
+copie, gardez le fichier à sa place.
 L'image tient dans 120 x 80 unités et garde ses proportions. Faite,
 elle grandit comme les autres victoires.
 
@@ -557,6 +566,33 @@ défaut » retire les deux. Seul le jour de l'entrée se redessine.
 
 Dans la vue semaine et dans la vue du mois, le bouton droit sur un
 jour donne « Ajouter ce jour-là… » : le même menu, sans heure.
+
+### Bibliothèque d'images
+
+Gardez vos images dans une bibliothèque pour les retrouver vite. La
+bibliothèque est le dossier `tadidy-image-library` (par défaut
+`~/.emacs.d/tadidy/images/`). Tadidy le crée quand vous gardez la
+première image.
+
+- Après « Image personnelle… », Tadidy demande « Garder cette image
+  dans votre bibliothèque ? ». Oui : Tadidy copie le fichier dans la
+  bibliothèque, et `:TADIDY_IMAGE:` donne le chemin de la copie. Si la
+  bibliothèque a déjà ce nom, la copie prend `-2`, `-3`... Tadidy ne
+  pose pas la question pour un fichier de la bibliothèque.
+- Les menus « Ajouter ici » et « Changer l'image… » montrent les
+  images de la bibliothèque par leur nom (sans extension), dans l'ordre
+  alphabétique, avant « Image personnelle… ». Un clic utilise l'image
+  tout de suite.
+- « Gérer mes images… », dans les mêmes menus, ou
+  `M-x tadidy-images` : choisissez une image, puis « Renommer » ou
+  « Retirer de la bibliothèque ».
+  - Renommer : les entrées qui utilisent l'image reçoivent le nouveau
+    chemin dans `:TADIDY_IMAGE:`.
+  - Retirer : la question donne le nombre d'entrées de vos fichiers
+    d'agenda qui utilisent l'image. Après le retrait, ces entrées
+    montrent leur image par défaut. Leur propriété reste.
+- Tadidy n'écrit que dans la bibliothèque et dans la propriété
+  `:TADIDY_IMAGE:` de vos fichiers Org.
 
 Les deux propriétés, à la main :
 
@@ -600,8 +636,9 @@ plateforme, le nuage, la place du personnage et les autres nuages
 suivent.
 
 - La poignée : pointez un objet ou choisissez-le, une poignée ronde
-  apparaît en haut à droite. Glissez-la : l'objet change de taille en
-  direct et la taille s'affiche au-dessus (« Taille 1,4 »). Au relâcher,
+  apparaît en haut à droite, avec une double flèche ↙↗. Glissez-la
+  vers le haut à droite pour agrandir, vers le bas à gauche pour
+  réduire : l'objet change de taille en direct et la taille s'affiche au-dessus (« Taille 1,4 »). Au relâcher,
   Tadidy écrit la propriété avec `org-entry-put` et le jour se
   redessine. `Échap` pendant le glisser ne change rien. La poignée ne
   replanifie pas l'entrée.
@@ -822,6 +859,7 @@ Formats SVG ou PNG. Pour le thème sombre, `NOM-dark.svg` remplace
 | `tadidy-word-assets` | voir le code | Mots d'un titre vers image |
 | `tadidy-routine-zone` | 340 | Largeur de l'enclos des habitudes, en unités du monde |
 | `tadidy-asset-directories` | aucun | Dossiers des images personnelles |
+| `tadidy-image-library` | `~/.emacs.d/tadidy/images/` | Bibliothèque de vos images pour les menus, voir [Bibliothèque d'images](#bibliothèque-dimages) |
 | `tadidy-capture-target` | nil | Cible des entrées créées, au format de `org-capture-templates`. Avec nil : `org-default-notes-file` s'il est un fichier d'agenda, sinon le premier fichier d'agenda |
 | `tadidy-month-free-hours` | 8 | Heures de travail d'une journée, pour la météo de la charge |
 | `tadidy-key-hold` | 0,12 | Sans le suivi des touches : secondes où une touche reste enfoncée après une répétition |
@@ -927,10 +965,13 @@ des captures de `make shots`.
   environ 50 ms. Les suivantes utilisent le cache.
 - Les menus d'Emacs n'affichent pas d'image : les types du clic droit
   sont en texte.
-- Une image personnelle (`:TADIDY_IMAGE:`) n'est pas copiée : si le
-  fichier bouge, l'entrée reprend son image par défaut. Elle reste
-  fixe, sans animation.
-- Glisser une entrée sur un autre jour ne la déplace pas de jour.
+- Tadidy copie une image personnelle (`:TADIDY_IMAGE:`) seulement dans
+  la bibliothèque, si vous répondez oui. Si un fichier hors de la
+  bibliothèque bouge, l'entrée reprend son image par défaut. L'image
+  reste fixe, sans animation.
+- `M-x tadidy-images` lit tous les titres des fichiers d'agenda pour
+  compter les entrées d'une image. Il compare les chemins : un lien
+  vers le même fichier ne compte pas.
 - La taille fixe des textes à l'écran (étiquettes de 12 points, heures
   de 10 points à tout zoom) demande une version de rary qui la
   propose. Avec une version plus ancienne, les textes suivent le zoom.

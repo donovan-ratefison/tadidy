@@ -12,7 +12,8 @@
 ;; The month view of Tadidy: a map of the month with one tile for each
 ;; day.  A tile shows the day number, up to three images of the day,
 ;; a gauge of the done entries and the weather of the load.  A click,
-;; RET or a double click opens the day in the game of `tadidy'.
+;; RET or a double click opens the day in the game of `tadidy', and w
+;; opens its week in the week view of the game.
 ;; Entry points: `tadidy-month' and `tadidy-month-open-from-road'.
 
 ;;; Code:
@@ -450,9 +451,10 @@ A timer reads the other days by batches."
       (rary-set-toolbar
        'top-right
        (mapcar (pcase-lambda (`(,key ,icon ,tip))
-                 (list :key key :icon (tadidy-asset-file icon dark) :tip tip))
+                 (and key (list :key key :icon (tadidy-asset-file icon dark) :tip tip)))
                '((prev tb-prev "Mois précédent (p)") (next tb-next "Mois suivant (n)")
                  (today tb-today "Mois courant (.)") (goto tb-calendar "Aller à un mois (j)")
+                 nil (week tb-week "Semaine du jour choisi (w)") nil
                  (help tb-help "Aide (?)"))))
       (tadidy-month--show-days read dark)
       (tadidy-month--place-halo)
@@ -577,6 +579,16 @@ Keep the day number when the new month has it, else take its last day."
   (interactive)
   (tadidy-month--open (tadidy-month--abs)))
 
+(defun tadidy-month-week ()
+  "Show the week of the selected day in the week view of the game of `tadidy'.
+The game buffer opens on the selected day, and is made when it does
+not exist.  In the week view, \\`m' comes back to the month."
+  (interactive)
+  (let ((date (calendar-gregorian-from-absolute (tadidy-month--abs))))
+    (tadidy-month--stop)
+    (with-current-buffer (tadidy date)
+      (tadidy--week-open))))
+
 (defun tadidy-month--node-day (id)
   "Return the absolute day of node ID, or nil when ID is not a part of a day."
   (when-let* ((node (and id (rary-node id))))
@@ -651,6 +663,7 @@ the second click of a double click does not reach the game.  Else run
     ('next (tadidy-month-next-month))
     ('today (tadidy-month-this-month))
     ('goto (tadidy-month-goto-date))
+    ('week (tadidy-month-week))
     ('help (describe-mode))))
 
 (defun tadidy-month--activate (id)
@@ -697,6 +710,7 @@ On a day, the menu opens the day or adds an entry to it, without time."
   "TAB" #'tadidy-month-next
   "<backtab>" #'tadidy-month-previous
   "RET" #'tadidy-month-open
+  "w" #'tadidy-month-week
   "n" #'tadidy-month-next-month
   "f" #'tadidy-month-next-month
   "p" #'tadidy-month-previous-month
@@ -731,6 +745,8 @@ Keys:
 - The arrows select a day.  \\[tadidy-month-next] and \\[tadidy-month-previous] select the next and the
   previous day with entries.
 - \\[tadidy-month-open] opens the selected day in the game of `tadidy'.
+- \\[tadidy-month-week] shows the week of the selected day in the week view of the
+  game.  In the week view, \\`m' comes back to the month.
 - \\[tadidy-month-next-month] and \\[tadidy-month-previous-month] show the next and the previous month.
   \\[tadidy-month-this-month] shows the current month, \\[tadidy-month-goto-date] reads a date.
 - \\[tadidy-month-refresh] reads the month again.  \\[quit-window] closes the window.

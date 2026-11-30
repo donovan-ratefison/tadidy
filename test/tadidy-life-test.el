@@ -15,6 +15,7 @@
 (require 'ert)
 (require 'cl-lib)
 (require 'tadidy)
+(require 'tadidy-month)
 
 (defmacro tadidy-life-test--run-anims (seconds)
   "Run all the animations of rary for SECONDS of frames of 1/60 second.
@@ -240,6 +241,72 @@ Use it in `tadidy-test--with-clock': the variable `clock' is the time."
     (run-hook-with-args 'rary-toolbar-functions 'week)
     (should-not tadidy--week)
     (should-not (plist-get (tadidy-life-test--button 'week) :state))))
+
+(defun tadidy-life-test--click (key)
+  "Click the toolbar button KEY by the mouse binding of the selected window.
+The press goes through the command of \=`<down-mouse-1>' of its buffer,
+as a real click: `rary-hit' gives the button."
+  (let ((posn (list (selected-window) nil '(5 . 5) 0)))
+    (cl-letf (((symbol-function 'rary-hit) (lambda (&rest _) (list 'toolbar key)))
+              ((symbol-function 'read-event) (lambda (&rest _) (list 'mouse-1 posn))))
+      (with-current-buffer (window-buffer (selected-window))
+        (funcall (key-binding [down-mouse-1]) (list 'down-mouse-1 posn))))))
+
+(ert-deftest tadidy-life-test-toolbar-clicks ()
+  ;; The week button, then the month button, then the week button of the month.
+  (tadidy-test--with-game
+    (unwind-protect
+        (let ((inhibit-message t)
+              (game (current-buffer)))
+          (tadidy-life-test--click 'week)
+          (should (eq 'open (buffer-local-value 'tadidy--week game)))
+          (tadidy-life-test--click 'month)
+          (should (equal tadidy-month--buffer (buffer-name (window-buffer))))
+          (with-current-buffer tadidy-month--buffer
+            (should (equal tadidy-test--date tadidy-month--date))
+            (should (plist-get (seq-find (lambda (b) (eq 'week (plist-get b :key))) (cadr (rary-toolbar)))
+                               :tip)))
+          (tadidy-life-test--click 'week)
+          (should (eq game (window-buffer)))
+          (with-current-buffer game
+            (should (eq 'open tadidy--week))
+            (should (equal tadidy-test--date (tadidy--k-date tadidy--week-day))))
+          ;; The week button of the week view goes back to the game.
+          (tadidy-life-test--click 'week)
+          (should-not (buffer-local-value 'tadidy--week game)))
+      (when (get-buffer tadidy-month--buffer)
+        (kill-buffer tadidy-month--buffer))))
+  ;; Each button runs its command, in the game and in the week view.
+  (tadidy-test--with-game
+    (let* ((inhibit-message t)
+           (ran nil)
+           (game '((goto . tadidy-goto-date) (prev . tadidy-previous-day) (today . tadidy-today)
+                   (next . tadidy-next-day) (week . tadidy-week) (month . tadidy-month-open-from-road)
+                   (agenda . tadidy-agenda) (outline . tadidy-outline) (capture . tadidy-capture)
+                   (review . tadidy-review) (progress . tadidy-review) (help . tadidy-help)))
+           (week '((goto . tadidy-week-goto-date) (prev . tadidy-week-previous-week)
+                   (today . tadidy-week-today) (next . tadidy-week-next-week) (week . tadidy-week)
+                   (month . tadidy-month-open-from-road) (agenda . tadidy-agenda)
+                   (outline . tadidy-outline) (capture . tadidy-week-ignore)
+                   (review . tadidy-week-ignore) (progress . tadidy-week-ignore) (help . tadidy-help)))
+           (commands (delete-dups (mapcar #'cdr (append game week)))))
+      (should (equal (mapcar #'car game)
+                     (delq nil (mapcar (lambda (b) (plist-get b :key)) (cadr (rary-toolbar))))))
+      (dolist (state (list game week))
+        (when (eq state week)
+          (tadidy-week)
+          (should (eq 'open tadidy--week)))
+        (let ((saved (mapcar (lambda (c) (cons c (symbol-function c))) commands)))
+          (unwind-protect
+              (progn
+                (dolist (c commands)
+                  (fset c (lambda () (interactive) (push c ran))))
+                (pcase-dolist (`(,key . ,command) state)
+                  (setq ran nil)
+                  (tadidy-life-test--click key)
+                  (should (equal (list key (list command)) (list key ran)))))
+            (pcase-dolist (`(,c . ,f) saved)
+              (fset c f))))))))
 
 (ert-deftest tadidy-life-test-side-views ()
   (tadidy-test--with-game

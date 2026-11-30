@@ -244,16 +244,19 @@ Mouse:
 - Double click on an entry: the entry opens in the floating editor.
 - Drag an entry, then release it: the entry is rescheduled. During the
   drag, the target time shows above the object.
-  - The center of the object gives the time, rounded to 5 minutes. The
-    duration stays.
+  - The center of the object gives the day and the time, rounded to 5
+    minutes. The height does not count: a release on the ground, on a
+    platform or in the sky gives the same time. The duration stays.
+  - An entry with no time (on a cloud) gets the time of the release.
+    To remove the time, use « Retirer l'heure » (Remove the time) in
+    the menu of the entry (right click).
   - Scheduled entry (`SCHEDULED`): `org-schedule` at the date of the
-    day on the screen and at the new time. Deadline only:
+    day of the release and at the new time. Deadline only:
     `org-deadline`. Meeting (active timestamp): the timestamp takes the
-    new time, as with `C-c .`.
-  - A release above the clouds removes the time. A release on the
-    ground of an entry with no time gives it a time.
-  - `Échap` (Escape) during the drag, or a release out of the hours of
-    the day, changes nothing: the object goes back to its place.
+    new time (and the new date on another day), as with `C-c .`.
+  - `Échap` (Escape) during the drag, or a release in the habit pen or
+    out of the hours of a day, changes nothing: the object goes back to
+    its place.
   - The message gives the Org shortcut, for example « Replanifié à
     15:30. Dans Org : C-c C-s » (Rescheduled to 15:30. In Org:
     C-c C-s).
@@ -275,7 +278,8 @@ Mouse:
   See [Size and marks](#size-and-marks).
 - Click on a badge: the same as a click on its entry.
 - Right click on an entry, a badge or the popover: menu of the entry
-  (Ouvrir (Open), Fait (Done), Changer l'image (Change the image),
+  (Ouvrir (Open), Fait (Done), Retirer l'heure (Remove the time, for
+  an entry with a time), Changer l'image (Change the image),
   Taille (Size), Marquer (Mark), Supprimer… (Delete), Archiver
   (Archive), Copier le titre (Copy the title)). At other places:
   Ajouter ici (Add here), then the menu of the day (Actualiser
@@ -303,8 +307,8 @@ connect.
 - `TAB` also goes to the next entry of another loaded day.
 - A verb (done, reschedule, drag, add) and the live update draw again
   only the days that changed.
-- A drag of an entry onto another day changes nothing: the entry
-  reschedules in the hours of its own day.
+- A drag of an entry onto another day moves it to that day, at the
+  time of the release.
 
 ## How to read the scene
 
@@ -478,6 +482,7 @@ weekend has a dawn color.
 | Arrows | Select a day. At the edge of the month, the neighbor month shows |
 | `TAB`, `S-TAB` | Next or previous day with entries |
 | `RET` | Open the selected day on the road |
+| `w` | Week of the selected day, in the week view of the road. There, `m` comes back to the month |
 | `n` or `f`, `p` or `b` | Next month, previous month |
 | `.` | Current month |
 | `j` | Go to the month of a date |
@@ -490,7 +495,7 @@ click waits for the double click delay, so that the second click does
 not act on the road. The pointer on a tile opens a popover: the date,
 « 4/7 faits · 2 rendez-vous · charge légère » (4/7 done, 2 meetings,
 light load) and the button Ouvrir (Open). The toolbar at the top right
-has the keys `p`, `n`, `.`, `j` and `?`. A right click on a tile gives
+has the keys `p`, `n`, `.`, `j`, `w` and `?`. A right click on a tile gives
 « Ajouter ce jour-là… » (Add on this day).
 
 Tadidy reads a month through the Org agenda, day by day (about 30 ms
@@ -546,9 +551,10 @@ SCHEDULED: <2026-10-08 jeu. 10:30>
 ```
 
 Image personnelle (Your own image): choose an SVG or PNG file, then
-the title. Tadidy writes the path of the file (with `~`) in the
-property `:TADIDY_IMAGE:`. It does not copy the file: keep it at its
-place. The image fits in 120 x 80 units and keeps its proportions.
+the title. Tadidy asks if you keep the image in your library (see
+[Image library](#image-library)). Then Tadidy writes the path of the
+file (with `~`) in the property `:TADIDY_IMAGE:`. With no copy, keep
+the file at its place. The image fits in 120 x 80 units and keeps its proportions.
 When it is done, it grows as the other wins do.
 
 On an entry, « Changer l'image… » (Change the image) gives the same
@@ -561,6 +567,34 @@ the day of the entry draws again.
 In the week view and in the month view, a right click on a day gives
 « Ajouter ce jour-là… » (Add on this day): the same menu, with no
 time.
+
+### Image library
+
+Keep your images in a library for quick access. The library is the
+directory `tadidy-image-library` (by default
+`~/.emacs.d/tadidy/images/`). Tadidy makes it when you keep the first
+image.
+
+- After « Image personnelle… » (Your own image), Tadidy asks « Garder
+  cette image dans votre bibliothèque ? » (Keep this image in your
+  library?). Yes: Tadidy copies the file into the library, and
+  `:TADIDY_IMAGE:` gives the path of the copy. When the library has a
+  file with the same name, the copy gets `-2`, `-3`... Tadidy does not
+  ask for a file of the library.
+- The menus « Ajouter ici » (Add here) and « Changer l'image… »
+  (Change the image) show the images of the library by their name
+  (with no extension), in alphabetical order, before « Image
+  personnelle… ». A click uses the image at once.
+- « Gérer mes images… » (Manage my images), in the same menus, or
+  `M-x tadidy-images`: choose an image, then « Renommer » (Rename) or
+  « Retirer de la bibliothèque » (Remove from the library).
+  - Rename: the entries that use the image get the new path in
+    `:TADIDY_IMAGE:`.
+  - Remove: the question gives the number of entries of your agenda
+    files that use the image. After the removal, these entries show
+    their default image. Their property stays.
+- Tadidy writes only in the library and in the property
+  `:TADIDY_IMAGE:` of your Org files.
 
 The two properties, by hand:
 
@@ -606,7 +640,9 @@ platform, the cloud, the place of the character and the other clouds
 follow.
 
 - The handle: point at an object or select it, and a round handle
-  shows at the top right. Drag it: the object changes size live and
+  shows at the top right, with a double arrow ↙↗. Drag it to the top
+  right to make the object larger, to the bottom left to make it
+  smaller: the object changes size live and
   the size shows above it (« Taille 1,4 », Size 1.4). At the release,
   Tadidy writes the property with `org-entry-put` and the day draws
   again. `Échap` (Escape) during the drag changes nothing. The handle
@@ -826,6 +862,7 @@ SVG or PNG formats. For the dark theme, `NAME-dark.svg` replaces
 | `tadidy-word-assets` | see the code | Words of a title to image |
 | `tadidy-routine-zone` | 340 | Width of the habit pen, in world units |
 | `tadidy-asset-directories` | none | Directories of your own images |
+| `tadidy-image-library` | `~/.emacs.d/tadidy/images/` | Library of your images for the menus, see [Image library](#image-library) |
 | `tadidy-capture-target` | nil | Target of the new entries, in the format of `org-capture-templates`. With nil: `org-default-notes-file` when it is an agenda file, else the first agenda file |
 | `tadidy-month-free-hours` | 8 | Work hours of a day, for the weather of the load |
 | `tadidy-key-hold` | 0.12 | With no key tracking: seconds that a key stays held after a repeat |
@@ -930,10 +967,12 @@ screenshots of `make shots`.
   50 ms. The next changes use the cache.
 - The Emacs menus show no images: the types of the right click are
   text.
-- Tadidy does not copy your own image (`:TADIDY_IMAGE:`): when the
-  file moves, the entry gets its default image back. Your image has
-  no animation.
-- A drag of an entry onto another day does not move it to that day.
+- Tadidy copies your own image (`:TADIDY_IMAGE:`) only into the
+  library, when you say yes. When a file out of the library moves, the
+  entry gets its default image back. Your image has no animation.
+- `M-x tadidy-images` reads all the headings of the agenda files to
+  count the entries of an image. It compares the paths: a link to the
+  same file does not count.
 - The fixed size of the texts on the screen (labels of 12 points,
   hours of 10 points at all zooms) needs a rary version that has it.
   With an older version, the texts follow the zoom. Also, the tooltips

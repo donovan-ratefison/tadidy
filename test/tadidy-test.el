@@ -263,11 +263,13 @@ NOW and DARK are the arguments of `tadidy-scene'."
 
 (defmacro tadidy-test--with-game (&rest body)
   "Run BODY in the game buffer of the fixture day, on a copy of the fixture.
-The variable `file' is the copy.  Animations are off."
+The variable `file' is the copy.  The image library is in its
+directory `dir'.  Animations are off."
   (declare (indent 0))
   `(let* ((dir (make-temp-file "tadidy-game-" t))
           (file (expand-file-name "fixture.org" dir))
           (org-agenda-files (list file))
+          (tadidy-image-library (expand-file-name "images/" dir))
           (rary-animate nil)
           (tadidy--repeat-delay 0.45)
           (tadidy--need-graphic nil))
@@ -875,8 +877,13 @@ BOTTOM (default the ground).  EVENT is the last event of the drag."
       (tadidy-test--drag "MEETING with Zoé" 900)
       (should (string-match-p "with Zoé +:MEETING:\n<2026-10-08 Thu 15:00-16:00>" (funcall read)))
       (should (string-search "Replanifié à 15:00. Dans Org : C-c ." (funcall messages)))
-      ;; In the sky: no time.
+      ;; In the sky: the time of the x.
       (tadidy-test--drag "Appeler Rado" 600 -400)
+      (should (string-match-p "^\\* TODO Appeler Rado\nSCHEDULED: <2026-10-08 [^ >]+ 10:00>" (funcall read)))
+      ;; "Retirer l'heure" in the menu of the item removes the time.
+      (call-interactively
+       (nth 2 (alist-get 'untime (cdr (rary-context-menu
+                                       (list 'node (tadidy-test--node-of "Appeler Rado") 'body) 0 0)))))
       (should (string-match-p "^\\* TODO Appeler Rado\nSCHEDULED: <2026-10-08 [^ >]+>" (funcall read)))
       (should-not (plist-get (tadidy--item (tadidy-test--node-of "Appeler Rado")) :start))
       (should (string-search "Heure retirée. Dans Org : C-c C-s" (funcall messages)))
@@ -897,7 +904,8 @@ BOTTOM (default the ground).  EVENT is the last event of the drag."
             (dejeuner (tadidy-test--node-of "Déjeuner")))
         (tadidy-test--drag "Déjeuner" 600 0 'escape)
         (should (string-search "Replanification annulée" (funcall messages)))
-        (tadidy-test--drag "Déjeuner" (* 60 (- tadidy-day-start 4)))
+        ;; The routines zone of the day.
+        (tadidy-test--drag "Déjeuner" (* 60 (- tadidy-day-start 2)))
         (let ((n (gethash dejeuner tadidy--nodes)))
           (should (equal (list (plist-get n :x) (plist-get n :y))
                          (list (rary-node-x (rary-node dejeuner)) (rary-node-y (rary-node dejeuner))))))
@@ -916,6 +924,56 @@ BOTTOM (default the ground).  EVENT is the last event of the drag."
               (run-hook-with-args 'rary-drop-functions (list id))))
           (setq tadidy--dragging nil tadidy--fixed nil))
         (should (equal before (funcall read)))))))
+
+(ert-deftest tadidy-test-game-drag-anywhere ()
+  ;; A drop at any height gives the time of the x, and the date of its day.
+  (tadidy-test--with-game
+    (let* ((inhibit-message t)
+           (read (lambda () (tadidy-test--read file)))
+           (messages (lambda () (with-current-buffer (messages-buffer) (buffer-string))))
+           (lire (tadidy-test--node-of "Lire RFC"))
+           (n (rary-node lire)))
+      ;; Without time: a floating item, without "Retirer l'heure" in its menu.
+      (should (plist-get (tadidy--item lire) :floating))
+      (dolist (title '("Lire RFC" "Sport"))
+        (should-not (alist-get 'untime (cdr (rary-context-menu
+                                              (list 'node (tadidy-test--node-of title) 'body) 0 0)))))
+      ;; The caption gives the time even in the sky.
+      (setq tadidy--dragging t)
+      (rary-move-node lire (- (tadidy-time-x 660) (/ (rary-node-w n) 2.0)) (- -400 (rary-node-h n)))
+      (should (string-search ">11:00<" (rary-node-text (rary-node "drag"))))
+      (setq tadidy--dragging nil)
+      (rary-delete-node "drag")
+      ;; At the height of the clouds, without a vertical move.
+      (tadidy-test--drag "Lire RFC" 660 (- tadidy-float-height))
+      (should (string-match-p "^\\* TODO Lire RFC\nSCHEDULED: <2026-10-08 [^ >]+ 11:00>" (funcall read)))
+      (should (string-search "Replanifié à 11:00. Dans Org : C-c C-s" (funcall messages)))
+      ;; On a platform (the first level), then high in the sky.
+      (tadidy-test--drag "Lire RFC" 690 (- tadidy-level-height))
+      (should (string-match-p "^\\* TODO Lire RFC\nSCHEDULED: <2026-10-08 [^ >]+ 11:30>" (funcall read)))
+      (tadidy-test--drag "Lire RFC" 720 -600)
+      (should (string-match-p "^\\* TODO Lire RFC\nSCHEDULED: <2026-10-08 [^ >]+ 12:00>" (funcall read)))
+      ;; Another day: its date.  An active timestamp gets the new date too.
+      (dolist (title '("Envoyer devis client" "Déjeuner"))
+        (let* ((id (tadidy-test--node-of title))
+               (n (rary-node id))
+               (last-input-event '(mouse-1 nil)))
+          (rary-move-node id (- (tadidy-time-x 540 1) (/ (rary-node-w n) 2.0)) -300)
+          (run-hook-with-args 'rary-drop-functions (list id))))
+      (should (string-match-p "Envoyer devis client\nSCHEDULED: <2026-10-09 [^ >]+ 09:00>" (funcall read)))
+      (should (string-match-p "^\\* Déjeuner\n<2026-10-09 [^ >]+ 09:00>" (funcall read)))
+      (should (string-search "Replanifié à 09:00. Dans Org : C-c ." (funcall messages)))
+      (should (= 1 (tadidy--id-day (tadidy-test--node-of "Déjeuner"))))
+      ;; The routines zone: refused, with a message.
+      (let ((before (funcall read)))
+        (tadidy-test--drag "Lire RFC" (* 60 (- tadidy-day-start 1)) -300)
+        (should (string-search "Hors des heures de la journée : rien ne change" (funcall messages)))
+        (should (equal before (funcall read))))
+      ;; "Retirer l'heure" on a timestamp: the date stays.
+      (let ((menu (rary-context-menu (list 'node (tadidy-test--node-of "MEETING with Zoé") 'body) 0 0)))
+        (call-interactively (nth 2 (alist-get 'untime (cdr menu))))
+        (should (string-match-p "with Zoé +:MEETING:\n<2026-10-08 Thu>" (funcall read)))
+        (should (string-search "Heure retirée. Dans Org : C-c ." (funcall messages)))))))
 
 (ert-deftest tadidy-test-game-capture ()
   (tadidy-test--with-game
@@ -1107,11 +1165,12 @@ BOTTOM (default the ground).  EVENT is the last event of the drag."
                                          (lambda (&rest _) (encode-time (list 0 0 0 9 10 2026)))))
                                 (tadidy--reschedule (tadidy-test--node-of "Appeler Rado"))))))
       (should (eql 1 (tadidy--id-day (tadidy-test--node-of "Appeler Rado"))))
-      ;; A drop on another day changes nothing.  A drop on the day of
-      ;; the item uses the date of that day.
-      (tadidy-test--drag "Appeler Rado" 600)
-      (should (eql 1 (tadidy--id-day (tadidy-test--node-of "Appeler Rado"))))
-      (should (string-search "Hors des heures" (with-current-buffer (messages-buffer) (buffer-string))))
+      ;; A drop on another day moves the entry to that day.  A drop on
+      ;; the day of the item uses the date of that day.
+      (should (equal '(0 1) (tadidy-test--count-loads (tadidy-test--drag "Appeler Rado" 600))))
+      (should (eql 0 (tadidy--id-day (tadidy-test--node-of "Appeler Rado"))))
+      (should (string-match-p "Appeler Rado\nSCHEDULED: <2026-10-08 [^ >]+ 10:00>"
+                              (with-current-buffer (find-buffer-visiting file) (buffer-string))))
       (let ((id (tadidy-test--node-of "Autre jour encore")))
         (rary-move-node id (- (tadidy-time-x 840 1) 20) -45)
         (let ((last-input-event '(mouse-1 nil)))

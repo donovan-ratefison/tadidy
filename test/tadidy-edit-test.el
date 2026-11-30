@@ -436,6 +436,41 @@
         (tadidy-week)
         (should-not (rary-node "handle"))))))
 
+(ert-deftest tadidy-edit-test-handle-arrow ()
+  ;; The handle is at the top right corner of the item: its arrow goes
+  ;; from the bottom left to the top right.  In SVG, y goes down.
+  (let ((read (lambda (asset) (with-temp-buffer
+                                (insert-file-contents (tadidy-asset-file asset))
+                                (buffer-string)))))
+    (dolist (asset '(handle handle-hover))
+      (let ((text (funcall read asset)))
+        (should (string-match "rotate(\\(-?[0-9.]+\\))" text))
+        ;; The head at +x (and its mirror at -x) after the rotation.
+        (let ((a (degrees-to-radians (string-to-number (match-string 1 text)))))
+          (should (> (cos a) 0.5))
+          (should (< (sin a) -0.5)))))
+    (let ((text (funcall read 'icon-resize)))
+      (should (string-match "d=\"M\\(-?[0-9.]+\\) \\(-?[0-9.]+\\)L\\(-?[0-9.]+\\) \\(-?[0-9.]+\\)" text))
+      (let ((v (mapcar (lambda (i) (string-to-number (match-string i text))) '(1 2 3 4))))
+        (should (< (* (- (nth 2 v) (nth 0 v)) (- (nth 3 v) (nth 1 v))) 0)))))
+  ;; The drag goes the way of the arrow: to the top right, larger; to the
+  ;; bottom left, smaller.
+  (tadidy-test--with-game
+    (let* ((id (tadidy-edit-test--select "Déjeuner"))
+           (n (gethash id tadidy--nodes))
+           (w (plist-get n :w))
+           (h (plist-get n :h)))
+      (setq tadidy--dragging t)
+      (rary-select (list "handle"))
+      (let ((hx (rary-node-x (rary-node "handle")))
+            (hy (rary-node-y (rary-node "handle"))))
+        (rary-move-node "handle" (+ hx (* 0.25 (/ w 2.0))) (- hy (* 0.25 h)))
+        (should (= 1.25 (nth 2 tadidy--resizing)))
+        (rary-move-node "handle" (- hx (* 0.25 (/ w 2.0))) (+ hy (* 0.25 h)))
+        (should (= 0.75 (nth 2 tadidy--resizing))))
+      (tadidy--resize-end t)
+      (setq tadidy--dragging nil))))
+
 ;;;; Marks
 
 (ert-deftest tadidy-edit-test-marks ()

@@ -32,6 +32,7 @@ The variable `file' is the copy, in `org-agenda-files'.  The cache is empty."
               (lambda (&rest _) tadidy-month-test--today)))
      (let* ((file (tadidy-showcase--copy))
             (org-agenda-files (list file))
+            (tadidy-image-library (expand-file-name "images/" (file-name-directory file)))
             (rary-animate nil)
             (tadidy--need-graphic nil)
             (inhibit-message t))
@@ -198,6 +199,40 @@ The variable `file' is the copy, in `org-agenda-files'.  The cache is empty."
       (setq-local tadidy--date '(9 3 2026)))
     (with-current-buffer (tadidy-month-open-from-road)
       (should (equal '(9 3 2026) tadidy-month--date)))))
+
+(ert-deftest tadidy-month-test-week ()
+  ;; w and the week button: the week of the selected day, in the week view of
+  ;; the game.  In the week view, m comes back to the month, RET opens the day.
+  (tadidy-month-test--with-demo
+    (should (eq 'tadidy-month-week (keymap-lookup tadidy-month-mode-map "w")))
+    (with-current-buffer (tadidy-month '(11 18 2026))
+      (should (equal "Semaine du jour choisi (w)"
+                     (plist-get (seq-find (lambda (b) (eq 'week (plist-get b :key))) (cadr (rary-toolbar)))
+                                :tip)))
+      (should-not (get-buffer tadidy--buffer))
+      (tadidy-month--select (tadidy-month-test--abs 11 20 2026))
+      (execute-kbd-macro (kbd "w")))
+    (with-current-buffer tadidy--buffer
+      (should (eq (current-buffer) (window-buffer)))
+      (should (eq 'open tadidy--week))
+      (should (equal '(11 20 2026) (tadidy--k-date tadidy--week-day)))
+      (should (equal '(11 16 2026) (tadidy--k-date tadidy--week-first)))
+      (tadidy-week-next-day)
+      (execute-kbd-macro (kbd "m")))
+    (with-current-buffer tadidy-month--buffer
+      (should (eq (current-buffer) (window-buffer)))
+      (should (equal '(11 21 2026) tadidy-month--date))
+      ;; The button, with the game in the week view: the week of the new day.
+      (tadidy-month--select (tadidy-month-test--abs 11 3 2026))
+      (run-hook-with-args 'rary-toolbar-functions 'week))
+    (with-current-buffer tadidy--buffer
+      (should (eq (current-buffer) (window-buffer)))
+      (should (eq 'open tadidy--week))
+      (should (equal '(11 3 2026) (tadidy--k-date tadidy--week-day)))
+      (should (equal '(11 2 2026) (tadidy--k-date tadidy--week-first)))
+      (execute-kbd-macro (kbd "RET"))
+      (should-not tadidy--week)
+      (should (equal '(11 3 2026) tadidy--date)))))
 
 (ert-deftest tadidy-month-test-progressive ()
   ;; A budget of 0 reads one day, then the timer reads the others.
