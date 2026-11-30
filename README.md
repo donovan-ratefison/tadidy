@@ -175,10 +175,14 @@ canvas:
 (require 'tadidy)
 ```
 
-Compile the Lisp files of rary and Tadidy, for example with
-`M-x byte-recompile-directory`. Interpreted code makes three times
-more garbage at each frame: the garbage collection then makes the game
-stutter. Compile them again after each update.
+Compile the Lisp files of rary and Tadidy. Interpreted code makes
+three times more garbage at each frame: the garbage collection then
+makes the game stutter. Compile them again after each update:
+
+```sh
+~/.local/opt/emacs-canvas/bin/emacs -Q --batch -L ~/rary -L ~/tadidy \
+  -f batch-byte-compile ~/rary/rary*.el ~/tadidy/tadidy*.el
+```
 
 ### 3. Start
 

@@ -176,10 +176,15 @@ canvas :
 (require 'tadidy)
 ```
 
-Compilez les fichiers Lisp de rary et de Tadidy, par exemple avec
-`M-x byte-recompile-directory`. Le code interprété produit trois fois
-plus de déchets à chaque image : le ramassage des miettes fait alors
-sauter le jeu. Compilez-les de nouveau après chaque mise à jour.
+Compilez les fichiers Lisp de rary et de Tadidy. Le code interprété
+produit trois fois plus de déchets à chaque image : le ramassage des
+miettes fait alors sauter le jeu. Compilez-les de nouveau après chaque
+mise à jour :
+
+```sh
+~/.local/opt/emacs-canvas/bin/emacs -Q --batch -L ~/rary -L ~/tadidy \
+  -f batch-byte-compile ~/rary/rary*.el ~/tadidy/tadidy*.el
+```
 
 ### 3. Lancer
 

@@ -762,6 +762,16 @@ Call the function FN after each frame.  Use it in
 
 ;; ponytail: the hook of rary runs in `rary-redraw', which needs a graphic
 ;; window: the test calls `tadidy--view-moved' as the hook does.
+(ert-deftest tadidy-test-hud-title-goes-below-a-toolbar-it-meets ()
+  "In a narrow window, the date goes below the toolbar of 14 buttons."
+  (let ((bar (list 'top-right (append (make-list 14 '(:key k)) (make-list 4 '(:key nil))))))
+    (cl-letf (((symbol-function 'get-buffer-window) (lambda (&rest _) 'win))
+              ((symbol-function 'rary-toolbar) (lambda () bar)))
+      (cl-letf (((symbol-function 'window-body-width) (lambda (&rest _) 735)))
+        (should (= 64 (tadidy--hud-top "Lundi 30 novembre"))))
+      (cl-letf (((symbol-function 'window-body-width) (lambda (&rest _) 1508)))
+        (should (= 20 (tadidy--hud-top "Lundi 30 novembre")))))))
+
 (ert-deftest tadidy-test-game-pan-shows-the-seen-day ()
   ;; A pan of the view to the next day: the HUD shows its date, the road
   ;; loads the day after it, and f goes to the day after the seen day.
@@ -1001,7 +1011,8 @@ BOTTOM (default the ground).  EVENT is the last event of the drag."
 The drag moves the item with TITLE by the distance from its center x
 to the x of MINUTES on day index K (default 0).  `rary-hit' gives
 FROM at the press, nil for FROM `none', or (node FROM body) for a
-node ID FROM.  The press is at the pixel (400 . 300); `read-event' gives 3 moves, then the release.
+node ID FROM.  The press is at the pixel (400 . 300); `read-event'
+gives 3 moves, then the release.
 Return the item ID."
   (let* ((id (tadidy-test--node-of title))
          (n (rary-node id))

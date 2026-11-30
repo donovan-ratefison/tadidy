@@ -41,8 +41,8 @@ compile:
 # The Lisp files of rary and Tadidy, without the module of rary.
 elc:
 	mkdir -p $(ELC)
-	for f in $(RARY_EL); do ln -sf $(RARY)/$$f.el $(ELC)/$$f.el; done
-	ln -sfn $(RARY)/icons $(ELC)/icons
+	for f in $(RARY_EL); do ln -sfr $(RARY)/$$f.el $(ELC)/$$f.el; done
+	ln -sfnr $(RARY)/icons $(ELC)/icons
 	$(EMACS) -Q --batch -L $(ELC) -L $(RARY) --eval "(setq load-prefer-newer t)" \
 	  -f batch-byte-compile $(foreach f,$(RARY_EL),$(ELC)/$(f).el)
 	$(EMACS) -Q --batch -L . -L $(ELC) -L $(RARY) --eval "(setq load-prefer-newer t)" \

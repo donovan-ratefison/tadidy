@@ -1894,21 +1894,39 @@ the game.  Then put the player on top."
   "Show the title and the help line of the game, or of the week view.
 An accomplished day of the player has a gold star below its date: see
 `tadidy--accomplished-p'.  Then update the toolbar: see
-`tadidy--update-toolbar'."
+`tadidy--update-toolbar'.  The title goes below the toolbar when the
+window is too narrow for the two side by side: see `tadidy--hud-top'."
   (tadidy--update-toolbar)
   (pcase-let ((`(,k . ,night) (tadidy--seen-now)))
     (setq tadidy--seen k
           tadidy--hud-night night))
-  (let ((dark (tadidy--dark-p)))
+  (let* ((dark (tadidy--dark-p))
+         (title (if tadidy--week (tadidy--week-title) (tadidy--date-text (tadidy--seen-date))))
+         (top (tadidy--hud-top title)))
     (rary-set-hud (append
-                   (list (list (if tadidy--week (tadidy--week-title) (tadidy--date-text (tadidy--seen-date)))
-                               0.5 20 'center 15
+                   (list (list title 0.5 top 'center 15
                                (tadidy--color (if (and tadidy--hud-night (not tadidy--week)) :cream :hud) dark))
                          (list (if tadidy--week (tadidy--week-help-line) (tadidy--help-line))
                                0.5 -12 'center 10 (tadidy--color :cream dark)))
                    (and (not tadidy--week)
                         (tadidy--accomplished-p (plist-get (gethash tadidy--seen tadidy--days) :entries))
-                        (list (list "★" 0.5 44 'center 16 (tadidy--color :gold dark))))))))
+                        (list (list "★" 0.5 (+ top 24) 'center 16 (tadidy--color :gold dark))))))))
+
+(defun tadidy--resized (_window)
+  "Place the HUD again for the new window size.
+This is in `window-size-change-functions'."
+  (tadidy--set-hud))
+
+(defun tadidy--hud-top (title)
+  "Return the distance in pixels from the top of the window to TITLE.
+It is 20, or 64 (below the toolbar) when the centered TITLE meets the
+toolbar at the top right.  The widths are estimates: a button takes 38
+pixels, a separator 11, a character of TITLE 12."
+  (let* ((win (get-buffer-window nil t))
+         (w (if win (window-body-width win t) 0))
+         (bar (+ 16 (apply #'+ (mapcar (lambda (b) (if (plist-get b :key) 38 11))
+                                       (cadr (rary-toolbar)))))))
+    (if (and win (> (+ (/ w 2) (* 6 (length title)) 12) (- w bar))) 64 20)))
 
 (defun tadidy--seen-now ()
   "Return (K . NIGHT) for the point at the center of the view.
@@ -3049,9 +3067,10 @@ when the x is in the routines zone of a day.  See `tadidy--target'."
 (defun tadidy--moved (op type id)
   "Follow the drag of item ID.  This is in `rary-change-functions'.
 Show the target day and time above the sprite, or \"sans heure\" for
-a habit above the pen, and hide the popover.  When the drag started on the player, keep the item at
-its place.  A drag of the resize handle changes the size of its item:
-see `tadidy--resize-preview'.  OP and TYPE are the change."
+a habit above the pen, and hide the popover.  When the drag started on
+the player, keep the item at its place.  A drag of the resize handle
+changes the size of its item: see `tadidy--resize-preview'.  OP and
+TYPE are the change."
   (when (and tadidy--dragging (eq op 'update) (eq type 'node))
     (if (equal id "handle")
         (when tadidy--resizing
@@ -5637,6 +5656,7 @@ The edit commands of rary do nothing here.
   (add-hook 'rary-drop-functions #'tadidy--drop nil t)
   (add-hook 'rary-change-functions #'tadidy--moved nil t)
   (add-hook 'rary-view-changed-hook #'tadidy--view-moved nil t)
+  (add-hook 'window-size-change-functions #'tadidy--resized nil t)
   ;; A drop gives the time of the pointer: no snap to the other nodes.
   (setq-local rary-snap nil)
   (add-hook 'post-command-hook #'tadidy--raise-player nil t)
