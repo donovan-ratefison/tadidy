@@ -148,12 +148,16 @@ Keys:
 - :load, the sum of `tadidy-month--minutes'.
 - :weather, `sun', `cloud' or `storm', see `tadidy-month-free-hours'.
   Nil without entries.
-- :images, up to 3 asset symbols: the done entries first (their
-  victory asset, see `tadidy-asset-for'), then the monsters, then the
-  open appointments.
+- :images, up to 3 asset symbols: the entries with a mark first,
+  then the done entries (their victory asset, see `tadidy-asset-for'),
+  then the monsters, then the open appointments.
+- :mark, the mark of the day: the first of fire, important, star and
+  heart that an entry has (see `tadidy--marks'), else nil.
 - :accomplished, non-nil when the day is accomplished, see
   `tadidy--accomplished-p'."
   (let* ((open (seq-remove (lambda (e) (plist-get e :done)) entries))
+         (marked (seq-filter (lambda (e) (plist-get e :mark)) entries))
+         (rest (seq-remove (lambda (e) (plist-get e :mark)) entries))
          (load (apply #'+ (mapcar #'tadidy-month--minutes entries)))
          (ratio (/ load (* 60.0 tadidy-month-free-hours))))
     (list :total (length entries)
@@ -162,14 +166,18 @@ Keys:
           :meetings (seq-count (lambda (e) (eq (plist-get e :kind) 'timestamp)) entries)
           :load load
           :weather (and entries (cond ((< ratio 0.5) 'sun) ((< ratio 1.0) 'cloud) (t 'storm)))
-          :images (take 3 (append
-                           (mapcar #'tadidy-asset-for
-                                   (seq-filter (lambda (e) (plist-get e :done)) entries))
-                           (mapcar #'tadidy-asset-for
-                                   (seq-filter (lambda (e) (eq (tadidy-asset-for e) 'monster)) open))
-                           (mapcar #'tadidy-asset-for
-                                   (seq-filter (lambda (e) (eq (plist-get e :kind) 'timestamp))
-                                               open)))))))
+          :mark (seq-find (lambda (mark) (seq-some (lambda (e) (eq (plist-get e :mark) mark)) marked))
+                          '(fire important star heart))
+          :images (take 3 (mapcar #'tadidy-asset-for
+                                  (append
+                                   marked
+                                   (seq-filter (lambda (e) (plist-get e :done)) rest)
+                                   (seq-filter (lambda (e) (and (not (plist-get e :done))
+                                                                (eq (tadidy-asset-for e) 'monster)))
+                                               rest)
+                                   (seq-filter (lambda (e) (and (not (plist-get e :done))
+                                                                (eq (plist-get e :kind) 'timestamp)))
+                                               rest)))))))
 
 ;;;; Grid
 
@@ -274,8 +282,8 @@ Only the days of the month have a tile node.  The other days are decor."
 
 (defun tadidy-month--day-nodes (abs summary dark)
   "Return the node plists of the content of day ABS with SUMMARY, for DARK.
-The content is the weather, up to 3 images and, for an accomplished
-day, a crown."
+The content is the weather, up to 3 images, the icon of the mark of
+the day beside its number and, for an accomplished day, a crown."
   (let* ((xy (tadidy-month--xy abs))
          (x (car xy)) (y (cdr xy))
          (w (car tadidy-month--tile))
@@ -289,6 +297,11 @@ day, a crown."
       (push (list :id (format "d%d-w" abs) :kind 'image :x (+ x w -44) :y (+ y 7) :w 34 :h 34
                   :title "" :image (tadidy-asset-file (intern (format "weather-%s" weather)) dark)
                   :data (list :day abs))
+            nodes))
+    (when-let* ((mark (plist-get summary :mark))
+                (file (tadidy-asset-file (intern (format "mark-%s" mark)) dark)))
+      (push (list :id (format "d%d-mark" abs) :kind 'image :x (+ x 44) :y (+ y 7) :w 24 :h 24
+                  :title "" :image file :data (list :day abs))
             nodes))
     (dolist (asset images)
       (push (list :id (format "d%d-i%d" abs (setq k (1+ k))) :kind 'image

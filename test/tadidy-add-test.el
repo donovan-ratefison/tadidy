@@ -332,6 +332,8 @@
   (tadidy-test--with-game
     (let ((inhibit-message t)
           (saved gc-cons-threshold))
+      ;; A collection that the tests before made due does not count.
+      (garbage-collect)
       (tadidy-week)
       (let ((gcs gcs-done)
             (start (float-time)))

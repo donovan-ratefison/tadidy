@@ -73,7 +73,11 @@ hook=$(cat <<'ELISP'
                                                    ("proximite" . "15-proximite")
                                                    ("semaine-precedente" . "16-semaine")
                                                    ("anime" . "18-anime")
-                                                   ("nuit" . "19-nuit"))))))
+                                                   ("nuit" . "19-nuit")
+                                                   ("zoom" . "21-zoom")
+                                                   ("marques" . "22-marques")
+                                                   ("taille" . "23-taille")
+                                                   ("infobulle" . "24-infobulle"))))))
                 (sit-for 0.3)
                 (unless (eql 0 (call-process "import" nil nil nil "-display" (getenv "DISPLAY")
                                              "-window" "root"
@@ -99,7 +103,7 @@ env -u WAYLAND_DISPLAY GDK_BACKEND=x11 DISPLAY=:$n SHOTS_DIR="$out" SHOTS_SUFFIX
   || { echo "shots: the film did not end (status $?)" >&2; exit 1; }
 for f in 01-ouverture 02-monstre-survol 03-plateforme 04-entree-ouverte 05-fait 06-jour-suivant \
          07-saut 08-chute 09-replanifie 10-editeur 11-minuit 12-semaine 13-barre 14-fait \
-         15-proximite 16-semaine 17-ajout 18-anime 19-nuit 20-journee; do
+         15-proximite 16-semaine 17-ajout 18-anime 19-nuit 20-journee 21-zoom 22-marques 23-taille 24-infobulle; do
   [ -s "$out/$f$suffix.png" ] || { echo "shots: $out/$f$suffix.png is missing" >&2; exit 1; }
   echo "$out/$f$suffix.png"
 done

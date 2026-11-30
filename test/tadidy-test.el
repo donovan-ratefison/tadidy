@@ -187,7 +187,7 @@ NOW and DARK are the arguments of `tadidy-scene'."
       (should-not (tadidy-test--badges "MEETING with Zoé" nodes))
       (should-not (tadidy-test--badges "Migration DB" nodes))
       (should (plist-get (plist-get (tadidy-test--entry-node "Appeler Rado" nodes) :data) :late))
-      (should (string-match-p ">11:40<" (plist-get (seq-find (lambda (n) (equal "now" (plist-get n :id)))
+      (should (string-match-p "> *11:40 *<" (plist-get (seq-find (lambda (n) (equal "now" (plist-get n :id)))
                                                               nodes)
                                                     :text))))
     ;; The hours and the time of now are captions, centered on their x.
@@ -675,13 +675,14 @@ Call the function FN after each frame.  Use it in
         (run-hook-with-args 'rary-hover-functions (list 'node lire 'body) 1.0 1.0)
         ;; The batch frame is dark.
         (should (equal (list lire "Lire RFC" "sans heure" (tadidy--color :slate (tadidy--dark-p))
-                             '(done reschedule open))
+                             '(done reschedule open delete))
                        (append (seq-take shown 4) (list (mapcar #'car (nth 4 shown))))))
         (dolist (b (nth 4 shown))
-          (should (file-exists-p (cdr b))))
+          (should (file-exists-p (nth 1 b)))
+          (should (stringp (nth 2 b))))
         (run-hook-with-args 'rary-hover-functions
                             (list 'node (tadidy-test--node-of "Rapport") 'body) 1.0 1.0)
-        (should (equal (list "16:00" (tadidy--color :done (tadidy--dark-p)) '(reschedule open))
+        (should (equal (list "16:00" (tadidy--color :done (tadidy--dark-p)) '(reschedule open delete))
                        (list (nth 2 shown) (nth 3 shown) (mapcar #'car (nth 4 shown)))))
         (run-hook-with-args 'rary-hover-functions
                             (list 'node (tadidy-test--node-of "Migration DB") 'body) 1.0 1.0)
@@ -722,7 +723,8 @@ Call the function FN after each frame.  Use it in
                      (map-keymap (lambda (_ v) (push (nth 1 v) names)) map)
                      (nreverse names))))
           (rapport (tadidy-test--node-of "Rapport")))
-      (should (equal '("Ouvrir" "Fait" "Changer l'image…" "--" "Copier le titre")
+      (should (equal '("Ouvrir" "Fait" "Changer l'image…" "Taille" "Marquer" "--" "Supprimer…" "Archiver"
+                       "--" "Copier le titre")
                      (funcall names (rary-context-menu
                                      (list 'node (tadidy-test--node-of "Lire RFC") 'body) 0 0))))
       ;; Rapport is done: the item "Fait" is not active.
@@ -734,14 +736,18 @@ Call the function FN after each frame.  Use it in
 
 (ert-deftest tadidy-test-game-keys ()
   (tadidy-test--with-game
-    (dolist (command '(rary-new-node rary-delete-selection rary-rename rary-set-color rary-link
+    (dolist (command '(rary-new-node rary-rename rary-set-color rary-link
                        rary-edit-edge-label rary-layout rary-duplicate rary-copy rary-cut
                        rary-paste rary-undo rary-redo rary-nudge))
       (should (eq 'tadidy-refuse-edit (command-remapping command nil (list tadidy-mode-map)))))
     ;; The keys of rary-text change nodes: refused too.
-    (dolist (key '("C-w" "M-w" "C-y" "C-/" "n" "DEL" "S-<left>"
+    (dolist (key '("C-w" "M-w" "C-y" "C-/" "n" "S-<left>"
                    "o" "C-c C-f" "C-c C-o" "C-c C-j"))
       (should (eq 'tadidy-refuse-edit (key-binding (kbd key) nil nil (point-min)))))
+    ;; The delete keys delete the entry in Org.
+    (should (eq 'tadidy-delete (command-remapping 'rary-delete-selection nil (list tadidy-mode-map))))
+    (dolist (key '("DEL" "<delete>" "<deletechar>"))
+      (should (eq 'tadidy-delete (key-binding (kbd key) nil nil (point-min)))))
     (pcase-dolist (`(,key . ,command)
                    '(("<right>" . tadidy-right) ("C-f" . tadidy-right) ("<left>" . tadidy-left)
                      ("C-b" . tadidy-left) ("SPC" . tadidy-jump) ("<up>" . tadidy-up)
@@ -971,7 +977,7 @@ BOTTOM (default the ground).  EVENT is the last event of the drag."
 (ert-deftest tadidy-test-game-style ()
   (tadidy-test--with-game
     (should (equal (list :mode 'text :color (tadidy--color :label (tadidy--dark-p))
-                         :outline (tadidy--color :label-line (tadidy--dark-p)) :size 13)
+                         :outline (tadidy--color :label-line (tadidy--dark-p)) :size 12 :screen t)
                    rary--image-label-style))
     (should (= 4 rary--text-min-px))
     (should (equal '(nil 0) rary--hud-style))
@@ -1146,6 +1152,8 @@ BOTTOM (default the ground).  EVENT is the last event of the drag."
     (let ((inhibit-message t)
           (start (float-time)))
       (should (eq 'tadidy-week (key-binding "w")))
+      ;; At the lowest zoom of the game, one more - shows the week.
+      (setq tadidy--zoom-factor (car tadidy--zoom-range))
       (execute-kbd-macro "-")
       (let ((inhibit-message nil))
         (message "tadidy road: game to week %.1f ms" (* 1000 (- (float-time) start))))
@@ -1276,6 +1284,12 @@ BOTTOM (default the ground).  EVENT is the last event of the drag."
                                   (funcall read tadidy-showcase--file)))
           (should (string-match-p "^\\* TODO Appeler la mairie :appel:\nSCHEDULED: <[-0-9]+ [^ >]+ [0-9:]+>"
                                   (funcall read tadidy-showcase--file)))
+          ;; Two marks, a size by the handle and a deletion.
+          (let ((text (funcall read tadidy-showcase--file)))
+            (should (string-match-p "^\\* TODO Appeler Rado\n\\(?:.*\n\\)*?:TADIDY_MARK: fire" text))
+            (should (string-match-p "^\\* Réunion avec Zoé.*\n\\(?:.*\n\\)*?:TADIDY_MARK: star" text))
+            (should (string-match-p "^\\* Déjeuner\n:PROPERTIES:\n\\(?:.*\n\\)*?:TADIDY_SCALE: 1.6" text))
+            (should-not (string-search "* Dentiste" text)))
           (should (equal demo (funcall read tadidy-showcase--demo))))
       (tadidy-showcase-stop)
       (when (get-buffer tadidy--buffer)

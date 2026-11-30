@@ -15,12 +15,13 @@
 
 ;; `tadidy-showcase' copies demo/demo.org to a temporary directory,
 ;; puts the dates of today and tomorrow in the copy, and opens
-;; `tadidy' on it.  Then it plays a film of about 55 seconds: the
+;; `tadidy' on it.  Then it plays a film of about 65 seconds: the
 ;; animated items and the growth under the pointer, a tip of the
 ;; toolbar, a run and a jump on a platform without a stop, a fall off
 ;; its end, the popover, the editor of rary, the reaction of the
 ;; monster, an entry marked as done (confetti), a drag to a new time,
-;; a call added as the right click menu does, the night, the run over
+;; a call added as the right click menu does, a zoom in and out, two
+;; marks, a resize by the handle, a deletion, the night, the run over
 ;; midnight to the next day, the last entry of a day marked as done
 ;; (fireworks), the week view and the month view.
 ;; The film holds keys down with `tadidy--intent-function', as the key
@@ -154,6 +155,13 @@ next step of the film."
   (rary-core-set-toolbar-hover rary--board (and key (symbol-name key)))
   (rary-redraw))
 
+(defun tadidy-showcase--button-tip (key)
+  "Show the tip of the popover button KEY, as the pointer does.  KEY nil hides it."
+  ;; ponytail: rary has no public call to point at a popover button.
+  (setq rary--popover-hover key)
+  (rary-core-set-popover-hover rary--board (and key (symbol-name key)))
+  (rary-redraw))
+
 (defun tadidy-showcase--free-x ()
   "Return the x of a free place on the ground near the center of the view.
 No item of the day of the player is within 60 units of it."
@@ -186,14 +194,50 @@ and the title, the film gives them."
               (plist-get tadidy--world :surfaces))))
 
 (defun tadidy-showcase--zoomed-p ()
-  "Return non-nil when the view does not move: the zoom of the week view ended."
-  (not (assq 'view rary--anims)))
+  "Return non-nil when the view does not move: the zoom ended."
+  (not (or (assq 'view rary--anims) tadidy--gliding)))
 
 (defun tadidy-showcase--zoom (factor)
   "Move the view to the player in 0.6 seconds.
 The new zoom is FACTOR times the zoom of the game."
-  (when-let* ((view (tadidy--camera-target (* factor (or tadidy--zoom 1.0)))))
-    (apply #'rary-animate-view (append view '(0.6)))))
+  (tadidy--zoom-to factor nil nil 0.6))
+
+(defun tadidy-showcase--resize (title scale)
+  "Drag the resize handle of the item with TITLE to the size SCALE.
+The film does it as the mouse does.  The drag takes 1.2 seconds and
+shows the size.  The drop is the next step of the film:
+`tadidy--resize-end'."
+  (let ((id (tadidy-showcase--id title))
+        (k 0))
+    (let ((tadidy--quiet t))
+      (rary-select (list id)))
+    (setq tadidy--dragging t)
+    (rary-select (list "handle"))
+    (let* ((it (tadidy--item id))
+           (h (rary-node "handle"))
+           (x0 (rary-node-x h))
+           (y0 (rary-node-y h))
+           ;; The handle moves away from the feet: by (SCALE - 1) times
+           ;; the half width and the height.
+           (scale0 (nth 1 tadidy--resizing))
+           (f (- (/ scale scale0) 1))
+           (dx (* f (/ (plist-get it :w) 2.0)))
+           (dy (- (* f (plist-get it :h)))))
+      (cl-labels ((tick ()
+                    (setq tadidy-showcase--drag-timer nil)
+                    (when (buffer-live-p (get-buffer tadidy--buffer))
+                      (with-current-buffer tadidy--buffer
+                        (let ((u (- 1 (expt (- 1 (/ (cl-incf k) 30.0)) 2))))
+                          (rary-move-node "handle" (+ x0 (* u dx)) (+ y0 (* u dy))))
+                        (when (< k 30)
+                          (setq tadidy-showcase--drag-timer (run-with-timer 0.04 nil #'tick)))))))
+        (tick)))))
+
+(defun tadidy-showcase--delete (title)
+  "Delete the item with TITLE as Suppr does: the film answers y to the question."
+  (cl-letf (((symbol-function 'y-or-n-p)
+             (lambda (prompt) (message "%sy" prompt) t)))
+    (tadidy--delete (tadidy-showcase--id title))))
 
 (defun tadidy-showcase--after (seconds)
   "Return a function that is non-nil SECONDS after its first call."
@@ -252,9 +296,11 @@ film waits PAUSE seconds."
     ("chute" 0 "Au bout de la plateforme, il tombe. Son ombre reste au sol."
      ignore ,(tadidy-showcase--or-done #'tadidy-showcase--falling-p))
     ("sol" 0.5 "Il atterrit dans un peu de poussière." ignore)
-    ("monstre-survol" 1.5 "Pointeur sur une entrée : une bulle donne le titre complet, l'heure et trois boutons."
+    ("monstre-survol" 1.5 "Pointeur sur une entrée : une bulle donne le titre complet, l'heure et quatre boutons."
      ,(lambda () (tadidy-showcase--hover
                   (tadidy-showcase--id "Migration base de données"))))
+    ("infobulle" 1.5 "Pointeur sur un bouton de la bulle : l'infobulle donne la touche du jeu et la touche Org."
+     ,(lambda () (tadidy-showcase--button-tip 'delete)))
     ("entree-ouverte" 1.5 "RET : l'entrée Org s'ouvre dans l'éditeur flottant, au-dessus de l'objet."
      ,(lambda ()
         (tadidy-showcase--hover nil)
@@ -280,8 +326,31 @@ film waits PAUSE seconds."
      ,(lambda () (tadidy-showcase--drop "Ranger le bureau")))
     ("ajout" 1.5 "Bouton droit sur le sol : « Ajouter ici » à l'heure du point. Un type, un titre : l'appel est créé dans Org."
      ,(lambda () (tadidy-showcase--add "Appeler la mairie")))
+    ("zoom" 1.5 "+ : la caméra s'approche du personnage. La molette zoome au pointeur."
+     ,(lambda () (tadidy-zoom-in) (tadidy-zoom-in) (tadidy-zoom-in))
+     tadidy-showcase--zoomed-p)
+    ("zoom-arriere" 1.0 "- recule, 0 revient au zoom de départ. Au plus loin, - ouvre la semaine."
+     ,(lambda () (tadidy-zoom-out) (tadidy-zoom-reset))
+     tadidy-showcase--zoomed-p)
+    ("vers-marques" 0 "Clic : le personnage va au monstre."
+     ,(lambda () (tadidy--go (tadidy-showcase--id "Migration base de données"))))
+    ("marques" 2.0 "* : une marque met une entrée en avant. Urgent sur l'appel à Rado, Étoile sur la réunion avec Zoé."
+     ,(lambda ()
+        (tadidy--set-mark (tadidy-showcase--id "Appeler Rado") 'fire)
+        (tadidy--set-mark (tadidy-showcase--id "Réunion avec Zoé") 'star)
+        (rary-hide-popover)
+        (tadidy-showcase--zoom 1.6))
+     tadidy-showcase--zoomed-p)
+    ("taille" 0.3 "Glisser la poignée en haut à droite de l'objet : il grandit, la taille s'affiche."
+     ,(lambda () (tadidy-showcase--resize "Déjeuner" 1.6))
+     ,(lambda () (not tadidy-showcase--drag-timer)))
+    ("taille-fin" 1.5 "Relâcher : Org garde la taille dans la propriété TADIDY_SCALE. < et > la changent aussi."
+     ,(lambda () (setq tadidy--dragging nil) (tadidy--resize-end)))
+    ("supprimer" 1.5 "Suppr : après une question, l'entrée quitte vos fichiers Org. C-y dans Org la remet."
+     ,(lambda () (tadidy-showcase--delete "Dentiste")))
     ("nuit" 0.5 "→ tenu : après 19 h 30, la nuit tombe. Les fenêtres du restaurant s'allument, les étoiles sortent."
      ,(lambda ()
+        (tadidy-zoom-reset)
         (let ((x (tadidy-time-x (* 60 21) tadidy--day)))
           (tadidy-showcase--hold (cons '(right) (lambda () (>= (tadidy-showcase--x) x)))))))
     ("minuit" 1.0 "→ tenu jusqu'à minuit : la route continue avec le jour suivant. La date change en haut."
@@ -307,7 +376,7 @@ film waits PAUSE seconds."
     ("mois" 2.5 "m : le mois. Chaque jour montre ses objets marquants ; une couronne marque une journée accomplie."
      ;; The month buffer becomes the current buffer: the film goes on in the game buffer.
      ,(lambda () (save-current-buffer (tadidy-month-open-from-road))))
-    ("fin" 0 "À vous : ←→ courir, SPC sauter, TAB objet suivant, RET ouvrir, t fait, c créer, f/b jour, w semaine, m mois, a agenda, p plan, r revue, ? aide, q quitter"
+    ("fin" 0 "À vous : ←→ courir, SPC sauter, TAB objet suivant, RET ouvrir, t fait, c créer, Suppr supprimer, * marquer, + - zoom, w semaine, m mois, ? aide, q quitter"
      ignore)))
 
 (defun tadidy-showcase--guard (fn &rest args)
@@ -375,7 +444,7 @@ next step after PAUSE."
 
 ;;;###autoload
 (defun tadidy-showcase ()
-  "Play a film of about 55 seconds that shows Tadidy on a demo agenda.
+  "Play a film of about 65 seconds that shows Tadidy on a demo agenda.
 Copy demo/demo.org to a temporary directory, set `org-agenda-files'
 to the copy and open `tadidy'.  The film changes the copy only.  Any
 key or mouse press stops the film."

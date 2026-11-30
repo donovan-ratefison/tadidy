@@ -160,16 +160,56 @@ is square."
           (cons (max 1 (round (* k w))) (max 1 (round (* k h)))))
       (cons bh bh))))
 
-(defun tadidy--size (asset done)
+(defun tadidy--size (asset done &optional factor)
   "Return the size (W . H) of ASSET in world units.
 ASSET is a symbol, or the file name of an image of the user (see
 `tadidy--image-size').  DONE non-nil grows it by `tadidy--done-grow'
-and `tadidy--done-scale'."
+and `tadidy--done-scale'.  FACTOR (default 1) multiplies the size:
+see `tadidy--factor'."
   (let ((size (if (stringp asset)
                   (tadidy--image-size asset)
                 (alist-get asset tadidy--asset-size '(40 . 45))))
-        (k (if done (* tadidy--done-grow (alist-get asset tadidy--done-scale 1.0)) 1)))
+        (k (* (or factor 1)
+              (if done (* tadidy--done-grow (alist-get asset tadidy--done-scale 1.0)) 1))))
     (cons (round (* k (car size))) (round (* k (cdr size))))))
+
+(defconst tadidy--scale-min 0.5 "Lowest value of the property TADIDY_SCALE.")
+
+(defconst tadidy--scale-max 3.0 "Highest value of the property TADIDY_SCALE.")
+
+(defconst tadidy--marks
+  '((star "Étoile" #xf3b847) (important "Important" #xe8705e)
+    (heart "Cœur" #xef6f80) (fire "Urgent" #xf08c3c))
+  "Marks of the property TADIDY_MARK: (MARK LABEL COLOR), in the order of `*'.
+An entry with a mark has the images mark-MARK above it, mark-halo-MARK
+and mark-ring (with the tint COLOR) on the ground, and its label in
+COLOR.")
+
+(defconst tadidy--mark-grow 1.1 "Size factor of an entry with a mark.")
+
+(defun tadidy--clamp-scale (scale)
+  "Return SCALE in `tadidy--scale-min' to `tadidy--scale-max', rounded to 0.05."
+  (/ (round (* 20 (min tadidy--scale-max (max tadidy--scale-min scale)))) 20.0))
+
+(defun tadidy--parse-scale (text)
+  "Return the size factor of the value TEXT of the property TADIDY_SCALE, or nil.
+TEXT is a number with a point or a comma, see `tadidy--clamp-scale'.
+Nil, a text that is not a number, and 1 give nil: the base size."
+  (when-let* ((text (and text (string-trim text)))
+              ((string-match-p "\\`[0-9]*[.,]?[0-9]+\\'" text))
+              (scale (tadidy--clamp-scale (string-to-number (string-replace "," "." text))))
+              ((/= scale 1.0)))
+    scale))
+
+(defun tadidy--parse-mark (text)
+  "Return the mark symbol of the value TEXT of the property TADIDY_MARK, or nil.
+See `tadidy--marks'."
+  (and text (car (assq (intern (downcase (string-trim text))) tadidy--marks))))
+
+(defun tadidy--factor (entry)
+  "Return the size factor of ENTRY: its property TADIDY_SCALE (default 1),
+times `tadidy--mark-grow' when it has a mark."
+  (* (or (plist-get entry :scale) 1) (if (plist-get entry :mark) tadidy--mark-grow 1)))
 
 (defconst tadidy--gap 10
   "Space in world units between the player and the entry beside it.")
@@ -370,6 +410,8 @@ DAY is done.  Return nil if ITEM has no heading."
                 :asset-name (when-let* ((name (org-entry-get nil "TADIDY_ASSET"))
                                         ((not (string-blank-p name))))
                               (intern (string-trim name)))
+                :scale (tadidy--parse-scale (org-entry-get nil "TADIDY_SCALE"))
+                :mark (tadidy--parse-mark (org-entry-get nil "TADIDY_MARK"))
                 :kind (tadidy--kind (get-text-property 0 'type item))))))))
 
 (defvar tadidy--cache (make-hash-table :test #'equal)
@@ -558,22 +600,27 @@ platform is (X Y W).  Each ladder is (X Y-TOP Y-BOTTOM)."
          (vx0 (max hx0 (tadidy-time-x (* 60 tadidy-view-start) day)))
          (vx1 (min hx1 (tadidy-time-x (* 60 tadidy-view-end) day)))
          (overflow-x (+ hx1 40))
-         (routine 0)
+         (routine nil)
          (items (mapcar (lambda (e)
                           (let* ((asset (tadidy-asset-for e))
-                                 (size (tadidy--size asset (plist-get e :done))))
+                                 (size (tadidy--size asset (plist-get e :done) (tadidy--factor e))))
                             (append e (list :asset asset :label (tadidy-label e)
                                             :x nil :y nil :w (car size) :h (cdr size)
                                             :level nil :floating nil))))
                         entries))
          ends busy platforms ladders)
     ;; Routines: on the ground, in a row, in the received order.  The
-    ;; center of a routine stays: a done routine grows on its feet.
+    ;; center of a routine stays: a done routine grows on its feet.  A
+    ;; large routine pushes the next ones.  ROUTINE is (CENTER . W) of
+    ;; the last routine.
     (dolist (it items)
       (when (plist-get it :habit)
-        (tadidy--put it :x (- (+ x0 60 (* routine tadidy-routine-step)) (/ (plist-get it :w) 2))
-                     :y (- (plist-get it :h)) :level 0)
-        (setq routine (1+ routine))))
+        (let* ((w (plist-get it :w))
+               (cx (if routine
+                       (+ (car routine) (max tadidy-routine-step (+ (/ (+ (cdr routine) w) 2) 22)))
+                     (+ x0 60))))
+          (tadidy--put it :x (- cx (/ w 2)) :y (- (plist-get it :h)) :level 0)
+          (setq routine (cons cx w)))))
     ;; Timed entries: greedy interval coloring gives the level.
     (dolist (it (sort (seq-filter (lambda (it) (and (plist-get it :start)
                                                     (not (plist-get it :habit))))
@@ -714,12 +761,15 @@ entry without TODO keyword (an event) is never late."
     (and (plist-get item :todo) (not (plist-get item :done))
          (< (or (plist-get item :end) (+ start tadidy-default-duration)) minutes))))
 
-(defun tadidy--caption (id x y h markup)
+(defun tadidy--caption (id x y h markup &optional w)
   "Return a node plist for a caption node ID with MARKUP.
-The text is centered on world X, in the box from Y to Y + H.  The
-pointer, the selection and TAB skip a caption."
-  (list :id id :kind 'caption :x (- x 40) :y y :w 80 :h h
-        :title "" :text markup :format 'tadidy-markup))
+The text is centered on world X, in the box from Y to Y + H, W wide
+\(default 80).  With the captions of a fixed size on the screen, the
+text wraps at W logical pixels.  The pointer, the selection and TAB
+skip a caption."
+  (let ((w (or w 80)))
+    (list :id id :kind 'caption :x (- x (/ w 2)) :y y :w w :h h
+          :title "" :text markup :format 'tadidy-markup)))
 
 (defconst tadidy--past-opacity 0.55
   "Opacity of an open TODO entry of a past day.")
@@ -781,6 +831,61 @@ of them are done.  An event without keyword does not count."
   (let ((doable (seq-filter (lambda (e) (or (plist-get e :todo) (plist-get e :done))) entries)))
     (and (cdr doable) (cl-every (lambda (e) (plist-get e :done)) doable) t)))
 
+(defvar tadidy--screen-text nil
+  "Non-nil when rary draws the captions at a fixed size on the screen.
+Then the zoom does not change the size of the texts: the labels have
+12 points and the hours 10 points on the screen.  Else the texts
+follow the zoom.  See `tadidy--text-style'.")
+
+(defun tadidy--escape (text)
+  "Return TEXT with the special characters of Pango markup as entities."
+  (replace-regexp-in-string "[&<>]" (lambda (c) (pcase c ("&" "&amp;") ("<" "&lt;") (_ "&gt;")))
+                            text t t))
+
+(defun tadidy--mark-nodes (id mark box look &optional label)
+  "Return (BELOW . ABOVE): the node plists of the MARK of the item node ID.
+BOX is (X Y W H), the sprite of the item.  BELOW is the halo and the
+turning ring on the ground, below the item.  ABOVE is the icon above
+the item and, when LABEL is non-nil, a caption of LABEL in bold in the
+color of the mark.  LOOK non-nil takes the images of the dark theme.
+The images are animated when they have frames.  An image without its
+file gives no node; the icon then takes `fx-star', `badge-priority' or
+`fx-heart'.  The nodes have :data (:of ID)."
+  (pcase-let* ((`(,x ,y ,w ,h) box)
+               (color (nth 2 (assq mark tadidy--marks)))
+               (cx (+ x (/ w 2.0)))
+               (b (+ y h))
+               (own (intern (format "mark-%s" mark)))
+               (icon (if (tadidy-asset-file own)
+                         own
+                       (alist-get mark '((star . fx-star) (important . badge-priority)
+                                         (heart . fx-heart) (fire . fx-star)))))
+               (hw (max 60.0 (* 1.6 w)))
+               (rw (max 70.0 (* 1.75 w)))
+               (size (max 24.0 (min 30.0 (* 0.25 (+ w h)))))
+               (node (lambda (suffix asset nx ny nw nh &rest more)
+                       (when-let* ((file (tadidy-asset-file asset look)))
+                         (let ((nid (concat id suffix)))
+                           (append (list :id nid :kind 'image :x nx :y ny :w nw :h nh :title ""
+                                         :image file :data (list :of id))
+                                   more (tadidy--frame-keys asset look nid)))))))
+    (cons (delq nil (list (funcall node "-halo" (intern (format "mark-halo-%s" mark))
+                                   (- cx (/ hw 2)) (- b (/ hw 8)) hw (/ hw 4))
+                          (funcall node "-ring" 'mark-ring (- cx (/ rw 2)) (- b (/ rw 7)) rw (/ rw 3.5)
+                                   :tint color)))
+          (delq nil (list (funcall node "-mark" icon (- cx (/ size 2)) (- y size 4) size size)
+                          ;; ponytail: rary has one style for all the image
+                          ;; labels; a caption gives the color of the mark,
+                          ;; without the outline.  Use a label color per node
+                          ;; when rary has one.
+                          (and label
+                               (list :id (concat id "-mark-label") :kind 'caption
+                                     :x (- cx 100) :y (+ b 3) :w 200 :h 22 :title "" :format 'tadidy-markup
+                                     :text (format "<span size=\"%dpt\" weight=\"bold\" foreground=\"#%06x\" background=\"#%06x\" bgalpha=\"70%%\"> %s </span>"
+                                                   (if tadidy--screen-text 12 13) color
+                                                   (tadidy--color :label-line look) (tadidy--escape label))
+                                     :data (list :of id))))))))
+
 (defun tadidy-scene (layout date &optional dark now prefix)
   "Return the scene of LAYOUT as data, without side effects.
 LAYOUT is a value of `tadidy-layout'.  DATE is (MONTH DAY YEAR).
@@ -797,9 +902,10 @@ a past day, else nil.  NIGHT is non-nil for an item in the night (see
 `tadidy--night-p'): it has the images of the dark theme.  An item with
 frames has the keys :frames, :fps and :phase (see `tadidy--frame-keys').
 A badge node has :data (:of ID), with ID the node of its
-item.  A done item has 3 sparkle nodes with :data (:of ID :sparkle
-PHASE).  Three clouds in the sky and smoke above an open restaurant
-or clinic are nodes without data.  The night after `tadidy--dusk' and
+item.  An item with a mark has the nodes of `tadidy--mark-nodes'.  A
+done item has 3 sparkle nodes with :data (:of ID :sparkle PHASE).
+Three clouds in the sky and smoke above an open restaurant or clinic
+are nodes without data.  The night after `tadidy--dusk' and
 before `tadidy--dawn' has a blue veil above the nodes and stars; at
 night, the sun of now is a moon.  An accomplished day (see
 `tadidy--accomplished-p') has a gold light in its sky.  RECTS
@@ -962,6 +1068,12 @@ next."
           (when (plist-get it :done)
             (add 7 'ellipse (list cx b (* 1.7 rx) (* 0.5 rx))
                  (list 'radial cx b (* 1.7 rx) (funcall c :gold) 0.6 (funcall c :gold) 0.0)))
+          ;; A mark without the image of its halo: a light of its color.
+          (when-let* ((mark (plist-get it :mark))
+                      ((not (tadidy-asset-file (intern (format "mark-halo-%s" mark))))))
+            (let ((color (nth 2 (assq mark tadidy--marks))))
+              (add 7 'ellipse (list cx b (* 1.5 rx) (* 0.45 rx))
+                   (list 'radial cx b (* 1.5 rx) color 0.7 color 0.0))))
           (add 7 'ellipse (list cx b rx (max 3.0 (/ rx 5.0)))
                (list 'radial cx b rx (funcall c :ink) 0.4 (funcall c :ink) 0.0))))
       ;; Gray past: the decor only, so the entries keep the colors of their state.
@@ -990,8 +1102,11 @@ next."
             (add 7 'ellipse (list x y r r) (list (funcall c :moon) (+ 0.5 (* 0.4 (funcall stars))))
                  'front))))
       ;; Sun, or moon at night, and the time of now.
+      ;; With text of a fixed size on the screen, the caption draws its
+      ;; own gold background: a pill in world units would not fit it.
+      (when (and now-x (not tadidy--screen-text))
+        (add 7 'rect (list (- now-x 22) 24 (+ now-x 22) 41 8.5) (list (funcall c :gold) 1.0)))
       (when now-x
-        (add 7 'rect (list (- now-x 22) 24 (+ now-x 22) 41 8.5) (list (funcall c :gold) 1.0))
         (if (tadidy--night-p clock)
             (progn
               (add 7 'ellipse (list now-x -560 80 80)
@@ -1032,15 +1147,24 @@ next."
              ;; windows are lit.
              (night (tadidy--night-p (cdr (tadidy-x-time (+ x (/ w 2.0))))))
              (look (or dark night))
+             (marks (and (plist-get it :mark)
+                         (tadidy--mark-nodes id (plist-get it :mark) (list x y w h) look
+                                             (plist-get it :label))))
              (k -1))
+        ;; The halo and the ring of a mark are below the item, its icon above.
+        (dolist (n (car marks))
+          (push n nodes))
         (push (append (list :id id :kind 'image :x x :y y :w w :h h
-                            :title (or (plist-get it :label) "")
+                            ;; A mark shows the label in its own caption.
+                            :title (if marks "" (or (plist-get it :label) ""))
                             :image (tadidy-asset-file asset look)
                             :data (list :entry it :late late :night night
                                         :fade (and (eq clock 'past) (plist-get it :todo) (not done)
                                                    tadidy--past-opacity)))
                       (tadidy--frame-keys asset look id))
               nodes)
+        (dolist (n (cdr marks))
+          (push n nodes))
         ;; Smoke above the roof of an open restaurant or clinic.
         (when (memq asset '(restaurant clinic))
           (let ((sid (concat id "-smoke")))
@@ -1072,13 +1196,18 @@ next."
     ;; Hour labels below the ground, and the time of now.
     (dolist (h (number-sequence tadidy-day-start tadidy-day-end))
       (push (tadidy--caption (format "%sh%d" prefix h) (funcall hour-x h) 42 16
-                             (format "<span size=\"8pt\" foreground=\"#%06x\" alpha=\"55%%\">%d h</span>"
-                                     (funcall c :cream) h))
+                             (format "<span size=\"%dpt\" foreground=\"#%06x\" alpha=\"55%%\">%d h</span>"
+                                     (if tadidy--screen-text 10 8) (funcall c :cream) h))
             nodes))
     (when now-x
-      (push (tadidy--caption (concat prefix "now") now-x 24 17
-                             (format "<span size=\"8pt\" weight=\"bold\" foreground=\"#%06x\">%s</span>"
-                                     (tadidy--color :ink) (tadidy--hhmm clock)))
+      (push (if tadidy--screen-text
+                ;; Below the hour labels, clear of the labels of the objects.
+                (tadidy--caption (concat prefix "now") now-x 60 20
+                                 (format "<span size=\"9pt\" weight=\"bold\" foreground=\"#%06x\" background=\"#%06x\"> %s </span>"
+                                         (tadidy--color :ink) (funcall c :gold) (tadidy--hhmm clock)))
+              (tadidy--caption (concat prefix "now") now-x 24 17
+                               (format "<span size=\"8pt\" weight=\"bold\" foreground=\"#%06x\">%s</span>"
+                                       (tadidy--color :ink) (tadidy--hhmm clock))))
             nodes))
     (list :nodes (nreverse nodes)
           :backdrop (list (list x0 -1e6 x1 0 sky sky))
@@ -1268,7 +1397,18 @@ See `tadidy--load-day' and `tadidy--load-light'.")
   "(DAY . EDGE) at the last check of `tadidy--follow'.
 EDGE is -1 or 1 near the left or right end of DAY, else 0.")
 (defvar-local tadidy--sync-timer nil "Timer of the next `tadidy--sync-window', or nil.")
-(defvar-local tadidy--zoom nil "Zoom of the game view, or nil before the first view.")
+(defvar-local tadidy--zoom nil
+  "Start zoom of the game view, or nil before the first view.
+See `tadidy--game-zoom'.  The view has this zoom times `tadidy--zoom-factor'.")
+(defvar-local tadidy--zoom-factor 1.0
+  "Zoom of the game that the user chose, as a part of the start zoom.
+See `tadidy--zoom-range'.")
+(defvar-local tadidy--cam nil
+  "The view (X Y ZOOM) of the camera of Tadidy, not rounded.
+rary gets it on whole device pixels: see `tadidy--put-view'.")
+(defvar-local tadidy--gliding nil
+  "The target (X Y ZOOM) of the glide of the camera, or nil.
+See `tadidy--glide'.")
 (defvar-local tadidy--week nil
   "State of the week view: nil (the game), `open', or `closing' during
 the zoom back to the game.")
@@ -1291,6 +1431,13 @@ moves the player.")
 (defvar-local tadidy--click nil
   "Item that the mouse press selected: the player goes to it after a click.")
 (defvar-local tadidy--dropped nil "Non-nil when the mouse press ended in a drop.")
+(defvar-local tadidy--handle nil
+  "ID of the item that the resize handle shows, or nil.
+See `tadidy--place-handle'.")
+(defvar-local tadidy--resizing nil
+  "(ID SCALE0 SCALE) during a drag of the resize handle, else nil.
+ID is the item, SCALE0 its size factor at the press, SCALE the size
+factor that the handle gives now.")
 (defvar-local tadidy--world nil
   "World of the motion engine: (:surfaces SURFACES :ladders LADDERS).")
 (defvar-local tadidy--body nil "State of the player, a `tadidy-motion-state'.")
@@ -1424,6 +1571,13 @@ Then the selection hook does not record a click.")
   "<remap> <rary-zoom-in>" #'tadidy-zoom-in
   "<remap> <rary-zoom-out>" #'tadidy-zoom-out
   "<remap> <rary-wheel>" #'tadidy-wheel
+  "<remap> <rary-zoom-reset>" #'tadidy-zoom-reset
+  "<delete>" #'tadidy-delete
+  "<deletechar>" #'tadidy-delete
+  "DEL" #'tadidy-delete
+  "<" #'tadidy-smaller
+  ">" #'tadidy-larger
+  "*" #'tadidy-mark
   "a" #'tadidy-agenda
   "p" #'tadidy-outline
   "r" #'tadidy-review
@@ -1438,11 +1592,14 @@ Then the selection hook does not record a click.")
 
 ;; The edit commands of rary change the board only, not Org.  A remap
 ;; is not recursive, so the remaps of rary-mode-map need a remap too.
-(dolist (command '(rary-new-node rary-delete-selection rary-rename rary-set-color rary-link
+(dolist (command '(rary-new-node rary-rename rary-set-color rary-link
                    rary-edit-edge-label rary-layout rary-duplicate rary-copy rary-cut
                    rary-paste rary-undo rary-redo rary-nudge
                    kill-ring-save kill-region yank undo undo-redo))
   (keymap-set tadidy-mode-map (format "<remap> <%s>" command) #'tadidy-refuse-edit))
+
+;; The delete keys of rary delete the entry in Org.
+(keymap-set tadidy-mode-map "<remap> <rary-delete-selection>" #'tadidy-delete)
 
 (defun tadidy--dark-p ()
   "Return non-nil when the frame has a dark background."
@@ -1466,8 +1623,11 @@ This is the value of `rary-theme-function' in the game buffer."
     (`(,id) (and (tadidy--item id) id))))
 
 (defun tadidy--selected-or-error ()
-  "Return the ID of the single selected item, or signal a `user-error'."
-  (or (tadidy--selected) (user-error "Choisissez d'abord une entrée")))
+  "Return the ID of the single selected item, else of the item near the player.
+Without such an item, signal a `user-error'."
+  (or (tadidy--selected)
+      (and tadidy--at (tadidy--item tadidy--at) tadidy--at)
+      (user-error "Choisissez d'abord une entrée")))
 
 (defun tadidy--hhmm (minutes)
   "Return MINUTES after midnight as \"HH:MM\"."
@@ -1483,15 +1643,23 @@ This is the value of `rary-theme-function' in the game buffer."
   "Return the time range and the full title of ITEM, for the echo area."
   (string-join (delq nil (list (tadidy--when item) (plist-get item :title))) " "))
 
+(defconst tadidy--key-names
+  '(("<left>" . "←") ("<right>" . "→") ("<delete>" . "Suppr") ("<deletechar>" . "Suppr")
+    ("+" . "+"))
+  "Names of keys for the help, the tips and the messages.
+A key with a name comes before the other keys of its command: + comes
+before =.")
+
 (defun tadidy--key (command)
-  "Return the shortest keyboard key of COMMAND in `tadidy-mode-map', as text.
-The arrow keys show as arrows."
+  "Return the keyboard key of COMMAND in `tadidy-mode-map', as text.
+A key of `tadidy--key-names' comes first, with its name (an arrow,
+\"Suppr\"), else the shortest key."
   (car (sort (mapcar (lambda (key)
-                       (string-replace "<left>" "←"
-                                       (string-replace "<right>" "→" (key-description key))))
+                       (let ((text (key-description key)))
+                         (or (cdr (assoc text tadidy--key-names)) text)))
                      (seq-remove (lambda (key) (mouse-event-p (aref key 0)))
                                  (where-is-internal command tadidy-mode-map)))
-             :key #'length)))
+             :key (lambda (text) (list (if (rassoc text tadidy--key-names) 0 1) (length text))))))
 
 (defun tadidy--help-line ()
   "Return the help line of the HUD, made from the keys of `tadidy-mode-map'."
@@ -1619,6 +1787,11 @@ Forget the current item, the goal and the popover when they are in it."
         (setq tadidy--at nil))
       (when (member (plist-get tadidy--reacting :id) ids)
         (setq tadidy--reacting nil))
+      (when (member tadidy--handle ids)
+        (let ((rary-inhibit-change-hooks t))
+          (rary-delete-node "handle"))
+        (setq tadidy--handle nil
+              tadidy--resizing nil))
       (when (member tadidy--hovered ids)
         (tadidy--glow nil)
         (setq tadidy--hovered nil))
@@ -1673,7 +1846,7 @@ player falls."
 (defun tadidy--raise ()
   "Put the shadow and the player above the nodes of the days."
   (let ((rary-inhibit-change-hooks t))
-    (dolist (id '("shadow" "player"))
+    (dolist (id '("handle" "shadow" "player"))
       (when (rary-node id)
         (rary-raise-node id)))))
 
@@ -1790,6 +1963,27 @@ of a day from an end, plan `tadidy--sync-window' after this frame."
                    :image (alist-get 'player-idle-0 tadidy--images))
     (tadidy--place-player)))
 
+(declare-function rary-set-caption-style "rary" (&rest plist))
+
+(defun tadidy--text-style ()
+  "Set the look of the labels of the items and of the captions.
+The labels are semibold text with an outline.  When rary takes the
+key :screen, a label has 12 points on the screen at each zoom, else
+13 points that follow the zoom.  When rary has
+`rary-set-caption-style', the captions of the game (the hours, the
+time of now) keep their size on the screen too: see
+`tadidy--screen-text'."
+  (let* ((dark (tadidy--dark-p))
+         (style (list :mode 'text :color (tadidy--color :label dark)
+                      :outline (tadidy--color :label-line dark))))
+    ;; An older rary signals an error for an unknown key.
+    (condition-case nil
+        (apply #'rary-set-image-label-style (append style '(:size 12 :screen t)))
+      (error (apply #'rary-set-image-label-style (append style '(:size 13)))))
+    (setq tadidy--screen-text (fboundp 'rary-set-caption-style))
+    (when tadidy--screen-text
+      (rary-set-caption-style :screen t))))
+
 (defun tadidy--reset (date)
   "Start the road again at DATE (MONTH DAY YEAR): DATE is the day index 0.
 Load DATE and its two neighbors, put the player at the start of DATE
@@ -1804,9 +1998,7 @@ and show the start view.  The next day loads after the first frame."
     (rary-clear))
   (tadidy--toolbar-make)
   (clrhash tadidy--nodes)
-  (let ((dark (tadidy--dark-p)))
-    (rary-set-image-label-style :mode 'text :color (tadidy--color :label dark)
-                                :outline (tadidy--color :label-line dark) :size 13))
+  (tadidy--text-style)
   (rary-set-text-min-px 4)
   ;; No outline: the title is on the sky and the help line on the ground.
   (rary-set-hud-style nil 0)
@@ -1819,7 +2011,9 @@ and show the start view.  The next day loads after the first frame."
         tadidy--keys nil
         tadidy--latch nil
         tadidy--look 0.0
-        tadidy--body nil)
+        tadidy--body nil
+        tadidy--handle nil
+        tadidy--resizing nil)
   (tadidy--put-player 0)
   (dolist (k '(-1 0 1))
     (tadidy--load-day k (tadidy-day-entries (tadidy--k-date k))))
@@ -1905,7 +2099,8 @@ week again."
       (when changed
         (tadidy--refresh-scene)
         (tadidy--set-hud)
-        (tadidy--hover (rary-hovered) nil nil))
+        (tadidy--hover (rary-hovered) nil nil)
+        (tadidy--place-handle))
       (mapc #'tadidy--day-accomplished accomplished))
     (tadidy--sync-later)))
 
@@ -1928,17 +2123,132 @@ on the right."
 (defun tadidy--start-view-of (k)
   "Return the start view (X Y ZOOM) of day K, or nil without a window.
 The view shows the start of the day to `tadidy-view-end' at the zoom
-of the game, with the ground at 80% of the height.  The start of the
-day has the player and the routines."
-  (when-let* ((zoom (tadidy--game-zoom)))
-    (setq tadidy--zoom zoom)
-    (list (- (* k (tadidy--day-width)) 60) (- (* 0.8 (cdr (tadidy--window-size zoom)))) zoom)))
+of the game times `tadidy--zoom-factor', with the ground at 80% of the
+height.  The start of the day has the player and the routines."
+  (when-let* ((base (tadidy--game-zoom)))
+    (setq tadidy--zoom base)
+    (let ((zoom (* base tadidy--zoom-factor)))
+      (list (- (* k (tadidy--day-width)) 60) (- (* 0.8 (cdr (tadidy--window-size zoom)))) zoom))))
 
 (defun tadidy--start-view (k &optional glide)
   "Show the start view of day K, see `tadidy--start-view-of'.
 GLIDE non-nil moves the view there in 0.35 seconds."
   (pcase (tadidy--start-view-of k)
-    (`(,x ,y ,zoom) (if glide (rary-animate-view x y zoom 0.35) (rary-set-view x y zoom)))))
+    (`(,x ,y ,zoom) (if glide (tadidy--glide x y zoom 0.35) (tadidy--set-view x y zoom)))))
+
+;;;;; Camera on whole pixels
+
+;; Text and images are sharp when the view starts on a whole device
+;; pixel.  The camera keeps its view in `tadidy--cam' without rounding,
+;; so its motion stays smooth, and sends rary the view on whole device
+;; pixels.
+
+(defun tadidy--pixel-scale ()
+  "Return the number of device pixels in one logical pixel of the game window."
+  (if-let* ((win (get-buffer-window nil t)))
+      (frame-scale-factor (window-frame win))
+    1.0))
+
+(defun tadidy--align (x y zoom)
+  "Return the view (X Y ZOOM) on whole device pixels.
+X times ZOOM times `tadidy--pixel-scale' is a whole number, and Y too."
+  (let ((k (* zoom (tadidy--pixel-scale))))
+    (list (/ (fround (* x k)) k) (/ (fround (* y k)) k) zoom)))
+
+(defun tadidy--put-view (x y zoom)
+  "Set the camera to X, Y and ZOOM, and send it to rary on whole device pixels.
+`tadidy--cam' keeps X and Y without rounding.  See `tadidy--align'."
+  (setq tadidy--cam (list x y zoom))
+  (apply #'rary-set-view (tadidy--align x y zoom)))
+
+(defun tadidy--set-view (x y zoom)
+  "Stop the glide of the camera and set the camera to X, Y and ZOOM."
+  (rary-stop-animation 'tadidy-view)
+  (tadidy--put-view x y zoom))
+
+(defun tadidy--cam-view ()
+  "Return the view (X Y ZOOM) of the camera, not rounded.
+It is `tadidy--cam' while rary shows it, else the view of rary: for
+example after a pan of rary."
+  (let ((view (rary-view)))
+    (if (and tadidy--cam (equal view (apply #'tadidy--align tadidy--cam)))
+        tadidy--cam
+      view)))
+
+(defun tadidy--ease-in-out (u)
+  "Return the cubic ease in and out of U, from 0.0 to 1.0."
+  (if (< u 0.5) (* 4 u u u) (- 1 (/ (expt (- 2 (* 2 u)) 3) 2))))
+
+(defun tadidy--glide (x y zoom &optional seconds)
+  "Move the camera to X, Y and ZOOM in SECONDS (default 0.25).
+As in `rary-animate-view', the motion eases in and out, and the zoom
+changes at a constant rate in log space around the world point that
+has the same pixel at the start and at the end.  Each frame goes to
+rary through `tadidy--put-view'.  `tadidy--gliding' is the target while
+the glide runs: the camera of the player waits for its end.  Without
+`rary-animate' or a window, set the view at once."
+  (pcase-let* ((`(,x0 ,y0 ,z0) (tadidy--cam-view))
+               (r (log (/ zoom z0)))
+               ;; The fixed world point: z0 (P - V0) = z (P - V1).
+               (px (and (> (abs r) 1e-4) (/ (- (* zoom x) (* z0 x0)) (- zoom z0))))
+               (py (and px (/ (- (* zoom y) (* z0 y0)) (- zoom z0))))
+               (seconds (or seconds 0.25))
+               (start (float-time)))
+    ;; The stop of the last glide sets `tadidy--gliding' to nil.
+    (rary-stop-animation 'tadidy-view)
+    (setq tadidy--gliding (list x y zoom))
+    (rary-run-animation
+     'tadidy-view
+     (lambda (now)
+       (if (not now)
+           (setq tadidy--gliding nil)
+         (let* ((u (if (= now 1.0e+INF) 1.0 (min 1.0 (max 0.0 (/ (- now start) seconds)))))
+                (e (tadidy--ease-in-out u))
+                (z (* z0 (exp (* r e)))))
+           (cond ((= u 1.0) (tadidy--put-view x y zoom) (setq tadidy--gliding nil))
+                 (px (tadidy--put-view (- px (/ (* z0 (- px x0)) z)) (- py (/ (* z0 (- py y0)) z)) z))
+                 (t (tadidy--put-view (+ x0 (* e (- x x0))) (+ y0 (* e (- y y0))) z)))
+           (and tadidy--gliding t)))))))
+
+;;;;; Zoom of the game
+
+(defconst tadidy--zoom-step 1.15 "Factor of one step of the zoom of the game.")
+
+(defconst tadidy--zoom-range '(0.5 . 2.5)
+  "Lowest and highest zoom of the game, as parts of the start zoom.
+One more step out from the lowest zoom shows the week view.")
+
+(defconst tadidy--zoom-time 0.15 "Time in seconds of one step of the zoom.")
+
+(defun tadidy--zoom-to (factor &optional px py seconds)
+  "Zoom the game to FACTOR times the start zoom, in SECONDS.
+SECONDS defaults to `tadidy--zoom-time'.  FACTOR stays in
+`tadidy--zoom-range'.  With the canvas pixel PX, PY, the world point
+under it stays under it.  Else the camera goes to the player, as it
+follows it: see `tadidy--camera-target'.  The camera keeps this zoom."
+  (when-let* ((base (tadidy--game-zoom)))
+    (setq tadidy--zoom base
+          tadidy--zoom-factor (min (cdr tadidy--zoom-range) (max (car tadidy--zoom-range) factor)))
+    (let ((zoom (* base tadidy--zoom-factor)))
+      ;; The look ahead is a part of the width of the view: it follows the zoom.
+      (unless px
+        (setq tadidy--look (* tadidy--look (/ (nth 2 (tadidy--cam-view)) zoom))))
+      (pcase (if px
+                 (pcase-let* ((`(,vx ,vy ,z) (tadidy--cam-view))
+                              (s (tadidy--pixel-scale)))
+                   (list (+ vx (/ px (* z s)) (- (/ px (* zoom s))))
+                         (+ vy (/ py (* z s)) (- (/ py (* zoom s))))
+                         zoom))
+               (tadidy--camera-target zoom))
+        (`(,x ,y ,z) (tadidy--glide x y z (or seconds tadidy--zoom-time)))))))
+
+(defun tadidy--zoom-step-by (dir &optional px py)
+  "Zoom the game one step in when DIR is 1, out when DIR is -1.
+PX and PY are as in `tadidy--zoom-to'.  One more step out from the
+lowest zoom shows the week view."
+  (if (and (< dir 0) (<= tadidy--zoom-factor (+ (car tadidy--zoom-range) 1e-6)))
+      (tadidy--week-open)
+    (tadidy--zoom-to (* tadidy--zoom-factor (expt tadidy--zoom-step dir)) px py)))
 
 (defun tadidy--ease (from to rate dt)
   "Return FROM moved to TO for a step of DT seconds at RATE per second.
@@ -1966,20 +2276,22 @@ player is `tadidy--look-ahead' of the width behind the center of the
 view.  The look ahead changes only during a run, so the view does
 not move after a stop.  See `tadidy--camera-target'.  The view moves
 part of the way at each step; DT nil moves it all the way.  The week
-view does not move.  Return non-nil when the view must move again."
-  (when-let* (((not tadidy--week))
+view and a glide (see `tadidy--glide') do not move.  The view goes to
+rary on whole device pixels: see `tadidy--put-view'.  Return non-nil
+when the view must move again."
+  (when-let* (((not (or tadidy--week tadidy--gliding)))
               (size (tadidy--window-size)))
     (let ((speed (tadidy-motion-state-vx tadidy--body)))
       (when (> (abs speed) (* 0.5 tadidy-motion-run-speed))
         (setq tadidy--look (tadidy--ease tadidy--look
                                          (* tadidy--look-ahead (car size) (cl-signum speed))
                                          2.5 dt))))
-    (pcase-let* ((`(,vx ,vy ,zoom) (rary-view))
+    (pcase-let* ((`(,vx ,vy ,zoom) (tadidy--cam-view))
                  (`(,tx ,ty) (tadidy--camera-target zoom))
                  (nx (tadidy--ease vx tx 6 dt))
                  (ny (tadidy--ease vy ty 6 dt)))
       (unless (and (= nx vx) (= ny vy))
-        (rary-set-view nx ny zoom))
+        (tadidy--put-view nx ny zoom))
       (not (and (= nx tx) (= ny ty))))))
 
 ;;;;; Motion
@@ -2467,9 +2779,11 @@ Start from the current item, else from the player."
 
 (defun tadidy--item-id (id)
   "Return the item ID for node ID, or nil when node ID is not an item.
-The player gives the item `tadidy--at' where it stands.  A badge
-gives the item of its entry."
+The player gives the item `tadidy--at' where it stands, the resize
+handle the item `tadidy--handle'.  A badge or a node of a mark gives
+the item of its entry."
   (cond ((equal id "player") tadidy--at)
+        ((equal id "handle") tadidy--handle)
         ((tadidy--item id) id)
         (t (plist-get (plist-get (gethash id tadidy--nodes) :data) :of))))
 
@@ -2477,21 +2791,29 @@ gives the item of its entry."
   "Keep only items in the selection.
 A mouse press on the player or on a badge selects its item and sets
 `tadidy--fixed'.  A mouse press that selects one item sets
-`tadidy--click'."
+`tadidy--click'.  A mouse press on the resize handle keeps it
+selected and sets `tadidy--resizing'.  Then show the handle: see
+`tadidy--place-handle'."
   (let* ((ids (rary-selected-nodes))
          (items (delete-dups (delq nil (mapcar #'tadidy--item-id ids)))))
-    (cond ((not (equal items ids))
+    (cond ((and tadidy--dragging (equal ids '("handle")) tadidy--handle)
+           ;; A press on the handle: its drag changes the size of the item.
+           (let ((scale (or (plist-get (tadidy--item tadidy--handle) :scale) 1.0)))
+             (setq tadidy--resizing (list tadidy--handle scale scale))))
+          ((not (equal items ids))
            (when tadidy--dragging
              (setq tadidy--fixed t))
            (rary-select items))
           ((and (= (length ids) 1) tadidy--dragging (not tadidy--quiet))
-           (setq tadidy--click (car ids))))))
+           (setq tadidy--click (car ids))))
+    (tadidy--place-handle)))
 
 (defun tadidy-mouse-down (event)
   "Run `rary-mouse-down' for the mouse press EVENT.
 A click on an item moves the player to it.  A drag of an item
-reschedules its entry: see `tadidy--drop'.  The player and the badges
-do not move."
+reschedules its entry: see `tadidy--drop'.  A drag of the resize
+handle changes the size of the item.  The player and the badges do
+not move."
   (interactive "e")
   (setq tadidy--dragging t
         tadidy--fixed nil
@@ -2502,6 +2824,9 @@ do not move."
     (setq tadidy--dragging nil)
     (when (rary-node "drag")
       (rary-delete-node "drag"))
+    ;; A press on the handle without a drop: the item stays selected.
+    (when tadidy--resizing
+      (tadidy--resize-end t))
     (when (and tadidy--click (not tadidy--dropped) (tadidy--item tadidy--click))
       (tadidy--go tadidy--click))))
 
@@ -2526,12 +2851,14 @@ time of the point with `org-capture'.  See `tadidy--target'."
                                (tadidy--k-date (floor (car w) (tadidy--day-width)))))))))
 
 (defun tadidy--popover (id)
-  "Show the popover of item ID: its full title, time, place and buttons."
+  "Show the popover of item ID: its full title, time, place and buttons.
+The buttons are done (for an open entry), reschedule, open and
+delete.  The tip of a button gives its key and the key in Org."
   (let* ((node (gethash id tadidy--nodes))
          (item (tadidy--item id))
          (dark (tadidy--dark-p))
          (done (plist-get item :done)))
-    (rary-show-popover
+    (tadidy--show-popover
      id (plist-get item :title)
      (string-join (delq nil (list (or (tadidy--when item) "sans heure")
                                   (plist-get item :location) (plist-get item :person)))
@@ -2543,15 +2870,47 @@ time of the point with `org-capture'.  See `tadidy--target'."
                           ((eq (plist-get item :priority) ?A) :gold)
                           (t :slate))
                     dark)
-     (append (unless done (list (cons 'done (tadidy-asset-file 'icon-done dark))))
-             (list (cons 'reschedule (tadidy-asset-file 'icon-reschedule dark))
-                   (cons 'open (tadidy-asset-file 'icon-open dark)))))))
+     (append (unless done
+               (list (list 'done (tadidy-asset-file 'icon-done dark)
+                           (tadidy--tip "Fait" 'tadidy-done "\\<org-mode-map>\\[org-todo]"))))
+             (list (list 'reschedule (tadidy-asset-file 'icon-reschedule dark)
+                         (tadidy--tip "Replanifier" nil "\\<org-mode-map>\\[org-schedule]"))
+                   (list 'open (tadidy-asset-file 'icon-open dark) (tadidy--tip "Ouvrir" 'rary-activate nil))
+                   (list 'delete (tadidy-asset-file 'icon-delete dark)
+                         ;; org-cut-special runs org-cut-subtree on a heading.
+                         (tadidy--tip "Supprimer" 'tadidy-delete
+                                      "\\<org-mode-map>\\[org-cut-special]")))))))
+
+(defvar tadidy--popover-tips 'unknown
+  "Non-nil when `rary-show-popover' takes buttons (KEY ICON TIP).
+The value `unknown' means before the first popover.")
+
+(defun tadidy--show-popover (id title subtitle accent buttons)
+  "Show the popover of `rary-show-popover' with BUTTONS (KEY ICON TIP).
+A button without its icon file does not show.  When rary takes no tip
+\(an older rary signals an error), give it the buttons (KEY . ICON).
+ID, TITLE, SUBTITLE and ACCENT are as in `rary-show-popover'."
+  (let ((buttons (seq-filter #'cadr buttons)))
+    (unless (and tadidy--popover-tips
+                 (condition-case nil
+                     (progn (rary-show-popover id title subtitle accent buttons)
+                            (setq tadidy--popover-tips t))
+                   (error (setq tadidy--popover-tips nil))))
+      (rary-show-popover id title subtitle accent
+                         (mapcar (lambda (b) (cons (car b) (cadr b))) buttons)))))
 
 (defun tadidy--hover (hit _px _py)
   "Show the popover of the item under the pointer.
 HIT is the element under the pointer, as `rary-hit' returns it.  The
-player and the badges give their item.  The popover stays while the
-pointer is on it, and goes away on the rest of the board."
+player, the badges and the resize handle give their item.  The handle
+under the pointer has its image `handle-hover'.  The popover stays
+while the pointer is on it, and goes away on the rest of the board."
+  (when-let* ((handle (rary-node "handle"))
+              (file (tadidy-asset-file (if (equal (cadr hit) "handle") 'handle-hover 'handle)
+                                       (tadidy--dark-p)))
+              ((not (equal file (rary-node-image handle)))))
+    (let ((rary-inhibit-change-hooks t))
+      (rary-update-node "handle" :image file)))
   (pcase hit
     (`(popover . ,_) nil)
     (_ (let ((id (and (eq (car hit) 'node) (tadidy--item-id (cadr hit)))))
@@ -2566,7 +2925,8 @@ This is in `rary-popover-functions'."
     (pcase key
       ('done (tadidy--done id))
       ('reschedule (tadidy--reschedule id))
-      ('open (tadidy--show id)))))
+      ('open (tadidy--show id))
+      ('delete (tadidy--delete id)))))
 
 (defun tadidy--put-back (id)
   "Put node ID back to its place in the scene."
@@ -2591,38 +2951,182 @@ The day is the day of the node: a drop on another day is out."
                     (+ (rary-node-y n) (rary-node-h n))
                     (tadidy--id-day id))))
 
+(defun tadidy--drag-text (x y text)
+  "Show TEXT in bold centered on the world point X, Y, in the caption \"drag\"."
+  (let ((markup (format "<span size=\"10pt\" weight=\"bold\" foreground=\"#%06x\">%s</span>"
+                        (tadidy--color :hud (tadidy--dark-p)) text)))
+    (if (rary-node "drag")
+        (progn (rary-move-node "drag" (- x 100) y)
+               (rary-update-node "drag" :text markup))
+      (apply #'rary-add-node (tadidy--caption "drag" x y 20 markup 200)))))
+
 (defun tadidy--moved (op type id)
   "Follow the drag of item ID.  This is in `rary-change-functions'.
 Show the target time above the sprite.  When the drag started on the
-player or a badge, keep the item at its place.  OP and TYPE are the
-change."
-  (when-let* (((and tadidy--dragging (eq op 'update) (eq type 'node)))
-              (n (and (tadidy--item id) (gethash id tadidy--nodes)))
-              (node (rary-node id))
-              ((not (and (= (rary-node-x node) (plist-get n :x))
-                         (= (rary-node-y node) (plist-get n :y))))))
-    (if tadidy--fixed
-        (tadidy--put-back id)
-      (let ((x (+ (rary-node-x node) (/ (rary-node-w node) 2.0)))
-            (y (- (rary-node-y node) 24))
-            (text (format "<span size=\"10pt\" weight=\"bold\" foreground=\"#%06x\">%s</span>"
-                          (tadidy--color :hud (tadidy--dark-p))
-                          (pcase (tadidy--node-target id)
-                            ('out "hors de la journée")
-                            ('nil "sans heure")
-                            (m (tadidy--hhmm m))))))
-        (if (rary-node "drag")
-            (progn (rary-move-node "drag" (- x 40) y)
-                   (rary-update-node "drag" :text text))
-          (apply #'rary-add-node (tadidy--caption "drag" x y 20 text)))))))
+player or a badge, keep the item at its place.  A drag of the resize
+handle changes the size of its item: see `tadidy--resize-preview'.
+OP and TYPE are the change."
+  (when (and tadidy--dragging (eq op 'update) (eq type 'node))
+    (if (equal id "handle")
+        (when tadidy--resizing
+          (tadidy--resize-preview))
+      (when-let* ((n (and (tadidy--item id) (gethash id tadidy--nodes)))
+                  (node (rary-node id))
+                  ((not (and (= (rary-node-x node) (plist-get n :x))
+                             (= (rary-node-y node) (plist-get n :y))))))
+        (if tadidy--fixed
+            (tadidy--put-back id)
+          (tadidy--drag-text (+ (rary-node-x node) (/ (rary-node-w node) 2.0))
+                             (- (rary-node-y node) 24)
+                             (pcase (tadidy--node-target id)
+                               ('out "hors de la journée")
+                               ('nil "sans heure")
+                               (m (tadidy--hhmm m)))))))))
+
+;;;;; Size and resize handle
+
+(defun tadidy--decimal (n)
+  "Return the number N as French text, with a comma: \"1,4\"."
+  (string-replace "." "," (format "%g" n)))
+
+(defun tadidy--handle-box (item)
+  "Return (X . Y), the top left corner of the resize handle of ITEM.
+The handle is a little out of the top right corner of the sprite: its
+center is 8 units to the right and 8 units above the corner."
+  (cons (- (+ (plist-get item :x) (plist-get item :w)) 4) (- (plist-get item :y) 20)))
+
+(defun tadidy--place-handle ()
+  "Show the resize handle on the item under the pointer, else on the selected item.
+The handle is the node \"handle\" (image `handle', else `dust' in the
+color of the selection) at the top right corner of the sprite.
+Without such an item, or in the week view, remove the handle.  During
+a drag of the handle, do nothing."
+  (unless tadidy--resizing
+    (let* ((id (and (not tadidy--week) (or tadidy--hovered (tadidy--selected))))
+           (item (and id (tadidy--item id)))
+           (rary-inhibit-change-hooks t)
+           (rary-fx nil))
+      (if (not item)
+          (when (rary-node "handle")
+            (rary-delete-node "handle"))
+        (pcase-let ((`(,x . ,y) (tadidy--handle-box item)))
+          (cond ((rary-node "handle") (rary-move-node "handle" x y))
+                ((tadidy-asset-file 'handle)
+                 (rary-add-node :id "handle" :kind 'image :x x :y y :w 24 :h 24 :title ""
+                                :image (tadidy-asset-file 'handle (tadidy--dark-p))))
+                ((tadidy-asset-file 'dust)
+                 (rary-add-node :id "handle" :kind 'image :x x :y y :w 24 :h 24 :title ""
+                                :image (tadidy-asset-file 'dust) :tint (tadidy--color :gold)))))
+        (when (rary-node "handle")
+          (tadidy--raise)))
+      (setq tadidy--handle (and item (rary-node "handle") id)))))
+
+(defun tadidy--handle-scale ()
+  "Return the size factor that the place of the handle gives, during its drag.
+The feet and the center in x of the item stay.  The handle at its
+start gives the size factor of the press; the factor follows the
+distance from the handle to the feet, in x and in y."
+  (pcase-let* ((`(,id ,scale0) tadidy--resizing)
+               (n (gethash id tadidy--nodes))
+               (it (plist-get (plist-get n :data) :entry))
+               (h (rary-node "handle"))
+               (`(,x0 . ,y0) (tadidy--handle-box it))
+               (w (plist-get it :w))
+               (ht (plist-get it :h))
+               (kx (/ (+ (/ w 2.0) (- (rary-node-x h) x0)) (/ w 2.0)))
+               (ky (/ (- ht (- (rary-node-y h) y0)) (float ht))))
+    (tadidy--clamp-scale (* scale0 (/ (+ kx ky) 2)))))
+
+(defun tadidy--resize-preview ()
+  "Show the item of the drag of the handle at the size that the handle gives.
+Show the size above the item.  Org does not change before the drop."
+  (let ((scale (tadidy--handle-scale))
+        (id (car tadidy--resizing)))
+    (setf (nth 2 tadidy--resizing) scale)
+    (tadidy--place-item id)
+    (let ((node (rary-node id)))
+      (tadidy--drag-text (+ (rary-node-x node) (/ (rary-node-w node) 2.0))
+                         (- (rary-node-y node) 30)
+                         (format "Taille %s" (tadidy--decimal scale))))))
+
+(defun tadidy--resize-end (&optional cancel)
+  "End the drag of the resize handle.
+Write the new size in Org, see `tadidy--set-scale'.  CANCEL non-nil,
+or the same size, puts the item and the handle back."
+  (pcase-let ((`(,id ,scale0 ,scale) tadidy--resizing))
+    (setq tadidy--resizing nil)
+    (when (rary-node "drag")
+      (rary-delete-node "drag"))
+    (when (tadidy--item id)
+      (let ((tadidy--quiet t))
+        (rary-select (list id)))
+      (if (or cancel (= scale scale0))
+          (progn (tadidy--place-item id)
+                 (tadidy--place-handle))
+        (tadidy--set-scale id scale)))))
+
+(defun tadidy--set-scale (id scale)
+  "Give the entry of item ID the size factor SCALE, with `org-entry-put'.
+SCALE goes in the property TADIDY_SCALE, rounded and clamped by
+`tadidy--clamp-scale'.  SCALE nil or 1 removes the property.  Then
+the day draws again."
+  (let ((scale (if scale (tadidy--clamp-scale scale) 1.0)))
+    (tadidy--change id (lambda ()
+                         (if (= scale 1.0)
+                             (org-entry-delete nil "TADIDY_SCALE")
+                           (org-entry-put nil "TADIDY_SCALE" (format "%g" scale)))))
+    (message "Taille %s. Dans Org : propriété TADIDY_SCALE (%s)" (tadidy--decimal scale)
+             (substitute-command-keys "\\<org-mode-map>\\[org-set-property]"))))
+
+(defun tadidy--scale-by (delta)
+  "Add DELTA to the size factor of the current item."
+  (let ((id (tadidy--selected-or-error)))
+    (tadidy--set-scale id (+ (or (plist-get (tadidy--item id) :scale) 1.0) delta))))
+
+(defun tadidy-larger ()
+  "Make the current item 10 % larger: the property TADIDY_SCALE grows by 0.1."
+  (interactive)
+  (tadidy--scale-by 0.1))
+
+(defun tadidy-smaller ()
+  "Make the current item 10 % smaller: the property TADIDY_SCALE goes down by 0.1."
+  (interactive)
+  (tadidy--scale-by -0.1))
+
+;;;;; Marks
+
+(defun tadidy--set-mark (id mark)
+  "Give the entry of item ID the MARK, with `org-entry-put'.
+MARK is a symbol of `tadidy--marks', or nil to remove the property
+TADIDY_MARK.  Then the day draws again."
+  (tadidy--change id (lambda ()
+                       (if mark
+                           (org-entry-put nil "TADIDY_MARK" (symbol-name mark))
+                         (org-entry-delete nil "TADIDY_MARK"))))
+  (message "%s. Dans Org : propriété TADIDY_MARK (%s)"
+           (if mark (concat "Marque " (nth 1 (assq mark tadidy--marks))) "Marque retirée")
+           (substitute-command-keys "\\<org-mode-map>\\[org-set-property]")))
+
+(defun tadidy-mark ()
+  "Give the current item the next mark.
+The marks go round: none, star, important, heart, fire (urgent), none.
+See `tadidy--marks'."
+  (interactive)
+  (let* ((id (tadidy--selected-or-error))
+         (marks (mapcar #'car tadidy--marks))
+         (mark (plist-get (tadidy--item id) :mark)))
+    (tadidy--set-mark id (if mark (cadr (memq mark marks)) (car marks)))))
 
 (defun tadidy--drop (ids)
   "Reschedule the entry of the dragged item IDS, or put IDS back.
 This is in `rary-drop-functions'.  A key during the drag (for example
 \`<escape>'), a drag from the player or a badge, and a drag of several
-nodes change nothing."
+nodes change nothing.  The drop of the resize handle writes the new
+size: see `tadidy--resize-end'."
   (setq tadidy--dropped t)
-  (cond ((or tadidy--fixed (cdr ids) (not (tadidy--item (car ids))))
+  (cond ((and (equal ids '("handle")) tadidy--resizing)
+         (tadidy--resize-end (not (mouse-event-p last-input-event))))
+        ((or tadidy--fixed (cdr ids) (not (tadidy--item (car ids))))
          (mapc #'tadidy--put-back ids))
         ((not (mouse-event-p last-input-event))
          (tadidy--put-back (car ids))
@@ -2658,7 +3162,8 @@ changes nothing.  The rules are in `tadidy--retime'."
   "Return the context menu of HIT at the world point X, Y.
 This menu replaces the menu of rary.
 HIT on a node or on its popover gives the menu of the item, with
-\"Changer l'image…\".  Else the menu starts with \"Ajouter ici\" and
+\"Changer l'image…\", \"Taille\", \"Marquer\", \"Supprimer…\" and
+\"Archiver\".  Else the menu starts with \"Ajouter ici\" and
 the time of the point (see `tadidy--target'), or \"Ajouter ce
 jour-là…\" in the week view.  This is in `rary-context-menu-functions'."
   (let* ((map (make-sparse-keymap))
@@ -2681,6 +3186,28 @@ jour-là…\" in the week view.  This is in `rary-context-menu-functions'."
                                      ,(lambda () (interactive) (tadidy--set-image id nil))
                                      :enable ,(and (or (plist-get item :image) (plist-get item :asset-name))
                                                    t))))))
+          (define-key-after map [size]
+            `(menu-item "Taille"
+                        ,(tadidy--radio-menu
+                          '(("Petit (0,7)" . 0.7) ("Normal (1)" . 1.0) ("Grand (1,4)" . 1.4)
+                            ("Très grand (2)" . 2.0))
+                          (or (plist-get item :scale) 1.0) (lambda (scale) (tadidy--set-scale id scale))
+                          `((sep-reset menu-item "--")
+                            (reset menu-item "Réinitialiser"
+                                   ,(lambda () (interactive) (tadidy--set-scale id nil))
+                                   :enable ,(and (plist-get item :scale) t))))))
+          (define-key-after map [mark]
+            `(menu-item "Marquer"
+                        ,(tadidy--radio-menu
+                          (append (mapcar (pcase-lambda (`(,mark ,label)) (cons label mark)) tadidy--marks)
+                                  '(("Aucune")))
+                          (plist-get item :mark) (lambda (mark) (tadidy--set-mark id mark)))))
+          (define-key-after map [sep-edit] '(menu-item "--"))
+          (define-key-after map [delete]
+            `(menu-item "Supprimer…" ,(lambda () (interactive) (tadidy--delete id))
+                        :keys "\\[tadidy-delete]"))
+          (define-key-after map [archive]
+            `(menu-item "Archiver" ,(lambda () (interactive) (tadidy--archive id))))
           (define-key-after map [sep] '(menu-item "--"))
           (define-key-after map [copy]
             `(menu-item "Copier le titre"
@@ -2761,6 +3288,104 @@ player and, when `tadidy-sound' is non-nil, a short sound."
   (tadidy--change id (lambda () (org-schedule nil)))
   (message "Replanifié. Dans Org : %s"
            (substitute-command-keys "\\<org-mode-map>\\[org-schedule]")))
+
+(defcustom tadidy-confirm-delete t
+  "Non-nil means that Tadidy asks before it deletes an entry from Org.
+The question names the entry, and tells when its repeat goes too."
+  :type 'boolean)
+
+(defconst tadidy--vanish-time 0.25
+  "Time in seconds of the animation of an entry that goes away.")
+
+(defun tadidy--vanish (id)
+  "Show item ID shrink and fade out in `tadidy--vanish-time' seconds, with dust.
+A copy of the node does it: the day can draw again at once, without
+the item."
+  (when-let* ((node (rary-node id)))
+    (let* ((gid (format "gone-%d" (cl-incf tadidy--dust-count)))
+           (x (rary-node-x node)) (y (rary-node-y node))
+           (w (rary-node-w node)) (h (rary-node-h node))
+           (start (float-time))
+           (rary-inhibit-change-hooks t))
+      (rary-add-node :id gid :kind 'image :x x :y y :w w :h h :title ""
+                     :image (rary-node-image node) :flip (rary-node-flip node))
+      (rary-fade-node gid 1.0 0.0 tadidy--vanish-time)
+      (rary-run-animation
+       (cons 'tadidy-vanish gid)
+       (lambda (now)
+         (let ((u (if (and now (/= now 1.0e+INF))
+                      (min 1.0 (/ (- now start) tadidy--vanish-time))
+                    1.0))
+               (rary-inhibit-change-hooks t)
+               (rary-fx nil))
+           (when (rary-node gid)
+             (if (>= u 1.0)
+                 (progn (rary-delete-node gid) nil)
+               ;; The copy shrinks to a fifth of its size, around its center.
+               (let ((k (- 1 (* 0.8 u))))
+                 (rary-update-node gid :x (+ x (* 0.5 w (- 1 k))) :y (+ y (* 0.5 h (- 1 k)))
+                                   :w (* k w) :h (* k h)))
+               t)))))
+      (tadidy--dust (+ x (/ w 2.0)) (+ y h) 0 4 1.3)
+      (tadidy--motion-start))))
+
+(defun tadidy--delete (id)
+  "Delete the entry of item ID from its Org file with `org-cut-subtree'.
+When `tadidy-confirm-delete' is non-nil, ask first.  For a habit or an
+entry with a repeat, the question tells that all the repeat goes.  The
+text goes to the kill ring: `org-yank' in Org (or `undo' in the Org
+buffer) puts it back.  Then save, draw the days that changed, and show
+the key in Org."
+  (let* ((item (tadidy--item id))
+         (title (plist-get item :title))
+         (repeat (org-with-point-at (plist-get item :marker) (org-get-repeat))))
+    (when (or (not tadidy-confirm-delete)
+              (y-or-n-p (cond ((plist-get item :habit)
+                               (format "Supprimer l'habitude « %s » et toute sa répétition de vos fichiers Org ? " title))
+                              (repeat
+                               (format "Supprimer « %s » et toute sa répétition de vos fichiers Org ? " title))
+                              (t (format "Supprimer « %s » de vos fichiers Org ? " title)))))
+      (tadidy--vanish id)
+      (tadidy--change id #'org-cut-subtree)
+      ;; org-cut-subtree has no key: C-c C-x C-w is org-cut-special.
+      (message "Supprimé (%s dans Org pour le remettre). Dans Org : %s"
+               (substitute-command-keys "\\<org-mode-map>\\[org-yank]")
+               (substitute-command-keys "\\<org-mode-map>\\[org-cut-special]")))))
+
+(defun tadidy--archive (id)
+  "Archive the entry of item ID with `org-archive-subtree-default'.
+There is no question.  Then save, draw the days that changed, and
+show the key in Org."
+  (tadidy--vanish id)
+  (tadidy--change id #'org-archive-subtree-default)
+  (message "Archivé. Dans Org : %s"
+           (substitute-command-keys "\\<org-mode-map>\\[org-archive-subtree-default]")))
+
+(defun tadidy-delete ()
+  "Delete the entry of the current item from Org, see `tadidy--delete'."
+  (interactive)
+  (tadidy--delete (tadidy--selected-or-error)))
+
+(defun tadidy-archive ()
+  "Archive the entry of the current item, see `tadidy--archive'."
+  (interactive)
+  (tadidy--archive (tadidy--selected-or-error)))
+
+(defun tadidy--radio-menu (choices current fn &optional extra)
+  "Return a keymap of CHOICES, a list of (LABEL . VALUE).
+The choice with the value CURRENT has a radio button.  A choice calls
+FN with its value.  EXTRA is a list of menu items to add at the end,
+as (KEY . ITEM)."
+  (let ((map (make-sparse-keymap)))
+    (pcase-dolist (`(,label . ,value) choices)
+      (define-key-after map (vector (intern label))
+        `(menu-item ,label ,(lambda () (interactive) (funcall fn value))
+                    :button (:radio . ,(if (numberp value)
+                                           (and (numberp current) (= value current))
+                                         (eq value current))))))
+    (pcase-dolist (`(,key . ,it) extra)
+      (define-key-after map (vector key) it))
+    map))
 
 (defun tadidy--org-date (date start &optional end)
   "Return DATE (MONTH DAY YEAR) with the time START to END as text.
@@ -3271,9 +3896,10 @@ The value has no faces and keeps the straight quotes of French text."
     (substitute-command-keys text t)))
 
 (defun tadidy--tip (label command org)
-  "Return the tip of a button: LABEL, the key of COMMAND, and the Org key ORG."
+  "Return the tip of a button: LABEL, the key of COMMAND, and the Org key ORG.
+COMMAND and ORG can be nil."
   (concat label
-          (when-let* ((key (tadidy--key command))) (format " (%s)" key))
+          (when-let* ((key (and command (tadidy--key command)))) (format " (%s)" key))
           (and org (concat " · Dans Org : " (tadidy--keys org)))))
 
 (defun tadidy--toolbar-make ()
@@ -3422,13 +4048,21 @@ RET or a click on a heading shows it in its Org buffer.  In Org,
     (rary-activate nil "ouvrir l'entrée" "\\<org-agenda-mode-map>\\[org-agenda-switch-to]")
     (tadidy-done nil "marquer fait" "\\<org-mode-map>\\[org-todo]")
     (tadidy-capture nil "nouvelle entrée" "\\[org-capture]")
+    (tadidy-delete nil "supprimer, après une question" "\\<org-mode-map>\\[org-cut-special]")
+    (nil nil "clic droit : archiver" "\\<org-mode-map>\\[org-archive-subtree-default]")
+    (tadidy-smaller tadidy-larger "plus petit, plus grand ; la poignée : taille libre"
+                    "\\<org-mode-map>\\[org-set-property] TADIDY_SCALE")
+    (tadidy-mark nil "marque : étoile, important, cœur, urgent, aucune"
+                 "\\<org-mode-map>\\[org-set-property] TADIDY_MARK")
     (nil nil "glisser : replanifier" "\\<org-mode-map>\\[org-schedule]")
-    (nil nil "clic droit : ajouter ici, changer l'image" "\\[org-capture]")
+    (nil nil "clic droit : ajouter ici, image, taille, marque" "\\[org-capture]")
     ("Voir")
     (tadidy-previous-day tadidy-next-day "jour précédent, suivant"
                          "\\<org-agenda-mode-map>\\[org-agenda-earlier] \\[org-agenda-later]")
     (tadidy-today tadidy-goto-date "aujourd'hui, aller à un jour"
                   "\\<org-agenda-mode-map>\\[org-agenda-goto-today] \\[org-agenda-goto-date]")
+    (tadidy-zoom-in tadidy-zoom-out "zoom avant, arrière ; la molette : au pointeur")
+    (tadidy-zoom-reset nil "zoom de départ")
     (tadidy-week tadidy-month-open-from-road "semaine, mois"
                  "\\<org-agenda-mode-map>\\[org-agenda-week-view] \\[org-agenda-month-view]")
     (tadidy-agenda nil "agenda du jour" "\\[org-agenda] a")
@@ -3512,8 +4146,8 @@ GLIDE non-nil moves the view in 0.4 seconds."
   (remove-hook 'pre-command-hook #'tadidy--review-input t)
   (setq tadidy--review nil)
   (rary-hide-popover)
-  (when-let* ((view (tadidy--camera-target (nth 2 (rary-view)))))
-    (if glide (apply #'rary-animate-view (append view '(0.4))) (apply #'rary-set-view view)))
+  (when-let* ((view (tadidy--camera-target (nth 2 (tadidy--cam-view)))))
+    (if glide (apply #'tadidy--glide (append view '(0.4))) (apply #'tadidy--set-view view)))
   nil)
 
 (defun tadidy--review-frame (now)
@@ -3539,9 +4173,9 @@ on."
                   (plist-put r :pause tadidy--review-stop)
                   (tadidy--popover (cdr stop)))
                  (t (plist-put r :x (+ (plist-get r :x) (* dt (plist-get r :speed))))))
-           (pcase-let ((`(,_ ,vy ,zoom) (rary-view))
+           (pcase-let ((`(,_ ,vy ,zoom) (tadidy--cam-view))
                        (`(,w . ,_) (tadidy--window-size)))
-             (rary-set-view (- (plist-get r :x) (/ w 2.0)) vy zoom))
+             (tadidy--set-view (- (plist-get r :x) (/ w 2.0)) vy zoom))
            (if (and (>= (plist-get r :x) (plist-get r :x1)) (<= (plist-get r :pause) 0))
                (tadidy--review-end t)
              t)))))
@@ -3616,11 +4250,16 @@ lines of its body.  Do nothing when the mouse points at an item."
   "Put the node of item ID at its place in the scene.
 The growth under the pointer (`tadidy--grow') makes the node up to
 `tadidy--hover-scale' times larger: its feet and its center in x stay.
-The reaction (`tadidy--reacting') moves it by its :dx and :dy."
+The reaction (`tadidy--reacting') moves it by its :dx and :dy.  During
+a drag of the resize handle (`tadidy--resizing'), the item has the size
+of the handle, without growth."
   (when-let* ((n (gethash id tadidy--nodes))
               (node (rary-node id)))
     (let* ((u (alist-get id tadidy--grow 0.0 nil #'equal))
-           (k (+ 1 (* (- tadidy--hover-scale 1) (- 1 (expt (- 1 u) 3)))))
+           (k (if (equal id (car tadidy--resizing))
+                  ;; The preview of a drag of the resize handle, without growth.
+                  (/ (nth 2 tadidy--resizing) (nth 1 tadidy--resizing))
+                (+ 1 (* (- tadidy--hover-scale 1) (- 1 (expt (- 1 u) 3))))))
            (r (and (equal id (plist-get tadidy--reacting :id)) tadidy--reacting))
            (w (plist-get n :w)) (h (plist-get n :h))
            (nw (* k w)) (nh (* k h))
@@ -3657,12 +4296,13 @@ badges go on top, then the player."
 
 (defun tadidy--hover-item (id)
   "Make item ID the item under the pointer, or no item when ID is nil.
-The item grows a little in `tadidy--hover-time' seconds and its glow
-shows; the last item goes back to its size.  During a drag, do
-nothing."
+The item grows a little in `tadidy--hover-time' seconds, its glow and
+its resize handle show; the last item goes back to its size.  During a
+drag, do nothing."
   (unless (or (equal id tadidy--hovered) tadidy--dragging)
     (setq tadidy--hovered id)
     (tadidy--glow id)
+    (tadidy--place-handle)
     (when (and id (not (assoc id tadidy--grow)))
       (push (cons id 0.0) tadidy--grow))
     (when tadidy--grow
@@ -4086,15 +4726,17 @@ ends of the week in a window of 1600 pixels, but not the images.")
 
 (defun tadidy--week-images (entries)
   "Return up to 6 images for the ENTRIES of one day, as the month view does.
-Each image is (ASSET . DONE).  First the done entries (their victory
-asset), then the monsters, then the open appointments."
-  (let ((open (seq-remove (lambda (e) (plist-get e :done)) entries)))
-    (take 6 (append (mapcar (lambda (e) (cons (tadidy-asset-for e) t))
-                            (seq-filter (lambda (e) (plist-get e :done)) entries))
+Each image is (ASSET DONE MARK).  First the entries with a mark, then
+the done entries (their victory asset), then the monsters, then the
+open appointments."
+  (let* ((image (lambda (e) (list (tadidy-asset-for e) (plist-get e :done) (plist-get e :mark))))
+         (rest (seq-remove (lambda (e) (plist-get e :mark)) entries))
+         (open (seq-remove (lambda (e) (plist-get e :done)) rest)))
+    (take 6 (append (mapcar image (seq-filter (lambda (e) (plist-get e :mark)) entries))
+                    (mapcar image (seq-filter (lambda (e) (plist-get e :done)) rest))
                     (make-list (seq-count (lambda (e) (eq (tadidy-asset-for e) 'monster)) open)
-                               '(monster))
-                    (mapcar (lambda (e) (cons (tadidy-asset-for e) nil))
-                            (seq-filter (lambda (e) (eq (plist-get e :kind) 'timestamp)) open))))))
+                               '(monster nil nil))
+                    (mapcar image (seq-filter (lambda (e) (eq (plist-get e :kind) 'timestamp)) open))))))
 
 (defun tadidy--week-height ()
   "Return the height of the week view in world units, 6000 at least.
@@ -4108,7 +4750,8 @@ Without a window, return the height of a window of 950 pixels."
 (defun tadidy--load-light (k entries rows)
   "Add the nodes of day K with its ENTRIES, at the level of detail of the week.
 The nodes are up to 6 images on the ground, larger than in the game
-\(see `tadidy--week-images'), in 2 columns and up to 3 rows; above
+\(see `tadidy--week-images'), in 2 columns and up to 3 rows, with the
+icon of their mark at their top right corner; above
 them a label, for example \"Lun 30\"; above the label, the weather of
 the load of the day (see `tadidy-month-summary').  ROWS is the number
 of rows of the fullest day of the week: the labels of the week are on
@@ -4145,7 +4788,7 @@ crown above its weather.  The record of the day has
                   :image (tadidy-asset-file (intern (format "weather-%s" weather)) dark)
                   :data (list :day k))
             nodes))
-    (cl-loop for (asset . done) in images
+    (cl-loop for (asset done mark) in images
              for i from 0
              ;; Two images on the ground, then two above them, and so on.
              for row = (/ i 2)
@@ -4160,7 +4803,15 @@ crown above its weather.  The record of the day has
                                  :x x :y y :w size :h size :title "" :image (tadidy-asset-file asset dark)
                                  :data (list :day k))
                            (tadidy--frame-keys asset dark id))
-                   nodes))
+                   nodes)
+             ;; A mark: its icon at the top right corner of the image.
+             (when-let* ((icon (and mark (intern (format "mark-%s" mark))))
+                         (file (tadidy-asset-file icon dark))
+                         (mid (format "%sm%d" prefix i)))
+               (push (append (list :id mid :kind 'image :x (+ x size -200) :y (- y 60) :w 260 :h 260
+                                   :title "" :image file :data (list :day k))
+                             (tadidy--frame-keys icon dark mid))
+                     nodes)))
     ;; An accomplished day has a crown above its weather.
     (when (plist-get summary :accomplished)
       (push (list :id (concat prefix "crown") :kind 'image :x (- xc 240) :y (- top 400)
@@ -4344,12 +4995,15 @@ The level of detail changes at the start of the zoom."
   (rary-select nil)
   (tadidy--life-clear)
   (tadidy-week-mode 1)
-  ;; The labels of the week are small on the screen: no bars.
+  ;; The labels of the week are small on the screen: no bars.  They
+  ;; follow the zoom.
   (rary-set-text-min-px 0)
+  (when tadidy--screen-text
+    (rary-set-caption-style :screen nil))
   (tadidy--week-show (tadidy--monday tadidy--day))
   (tadidy--set-hud)
   (pcase (tadidy--week-view-of)
-    (`(,x ,y ,zoom ,_) (rary-animate-view x y zoom tadidy--week-seconds)))
+    (`(,x ,y ,zoom ,_) (tadidy--glide x y zoom tadidy--week-seconds)))
   (message "%s" (tadidy--week-describe tadidy--week-day)))
 
 (defun tadidy--week-close (k)
@@ -4362,10 +5016,10 @@ start of day K.  The days of the game come at the end of the zoom."
       (unless same
         (tadidy--put-player k))
       (let ((view (if same
-                      (tadidy--camera-target (or (tadidy--game-zoom) 1.0))
+                      (tadidy--camera-target (* (or (tadidy--game-zoom) 1.0) tadidy--zoom-factor))
                     (tadidy--start-view-of k))))
         (if (and rary-animate view (get-buffer-window nil t))
-            (progn (apply #'rary-animate-view (append view (list tadidy--week-seconds)))
+            (progn (apply #'tadidy--glide (append view (list tadidy--week-seconds)))
                    (setq tadidy--week-timer
                          (run-with-timer tadidy--week-seconds nil #'tadidy--week-end (current-buffer) view)))
           (tadidy--week-end (current-buffer) view))))))
@@ -4381,12 +5035,14 @@ VIEW is (X Y ZOOM) or nil."
       (tadidy-week-mode -1)
       (mapc #'tadidy--unload-day (hash-table-keys tadidy--days))
       (rary-set-text-min-px 4)
+      (when tadidy--screen-text
+        (rary-set-caption-style :screen t))
       (dolist (d (list (1- tadidy--day) tadidy--day (1+ tadidy--day)))
         (tadidy--load-day d (tadidy-day-entries (tadidy--k-date d))))
       (tadidy--refresh-scene)
       (tadidy--set-hud)
       (when view
-        (apply #'rary-set-view view))
+        (apply #'tadidy--set-view view))
       (tadidy--sync-later)
       (tadidy--life-wake))))
 
@@ -4400,7 +5056,7 @@ VIEW is (X Y ZOOM) or nil."
       (tadidy--week-show (tadidy--monday k))
       (tadidy--set-hud)
       (pcase (tadidy--week-view-of)
-        (`(,x ,y ,zoom ,_) (rary-animate-view x y zoom 0.3))))
+        (`(,x ,y ,zoom ,_) (tadidy--glide x y zoom 0.3))))
     (message "%s" (tadidy--week-describe k))))
 
 (defun tadidy--focus-date ()
@@ -4416,26 +5072,51 @@ In the week view, go back to the game on the selected day."
     ('nil (tadidy--week-open))
     ('open (tadidy--week-close tadidy--week-day))))
 
+(defun tadidy-zoom-in ()
+  "Zoom the game in one step, around the player.
+See `tadidy--zoom-step' and `tadidy--zoom-range'.  In the week view,
+go back to the game on the selected day."
+  (interactive)
+  (pcase tadidy--week
+    ('nil (tadidy--zoom-step-by 1))
+    ('open (tadidy--week-close tadidy--week-day))))
+
 (defun tadidy-zoom-out ()
-  "Show the week view.  In the week view, do nothing."
+  "Zoom the game out one step, around the player.
+One more step from the lowest zoom shows the week view.  In the week
+view, do nothing."
   (interactive)
   (unless tadidy--week
-    (tadidy--week-open)))
+    (tadidy--zoom-step-by -1)))
 
-(defun tadidy-zoom-in ()
-  "Go back to the game on the selected day of the week view.
-In the game, do nothing: the game has one zoom."
+(defun tadidy-zoom-reset ()
+  "Go back to the start zoom of the game.
+In the week view, go back to the game on the selected day, at this zoom."
   (interactive)
-  (when (eq tadidy--week 'open)
-    (tadidy--week-close tadidy--week-day)))
+  (pcase tadidy--week
+    ('nil (tadidy--zoom-to 1.0))
+    ('open (setq tadidy--zoom-factor 1.0)
+           (tadidy--week-close tadidy--week-day))))
 
 (defun tadidy-wheel (event)
-  "Zoom with the wheel EVENT: down shows the week, up goes back to the game.
-Other wheel events pan the view, as `rary-wheel' does."
+  "Zoom with the wheel EVENT, with or without Control, around the pointer.
+The wheel up zooms in, the wheel down zooms out: one more step from the
+lowest zoom shows the week view.  In the week view, the wheel up goes
+back to the game.  Other wheel events pan the view, as `rary-wheel'
+does."
   (interactive "e")
   (pcase (and (not (memq 'shift (event-modifiers event))) (event-basic-type event))
-    ((or 'wheel-down 'mouse-5) (tadidy-zoom-out))
-    ((or 'wheel-up 'mouse-4) (tadidy-zoom-in))
+    ((and (or 'wheel-down 'mouse-5 'wheel-up 'mouse-4) type)
+     (let ((dir (if (memq type '(wheel-up mouse-4)) 1 -1)))
+       (pcase tadidy--week
+         ;; ponytail: rary has no public function for the canvas pixel of an event.
+         ('nil (pcase-let ((`(,px . ,py) (rary--event-xy event)))
+                 (tadidy--zoom-step-by dir px py)))
+         ('open (when (> dir 0)
+                  (tadidy--week-close tadidy--week-day))))))
+    ;; ponytail: the pan of rary does not go through `tadidy--put-view':
+    ;; the view is on whole pixels again at the next step of the camera.
+    ;; Call `tadidy--glide' here if a pan must stay sharp.
     (_ (rary-wheel event))))
 
 (defun tadidy-week-next-day ()
@@ -4515,6 +5196,10 @@ Other wheel events pan the view, as `rary-wheel' does."
   "<remap> <tadidy-done>" #'tadidy-week-ignore
   "<remap> <tadidy-capture>" #'tadidy-week-ignore
   "<remap> <tadidy-review>" #'tadidy-week-ignore
+  "<remap> <tadidy-delete>" #'tadidy-week-ignore
+  "<remap> <tadidy-smaller>" #'tadidy-week-ignore
+  "<remap> <tadidy-larger>" #'tadidy-week-ignore
+  "<remap> <tadidy-mark>" #'tadidy-week-ignore
   "RET" #'tadidy-week-open-day
   "<down-mouse-1>" #'tadidy-week-mouse
   "<mouse-1>" #'ignore
@@ -4531,7 +5216,8 @@ the appointments) and a gauge of the done entries.
 Keys:
 - \\[tadidy-week-previous-day] and \\[tadidy-week-next-day] select a day.  \\[tadidy-week-previous-week] and \\[tadidy-week-next-week] show the
   previous and the next week, \\[tadidy-week-today] the week of today, \\[tadidy-week-goto-date] the week of a date.
-- \\[tadidy-week-open-day], \\[tadidy-week] or \\`+' go back to the game on the selected day.
+- \\[tadidy-week-open-day], \\[tadidy-week], \\`+', \\`0' or the wheel up go back to the game on
+  the selected day.
 - \\[tadidy-month-open-from-road] shows the month of the selected day.
 - A click selects a day.  A double click opens it.
 
@@ -4570,14 +5256,23 @@ Keys:
   header line has the buttons Save, Cancel and Move.  A press out of
   the floating frame saves and closes it.
 - \\[tadidy-done] marks the entry as done, as `org-todo'.
+- \\[tadidy-delete] deletes the entry with `org-cut-subtree', after a question
+  (see `tadidy-confirm-delete').  The text goes to the kill ring.
+- \\[tadidy-smaller] and \\[tadidy-larger] change the size of the item by 0.1 in the property
+  TADIDY_SCALE.  \\[tadidy-mark] gives the next mark of TADIDY_MARK: star,
+  important, heart, fire (urgent), none.
 - \\[tadidy-capture] makes a TODO entry at the time of the player, with `org-capture'.
 - \\[tadidy-next-day] and \\[tadidy-previous-day] take the player to the start of the next and the
   previous day.  \\[tadidy-today] goes to today, \\[tadidy-goto-date] reads a date.  A far
   day starts the road again at that day.  \\[tadidy-refresh] reads the days again.
+- \\`+' and \\`-' zoom in and out around the player, by steps of 1.15, from
+  0.5 to 2.5 times the start zoom; \\`0' goes back to the start zoom.  The
+  wheel (with or without Control) zooms around the pointer.  The camera
+  keeps the zoom.  One more step out from the lowest zoom shows the week.
 - \\[tadidy-week] shows the week: the camera goes back to show the 7 days from
-  Monday to Sunday, each with its main images and a gauge.  \\`-' and the
-  wheel down do the same.  See `tadidy-week-mode'.  \\[tadidy-week], \\`+', the
-  wheel up or \\`RET' go back to the game on the selected day.
+  Monday to Sunday, each with its main images and a gauge.  See
+  `tadidy-week-mode'.  \\[tadidy-week], \\`+', the wheel up or \\`RET' go back to
+  the game on the selected day.
 - \\[tadidy-month-open-from-road] shows the month of the day, see `tadidy-month'.
 - \\[tadidy-agenda] shows the Org agenda of the day beside the game, \\[tadidy-outline] the
   headings of the agenda files, \\[tadidy-review] flies the camera over the day,
@@ -4593,6 +5288,11 @@ World:
   asset) of the entry wins over the rules.  A habit gets the
   image of its title (`tadidy-habit-assets'), an entry without TODO
   keyword and without time is a reminder panel.
+- The property TADIDY_SCALE (0.5 to 3) gives the size of an item.  The
+  property TADIDY_MARK (star, important, heart, fire) gives it a mark:
+  an icon above it, a halo and a turning ring on the ground, a label
+  in the color of the mark, and a size a little larger.  A mark also
+  puts the entry first in the week and the month views.
 - A done entry is a victory: a larger image with a gold glow and
   sparkles.  At \\[tadidy-done], confetti fall and the player hops; see
   `tadidy-sound'.  The open entries of a past day are faded.
@@ -4623,13 +5323,19 @@ Mouse:
 - Double click the ground to make an entry at that time, the sky or a
   cloud to make an entry without time.
 - Point at an item to see its popover: the full title, the time, the
-  place, and the buttons done, reschedule and open.
+  place, and the buttons done, reschedule, open and delete.
 - The right button opens the menu of the item or of the day.  On the
   background, \"Ajouter ici\" makes an entry of a kind (task,
   appointment, call, habit, image of the user...) at the time of the
   point: it reads the title, then runs `org-capture'.  On an item,
   \"Changer l'image…\" sets the property TADIDY_ASSET or TADIDY_IMAGE.
+  \"Taille\" and \"Marquer\" set TADIDY_SCALE and TADIDY_MARK, \"Supprimer…\"
+  runs `org-cut-subtree' after a question, \"Archiver\" runs
+  `org-archive-subtree-default'.
   In the week view, \"Ajouter ce jour-là…\" makes an entry without time.
+- Point at an item or select it: a handle shows at its top right
+  corner.  Drag it to change the size of the item; the release writes
+  the property TADIDY_SCALE.
 
 The edit commands of rary do nothing here.
 
