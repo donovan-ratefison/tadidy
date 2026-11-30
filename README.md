@@ -1,165 +1,173 @@
 <p align="center">
-  <img src="docs/logo.svg" alt="La marque de Tadidy : une route sous une colline verte, un soleil et un drapeau" width="128">
+  <img src="docs/logo.svg" alt="The Tadidy mark: a road below a green hill, a sun and a flag" width="128">
 </p>
+
+English | [Français](README.fr.md)
 
 # Tadidy
 
-Votre agenda Org devient un jeu de plateforme 2D dans Emacs. Org reste
-la seule source de vérité : Tadidy lit vos fichiers et écrit dedans
-avec les vraies commandes Org. Chaque geste enseigne la commande Org
-qu'il lance.
+Your Org agenda becomes a 2D platform game in Emacs. Org stays the
+only source of truth: Tadidy reads your files and writes to them with
+the real Org commands. Each move teaches the Org command that it runs.
 
-![Tadidy : la fontaine des habitudes s'anime, le personnage court, saute sur une plateforme et retombe, une entrée faite lance des confettis, une journée accomplie lance un feu d'artifice, puis la caméra montre la semaine](docs/tadidy.gif)
+![Tadidy: the habit fountain moves, the character runs, jumps on a platform and lands, a done entry sends confetti, a completed day sends fireworks, then the camera shows the week](docs/tadidy.gif)
 
-[Voir le film complet de 60 secondes (MP4)](docs/tadidy.mp4) : la
-course et le saut, la bulle, l'éditeur, une entrée faite, une entrée
-replanifiée, une entrée ajoutée, la nuit, le passage de minuit, la
-journée accomplie, la vue semaine et la vue du mois.
+[Watch the full 60 second film (MP4)](docs/tadidy.mp4): the run and
+the jump, the popover, the editor, a done entry, a rescheduled entry,
+a new entry, the night, the pass at midnight, the completed day, the
+week view and the month view.
 
-[![Licence : GPL-3.0-or-later](https://img.shields.io/badge/licence-GPL--3.0--or--later-blue.svg)](LICENSE)
-[![Emacs 32 avec canvas](https://img.shields.io/badge/Emacs-32%20avec%20canvas-7f5ab6.svg)](https://github.com/donovan-ratefison/rary)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
+[![Emacs 32 with canvas](https://img.shields.io/badge/Emacs-32%20with%20canvas-7f5ab6.svg)](https://github.com/donovan-ratefison/rary)
 
-Tadidy est écrit en Emacs Lisp. Le moteur
-[rary](https://github.com/donovan-ratefison/rary) dessine la scène
-dans l'image canvas d'Emacs 32. État : expérimental. Tadidy demande
-une version de développement d'Emacs 32 avec le type d'image canvas.
-Le script d'installation de rary la construit.
+Tadidy is written in Emacs Lisp. The engine
+[rary](https://github.com/donovan-ratefison/rary) draws the scene in
+the canvas image of Emacs 32. Status: experimental. Tadidy needs a
+development build of Emacs 32 with the canvas image type. The install
+script of rary builds one.
 
-## Sommaire
+The game is in French. This README gives the French labels of the
+screen in quotes, with an English translation in parentheses the
+first time.
 
-- [Ce que vous pouvez faire](#ce-que-vous-pouvez-faire)
-- [Voir sans installer](#voir-sans-installer)
-- [Installer](#installer)
-- [Démarrage rapide](#démarrage-rapide)
-- [Touches et souris](#touches-et-souris)
-- [Route sans fin](#route-sans-fin)
-- [Lecture de la scène](#lecture-de-la-scène)
-- [Mouvement et clavier](#mouvement-et-clavier)
-- [Barre d'outils](#barre-doutils)
-- [Vue semaine](#vue-semaine)
-- [Vue du mois](#vue-du-mois)
-- [Éditeur d'entrée](#éditeur-dentrée)
-- [Ajouter avec le clic droit](#ajouter-avec-le-clic-droit)
-- [Image de chaque entrée](#image-de-chaque-entrée)
-- [Victoires et journée accomplie](#victoires-et-journée-accomplie)
-- [Monde vivant](#monde-vivant)
-- [Lumière de la journée](#lumière-de-la-journée)
-- [Mise à jour en direct](#mise-à-jour-en-direct)
-- [Images personnelles](#images-personnelles)
-- [Réglages](#réglages)
+## Contents
+
+- [What you can do](#what-you-can-do)
+- [See it without an install](#see-it-without-an-install)
+- [Install](#install)
+- [Quick start](#quick-start)
+- [Keys and mouse](#keys-and-mouse)
+- [Endless road](#endless-road)
+- [How to read the scene](#how-to-read-the-scene)
+- [Movement and keyboard](#movement-and-keyboard)
+- [Toolbar](#toolbar)
+- [Week view](#week-view)
+- [Month view](#month-view)
+- [Entry editor](#entry-editor)
+- [Add with a right click](#add-with-a-right-click)
+- [Delete and archive](#delete-and-archive)
+- [Size and marks](#size-and-marks)
+- [Image of each entry](#image-of-each-entry)
+- [Wins and completed days](#wins-and-completed-days)
+- [Living world](#living-world)
+- [Daylight](#daylight)
+- [Live update](#live-update)
+- [Your own images](#your-own-images)
+- [Settings](#settings)
 - [Performance](#performance)
-- [Comment ça marche](#comment-ça-marche)
-- [Développement](#développement)
-- [Limites connues](#limites-connues)
-- [Licence](#licence)
+- [How it works](#how-it-works)
+- [Development](#development)
+- [Known limits](#known-limits)
+- [License](#license)
 
-## Ce que vous pouvez faire
+## What you can do
 
-- **Parcourir vos journées.** Chaque entrée de l'agenda est un objet
-  sur une route sans fin, à son heure. Le soir d'un jour continue avec
-  le matin du jour suivant. Le personnage court, saute et monte aux
-  échelles.
-- **Agir avec les vraies commandes Org.** `t` marque une entrée comme
-  faite (`org-todo`), un glisser la replanifie (`org-schedule`), `c`
-  crée une entrée (`org-capture`). Le message donne chaque fois la
-  touche Org.
-- **Ajouter au bon endroit.** Bouton droit sur le sol : « Ajouter ici »
-  à l'heure du point, avec un type (appel, rendez-vous, habitude...) ou
-  votre propre image.
-- **Voir ce qui est fait.** Une entrée faite devient une victoire
-  dorée avec des étincelles. La dernière entrée d'un jour lance un feu
-  d'artifice : la journée est accomplie.
-- **Prendre du recul.** La vue semaine et la vue du mois montrent les
-  objets marquants, la charge de chaque jour et les journées
-  accomplies.
+- **Walk through your days.** Each entry of the agenda is an object on
+  an endless road, at its time. The evening of a day continues into
+  the morning of the next day. The character runs, jumps and climbs
+  ladders.
+- **Act with the real Org commands.** `t` marks an entry as done
+  (`org-todo`), a drag reschedules it (`org-schedule`), `c` adds an
+  entry (`org-capture`). Each time, the message gives the Org key.
+- **Add at the right place.** Right click on the ground: « Ajouter
+  ici » (Add here) at the time of that point, with a type (call,
+  meeting, habit...) or your own image.
+- **Delete, enlarge, mark.** `Suppr` deletes an entry after a question
+  (`org-cut-subtree`). The handle changes the size of an object. `*`
+  gives it a mark to show it in the day.
+- **See what is done.** A done entry becomes a golden win with
+  sparkles. The last entry of a day sends fireworks: the day is
+  complete.
+- **See the large picture.** The week view and the month view show the
+  important objects, the load of each day and the completed days.
 
-| La route du jour | La nuit |
+| The road of the day | The night |
 |---|---|
-| ![La route du lundi : l'enclos des habitudes, une plateforme avec Zoé, le monstre d'une tâche lourde, le restaurant, le cabinet, des nuages et la barre d'outils](docs/route.png) | ![Après 19 h 30, le ciel devient bleu nuit, les étoiles sortent, puis l'aube du jour suivant arrive à droite](docs/nuit.png) |
-| **Une victoire et ses étincelles** | **Les confettis d'une entrée faite** |
-| ![Le coffre fait est plus grand, doré, avec un fanion. La bulle dit « Fait à 06:38 »](docs/victoire.png) | ![Des étoiles et des confettis jaillissent du coffre que le personnage vient de marquer comme fait](docs/confettis.png) |
-| **La bulle de survol** | **L'éditeur flottant de rary** |
-| ![La bulle du monstre : « Migration base de données », 10:00-12:00, et les boutons Fait, Replanifier et Ouvrir](docs/survol.png) | ![L'entrée Org « Déjeuner » ouverte dans une fenêtre flottante, avec Save, Cancel et To right](docs/editeur.png) |
-| **La barre d'outils et son infobulle** | **Le menu du clic droit** |
-| ![L'infobulle du bouton Agenda : « Agenda du jour (a) · Dans Org : M-x org-agenda a »](docs/barre.png) | ![Le menu « Ajouter ici (18:40) » ouvert sur les types : Tâche, Rendez-vous, Appel, Courrier, Rappel, Repas, Médecin, Tâche lourde, Habitude, Image personnelle](docs/menu.png) |
-| **La vue semaine** | **La vue du mois** |
-| ![Les 7 jours de la semaine avec leurs objets, la météo de leur charge, une jauge et la couronne d'une journée accomplie](docs/semaine.png) | ![Le mois de décembre en tuiles : chaque jour montre ses objets marquants, sa météo et sa jauge](docs/mois.png) |
-| **Le thème sombre** | **La journée accomplie** |
-| ![La route en thème sombre : le personnage sur la plateforme avec Zoé et sa bulle](docs/sombre.png) | ![La bannière « Journée accomplie », le feu d'artifice et l'étoile dorée sous la date](docs/journee.png) |
+| ![The road on Monday: the habit pen, a platform with Zoé, the monster of a heavy task, the restaurant, the clinic, clouds and the toolbar](docs/route.png) | ![After 19:30, the sky becomes night blue, the stars come out, then the dawn of the next day comes at the right](docs/nuit.png) |
+| **A win and its sparkles** | **The confetti of a done entry** |
+| ![The done chest is larger, golden, with a pennant. The popover says « Fait à 06:38 » (Done at 06:38)](docs/victoire.png) | ![Stars and confetti burst from the chest that the character just marked as done](docs/confettis.png) |
+| **The hover popover** | **The floating editor of rary** |
+| ![The popover of the monster: « Migration base de données » (Database migration), 10:00-12:00, and the buttons Fait (Done), Replanifier (Reschedule) and Ouvrir (Open)](docs/survol.png) | ![The Org entry « Déjeuner » (Lunch) open in a floating window, with Save, Cancel and To right](docs/editeur.png) |
+| **The toolbar and its tooltip** | **The right click menu** |
+| ![The tooltip of the Agenda button: « Agenda du jour (a) · Dans Org : M-x org-agenda a » (Agenda of the day (a), in Org: M-x org-agenda a)](docs/barre.png) | ![The menu « Ajouter ici (18:40) » (Add here) open on the types: Tâche (Task), Rendez-vous (Meeting), Appel (Call), Courrier (Mail), Rappel (Reminder), Repas (Meal), Médecin (Doctor), Tâche lourde (Heavy task), Habitude (Habit), Image personnelle (Your own image)](docs/menu.png) |
+| **The week view** | **The month view** |
+| ![The 7 days of the week with their objects, the weather of their load, a gauge and the crown of a completed day](docs/semaine.png) | ![The month of December as tiles: each day shows its important objects, its weather and its gauge](docs/mois.png) |
+| **The dark theme** | **The completed day** |
+| ![The road in the dark theme: the character on the platform with Zoé and its bubble](docs/sombre.png) | ![The banner « Journée accomplie » (Day complete), the fireworks and the golden star below the date](docs/journee.png) |
 
-## Voir sans installer
+## See it without an install
 
-[![Le film de make showcase : une entrée faite et ses confettis](docs/tadidy-poster.png)](docs/tadidy.mp4)
+[![The film of make showcase: a done entry and its confetti](docs/tadidy-poster.png)](docs/tadidy.mp4)
 
-Ces commandes ne touchent pas à vos fichiers Org, sauf `make play`.
-Elles demandent Emacs 32 avec canvas et le dépôt rary (voir
-[Installer](#installer)). Donnez leurs chemins à `make` :
+These commands do not change your Org files, except `make play`. They
+need Emacs 32 with canvas and the rary repository (see
+[Install](#install)). Give their paths to `make`:
 
 ```sh
 make showcase EMACS=~/.local/opt/emacs-canvas/bin/emacs RARY=~/rary
 ```
 
-Pour ne pas les répéter, écrivez-les dans un fichier `config.mk` à la
-racine du dépôt (git l'ignore) :
+To not type them again, write them in a file `config.mk` at the root
+of the repository (git ignores it):
 
 ```make
 EMACS = ~/.local/opt/emacs-canvas/bin/emacs
 RARY = ~/rary
-ORG_FILES = ~/org/agenda.org ~/org/taches.org
+ORG_FILES = ~/notes/agenda.org ~/notes/tasks.org
 ```
 
-Sans réglage, `EMACS` vaut `emacs`, `RARY` vaut `../rary` et
-`ORG_FILES` (utilisé par `make play`) vaut `~/org/agenda.org`.
+With no setting, `EMACS` is `emacs`, `RARY` is `../rary` and
+`ORG_FILES` (used by `make play`) is `~/org/agenda.org`.
 
-- `make showcase` : ouvre un Emacs propre et joue un film d'environ
-  55 secondes sur un agenda fictif (`demo/demo.org`) : objets animés,
-  course et saut, réaction d'un objet, entrée faite, nuit, minuit,
-  journée accomplie, vue semaine et vue du mois. La zone d'écho
-  explique chaque étape et donne la touche. Une touche ou un clic
-  arrête le film et vous laisse jouer.
-- `make showcase THEME=modus-vivendi` : le même film en thème sombre.
-- `make shots` : joue le film sans fenêtre visible (serveur Xvfb privé)
-  et écrit des captures PNG dans `out/`, en thème clair et sombre.
-  Demande `Xvfb`, `import` (ImageMagick) et `xdotool`.
-- `make bench` : mesure la fluidité sans fenêtre visible. Voir
+- `make showcase`: opens a clean Emacs and plays a film of about
+  65 seconds on a sample agenda (`demo/demo.org`): animated objects,
+  run and jump, reaction of an object, done entry, zoom, marks, size
+  with the handle, delete, night, midnight, completed day, week view
+  and month view. The echo area explains each step and gives the key.
+  A key or a click stops the film and lets you play.
+- `make showcase THEME=modus-vivendi`: the same film in a dark theme.
+- `make shots`: plays the film with no visible window (a private Xvfb
+  server) and writes PNG screenshots to `out/`, in the light and the
+  dark theme. It needs `Xvfb`, `import` (ImageMagick) and `xdotool`.
+- `make bench`: measures the smoothness with no visible window. See
   [Performance](#performance).
-- `make play` : ouvre Tadidy sur vos fichiers Org, sans film. La liste
-  vient de `ORG_FILES`. Les touches `t` et `c`, le glisser et
-  l'éditeur écrivent dans ces fichiers.
+- `make play`: opens Tadidy on your Org files, with no film. The list
+  comes from `ORG_FILES`. The keys `t` and `c`, the drag and the
+  editor write to these files.
 
-`make showcase`, `make shots` et `make play` construisent d'abord le
-module de rary (`make build` dans rary, avec cargo). `make bench`
-prend le module tel qu'il est. Toutes compilent les fichiers Lisp de
-rary dans `out/elc` et ceux de Tadidy dans le dépôt, puis suppriment
-ces fichiers compilés à la fin.
+`make showcase`, `make shots` and `make play` first build the rary
+module (`make build` in rary, with cargo). `make bench` uses the
+module as it is. All of them compile the Lisp files of rary into
+`out/elc` and the Lisp files of Tadidy in the repository, then delete
+these compiled files at the end.
 
-## Installer
+## Install
 
-Tadidy demande trois choses :
+Tadidy needs three things:
 
-- Emacs 32 compilé avec le type d'image canvas ;
-- le paquet [rary](https://github.com/donovan-ratefison/rary) avec son
-  module `rary-core` compilé ;
-- des fichiers dans `org-agenda-files`.
+- Emacs 32 built with the canvas image type;
+- the package [rary](https://github.com/donovan-ratefison/rary) with
+  its compiled module `rary-core`;
+- files in `org-agenda-files`.
 
-### 1. Emacs 32 avec canvas et rary
+### 1. Emacs 32 with canvas and rary
 
-Le script de rary construit les deux, sur Debian 12 ou Ubuntu 22.04 et
-plus récents. Il demande `git`, `sudo` et Rust 1.92 ou plus récent :
+The rary script builds the two, on Debian 12 or Ubuntu 22.04 and
+later. It needs `git`, `sudo` and Rust 1.92 or later:
 
 ```sh
 git clone https://github.com/donovan-ratefison/rary && cd rary && scripts/install.sh --deps
 ```
 
-Le script installe Emacs dans `~/.local/opt/emacs-canvas`, sans
-toucher à l'Emacs du système. Il construit le module `rary-core.so`.
-Le [README de rary](https://github.com/donovan-ratefison/rary#install)
-donne le détail, la mise à jour et la désinstallation.
+The script installs Emacs into `~/.local/opt/emacs-canvas`. It does
+not touch the Emacs of your system. It builds the module
+`rary-core.so`. The [rary README](https://github.com/donovan-ratefison/rary#install)
+gives the details, the update and the removal.
 
 ### 2. Tadidy
 
-Clonez ce dépôt, par exemple dans `~/tadidy`. Dans l'Emacs avec
-canvas :
+Clone this repository, for example into `~/tadidy`. In the Emacs with
+canvas:
 
 ```elisp
 (add-to-list 'load-path "~/rary")
@@ -167,661 +175,778 @@ canvas :
 (require 'tadidy)
 ```
 
-Compilez les fichiers Lisp de rary et de Tadidy, par exemple avec
-`M-x byte-recompile-directory`. Le code interprété produit trois fois
-plus de déchets à chaque image : le ramassage des miettes fait alors
-sauter le jeu. Compilez-les de nouveau après chaque mise à jour.
+Compile the Lisp files of rary and Tadidy, for example with
+`M-x byte-recompile-directory`. Interpreted code makes three times
+more garbage at each frame: the garbage collection then makes the game
+stutter. Compile them again after each update.
 
-### 3. Lancer
+### 3. Start
 
-`M-x tadidy` ouvre le jour courant dans le tampon `*tadidy*`. Tadidy
-demande un cadre graphique. Dans un terminal, utilisez l'agenda Org
-(`C-c a` si la touche est liée).
+`M-x tadidy` opens the current day in the buffer `*tadidy*`. Tadidy
+needs a graphic frame. In a terminal, use the Org agenda (`C-c a` when
+the key is bound).
 
-## Démarrage rapide
+## Quick start
 
-1. `M-x tadidy`. La route montre la journée de 7 h à 20 h.
-2. Tenez `→` pour courir, appuyez sur `SPC` pour sauter. `TAB` mène le
-   personnage à l'entrée suivante.
-3. `RET` ouvre l'entrée dans l'éditeur flottant. `t` la marque comme
-   faite.
-4. Bouton droit sur le sol : « Ajouter ici », un type, un titre.
-5. `w` montre la semaine, `m` le mois, `?` toutes les touches.
+1. `M-x tadidy`. The road shows the day from 07:00 to 20:00.
+2. Hold `→` to run, press `SPC` to jump. `TAB` takes the character to
+   the next entry.
+3. `RET` opens the entry in the floating editor. `t` marks it as done.
+4. Right click on the ground: « Ajouter ici » (Add here), a type, a
+   title.
+5. `+` and `-` zoom, `w` shows the week, `m` the month, `?` all the
+   keys.
 
-## Touches et souris
+## Keys and mouse
 
-| Touche | Action |
+| Key | Action |
 |---|---|
-| `→` ou `C-f`, `←` ou `C-b` | Courir tant que la touche est enfoncée. La course part à pleine vitesse |
-| `SPC` | Sauter. Un appui bref fait un petit saut, un appui long un grand saut |
-| `↑` ou `C-p` | Monter à l'échelle. Sans échelle : sauter |
-| `↓` ou `C-n` | Descendre l'échelle, ou traverser la plateforme ou le nuage vers le bas |
-| `TAB`, `S-TAB` | Aller à l'entrée suivante ou précédente |
-| `RET` | Ouvrir l'entrée courante dans l'éditeur flottant |
-| `t` | Marquer l'entrée comme faite (`org-todo`) |
-| `c` | Créer une entrée à l'heure du personnage (`org-capture`). Sur un nuage : sans heure |
-| `g` | Relire le jour dans Org |
-| `f`, `b` | Aller au début du jour suivant ou précédent |
-| `.` | Aller à aujourd'hui |
-| `j` | Aller à une date |
-| `w`, `-`, molette vers le bas | Vue semaine |
-| `m` | Vue du mois du jour du personnage |
-| `a` | Agenda Org du jour, dans une fenêtre à côté |
-| `p` | Plan des fichiers d'agenda, dans une fenêtre à côté |
-| `r` | Revue du jour |
-| `?` | Panneau des touches, avec la touche Org de chaque commande |
-| `h` | Aide complète du mode |
-| `q` | Fermer la fenêtre |
+| `→` or `C-f`, `←` or `C-b` | Run while you hold the key. The run starts at full speed |
+| `SPC` | Jump. A short press makes a small jump, a long press a high jump |
+| `↑` or `C-p` | Climb the ladder. With no ladder: jump |
+| `↓` or `C-n` | Go down the ladder, or drop through the platform or the cloud |
+| `TAB`, `S-TAB` | Go to the next or the previous entry |
+| `RET` | Open the current entry in the floating editor |
+| `t` | Mark the entry as done (`org-todo`) |
+| `c` | Add an entry at the time of the character (`org-capture`). On a cloud: with no time |
+| `Suppr` or `DEL` | Delete the current entry, after a question (`org-cut-subtree`). See [Delete and archive](#delete-and-archive) |
+| `<`, `>` | Smaller, larger object: the property `TADIDY_SCALE` changes by 0.1 |
+| `*` | Next mark: star, important, heart, urgent, none (property `TADIDY_MARK`) |
+| `+` or `=`, `-` | Zoom in, zoom out, centered on the character |
+| `0` | Go back to the start zoom |
+| `g` | Read the day from Org again |
+| `f`, `b` | Go to the start of the next or the previous day |
+| `.` | Go to today |
+| `j` | Go to a date |
+| `w` | Week view |
+| `m` | Month view of the day of the character |
+| `a` | Org agenda of the day, in a window next to the game |
+| `p` | Outline of the agenda files, in a window next to the game |
+| `r` | Review of the day |
+| `?` | Key panel, with the Org key of each command |
+| `h` | Full help of the mode |
+| `q` | Close the window |
 
-Le jeu a un seul zoom : `+`, `-` et la molette passent du jeu à la vue
-semaine et retour.
+Zoom: `+` and `-` zoom in steps of x 1.15 around the character, from
+0.5 to 2.5 times the start zoom. The wheel (with or without `Ctrl`)
+does the same around the pointer. The zoom glides in 0.15 s. The
+camera keeps the zoom that you chose when the character runs, passes
+midnight or changes day. At the smallest zoom, one more `-` or one
+more wheel notch opens the week view. In the week view, `+` or the
+wheel up goes back to the game. `0` goes back to the start zoom.
 
-Souris :
+The camera always puts the view on a whole pixel of the screen: the
+text and the edges of the images stay sharp during the moves.
 
-- Clic sur une entrée : le personnage va jusqu'à elle.
-- Double clic sur une entrée : l'entrée s'ouvre dans l'éditeur
-  flottant.
-- Glisser une entrée puis la relâcher : l'entrée est replanifiée.
-  Pendant le glisser, l'heure visée s'affiche au-dessus de l'objet.
-  - Le centre de l'objet donne l'heure, arrondie à 5 minutes. La
-    durée reste.
-  - Entrée planifiée (`SCHEDULED`) : `org-schedule` à la date du jour
-    affiché et à la nouvelle heure. Échéance seule : `org-deadline`.
-    Rendez-vous (horodatage actif) : l'horodatage prend la nouvelle
-    heure, comme avec `C-c .`.
-  - Relâcher au-dessus des nuages retire l'heure. Relâcher au sol une
-    entrée sans heure lui en donne une.
-  - `Échap` pendant le glisser, ou un relâcher hors des heures de la
-    journée, ne change rien : l'objet revient à sa place.
-  - Le message donne le raccourci Org, par exemple « Replanifié à
-    15:30. Dans Org : C-c C-s ».
-  - Le personnage, les badges et les habitudes ne se replanifient
-    pas ainsi.
-- Double clic sur le sol vide : crée une entrée TODO à cette heure,
-  avec `org-capture`. Sur un nuage ou dans le ciel : entrée sans
-  heure. Le modèle de capture est temporaire : vos
-  `org-capture-templates` ne changent pas.
-- Pointeur sur une entrée : une bulle donne le titre complet, l'heure,
-  le lieu ou la personne, et trois boutons : Fait (`org-todo`),
-  Replanifier (`org-schedule`, la date se choisit dans le calendrier
-  Org) et Ouvrir.
-- Clic sur un badge : comme un clic sur son entrée.
-- Bouton droit sur une entrée, un badge ou la bulle : menu de l'entrée
-  (Ouvrir, Fait, Changer l'image, Copier le titre). Ailleurs : Ajouter
-  ici, puis le menu du jour (Actualiser, Aujourd'hui, Aller à une
-  date). Voir [Ajouter avec le clic droit](#ajouter-avec-le-clic-droit).
+Mouse:
 
-## Route sans fin
+- Click on an entry: the character goes to it.
+- Double click on an entry: the entry opens in the floating editor.
+- Drag an entry, then release it: the entry is rescheduled. During the
+  drag, the target time shows above the object.
+  - The center of the object gives the time, rounded to 5 minutes. The
+    duration stays.
+  - Scheduled entry (`SCHEDULED`): `org-schedule` at the date of the
+    day on the screen and at the new time. Deadline only:
+    `org-deadline`. Meeting (active timestamp): the timestamp takes the
+    new time, as with `C-c .`.
+  - A release above the clouds removes the time. A release on the
+    ground of an entry with no time gives it a time.
+  - `Échap` (Escape) during the drag, or a release out of the hours of
+    the day, changes nothing: the object goes back to its place.
+  - The message gives the Org shortcut, for example « Replanifié à
+    15:30. Dans Org : C-c C-s » (Rescheduled to 15:30. In Org:
+    C-c C-s).
+  - You cannot reschedule the character, the badges and the habits
+    this way.
+- Double click on the empty ground: adds a TODO entry at this time,
+  with `org-capture`. On a cloud or in the sky: an entry with no time.
+  The capture template is temporary: your `org-capture-templates` do
+  not change.
+- Pointer on an entry: a popover gives the full title, the time, the
+  place or the person, and four buttons: Fait (Done, `org-todo`),
+  Replanifier (Reschedule, `org-schedule`, you choose the date in the
+  Org calendar), Ouvrir (Open) and Supprimer (Delete). The tooltip of
+  each button gives its key and the Org key, for example « Supprimer
+  (Suppr) · Dans Org : C-c C-x C-w » (Delete (Suppr), in Org:
+  C-c C-x C-w).
+- Pointer on an entry, or selected entry: a round handle shows at the
+  top right of the object. Drag it to change the size of the object.
+  See [Size and marks](#size-and-marks).
+- Click on a badge: the same as a click on its entry.
+- Right click on an entry, a badge or the popover: menu of the entry
+  (Ouvrir (Open), Fait (Done), Changer l'image (Change the image),
+  Taille (Size), Marquer (Mark), Supprimer… (Delete), Archiver
+  (Archive), Copier le titre (Copy the title)). At other places:
+  Ajouter ici (Add here), then the menu of the day (Actualiser
+  (Refresh), Aujourd'hui (Today), Aller à une date (Go to a date)).
+  See [Add with a right click](#add-with-a-right-click).
 
-Les jours se suivent sur une route sans fin. Le soir d'un jour continue
-avec le matin du jour suivant, sans porte : il suffit de courir. La
-date en haut change quand le personnage passe minuit. Le ciel du soir
-passe à l'aube du jour suivant, et les collines se raccordent.
+## Endless road
 
-- Tadidy ne charge que le jour du personnage et ses deux voisins.
-  Quand le personnage entre dans le dernier tiers de son jour, le jour
-  d'après se charge, juste après l'image en cours. Un jour à plus de
-  deux jours du personnage disparaît. La mémoire reste donc stable sur
-  une longue marche.
-- Un jour déjà lu n'est pas relu dans Org tant que son fichier ne
-  change pas.
-- `f` et `b` amènent le personnage au début du jour voisin : la caméra
-  glisse jusqu'à lui. `.` et `j` font de même pour un jour chargé.
-  Pour un jour lointain, la route repart de ce jour.
-- `TAB` passe aussi à l'entrée suivante d'un autre jour chargé.
-- Un verbe (fait, replanifier, glisser, créer) et la mise à jour en
-  direct ne redessinent que les jours qui ont changé.
-- Glisser une entrée sur un autre jour ne change rien : elle se
-  replanifie dans les heures de son jour.
+The days follow each other on an endless road. The evening of a day
+continues into the morning of the next day, with no door: you only
+run. The date at the top changes when the character passes midnight.
+The evening sky changes into the dawn of the next day, and the hills
+connect.
 
-## Lecture de la scène
+- Tadidy loads only the day of the character and its two neighbors.
+  When the character comes into the last third of its day, the next
+  day loads, just after the current frame. A day that is more than two
+  days from the character goes away. Thus the memory stays stable on a
+  long walk.
+- Tadidy does not read a loaded day from Org again while its file does
+  not change.
+- `f` and `b` take the character to the start of the neighbor day: the
+  camera glides to it. `.` and `j` do the same for a loaded day. For a
+  far day, the road starts again from this day.
+- `TAB` also goes to the next entry of another loaded day.
+- A verb (done, reschedule, drag, add) and the live update draw again
+  only the days that changed.
+- A drag of an entry onto another day changes nothing: the entry
+  reschedules in the hours of its own day.
 
-- La première vue montre la journée de 7 h à 20 h sur toute la largeur.
-  Le personnage court et saute librement, et la vue le suit, d'un jour
-  à l'autre.
-- Le sol, le dessus des plateformes et le dessus des nuages portent le
-  personnage. Il traverse une plateforme ou un nuage par en dessous et
-  par les côtés. Au bout d'une plateforme, il tombe.
-- L'entrée courante est l'entrée la plus proche du personnage, sur la
-  même surface. Elle est sélectionnée et la zone d'écho donne son heure
-  et son titre. `RET`, `t`, la bulle et le menu agissent sur elle.
-- Avec `TAB` ou un clic, le personnage va seul à l'entrée : il marche,
-  saute et descend. Il s'arrête à côté de l'entrée. Cette entrée reste
-  l'entrée courante, avec sa bulle, même si une voisine est plus
-  proche. Une touche de déplacement reprend la main.
-- Le soleil (la lune la nuit) et le trait vertical marquent l'heure
-  actuelle. Le décor du passé est grisé. Un jour passé est
-  tout gris.
-- Les habitudes sont dans l'enclos à gauche, chacune avec son image.
-  Une habitude faite aujourd'hui est une victoire.
-- Un badge en haut à droite d'une entrée donne son état : horloge (en
-  retard : tâche à heure fixe dont la fin est passée), « A » (priorité
-  A). Une petite coche verte en bas à droite marque une entrée faite.
-- Chaque jour de la semaine a des teintes un peu différentes.
-- Les commandes d'édition de rary sont désactivées : Tadidy modifie
-  Org seulement par ses verbes.
+## How to read the scene
 
-## Mouvement et clavier
+- The first view shows the day from 07:00 to 20:00 on the full width.
+  The character runs and jumps freely, and the view follows it, from
+  one day to the next.
+- The ground, the top of the platforms and the top of the clouds hold
+  the character. It goes through a platform or a cloud from below and
+  from the sides. At the end of a platform, it falls.
+- The current entry is the entry nearest to the character, on the same
+  surface. It is selected, and the echo area gives its time and its
+  title. `RET`, `t`, the popover and the menu act on it.
+- With `TAB` or a click, the character goes to the entry by itself: it
+  walks, jumps and goes down. It stops next to the entry. This entry
+  stays the current entry, with its popover, also when a neighbor is
+  nearer. A move key gives you the control again.
+- The sun (the moon at night) and the vertical line show the current
+  time. The decor of the past is gray. A past day is all gray.
+- The habits are in the pen at the left, each one with its image. A
+  habit done today is a win.
+- A badge at the top right of an entry gives its state: clock (late: a
+  task at a fixed time whose end is past), « A » (priority A). A small
+  green check mark at the bottom right shows a done entry.
+- Each day of the week has slightly different colors.
+- The edit commands of rary are off: Tadidy changes Org only with its
+  verbs.
 
-### Mouvement et animation
+## Movement and keyboard
 
-- Au sol, la course atteint sa pleine vitesse en 0,08 s et s'arrête en
-  0,06 s. Un demi-tour est deux fois plus rapide qu'un départ.
-- En l'air, le personnage garde son élan. Les flèches le dirigent avec
-  moins de force qu'au sol. La chute est plus rapide que la montée.
-- Un saut reste possible juste après le bord d'une plateforme, et un
-  appui sur `SPC` juste avant l'atterrissage fait sauter dès
-  l'atterrissage.
-- Le personnage respire au repos et cligne des yeux. En course, ses
-  pas suivent la distance parcourue : les pieds ne glissent pas. Le
-  saut, le sommet, la chute et la réception ont chacun leur image.
-- Le personnage s'étire au départ d'un saut et s'écrase à la
-  réception, puis reprend sa taille avec un léger rebond.
-- Un peu de poussière part des pieds au départ, au demi-tour et à la
-  réception. Une ombre au sol rétrécit et pâlit avec la hauteur.
-- La vue avance devant le personnage dans le sens de la course.
+### Movement and animation
 
-### Suivi des touches
+- On the ground, the run gets to full speed in 0.08 s and stops in
+  0.06 s. A turn is two times faster than a start.
+- In the air, the character keeps its speed. The arrows steer it with
+  less force than on the ground. The fall is faster than the rise.
+- A jump is still possible just after the edge of a platform. A press
+  on `SPC` just before the landing makes a jump at the landing.
+- At rest, the character breathes and blinks. During a run, its steps
+  follow the distance: the feet do not slide. The jump, the top of the
+  jump, the fall and the landing each have their image.
+- The character stretches at the start of a jump and squashes at the
+  landing, then gets its size back with a small bounce.
+- A little dust comes from the feet at the start, at a turn and at the
+  landing. A shadow on the ground becomes smaller and paler with the
+  height.
+- The view moves ahead of the character in the direction of the run.
 
-Emacs ne reçoit pas le relâchement d'une touche. Tadidy lit donc
-l'état réel des touches avec le suivi des touches de rary
-(`rary-key-tracking-start`). Ce suivi demande un Emacs GTK pur
-(`pgtk`). Avec le suivi :
+### Key tracking
 
-- deux touches marchent ensemble : courir et sauter, ou changer de
-  sens en pleine course ;
-- la hauteur du saut suit la durée de l'appui sur `SPC` : environ
-  90 unités pour un appui bref, 250 pour un appui long ;
-- le suivi s'arrête quand la fenêtre perd le focus et quand le tampon
-  `*tadidy*` est fermé. Il reprend au retour du focus.
+Emacs does not receive the release of a key. Thus Tadidy reads the
+real state of the keys with the key tracking of rary
+(`rary-key-tracking-start`). The key tracking needs a pure GTK Emacs
+(`pgtk`). With the key tracking:
 
-Sans le suivi (par exemple un Emacs compilé pour X), Tadidy
-considère une touche enfoncée tant qu'elle se répète :
+- two keys work together: run and jump, or change direction during a
+  run;
+- the jump height follows the duration of the press on `SPC`: about
+  90 units for a short press, 250 for a long press;
+- the key tracking stops when the window loses the focus and when you
+  close the buffer `*tadidy*`. It starts again when the focus comes
+  back.
 
-- après le premier appui, la touche reste enfoncée pendant le délai de
-  répétition. Un appui bref fait donc une courte course ;
-- le clavier ne répète que la dernière touche. Pendant un saut, la
-  direction de la course reste donc active jusqu'à l'atterrissage, puis
-  encore pendant le délai de répétition plus 0,05 s ;
-- le saut a toujours sa hauteur maximale.
+With no key tracking (for example an Emacs built for X), Tadidy
+thinks that a key is held while it repeats:
 
-Tadidy lit le délai de répétition avec `xset q` sous X, sinon il prend
-`tadidy-key-repeat-delay`. Réglage conseillé : `xset r rate 220 40`,
-ou un délai court dans les réglages du clavier du bureau.
+- after the first press, the key stays held during the repeat delay.
+  Thus a short press makes a short run;
+- the keyboard repeats only the last key. Thus during a jump, the
+  direction of the run stays on until the landing, then for the
+  repeat delay plus 0.05 s;
+- the jump always has its maximum height.
 
-## Barre d'outils
+Tadidy reads the repeat delay with `xset q` under X. Else it uses
+`tadidy-key-repeat-delay`. Recommended setting: `xset r rate 220 40`,
+or a short delay in the keyboard settings of the desktop.
 
-La barre en haut à droite reprend les commandes. Le pointeur sur un
-bouton donne sa touche dans Tadidy et la commande Org qu'il enseigne,
-par exemple « Jour précédent (b) · Dans Org : b dans l'agenda ». Les
-touches viennent de la table des touches : une touche que vous
-changez s'affiche.
+## Toolbar
 
-| Bouton | Action |
+The toolbar at the top right has the commands. The pointer on a button
+gives its key in Tadidy and the Org command that it teaches, for
+example « Jour précédent (b) · Dans Org : b dans l'agenda » (Previous
+day (b), in Org: b in the agenda). The keys come from the key map: a
+key that you change shows.
+
+| Button | Action |
 |---|---|
-| Calendrier | Aller à un jour (`j`) : le calendrier de `org-read-date` s'ouvre |
-| `<`, cible, `>` | Jour précédent (`b`), aujourd'hui (`.`), jour suivant (`f`) |
-| Semaine, carte | Vue semaine (`w`), vue du mois (`m`) |
-| Agenda | Le vrai agenda Org du jour affiché, dans une fenêtre à côté (`a`). Dans Org : `C-c a a` |
-| Plan | Les titres de niveau 1 et 2 des fichiers d'agenda, à côté (`p`). `RET` ou un clic ouvre le titre. Dans Org : `S-TAB` |
-| Plus | Nouvelle entrée (`c`, `org-capture`) |
-| Œil | Revue du jour (`r`) |
-| Progression | Un anneau et « 6/11 » : les entrées faites du jour. Il suit chaque verbe. Un clic lance la revue du jour |
-| `?` | Panneau des touches |
+| Calendar | Go to a day (`j`): the calendar of `org-read-date` opens |
+| `<`, target, `>` | Previous day (`b`), today (`.`), next day (`f`) |
+| Week, map | Week view (`w`), month view (`m`) |
+| Agenda | The real Org agenda of the day on the screen, in a window next to the game (`a`). In Org: `C-c a a` |
+| Outline | The level 1 and level 2 headings of the agenda files, next to the game (`p`). `RET` or a click opens the heading. In Org: `S-TAB` |
+| Plus | New entry (`c`, `org-capture`) |
+| Eye | Review of the day (`r`) |
+| Progress | A ring and « 6/11 »: the done entries of the day. It follows each verb. A click starts the review of the day |
+| `?` | Key panel |
 
-Dans la vue semaine, les boutons jour précédent et suivant changent de
-semaine, comme leurs touches.
+In the week view, the previous day and next day buttons change the
+week, as their keys do.
 
-### Revue du jour
+### Review of the day
 
-`r` (ou le bouton Œil, ou l'anneau de progression) fait survoler la
-journée par la caméra, de 6 h à 23 h en 6 secondes environ. Elle
-s'arrête 0,6 s sur chaque entrée et montre sa bulle. Une touche
-arrête la revue, et la caméra revient au personnage.
+`r` (or the Eye button, or the progress ring) moves the camera over
+the day, from 06:00 to 23:00 in about 6 seconds. It stops 0.6 s on
+each entry and shows its popover. A key stops the review, and the
+camera goes back to the character.
 
-## Vue semaine
+## Week view
 
-`w` fait reculer la caméra : la route montre les 7 jours de la semaine
-du personnage, du lundi au dimanche. `-` et la molette vers le bas font
-de même.
+`w` moves the camera back: the road shows the 7 days of the week of
+the character, from Monday to Sunday. At the smallest zoom of the
+game, `-` and the wheel down do the same.
 
-- Chaque jour montre six images au plus sur le sol, sur deux colonnes
-  et trois rangées, son nom (« Lun 30 ») juste au-dessus, la météo de
-  sa charge au-dessus du nom (soleil, nuage, orage, comme la vue du
-  mois) et une jauge des entrées faites dans le sol. Les noms de la
-  semaine sont sur une ligne, juste au-dessus des images les plus
-  hautes. Les images suivent la règle de la vue du mois : les entrées
-  faites d'abord (leur image de victoire, plus grande, sur une lueur
-  or), puis les tâches lourdes, puis les rendez-vous à venir.
-- Le décor reprend le style du jeu en plus simple : un ciel en
-  dégradé, des nuages, une chaîne de collines lointaine et une proche,
-  une colline par jour, le sol en bois. Chaque jour a sa colonne de
-  ciel, dans sa teinte. Aujourd'hui a son nom sur une pastille or et
-  un halo. Pas d'heures, pas d'étiquettes, pas de poussière : huit
-  objets au plus par jour, neuf avec la couronne d'une journée
-  accomplie. Les images sont animées, comme dans le jeu.
+- Each day shows six images at most on the ground, in two columns and
+  three rows. Its name (« Lun 30 », Mon 30) is just above. The weather
+  of its load is above the name (sun, cloud, storm, as in the month
+  view). A gauge of the done entries is in the ground. The names of
+  the week are on one line, just above the highest images. The images
+  follow the rule of the month view: first the marked entries (with
+  the icon of their mark at the top right), then the done entries
+  (their win image, larger, on a gold glow), then the heavy tasks,
+  then the next meetings.
+- The decor is a simpler form of the game style: a sky gradient,
+  clouds, a far chain of hills and a near one, one hill for each day,
+  the wooden ground. Each day has its sky column, in its color. Today
+  has its name on a gold pill and a halo. No hours, no labels, no
+  dust: eight objects at most for each day, nine with the crown of a
+  completed day. The images move, as in the game.
 
-| Touche | Action |
+| Key | Action |
 |---|---|
-| `←`, `→` | Choisir un jour. Au bord de la semaine, la semaine voisine s'affiche |
-| `f`, `b` | Semaine suivante, semaine précédente |
-| `.` | Semaine d'aujourd'hui |
-| `j` | Semaine d'une date |
-| `RET`, `w`, `+`, molette vers le haut | Revenir au jeu sur le jour choisi |
-| `m` | Vue du mois du jour choisi |
+| `←`, `→` | Select a day. At the edge of the week, the neighbor week shows |
+| `f`, `b` | Next week, previous week |
+| `.` | Week of today |
+| `j` | Week of a date |
+| `RET`, `w`, `+`, `0`, wheel up | Go back to the game on the selected day |
+| `m` | Month view of the selected day |
 
-Souris : un clic choisit un jour, un double clic l'ouvre dans le jeu.
-Le bouton droit sur un jour donne « Ajouter ce jour-là… ».
+Mouse: a click selects a day, a double click opens it in the game. A
+right click on a day gives « Ajouter ce jour-là… » (Add on this
+day).
 
-## Vue du mois
+## Month view
 
-`M-x tadidy-month` montre le mois courant comme une carte, dans le
-tampon `*tadidy mois*`. Une tuile par jour, du lundi au dimanche.
-`m` dans la route (`tadidy-month-open-from-road`) ouvre le mois du jour
-du personnage, ou du jour choisi dans la vue semaine.
+`M-x tadidy-month` shows the current month as a map, in the buffer
+`*tadidy mois*`. One tile for each day, from Monday to Sunday. `m` on
+the road (`tadidy-month-open-from-road`) opens the month of the day of
+the character, or of the day that you selected in the week view.
 
-Une tuile montre :
+A tile shows:
 
-- le numéro du jour ;
-- trois images au plus : d'abord les entrées faites (leur image de
-  victoire, par exemple `clinic-done`, sinon leur image), puis les
-  tâches lourdes (le monstre), puis les rendez-vous à venir ;
-- une jauge en bas : la part des entrées faites ;
-- la météo de la charge, en haut à droite. La charge est la somme des
-  minutes des entrées : l'effort, sinon la durée, sinon 30 minutes.
-  Sous la moitié de `tadidy-month-free-hours` (8 h par défaut) :
-  soleil. Sous ces heures : nuage. Au-delà : orage ;
-- une couronne sur le bord haut, pour une journée accomplie.
+- the number of the day;
+- the icon of the mark of the day, next to the number, when an entry
+  of the day has a mark (in this order: urgent, important, star,
+  heart);
+- three images at most: first the marked entries, then the done
+  entries (their win image, for example `clinic-done`, else their
+  image), then the heavy tasks (the monster), then the next meetings;
+- a gauge at the bottom: the part of the done entries;
+- the weather of the load, at the top right. The load is the sum of
+  the minutes of the entries: the effort, else the duration, else
+  30 minutes. Below half of `tadidy-month-free-hours` (8 hours by
+  default): sun. Below these hours: cloud. More: storm;
+- a crown on the top edge, for a completed day.
 
-Un anneau or entoure aujourd'hui. Un jour passé avec des entrées non
-faites est pâli. Les jours des mois voisins sont pâles et sans contenu.
-Le week-end a une teinte d'aurore.
+A gold ring is around today. A past day with entries that are not done
+is pale. The days of the neighbor months are pale and empty. The
+weekend has a dawn color.
 
-| Touche | Action |
+| Key | Action |
 |---|---|
-| Flèches | Choisir un jour. Au bord du mois, le mois voisin s'affiche |
-| `TAB`, `S-TAB` | Jour suivant ou précédent avec des entrées |
-| `RET` | Ouvrir le jour choisi dans la route |
-| `n` ou `f`, `p` ou `b` | Mois suivant, mois précédent |
-| `.` | Mois courant |
-| `j` | Aller au mois d'une date |
-| `g` | Relire le mois |
-| `?` | Aide du mode |
-| `q` | Fermer la fenêtre |
+| Arrows | Select a day. At the edge of the month, the neighbor month shows |
+| `TAB`, `S-TAB` | Next or previous day with entries |
+| `RET` | Open the selected day on the road |
+| `n` or `f`, `p` or `b` | Next month, previous month |
+| `.` | Current month |
+| `j` | Go to the month of a date |
+| `g` | Read the month again |
+| `?` | Help of the mode |
+| `q` | Close the window |
 
-Souris : un clic ou un double clic sur une tuile ouvre le jour. Le clic
-simple attend le délai du double clic, pour que le second clic n'agisse
-pas dans la route. Le pointeur sur une tuile ouvre une bulle : la date,
-« 4/7 faits · 2 rendez-vous · charge légère » et le bouton Ouvrir. La
-barre en haut à droite reprend les touches `p`, `n`, `.`, `j` et `?`.
-Le bouton droit sur une tuile donne « Ajouter ce jour-là… ».
+Mouse: a click or a double click on a tile opens the day. The single
+click waits for the double click delay, so that the second click does
+not act on the road. The pointer on a tile opens a popover: the date,
+« 4/7 faits · 2 rendez-vous · charge légère » (4/7 done, 2 meetings,
+light load) and the button Ouvrir (Open). The toolbar at the top right
+has the keys `p`, `n`, `.`, `j` and `?`. A right click on a tile gives
+« Ajouter ce jour-là… » (Add on this day).
 
-La lecture d'un mois passe par l'agenda Org, jour par jour (environ
-30 ms par jour pour un fichier de 400 titres). Tadidy garde chaque jour
-lu en mémoire tant que le fichier ne change pas. Quand la lecture
-dépasse 0,15 s, les tuiles s'affichent vides, puis se remplissent par
-lots.
+Tadidy reads a month through the Org agenda, day by day (about 30 ms
+for each day for a file of 400 headings). Tadidy keeps each day that
+it read in memory while the file does not change. When the read takes
+more than 0.15 s, the tiles show empty, then fill in batches.
 
-## Éditeur d'entrée
+## Entry editor
 
-`RET`, le double clic, le bouton Ouvrir de la bulle et le menu
-ouvrent l'entrée Org dans l'éditeur de rary. C'est un tampon indirect
-restreint au sous-arbre : vous modifiez le vrai fichier.
+`RET`, the double click, the Ouvrir (Open) button of the popover and
+the menu open the Org entry in the rary editor. It is an indirect
+buffer narrowed to the subtree: you edit the real file.
 
-- Par défaut, l'éditeur est une fenêtre flottante au-dessus de
-  l'objet (`rary-text-edit-display`).
-- `C-c C-d` le déplace : à droite, puis en bas, puis de nouveau
-  flottant. Les éditeurs suivants s'ouvrent au même endroit.
-- L'en-tête porte trois boutons : Save (enregistre et ferme), Cancel
-  (ferme, le tampon Org garde vos changements) et Move (comme
-  `C-c C-d`). On déplace la fenêtre flottante en tirant son en-tête.
-- Un clic hors de la fenêtre flottante enregistre et la ferme.
-- À la fermeture, le jeu se redessine.
+- By default, the editor is a floating window above the object
+  (`rary-text-edit-display`).
+- `C-c C-d` moves it: to the right, then to the bottom, then floating
+  again. The next editors open at the same place.
+- The header has three buttons: Save (saves and closes), Cancel
+  (closes, the Org buffer keeps your changes) and Move (as `C-c C-d`).
+  Drag the header to move the floating window.
+- A click out of the floating window saves and closes it.
+- When the editor closes, the game draws again.
 
-## Ajouter avec le clic droit
+## Add with a right click
 
-Bouton droit sur le sol, le ciel, un nuage vide ou une plateforme : le
-menu commence par « Ajouter ici (10:30) », à l'heure du point, ou
-« Ajouter ici (sans heure) » dans le ciel, sur un nuage et dans
-l'enclos des habitudes. Choisissez un type, puis tapez le titre dans
-le minibuffer. L'entrée est créée par `org-capture`, avec un modèle
-temporaire : `SCHEDULED` au jour et à l'heure du point. Le message
-donne la touche Org : « Créée. Dans Org : C-c c » (ou `M-x
-org-capture`).
+Right click on the ground, the sky, an empty cloud or a platform: the
+menu starts with « Ajouter ici (10:30) » (Add here), at the time of
+that point, or « Ajouter ici (sans heure) » (Add here, with no time)
+in the sky, on a cloud and in the habit pen. Choose a type, then type
+the title in the minibuffer. `org-capture` adds the entry, with a
+temporary template: `SCHEDULED` at the day and the time of the point.
+The message gives the Org key: « Créée. Dans Org : C-c c » (Added. In
+Org: C-c c) (or `M-x org-capture`).
 
-| Type | Ce qui est écrit dans Org | Image |
+| Type | What Tadidy writes in Org | Image |
 |---|---|---|
-| Tâche | `TODO` | coffre, ou l'image du titre |
-| Rendez-vous | étiquette `:meeting:` | personne |
-| Appel | `TODO`, étiquette `:appel:` | téléphone |
-| Courrier | `TODO`, étiquette `:mail:` | boîte aux lettres |
-| Rappel | étiquette `:rappel:` | panneau |
-| Repas | étiquette `:restaurant:` | restaurant |
-| Médecin | étiquette `:medecin:` | cabinet |
-| Tâche lourde | `TODO`, `:TADIDY_ASSET: monster` | monstre |
-| Habitude (Sport, Plantes, Lecture, Méditation, Eau, Journal, Sommeil) | `TODO`, répétition `.+1d`, `:STYLE: habit`, `:TADIDY_ASSET: habit-exercise` (ou `habit-plants`...) | l'image de l'habitude |
-| Image personnelle… | `TODO`, `:TADIDY_IMAGE: ~/chemin/image.svg` | votre image |
+| Tâche (Task) | `TODO` | chest, or the image of the title |
+| Rendez-vous (Meeting) | tag `:meeting:` | person |
+| Appel (Call) | `TODO`, tag `:appel:` | phone |
+| Courrier (Mail) | `TODO`, tag `:mail:` | mailbox |
+| Rappel (Reminder) | tag `:rappel:` | panel |
+| Repas (Meal) | tag `:restaurant:` | restaurant |
+| Médecin (Doctor) | tag `:medecin:` | clinic |
+| Tâche lourde (Heavy task) | `TODO`, `:TADIDY_ASSET: monster` | monster |
+| Habitude (Habit: Sport, Plantes, Lecture, Méditation, Eau, Journal, Sommeil, that is sport, plants, reading, meditation, water, journal, sleep) | `TODO`, repeater `.+1d`, `:STYLE: habit`, `:TADIDY_ASSET: habit-exercise` (or `habit-plants`...) | the image of the habit |
+| Image personnelle… (Your own image) | `TODO`, `:TADIDY_IMAGE: ~/path/image.svg` | your image |
 
-Exemple, Rendez-vous à 10:30 :
+Example, Rendez-vous (Meeting) at 10:30:
 
 ```org
 * Point avec Hery :meeting:
 SCHEDULED: <2026-10-08 jeu. 10:30>
 ```
 
-Image personnelle : choisissez un fichier SVG ou PNG, puis le titre.
-Tadidy écrit le chemin du fichier (avec `~`) dans la propriété
-`:TADIDY_IMAGE:`. Il ne copie pas le fichier : gardez-le à sa place.
-L'image tient dans 120 x 80 unités et garde ses proportions. Faite,
-elle grandit comme les autres victoires.
+Image personnelle (Your own image): choose an SVG or PNG file, then
+the title. Tadidy writes the path of the file (with `~`) in the
+property `:TADIDY_IMAGE:`. It does not copy the file: keep it at its
+place. The image fits in 120 x 80 units and keeps its proportions.
+When it is done, it grows as the other wins do.
 
-Sur une entrée, « Changer l'image… » propose les mêmes types. Le choix
-écrit ou remplace la propriété avec `org-entry-put` (dans Org :
-`C-c C-x p`) : `:TADIDY_ASSET:` pour un type, `:TADIDY_IMAGE:` pour
-une image personnelle (l'autre propriété est retirée). « Image par
-défaut » retire les deux. Seul le jour de l'entrée se redessine.
+On an entry, « Changer l'image… » (Change the image) gives the same
+types. The choice writes or replaces the property with
+`org-entry-put` (in Org: `C-c C-x p`): `:TADIDY_ASSET:` for a type,
+`:TADIDY_IMAGE:` for your own image (Tadidy removes the other
+property). « Image par défaut » (Default image) removes the two. Only
+the day of the entry draws again.
 
-Dans la vue semaine et dans la vue du mois, le bouton droit sur un
-jour donne « Ajouter ce jour-là… » : le même menu, sans heure.
+In the week view and in the month view, a right click on a day gives
+« Ajouter ce jour-là… » (Add on this day): the same menu, with no
+time.
 
-Les deux propriétés, à la main :
+The two properties, by hand:
 
-- `:TADIDY_IMAGE:` : un fichier SVG ou PNG. Si le fichier n'existe
-  pas, les autres règles s'appliquent.
-- `:TADIDY_ASSET:` : le nom d'une image connue (voir [Images
-  personnelles](#images-personnelles)), par exemple `person`,
-  `monster`, `habit-water`. Un nom sans fichier est ignoré.
+- `:TADIDY_IMAGE:`: an SVG or PNG file. When the file does not exist,
+  the other rules apply.
+- `:TADIDY_ASSET:`: the name of a known image (see
+  [Your own images](#your-own-images)), for example `person`,
+  `monster`, `habit-water`. Tadidy ignores a name with no file.
 
-## Image de chaque entrée
+## Delete and archive
 
-Chaque entrée prend une image. Les règles, dans l'ordre :
+`Suppr` (or `DEL`) deletes the current entry: the selected entry, else
+the entry near the character. The Supprimer (Delete) button of the
+popover and « Supprimer… » (Delete) of the right click do the same.
 
-1. la propriété `:TADIDY_IMAGE:` (votre image) puis la propriété
-   `:TADIDY_ASSET:` (le nom d'une image connue), voir [Ajouter avec le
-   clic droit](#ajouter-avec-le-clic-droit) ;
-2. une étiquette de `tadidy-tag-assets` (`:meeting:` donne la
-   personne, `:note:`, `:rappel:` et `:reminder:` le panneau) ;
-3. une habitude prend l'image de son titre (`tadidy-habit-assets`) :
-   sport, gym, courir, marche, yoga (haltère) ; arroser, plantes,
-   jardin (arrosoir) ; lire, lecture, livre (livre) ; méditer,
-   méditation, respiration (coussins) ; eau, boire, hydratation
-   (verre) ; journal, écrire, gratitude (carnet) ; dormir, coucher,
-   sommeil (lit). Les mots anglais marchent aussi. Une habitude sans
-   mot connu reste une pousse ;
-4. un lien `tel:` (téléphone) ou `mailto:` (boîte aux lettres) ;
-5. un mot du titre (`tadidy-word-assets`) : appel, courriel, dentiste,
-   déjeuner, réunion... ;
-6. un rappel : une entrée sans mot-clé TODO et sans heure est un
-   panneau ;
-7. une tâche lourde (effort de 2 h ou plus, ou priorité A) est un
-   monstre ;
-8. un rendez-vous à heure fixe est une personne ; le reste est une
-   tâche (un coffre).
+1. Tadidy asks « Supprimer « Titre » de vos fichiers Org ? » (Delete
+   "Title" from your Org files?). For a habit or a repeated entry, the
+   question tells that all the repetition goes: `org-cut-subtree` cuts
+   the full heading, with its repeater.
+2. `org-cut-subtree` cuts the heading and its content. The text goes
+   to the Emacs kill ring: `C-y` in an Org buffer puts it back, and
+   `undo` in the Org buffer too.
+3. Tadidy saves the file when it had no changes before. Only the day
+   of the entry draws again. The object becomes smaller and fades out
+   in 0.25 s, in a little dust.
+4. The message gives the key: « Supprimé (C-y dans Org pour le
+   remettre). Dans Org : C-c C-x C-w » (Deleted (C-y in Org to put it
+   back). In Org: C-c C-x C-w).
 
-Quand le personnage passe devant un panneau, le panneau se lit : une
-bulle donne son titre et les deux premières lignes de son texte (sans
-les listes, les tableaux ni les tiroirs).
+To delete with no question: `(setq tadidy-confirm-delete nil)`.
 
-## Victoires et journée accomplie
+« Archiver » (Archive, right click) moves the entry to the archive
+file with `org-archive-subtree-default`, with no question, with the
+same animation. The message says « Archivé. Dans Org : C-c C-x C-a »
+(Archived. In Org: C-c C-x C-a).
 
-Une entrée faite devient une victoire : son image `NOM-done` (le
-tournesol pour une habitude sans mot connu), 1,25 fois plus grande,
-les pieds à la même place, avec une lueur or au sol et des étincelles
-qui scintillent doucement. La petite coche verte reste, plus discrète.
-Les entrées à faire d'un jour passé sont pâlies.
+## Size and marks
 
-Au moment où l'entrée passe à faite (`t`, la bulle ou le menu), des
-confettis et des étoiles jaillissent et retombent en une seconde, et
-le personnage fait un petit saut de joie. Avec `tadidy-sound`, un son
-court l'accompagne (le son « complete » du bureau, sinon la cloche
-d'Emacs). Le son est coupé par défaut.
+The property `:TADIDY_SCALE:` gives the size of an object: a number
+from 0.5 to 3, rounded to 0.05 (a point or a comma both work). With no
+property, the size is 1. The object keeps its feet and its center. The
+platform, the cloud, the place of the character and the other clouds
+follow.
 
-La première fois que le personnage passe devant une victoire, elle
-lance une petite gerbe d'étincelles.
+- The handle: point at an object or select it, and a round handle
+  shows at the top right. Drag it: the object changes size live and
+  the size shows above it (« Taille 1,4 », Size 1.4). At the release,
+  Tadidy writes the property with `org-entry-put` and the day draws
+  again. `Échap` (Escape) during the drag changes nothing. The handle
+  does not reschedule the entry.
+- `<` and `>` remove or add 0.1 to the size of the current object. On
+  an AZERTY keyboard, `<` and `>` are on the same key, with no
+  `AltGr`. `[` and `]` need `AltGr`.
+- The « Taille » (Size) menu of the right click: Petit (Small, 0.7),
+  Normal (1), Grand (Large, 1.4), Très grand (Very large, 2), and
+  « Réinitialiser » (Reset), which removes the property.
+- The message gives the Org command: « Taille 1,4. Dans Org :
+  propriété TADIDY_SCALE (C-c C-x p) » (Size 1.4. In Org: property
+  TADIDY_SCALE (C-c C-x p)).
 
-### Journée accomplie
+The property `:TADIDY_MARK:` gives a mark to an entry, to show it in
+the day: `star` (Étoile, Star), `important` (Important), `heart`
+(Cœur, Heart) or `fire` (Urgent). One mark only for each entry.
 
-Une journée est accomplie quand elle a au moins deux entrées avec un
-mot-clé (TODO, DONE...) et que toutes sont faites. Un événement sans
-mot-clé ne compte pas. Quand la dernière passe à faite :
+- `*` turns the mark of the current object: none, star, important,
+  heart, urgent, none. The « Marquer » (Mark) menu of the right click
+  gives the same choices, and « Aucune » (None).
+- A marked object has an animated icon above it, an animated halo and
+  a turning ring in the color of the mark on the ground, its label in
+  bold in the color of the mark, and a slightly larger size (x 1.1).
+- In the week view, the icon of the mark is on the image. In the month
+  view, the tile shows the icon of the mark of the day. A marked entry
+  comes first when these two views choose their images.
 
-- un feu d'artifice part au-dessus du jour : trois salves d'étoiles,
-  d'étincelles et de confettis en 2 secondes ;
-- une bannière « Journée accomplie » reste 4 secondes dans le ciel ;
-- ensuite, le ciel du jour garde une lueur dorée et une étoile dorée
-  s'affiche sous la date ;
-- dans la vue semaine, le jour a une couronne et un cadre doré ; dans
-  la vue du mois, sa tuile porte une couronne.
+```org
+* TODO Déclaration d'impôts
+DEADLINE: <2026-12-15 mar.>
+:PROPERTIES:
+:TADIDY_MARK: fire
+:TADIDY_SCALE: 1.4
+:END:
+```
 
-Une journée déjà accomplie à l'ouverture garde sa lueur, son étoile et
-sa couronne, sans feu d'artifice.
+## Image of each entry
 
-## Monde vivant
+Each entry gets an image. The rules, in this order:
 
-- Quand le personnage arrive près d'un objet, l'objet réagit : la
-  personne salue, le téléphone sonne et tremble, la boîte aux lettres
-  s'ouvre, le monstre grogne et sursaute, une habitude oscille un peu.
-  Une petite bulle donne le titre complet et l'heure. Pour un objet
-  fait : « Fait », et l'heure de fermeture quand Org la connaît
-  (`CLOSED`, ou `LAST_REPEAT` d'une habitude). L'objet reprend son
-  image quand le personnage s'éloigne. Pas de bulle quand la souris
-  pointe déjà un objet.
-- Les objets sont animés : la fontaine jaillit, les plantes se
-  balancent, la flamme de la bougie vacille, le monstre respire et
-  cligne des yeux, le fanion des victoires flotte. Chaque objet a son
-  propre décalage : deux fontaines ne bougent pas ensemble. La
-  réaction d'un objet a sa propre animation (le téléphone qui sonne),
-  puis l'objet reprend la sienne. Vos images (`:TADIDY_IMAGE:`)
-  restent fixes.
-- De la fumée monte du toit du restaurant et du cabinet, et trois
-  petits nuages respirent dans le ciel de chaque jour.
-- L'objet courant fait un petit bond d'accueil quand le personnage
-  arrive.
-- Sous le pointeur, un objet grandit un peu (6 %, les pieds au même
-  endroit, en 0,12 s) et une lueur dorée s'allume au sol.
-- L'anneau de progression de la barre glisse de l'ancienne valeur à
-  la nouvelle en 0,4 s.
-- De temps en temps, deux ou trois oiseaux traversent le ciel. Un
-  papillon vient voleter près des habitudes.
-- Cette vie tourne sur un seul minuteur, à 20 images par seconde au
-  plus, et seulement quand la fenêtre du jeu est visible et que le
-  cadre a le focus. Pendant une course, elle avance dans l'image de la
-  course. Après 60 secondes sans touche, tout s'arrête (plus d'oiseau,
-  plus de respiration du personnage) jusqu'à la prochaine touche.
-- Les images animées des objets tournent sur l'horloge de rary : 12
-  images par seconde au plus au repos, rien sans le focus. Mettez
-  `rary-ambient-fps` à 0 pour les arrêter.
+1. the property `:TADIDY_IMAGE:` (your image), then the property
+   `:TADIDY_ASSET:` (the name of a known image), see
+   [Add with a right click](#add-with-a-right-click);
+2. a tag of `tadidy-tag-assets` (`:meeting:` gives the person,
+   `:note:`, `:rappel:` and `:reminder:` the panel);
+3. a habit gets the image of its title (`tadidy-habit-assets`):
+   exercise, workout, run, walk, yoga, gym, sport (dumbbell); plant,
+   garden (watering can); read, reading, book (book); meditate,
+   meditation, breathe (cushions); water, drink, hydrate (glass);
+   journal, journaling, write, gratitude (notebook); sleep, bedtime
+   (bed). The French words work too. A habit with no known word stays
+   a sprout;
+4. a `tel:` link (phone) or a `mailto:` link (mailbox);
+5. a word of the title (`tadidy-word-assets`): call, email, dentist,
+   lunch, meeting...;
+6. a reminder: an entry with no TODO keyword and no time is a panel;
+7. a heavy task (an effort of 2 hours or more, or priority A) is a
+   monster;
+8. a meeting at a fixed time is a person. The other entries are tasks
+   (a chest).
 
-## Lumière de la journée
+When the character passes in front of a panel, the panel reads
+itself: a bubble gives its title and the first two lines of its text
+(with no lists, tables or drawers).
 
-- Après le coucher du soleil (19 h 30) et avant l'aube (6 h 30), la
-  route est la nuit : un ciel bleu nuit, un voile bleu sur le décor et
-  les objets, et des étoiles. Le passage dure une heure, en dégradé.
-- Un objet placé dans la nuit prend son image du thème sombre, même en
-  thème clair : les fenêtres du restaurant et du cabinet s'allument.
-- La nuit, le soleil de l'heure actuelle devient une lune. Avant 6 h,
-  l'heure actuelle est dans l'enclos des habitudes, au début du jour.
+## Wins and completed days
 
-## Mise à jour en direct
+A done entry becomes a win: its image `NAME-done` (the sunflower for a
+habit with no known word), 1.25 times larger, the feet at the same
+place, with a gold glow on the ground and sparkles that twinkle
+slowly. The small green check mark stays, less visible. The entries of
+a past day that are not done are pale.
 
-Tadidy surveille les tampons des fichiers d'agenda. Après une
-modification, un enregistrement ou un rechargement, il relit les jours
-chargés au bout de 0,4 s d'inactivité et redessine ceux qui ont
-changé. Il attend la fin d'un glisser ou d'une marche automatique. Le
-personnage et l'entrée sélectionnée restent en place. La surveillance
-s'arrête quand le tampon `*tadidy*` est fermé.
+When the entry becomes done (`t`, the popover or the menu), confetti
+and stars burst and fall back in one second, and the character makes
+a small jump of joy. With `tadidy-sound`, a short sound plays (the
+desktop sound "complete", else the Emacs bell). The sound is off by
+default.
 
-La vue du mois ne suit pas les changements seule : `g` la relit.
+The first time that the character passes in front of a win, the win
+sends a small burst of sparkles.
 
-## Images personnelles
+### Completed day
 
-Une image remplace une image par défaut quand elle a le même nom
-(`person.svg`, `phone.png`, `player.svg`...). Indiquez son dossier :
+A day is complete when it has at least two entries with a keyword
+(TODO, DONE...) and all of them are done. An event with no keyword
+does not count. When the last entry becomes done:
+
+- fireworks go off above the day: three bursts of stars, sparkles and
+  confetti in 2 seconds;
+- a banner « Journée accomplie » (Day complete) stays 4 seconds in
+  the sky;
+- after that, the sky of the day keeps a golden glow, and a golden
+  star shows below the date;
+- in the week view, the day has a crown and a golden frame. In the
+  month view, its tile has a crown.
+
+A day that is already complete when Tadidy opens keeps its glow, its
+star and its crown, with no fireworks.
+
+## Living world
+
+- When the character comes near an object, the object reacts: the
+  person waves, the phone rings and shakes, the mailbox opens, the
+  monster growls and jumps, a habit swings a little. A small bubble
+  gives the full title and the time. For a done object: « Fait »
+  (Done), and the time it was closed when Org knows it (`CLOSED`, or
+  `LAST_REPEAT` of a habit). The object gets its image back when the
+  character goes away. There is no bubble when the mouse already
+  points at an object.
+- The objects move: the fountain sprays, the plants swing, the candle
+  flame flickers, the monster breathes and blinks, the pennant of the
+  wins flies. Each object has its own offset: two fountains do not
+  move together. The reaction of an object has its own animation (the
+  phone that rings), then the object goes back to its usual
+  animation. Your images (`:TADIDY_IMAGE:`) do not move.
+- Smoke comes up from the roof of the restaurant and the clinic, and
+  three small clouds breathe in the sky of each day.
+- The current object makes a small jump of welcome when the character
+  comes.
+- Under the pointer, an object grows a little (6 %, the feet at the
+  same place, in 0.12 s) and a golden glow comes on the ground.
+- The progress ring of the toolbar glides from the old value to the
+  new one in 0.4 s.
+- From time to time, two or three birds fly across the sky. A
+  butterfly flies near the habits.
+- This life runs on one timer only, at 20 frames per second at most,
+  and only when the game window is visible and the frame has the
+  focus. During a run, it moves forward in the frame of the run. After
+  60 seconds with no key, all of it stops (no more birds, no more
+  breath of the character) until the next key.
+- The animated images of the objects run on the rary clock: 12 frames
+  per second at most at rest, nothing with no focus. Set
+  `rary-ambient-fps` to 0 to stop them.
+
+## Daylight
+
+- After the sunset (19:30) and before the dawn (06:30), the road is at
+  night: a night blue sky, a blue veil on the decor and the objects,
+  and stars. The change takes one hour, as a gradient.
+- An object at night gets its image of the dark theme, also in the
+  light theme: the windows of the restaurant and the clinic light up.
+- At night, the sun of the current time becomes a moon. Before 06:00,
+  the current time is in the habit pen, at the start of the day.
+
+## Live update
+
+Tadidy watches the buffers of the agenda files. After a change, a save
+or a revert, it reads the loaded days again after 0.4 s with no
+activity, and draws again the days that changed. It waits for the end
+of a drag or of an automatic walk. The character and the selected
+entry stay in place. The watch stops when you close the buffer
+`*tadidy*`.
+
+The month view does not follow the changes by itself: `g` reads it
+again.
+
+## Your own images
+
+Your image replaces a default image when it has the same name
+(`person.svg`, `phone.png`, `player.svg`...). Give its directory:
 
 ```elisp
 (setq tadidy-asset-directories '("~/images/tadidy"))
 ```
 
-Les noms :
+The names:
 
-- entrées : `person`, `phone`, `mailbox`, `clinic`, `restaurant`,
-  `monster`, `routine`, `task`, `panel` (rappel), `habit-exercise`,
+- entries: `person`, `phone`, `mailbox`, `clinic`, `restaurant`,
+  `monster`, `routine`, `task`, `panel` (reminder), `habit-exercise`,
   `habit-plants`, `habit-reading`, `habit-meditation`, `habit-water`,
-  `habit-journal`, `habit-sleep` ;
-- victoires : `NOM-done` pour chaque entrée, `routine-grown` pour une
-  habitude sans mot connu ;
-- réactions : `person-wave`, `phone-ring`, `mailbox-open`,
-  `monster-growl` ;
-- personnage (image de 80 x 120, pieds en bas et au centre) :
-  `player-idle-0` à `player-idle-3` (repos), `player-run-0` à
-  `player-run-7` (course), `player-jump-up` (montée),
-  `player-jump-apex` (sommet), `player-fall` (chute), `player-land`
-  (réception), `player-walk1` et `player-walk2` (échelle). Une image
-  absente reprend `player` (repos et réception) ou `player-walk1` et
-  `player-walk2` (course et saut) ;
-- effets : `dust` (poussière), `shadow` (ombre), `fx-sparkle`
-  (étincelle), `fx-star`, `fx-confetti-0` à `fx-confetti-2`
-  (confettis) ;
-- vie : `bird-0`, `bird-1` (oiseau), `butterfly-0`, `butterfly-1`
-  (papillon) ;
-- barre d'outils : `tb-calendar`, `tb-prev`, `tb-today`, `tb-next`,
+  `habit-journal`, `habit-sleep`;
+- wins: `NAME-done` for each entry, `routine-grown` for a habit with no
+  known word;
+- reactions: `person-wave`, `phone-ring`, `mailbox-open`,
+  `monster-growl`;
+- character (image of 80 x 120, feet at the bottom center):
+  `player-idle-0` to `player-idle-3` (rest), `player-run-0` to
+  `player-run-7` (run), `player-jump-up` (rise), `player-jump-apex`
+  (top of the jump), `player-fall` (fall), `player-land` (landing),
+  `player-walk1` and `player-walk2` (ladder). A missing image falls
+  back to `player` (rest and landing) or to `player-walk1` and
+  `player-walk2` (run and jump);
+- effects: `dust`, `shadow`, `fx-sparkle` (sparkle), `fx-star`,
+  `fx-confetti-0` to `fx-confetti-2` (confetti);
+- life: `bird-0`, `bird-1` (bird), `butterfly-0`, `butterfly-1`
+  (butterfly);
+- toolbar: `tb-calendar`, `tb-prev`, `tb-today`, `tb-next`,
   `tb-week`, `tb-map`, `tb-agenda`, `tb-outline`, `tb-capture`,
-  `tb-review`, `tb-help` ;
-- badges : `badge-done`, `badge-late`, `badge-priority` ;
-- boutons de la bulle : `icon-done`, `icon-reschedule`, `icon-open` ;
-- vue du mois : `month-tile` (tuile, teintée), `month-halo` (anneau
-  de sélection, teinté), `weather-sun`, `weather-cloud`,
-  `weather-storm` (météo).
+  `tb-review`, `tb-help`;
+- badges: `badge-done`, `badge-late`, `badge-priority`;
+- buttons of the popover: `icon-done`, `icon-reschedule`, `icon-open`,
+  `icon-delete`;
+- marks: `mark-star`, `mark-important`, `mark-heart`, `mark-fire`
+  (icon), `mark-halo-star`... (halo on the ground), `mark-ring` (ring,
+  in the color of the mark); handle: `handle`, `handle-hover`;
+- month view: `month-tile` (tile, colored), `month-halo` (selection
+  ring, colored), `weather-sun`, `weather-cloud`, `weather-storm`
+  (weather).
 
-Formats SVG ou PNG. Pour le thème sombre, `NOM-dark.svg` remplace
-`NOM.svg` quand il existe. Une image animée est une suite de fichiers
-`NOM@0.svg`, `NOM@1.svg`... dans le même dossier. Votre image fixe
-`NOM.svg` cache la suite fournie par Tadidy.
+SVG or PNG formats. For the dark theme, `NAME-dark.svg` replaces
+`NAME.svg` when it exists. An animated image is a sequence of files
+`NAME@0.svg`, `NAME@1.svg`... in the same directory. Your fixed image
+`NAME.svg` hides the sequence of Tadidy.
 
-## Réglages
+## Settings
 
-| Option | Défaut | Rôle |
+| Option | Default | Effect |
 |---|---|---|
-| `tadidy-view-start`, `tadidy-view-end` | 7, 20 | Heures de la première vue |
-| `tadidy-font` | `"Noto Sans 10"` | Police des étiquettes et de la bulle |
-| `tadidy-sound` | nil | Un son court quand une entrée passe à faite |
-| `tadidy-tag-assets` | voir le code | Étiquette vers image |
-| `tadidy-habit-assets` | voir le code | Mots d'une habitude vers image |
-| `tadidy-word-assets` | voir le code | Mots d'un titre vers image |
-| `tadidy-routine-zone` | 340 | Largeur de l'enclos des habitudes, en unités du monde |
-| `tadidy-asset-directories` | aucun | Dossiers des images personnelles |
-| `tadidy-capture-target` | nil | Cible des entrées créées, au format de `org-capture-templates`. Avec nil : `org-default-notes-file` s'il est un fichier d'agenda, sinon le premier fichier d'agenda |
-| `tadidy-month-free-hours` | 8 | Heures de travail d'une journée, pour la météo de la charge |
-| `tadidy-key-hold` | 0,12 | Sans le suivi des touches : secondes où une touche reste enfoncée après une répétition |
-| `tadidy-key-repeat-delay` | 0,45 | Sans le suivi des touches : délai de répétition du clavier en secondes, quand `xset` ne répond pas |
-| `rary-ambient-fps` | 12 | Option de rary : images par seconde au plus des objets animés au repos. 0 les arrête |
+| `tadidy-view-start`, `tadidy-view-end` | 7, 20 | Hours of the first view |
+| `tadidy-font` | `"Noto Sans 10"` | Font of the labels and the popover |
+| `tadidy-sound` | nil | A short sound when an entry becomes done |
+| `tadidy-confirm-delete` | t | Ask a question before Tadidy deletes an entry |
+| `tadidy-tag-assets` | see the code | Tag to image |
+| `tadidy-habit-assets` | see the code | Words of a habit to image |
+| `tadidy-word-assets` | see the code | Words of a title to image |
+| `tadidy-routine-zone` | 340 | Width of the habit pen, in world units |
+| `tadidy-asset-directories` | none | Directories of your own images |
+| `tadidy-capture-target` | nil | Target of the new entries, in the format of `org-capture-templates`. With nil: `org-default-notes-file` when it is an agenda file, else the first agenda file |
+| `tadidy-month-free-hours` | 8 | Work hours of a day, for the weather of the load |
+| `tadidy-key-hold` | 0.12 | With no key tracking: seconds that a key stays held after a repeat |
+| `tadidy-key-repeat-delay` | 0.45 | With no key tracking: repeat delay of the keyboard in seconds, when `xset` does not answer |
+| `rary-ambient-fps` | 12 | rary option: maximum frames per second of the animated objects at rest. 0 stops them |
 
 ## Performance
 
-`make bench` joue le jeu sur un serveur Xvfb privé, dans un cadre de
-1933 x 1080 pixels, à l'échelle 1 puis à l'échelle 2 (écran HiDPI).
-Le personnage court et saute pendant 10 secondes, puis traverse minuit
-en 14 secondes. Le banc mesure aussi la vue semaine et le CPU d'Emacs
-au repos. Le résumé va dans `out/bench.txt`, le profil dans
+`make bench` plays the game on a private Xvfb server, in a frame of
+1933 x 1080 pixels, at scale 1, then at scale 2 (HiDPI screen). The
+character runs and jumps for 10 seconds, then goes across midnight in
+14 seconds. The benchmark also measures the week view and the CPU of
+Emacs at rest. The summary goes to `out/bench.txt`, the profile to
 `out/bench-*-profile.txt`.
 
-Chiffres sur un ordinateur portable (Intel Core i7-1165G7, 8 fils),
-avec d'autres programmes actifs :
+Numbers on a laptop (Intel Core i7-1165G7, 8 threads), with other
+programs on:
 
-| Mesure | Échelle 1 | Échelle 2 (HiDPI) |
+| Measure | Scale 1 | Scale 2 (HiDPI) |
 |---|---|---|
-| Images par seconde, course de 10 s | 57 | 15 |
-| Intervalle entre images, médiane et p95 | 16,9 et 20,6 ms | 52,9 et 188,5 ms |
-| Rendu de rary, médiane | 9,4 ms | 38,7 ms |
-| Lisp de Tadidy par image, médiane | 0,34 ms | 0,29 ms |
-| Ramassage des miettes pendant la course | 0 | 0 |
-| Course sur minuit : images par seconde | 58 | 16 |
-| Chargement d'un jour | 3,5 à 9,3 ms | 3,3 à 10 ms |
-| Jeu vers semaine, semaine vers jeu | 53 et 6 ms | 59 et 13 ms |
-| CPU au repos, avec le focus | 33 % | 42 % |
-| CPU au repos, sans le focus | 0,4 % | 1,2 % |
+| Frames per second, run of 10 s | 57 | 15 |
+| Time between frames, median and p95 | 16.9 and 20.6 ms | 52.9 and 188.5 ms |
+| rary draw, median | 9.4 ms | 38.7 ms |
+| Tadidy Lisp for each frame, median | 0.34 ms | 0.29 ms |
+| Garbage collections during the run | 0 | 0 |
+| Run across midnight: frames per second | 58 | 16 |
+| Load of a day | 3.5 to 9.3 ms | 3.3 to 10 ms |
+| Game to week, week to game | 53 and 6 ms | 59 and 13 ms |
+| CPU at rest, with the focus | 33 % | 42 % |
+| CPU at rest, with no focus | 0.4 % | 1.2 % |
 
-Au repos avec le focus, le CPU vient de l'horloge des objets animés.
-Mettez `rary-ambient-fps` à 6 pour diviser les rendus par deux, ou à 0
-pour les arrêter. Sans le focus, rien ne bouge. Après 60 secondes sans
-touche, la vie du monde s'arrête aussi.
+At rest with the focus, the CPU comes from the clock of the animated
+objects. Set `rary-ambient-fps` to 6 to make half the draws, or to 0
+to stop them. With no focus, nothing moves. After 60 seconds with no
+key, the life of the world stops too.
 
-## Comment ça marche
+## How it works
 
 ```mermaid
 flowchart LR
-  org["Fichiers Org<br/>(org-agenda-files)"] -->|"lecture par l'agenda Org"| tadidy["tadidy.el<br/>scène, monde, verbes"]
+  org["Org files<br/>(org-agenda-files)"] -->|"read through the Org agenda"| tadidy["tadidy.el<br/>scene, world, verbs"]
   tadidy -->|"org-todo, org-schedule,<br/>org-capture, org-entry-put"| org
-  tadidy -->|"nœuds, décor, animations"| rary["rary.el<br/>scène, caméra, horloge"]
-  rary --> core["rary-core<br/>module Rust (Cairo, Pango)"]
-  core --> canvas["Image canvas<br/>d'Emacs 32"]
+  tadidy -->|"nodes, decor, animations"| rary["rary.el<br/>scene, camera, clock"]
+  rary --> core["rary-core<br/>Rust module (Cairo, Pango)"]
+  core --> canvas["Canvas image<br/>of Emacs 32"]
 ```
 
-- **Org** est la seule source de vérité. Tadidy lit chaque jour avec
-  les fonctions de l'agenda Org et garde un cache par fichier et par
-  jour. Il écrit seulement par les commandes Org : `org-todo`,
-  `org-schedule`, `org-deadline`, `org-capture`, `org-entry-put`.
-- **tadidy.el** place les entrées sur la route (heure, surface,
-  image), construit le décor de chaque jour, fait tourner la physique
-  du personnage (`tadidy-motion.el`) et gère les verbes. La vue du
-  mois est dans `tadidy-month.el`, le film dans `tadidy-showcase.el`.
-- **rary.el** garde la scène : nœuds, caméra, animations, horloge,
-  bulles, menus, barre d'outils et éditeur flottant (`rary-text.el`).
-- **rary-core** est un module Rust. Il dessine la scène avec Cairo et
-  Pango dans l'image canvas d'Emacs 32.
-- Les images de Tadidy sont des fichiers SVG dans `assets/`, avec une
-  variante `-dark` pour le thème sombre et des suites `NOM@n` pour les
-  animations.
+- **Org** is the only source of truth. Tadidy reads each day with the
+  functions of the Org agenda and keeps a cache for each file and
+  each day. It writes only with the Org commands: `org-todo`,
+  `org-schedule`, `org-deadline`, `org-capture`, `org-entry-put`,
+  `org-cut-subtree`, `org-archive-subtree-default`.
+- **tadidy.el** puts the entries on the road (time, surface, image),
+  builds the decor of each day, runs the physics of the character
+  (`tadidy-motion.el`) and runs the verbs. The month view is in
+  `tadidy-month.el`, the film in `tadidy-showcase.el`.
+- **rary.el** keeps the scene: nodes, camera, animations, clock,
+  popovers, menus, toolbar and floating editor (`rary-text.el`).
+- **rary-core** is a Rust module. It draws the scene with Cairo and
+  Pango into the canvas image of Emacs 32.
+- The Tadidy images are SVG files in `assets/`, with a `-dark` variant
+  for the dark theme and `NAME@n` sequences for the animations.
 
-## Développement
+## Development
 
-| Commande | Rôle |
+| Command | Effect |
 |---|---|
-| `make test` | Tests ERT en batch |
-| `make showcase` | Le film, dans un Emacs propre |
-| `make shots` | Les captures du film dans `out/`, thème clair et sombre |
-| `make bench` | Le banc de fluidité, dans `out/bench.txt` |
-| `make demo-video` | Les médias de ce README dans `docs/` |
+| `make test` | ERT tests in batch |
+| `make showcase` | The film, in a clean Emacs |
+| `make shots` | The screenshots of the film in `out/`, light and dark theme |
+| `make bench` | The smoothness benchmark, in `out/bench.txt` |
+| `make demo-video` | The media of this README in `docs/` |
 
-`make demo-video` joue le film sur un serveur Xvfb privé (1600 x 1000)
-et l'enregistre avec ffmpeg (`x11grab`, sans perte) dans
-`out/record/`. Le script `scripts/record.sh` en tire `docs/tadidy.mp4`
-(H.264, 30 images par seconde), `docs/tadidy-poster.png`,
-`docs/mois.png` et `docs/tadidy.gif` (800 pixels de large, palette
-optimisée). Le film note la fin de chaque étape : les coupes du GIF
-suivent les étapes, pas des secondes fixes. Demande `Xvfb` et
-`ffmpeg` avec libx264. Les autres images de `docs/` sont des copies
-des captures de `make shots`.
+`make demo-video` plays the film on a private Xvfb server
+(1600 x 1000) and records it with ffmpeg (`x11grab`, lossless) into
+`out/record/`. The script `scripts/record.sh` makes `docs/tadidy.mp4`
+(H.264, 30 frames per second), `docs/tadidy-poster.png`,
+`docs/mois.png` and `docs/tadidy.gif` (800 pixels wide, optimized
+palette) from it. The film records the end of each step: the cuts of
+the GIF follow the steps, not fixed seconds. It needs `Xvfb` and
+`ffmpeg` with libx264. The other images in `docs/` are copies of the
+screenshots of `make shots`.
 
-## Limites connues
+## Known limits
 
-- La vue semaine coupe un peu le bord des colonnes du lundi et du
-  dimanche sur un écran de moins de 1 700 pixels de large (zoom
-  minimal de rary). Les images restent entières. Dans une fenêtre de
-  moins de 560 pixels de haut, la météo d'une semaine à trois rangées
-  d'images sort du haut de la vue.
-- Le suivi des touches demande un Emacs `pgtk`. Sans lui, une touche
-  tenue est devinée par la répétition du clavier, et le saut a
-  toujours sa hauteur maximale.
-- Sur un écran HiDPI (échelle 2), le jeu tourne à environ 15 images
-  par seconde et le repos avec le focus coûte environ 40 % d'un cœur.
-- Quand une image d'animation dépasse 1/60 s (écran HiDPI, machine
-  chargée), l'horloge de rary passe avant les touches : `t` ou `RET`
-  attendent la fin de l'animation en cours. Le film enregistré montre
-  ce cas au début du feu d'artifice.
-- La vue du mois ne se met pas à jour seule : `g` la relit.
-- La première bascule vers la vue semaine lit les 7 jours dans Org :
-  environ 50 ms. Les suivantes utilisent le cache.
-- Les menus d'Emacs n'affichent pas d'image : les types du clic droit
-  sont en texte.
-- Une image personnelle (`:TADIDY_IMAGE:`) n'est pas copiée : si le
-  fichier bouge, l'entrée reprend son image par défaut. Elle reste
-  fixe, sans animation.
-- Glisser une entrée sur un autre jour ne la déplace pas de jour.
-- Seul GNU/Linux a été testé. Les tests de fenêtre tournent sous Xvfb.
+- The week view cuts a little of the edge of the Monday and Sunday
+  columns on a screen less than 1700 pixels wide (minimum zoom of
+  rary). The images stay complete. In a window less than 560 pixels
+  high, the weather of a week with three rows of images goes out of
+  the top of the view.
+- The key tracking needs a `pgtk` Emacs. With no key tracking, Tadidy
+  guesses a held key from the keyboard repeat, and the jump always has
+  its maximum height.
+- On a HiDPI screen (scale 2), the game runs at about 15 frames per
+  second, and the rest with the focus uses about 40 % of a core.
+- When an animation frame takes more than 1/60 s (HiDPI screen, busy
+  machine), the rary clock comes before the keys: `t` or `RET` wait
+  for the end of the current animation. The recorded film shows this
+  at the start of the fireworks.
+- The month view does not update by itself: `g` reads it again.
+- The first change to the week view reads the 7 days from Org: about
+  50 ms. The next changes use the cache.
+- The Emacs menus show no images: the types of the right click are
+  text.
+- Tadidy does not copy your own image (`:TADIDY_IMAGE:`): when the
+  file moves, the entry gets its default image back. Your image has
+  no animation.
+- A drag of an entry onto another day does not move it to that day.
+- The fixed size of the texts on the screen (labels of 12 points,
+  hours of 10 points at all zooms) needs a rary version that has it.
+  With an older version, the texts follow the zoom. Also, the tooltips
+  of the popover buttons need a recent rary version.
+- rary colors all object labels in the same way: the label of a marked
+  object is a separate text, with no outline.
+- A scroll of the view by rary (`Shift` and the wheel) does not go
+  through the Tadidy camera: the view aligns on the pixels only at the
+  next move of the character.
+- Only GNU/Linux was tested. The window tests run under Xvfb.
 
-## Licence
+## License
 
-GPL-3.0-or-later, comme rary. Voir [LICENSE](LICENSE). La licence
-couvre le code, les images de `assets/`, l'agenda de démonstration et
-les médias de `docs/`.
+GPL-3.0-or-later, as rary. See [LICENSE](LICENSE). The license covers
+the code, the images in `assets/`, the demo agenda and the media in
+`docs/`.
