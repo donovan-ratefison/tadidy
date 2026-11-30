@@ -10,8 +10,10 @@ commande Org, et Tadidy affiche son raccourci.
 Prérequis : Emacs 32 avec le canevas et le dépôt rary à côté
 (`RARY=/chemin/vers/rary` sinon). Rien n'est installé ni modifié.
 
-- `make showcase` : ouvre un Emacs propre et joue un film de 90
-  secondes sur un agenda fictif (`demo/demo.org`). La zone d'écho
+- `make showcase` : ouvre un Emacs propre et joue un film d'environ
+  55 secondes sur un agenda fictif (`demo/demo.org`) : objets animés,
+  course et saut, réaction d'un objet, entrée faite, nuit, minuit,
+  journée accomplie, vue semaine et vue du mois. La zone d'écho
   explique chaque étape et donne la touche. Une touche ou un clic
   arrête le film et vous laisse jouer.
 - `make showcase THEME=modus-vivendi` : le même film en thème sombre.
@@ -28,7 +30,8 @@ Prérequis : Emacs 32 avec le canevas et le dépôt rary à côté
   `out/bench-*-profile.txt`. Une passe « minuit » fait courir le
   personnage d'un jour au suivant : elle donne la durée de chaque
   chargement de jour et les images qui le suivent. Le banc mesure
-  aussi les deux bascules de la vue semaine.
+  aussi les deux bascules de la vue semaine, puis le CPU d'Emacs au
+  repos, avec et sans le focus.
 
 Ces commandes compilent les fichiers Lisp de rary dans `out/elc`, sans
 rien écrire dans le dépôt rary.
@@ -204,6 +207,26 @@ le personnage fait un petit saut de joie. Avec `tadidy-sound`, un son
 court l'accompagne (le son « complete » du bureau, sinon la cloche
 d'Emacs). Le son est coupé par défaut.
 
+La première fois que le personnage passe devant une victoire, elle
+lance une petite gerbe d'étincelles.
+
+### Journée accomplie
+
+Une journée est accomplie quand elle a au moins deux entrées avec un
+mot-clé (TODO, DONE...) et que toutes sont faites. Un événement sans
+mot-clé ne compte pas. Quand la dernière passe à faite :
+
+- un feu d'artifice part au-dessus du jour : trois salves d'étoiles,
+  d'étincelles et de confettis en 2 secondes ;
+- une bannière « Journée accomplie » reste 4 secondes dans le ciel ;
+- ensuite, le ciel du jour garde une lueur dorée et une étoile dorée
+  s'affiche sous la date ;
+- dans la vue semaine, le jour a une couronne et un cadre doré ; dans
+  la vue du mois, sa tuile porte une couronne.
+
+Une journée déjà accomplie à l'ouverture garde sa lueur, son étoile et
+sa couronne, sans feu d'artifice.
+
 ## Monde vivant
 
 - Quand le personnage arrive près d'un objet, l'objet réagit : la
@@ -214,6 +237,21 @@ d'Emacs). Le son est coupé par défaut.
   (`CLOSED`, ou `LAST_REPEAT` d'une habitude). L'objet reprend son
   image quand le personnage s'éloigne. Pas de bulle quand la souris
   pointe déjà un objet.
+- Les objets sont animés : la fontaine jaillit, les plantes se
+  balancent, la flamme de la bougie vacille, le monstre respire et
+  cligne des yeux, le fanion des victoires flotte. Chaque objet a son
+  propre décalage : deux fontaines ne bougent pas ensemble. La
+  réaction d'un objet a sa propre animation (le téléphone qui sonne),
+  puis l'objet reprend la sienne. Vos images (`:TADIDY_IMAGE:`)
+  restent fixes.
+- De la fumée monte du toit du restaurant et du cabinet, et trois
+  petits nuages respirent dans le ciel de chaque jour.
+- L'objet courant fait un petit bond d'accueil quand le personnage
+  arrive.
+- Sous le pointeur, un objet grandit un peu (6 %, les pieds au même
+  endroit, en 0,12 s) et une lueur dorée s'allume au sol.
+- L'anneau de progression de la barre glisse de l'ancienne valeur à
+  la nouvelle en 0,4 s.
 - De temps en temps, deux ou trois oiseaux traversent le ciel. Un
   papillon vient voleter près des habitudes.
 - Cette vie tourne sur un seul minuteur, à 20 images par seconde au
@@ -221,6 +259,19 @@ d'Emacs). Le son est coupé par défaut.
   cadre a le focus. Pendant une course, elle avance dans l'image de la
   course. Après 60 secondes sans touche, tout s'arrête (plus d'oiseau,
   plus de respiration du personnage) jusqu'à la prochaine touche.
+- Les images animées des objets tournent sur l'horloge de rary : 12
+  images par seconde au plus au repos, rien sans le focus. Mettez
+  `rary-ambient-fps` à 0 pour les arrêter.
+
+## Lumière de la journée
+
+- Après le coucher du soleil (19 h 30) et avant l'aube (6 h 30), la
+  route est la nuit : un ciel bleu nuit, un voile bleu sur le décor et
+  les objets, et des étoiles. Le passage dure une heure, en dégradé.
+- Un objet placé dans la nuit prend son image du thème sombre, même en
+  thème clair : les fenêtres du restaurant et du cabinet s'allument.
+- La nuit, le soleil de l'heure actuelle devient une lune. Avant 6 h,
+  l'heure actuelle est dans l'enclos des habitudes, au début du jour.
 
 ## Route sans fin
 
@@ -264,7 +315,8 @@ de même.
   une colline par jour, le sol en bois. Chaque jour a sa colonne de
   ciel, dans sa teinte. Aujourd'hui a son nom sur une pastille or et
   un halo. Pas d'heures, pas d'étiquettes, pas de poussière : huit
-  objets au plus par jour.
+  objets au plus par jour, neuf avec la couronne d'une journée
+  accomplie. Les images sont animées, comme dans le jeu.
 
 | Touche | Action |
 |---|---|
@@ -298,8 +350,8 @@ la vue.
   saute et descend. Il s'arrête à côté de l'entrée. Cette entrée reste
   l'entrée courante, avec sa bulle, même si une voisine est plus
   proche. Une touche de déplacement reprend la main.
-- Le soleil (la lune en thème sombre) et le trait vertical marquent
-  l'heure actuelle. Le décor du passé est grisé. Un jour passé est
+- Le soleil (la lune la nuit) et le trait vertical marquent l'heure
+  actuelle. Le décor du passé est grisé. Un jour passé est
   tout gris.
 - Les habitudes sont dans l'enclos à gauche, chacune avec son image.
   Une habitude faite aujourd'hui est une victoire.
@@ -327,7 +379,8 @@ Une tuile montre :
 - la météo de la charge, en haut à droite. La charge est la somme des
   minutes des entrées : l'effort, sinon la durée, sinon 30 minutes.
   Sous la moitié de `tadidy-month-free-hours` (8 h par défaut) :
-  soleil. Sous ces heures : nuage. Au-delà : orage.
+  soleil. Sous ces heures : nuage. Au-delà : orage ;
+- une couronne sur le bord haut, pour une journée accomplie.
 
 Un anneau or entoure aujourd'hui. Un jour passé avec des entrées non
 faites est pâli. Les jours des mois voisins sont pâles et sans contenu.

@@ -15,15 +15,14 @@
 
 ;; `tadidy-showcase' copies demo/demo.org to a temporary directory,
 ;; puts the dates of today and tomorrow in the copy, and opens
-;; `tadidy' on it.  Then it plays a film of about 90 seconds: the
-;; toolbar shows a tip, the camera flies over the day (the review),
-;; the player runs, jumps on a platform without a stop, falls off its
-;; end, does a short and a long jump and a turn, goes to an entry with
-;; TAB and with a click, opens an entry in the editor of rary, marks
-;; an entry as done (confetti), meets a phone that rings and a
-;; reminder that it reads, sees birds, drags an entry to a new time,
-;; adds a call as the right click menu does, runs over midnight to the next day, shows the week view and changes
-;; the day.
+;; `tadidy' on it.  Then it plays a film of about 55 seconds: the
+;; animated items and the growth under the pointer, a tip of the
+;; toolbar, a run and a jump on a platform without a stop, a fall off
+;; its end, the popover, the editor of rary, the reaction of the
+;; monster, an entry marked as done (confetti), a drag to a new time,
+;; a call added as the right click menu does, the night, the run over
+;; midnight to the next day, the last entry of a day marked as done
+;; (fireworks), the week view and the month view.
 ;; The film holds keys down with `tadidy--intent-function', as the key
 ;; tracking of rary does: it sends no key event.  The echo area tells
 ;; what happens and gives the key.  The film changes the copy only.
@@ -179,14 +178,6 @@ and the title, the film gives them."
     (tadidy--create (if (numberp minutes) minutes (* 60 15)) (tadidy--k-date (floor x (tadidy--day-width)))
                     (tadidy--kind-spec (assoc "Appel" tadidy--kinds)) title)))
 
-(defun tadidy-showcase--life ()
-  "Make a flock of birds and a butterfly come now."
-  (setq tadidy--next-birds tadidy--life-time
-        tadidy--next-fly tadidy--life-time)
-  (let ((rary-inhibit-change-hooks t))
-    (tadidy--life-step 0.0))
-  (tadidy--life-wake t))
-
 (defun tadidy-showcase--platform ()
   "Return the first platform of the day of the player, as a surface (X0 X1 Y)."
   (let ((x0 (* tadidy--day (tadidy--day-width))))
@@ -197,6 +188,17 @@ and the title, the film gives them."
 (defun tadidy-showcase--zoomed-p ()
   "Return non-nil when the view does not move: the zoom of the week view ended."
   (not (assq 'view rary--anims)))
+
+(defun tadidy-showcase--zoom (factor)
+  "Move the view to the player in 0.6 seconds.
+The new zoom is FACTOR times the zoom of the game."
+  (when-let* ((view (tadidy--camera-target (* factor (or tadidy--zoom 1.0)))))
+    (apply #'rary-animate-view (append view '(0.6)))))
+
+(defun tadidy-showcase--after (seconds)
+  "Return a function that is non-nil SECONDS after its first call."
+  (let ((start nil))
+    (lambda () (>= (float-time) (+ (or start (setq start (float-time))) seconds)))))
 
 (defun tadidy-showcase--rising-top-p ()
   "Return non-nil when the player is in the air near the top of its jump."
@@ -220,15 +222,22 @@ shows TEXT and calls FUNCTION in the game buffer.  The step ends when
 the function READY returns non-nil, by default when the player stands
 still, or after WAIT seconds (default 3 with READY, else 8).  Then the
 film waits PAUSE seconds."
-  `(("ouverture" 2.0 "Tadidy : votre journée Org en jeu de plateforme. Une touche arrête le film."
+  `(("ouverture" 1.5 "Tadidy : votre journée Org en jeu de plateforme. Une touche arrête le film."
      ignore)
-    ("barre" 3.0 "En haut à droite, la barre : chaque bouton donne sa touche et la commande Org."
-     ,(lambda () (tadidy-showcase--tip 'agenda)))
-    ("revue" 1.0 "r : la revue du jour. La caméra survole la journée et s'arrête sur chaque entrée."
-     ,(lambda () (tadidy-showcase--tip nil) (tadidy-review))
-     ,(lambda () (not tadidy--review)) 40)
+    ("anime" 2.0 "Les objets vivent : la fontaine jaillit, les plantes se balancent. Sous le pointeur, un objet grandit et s'éclaire."
+     ,(lambda ()
+        (tadidy-showcase--zoom 2.2)
+        (tadidy-showcase--hover (tadidy-showcase--id "Boire de l'eau")))
+     tadidy-showcase--zoomed-p)
+    ("barre" 1.5 "En haut à droite, la barre : chaque bouton donne sa touche et la commande Org."
+     ,(lambda ()
+        (tadidy-showcase--hover nil)
+        (tadidy-showcase--zoom 1.0)
+        (tadidy-showcase--tip 'agenda))
+     tadidy-showcase--zoomed-p)
     ("course" 0 "→ tenu : le personnage court tout de suite à pleine vitesse."
      ,(lambda ()
+        (tadidy-showcase--tip nil)
         (let ((p (tadidy-showcase--platform)))
           (tadidy-showcase--hold
            (cons '(right) (lambda () (>= (tadidy-showcase--x) (- (nth 0 p) 200))))
@@ -242,60 +251,62 @@ film waits PAUSE seconds."
      ignore ,(tadidy-showcase--or-done #'tadidy-showcase--on-platform-p))
     ("chute" 0 "Au bout de la plateforme, il tombe. Son ombre reste au sol."
      ignore ,(tadidy-showcase--or-done #'tadidy-showcase--falling-p))
-    ("sol" 1.0 "Il atterrit dans un peu de poussière et s'arrête." ignore)
-    ("saut-court" 0.8 "SPC bref : un petit saut."
-     ,(lambda () (tadidy-showcase--hold (cons '(jump) 0.06))))
-    ("saut-long" 0.8 "SPC tenu : un grand saut. La hauteur suit la durée de l'appui."
-     ,(lambda () (tadidy-showcase--hold (cons '(jump) 0.5))))
-    ("demi-tour" 1.0 "→ puis ← : un demi-tour net, avec un peu de poussière."
-     ,(lambda () (tadidy-showcase--hold (cons '(right) 0.4) (cons '(left) 0.4))))
-    ("nuage" 2.0 "TAB : il va à l'objet suivant. Ici, il saute sur un nuage." tadidy-next)
-    ("monstre-survol" 3.0 "Pointeur sur une entrée : une bulle donne le titre complet, l'heure et trois boutons."
+    ("sol" 0.5 "Il atterrit dans un peu de poussière." ignore)
+    ("monstre-survol" 1.5 "Pointeur sur une entrée : une bulle donne le titre complet, l'heure et trois boutons."
      ,(lambda () (tadidy-showcase--hover
                   (tadidy-showcase--id "Migration base de données"))))
-    ("monstre-fin-survol" 1.5 "Le pointeur part : la bulle se ferme."
-     ,(lambda () (tadidy-showcase--hover nil)))
-    ("entree-ouverte" 3.0 "RET : l'entrée Org s'ouvre dans l'éditeur flottant, au-dessus de l'objet."
-     ,(lambda () (setq tadidy-showcase--editor (tadidy-open-entry))))
-    ("editeur" 3.0 "C-c C-d : l'éditeur passe à droite. L'en-tête porte Save, Cancel et Move."
+    ("entree-ouverte" 1.5 "RET : l'entrée Org s'ouvre dans l'éditeur flottant, au-dessus de l'objet."
+     ,(lambda ()
+        (tadidy-showcase--hover nil)
+        (setq tadidy-showcase--editor (tadidy-open-entry))))
+    ("editeur" 1.5 "C-c C-d : l'éditeur passe à droite. L'en-tête porte Save, Cancel et Move."
      ,(lambda () (with-current-buffer tadidy-showcase--editor
                    (rary-text-edit-cycle-display))))
-    ("entree-fermee" 1.5 "Cancel : l'éditeur se ferme et le jeu se redessine."
+    ("entree-fermee" 0.5 "Cancel : l'éditeur se ferme et le jeu se redessine."
      ,(lambda () (with-current-buffer tadidy-showcase--editor
                    (rary-text-edit-abort))))
-    ("clic" 2.0 "Clic sur une entrée : le personnage y va, par le sol et par un saut."
+    ("proximite" 1.5 "Près d'un objet, il réagit : le monstre grogne et sursaute. Une bulle donne le titre et l'heure."
+     ,(lambda () (tadidy--go (tadidy-showcase--id "Migration base de données"))))
+    ("clic" 0 "Clic sur une entrée : le personnage y va, par le sol et par un saut."
      ,(lambda () (tadidy--go (tadidy-showcase--id "Lire la RFC 9110"))))
     ("fait" 0 "t : l'entrée passe à DONE dans Org. Une pluie de confettis, un saut de joie."
      tadidy-done always)
-    ("fait-victoire" 3.0 "L'objet fait devient une victoire : plus grand, doré, avec des étincelles."
+    ("fait-victoire" 1.5 "L'objet fait devient une victoire animée : plus grand, doré, avec un fanion qui flotte."
      ignore)
-    ("oiseaux" 2.0 "De temps en temps, des oiseaux traversent le ciel. Un papillon visite les habitudes."
-     tadidy-showcase--life)
-    ("proximite" 3.0 "Près d'un objet, il réagit : le monstre grogne et sursaute. Une bulle donne le titre et l'heure."
-     ,(lambda () (tadidy--go (tadidy-showcase--id "Migration base de données"))))
-    ("panneau" 3.0 "Un rappel sans heure est un panneau : il se lit quand on passe devant."
-     ,(lambda () (tadidy--go (tadidy-showcase--id "Anniversaire de Lova"))))
-    ("glisser" 0.5 "Glisser une entrée : « Ranger le bureau » descend de son nuage au sol, vers 16:00."
+    ("glisser" 0.3 "Glisser une entrée : « Ranger le bureau » descend de son nuage au sol, vers 16:00."
      ,(lambda () (tadidy-showcase--drag "Ranger le bureau" (* 16 60)))
      ,(lambda () (not tadidy-showcase--drag-timer)))
-    ("replanifie" 3.0 "Relâcher : Org replanifie l'entrée à 16:00 et le jeu se redessine."
+    ("replanifie" 1.5 "Relâcher : Org replanifie l'entrée à 16:00 et le jeu se redessine."
      ,(lambda () (tadidy-showcase--drop "Ranger le bureau")))
-    ("ajout" 3.0 "Bouton droit sur le sol : « Ajouter ici » à l'heure du point. Un type, un titre : l'appel est créé dans Org."
+    ("ajout" 1.5 "Bouton droit sur le sol : « Ajouter ici » à l'heure du point. Un type, un titre : l'appel est créé dans Org."
      ,(lambda () (tadidy-showcase--add "Appeler la mairie")))
-    ("minuit" 1.5 "→ tenu jusqu'à minuit : la route continue avec le jour suivant. La date change en haut."
+    ("nuit" 0.5 "→ tenu : après 19 h 30, la nuit tombe. Les fenêtres du restaurant s'allument, les étoiles sortent."
+     ,(lambda ()
+        (let ((x (tadidy-time-x (* 60 21) tadidy--day)))
+          (tadidy-showcase--hold (cons '(right) (lambda () (>= (tadidy-showcase--x) x)))))))
+    ("minuit" 1.0 "→ tenu jusqu'à minuit : la route continue avec le jour suivant. La date change en haut."
      ,(lambda ()
         (let ((x (+ (* (1+ tadidy--day) (tadidy--day-width)) 150)))
           (tadidy-showcase--hold (cons '(right) (lambda () (>= (tadidy-showcase--x) x)))))))
-    ("semaine" 2.5 "w : la caméra recule et montre la semaine. Chaque jour garde ses objets marquants et sa jauge."
+    ("demain" 1.5 "TAB : la première entrée de demain." tadidy-next)
+    ("jour-suivant" 0 "f : le jour suivant. Il reste une entrée à faire ce jour-là."
+     tadidy-next-day tadidy-showcase--zoomed-p)
+    ("sac" 0 "Clic : le personnage va au sac à préparer."
+     ,(lambda () (tadidy--go (tadidy-showcase--id "Préparer le sac"))))
+    ("journee" 0 "t : la dernière entrée du jour est faite."
+     tadidy-done always)
+    ("journee-feu" 2.5 "Journée accomplie : un feu d'artifice et une bannière. Le ciel du jour reste doré, une étoile suit la date."
+     ignore ,(tadidy-showcase--after 1.0))
+    ("semaine" 2.0 "w : la caméra recule et montre la semaine. Une couronne et un cadre doré marquent la journée accomplie."
      tadidy-week ,(lambda () (and (eq tadidy--week 'open) (tadidy-showcase--zoomed-p))))
-    ("semaine-precedente" 2.5 "b : la semaine d'avant. Aujourd'hui est en or ; la météo donne la charge du jour."
+    ("semaine-precedente" 2.0 "b : la semaine d'avant. Aujourd'hui est en or ; la météo donne la charge du jour."
      tadidy-week-previous-week tadidy-showcase--zoomed-p)
-    ("semaine-retour" 1.5 "f puis RET : la caméra revient au jeu sur le jour choisi."
+    ("semaine-retour" 1.0 "f puis RET : la caméra revient au jeu sur le jour choisi."
      ,(lambda () (tadidy-week-next-week) (tadidy-week-open-day))
      ,(lambda () (and (not tadidy--week) (tadidy-showcase--zoomed-p))))
-    ("jour-precedent" 1.5 "b : retour au jour précédent. La caméra glisse jusqu'à son début." tadidy-previous-day)
-    ("jour-suivant" 1.5 "f : jour suivant. La date change en haut." tadidy-next-day)
-    ("demain" 2.0 "TAB : la première entrée de demain." tadidy-next)
+    ("mois" 2.5 "m : le mois. Chaque jour montre ses objets marquants ; une couronne marque une journée accomplie."
+     ;; The month buffer becomes the current buffer: the film goes on in the game buffer.
+     ,(lambda () (save-current-buffer (tadidy-month-open-from-road))))
     ("fin" 0 "À vous : ←→ courir, SPC sauter, TAB objet suivant, RET ouvrir, t fait, c créer, f/b jour, w semaine, m mois, a agenda, p plan, r revue, ? aide, q quitter"
      ignore)))
 
@@ -364,7 +375,7 @@ next step after PAUSE."
 
 ;;;###autoload
 (defun tadidy-showcase ()
-  "Play a film of about 90 seconds that shows Tadidy on a demo agenda.
+  "Play a film of about 55 seconds that shows Tadidy on a demo agenda.
 Copy demo/demo.org to a temporary directory, set `org-agenda-files'
 to the copy and open `tadidy'.  The film changes the copy only.  Any
 key or mouse press stops the film."

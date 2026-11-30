@@ -85,6 +85,9 @@ SCHEDULED: <@J0@>
 * DONE Rapport mensuel
 CLOSED: [@J0@ 08:45] SCHEDULED: <@J0@ 17:00>
 
+* Dîner avec Hery
+<@J0@ 20:00>
+
 * Anniversaire de Lova
 <@J0@>
 Acheter des fleurs et une carte.
@@ -115,11 +118,14 @@ SCHEDULED: <@J1@>
 :Effort: 1:00
 :END:
 
-* Dîner avec Hery
-<@J1@ 19:30>
-
 * Cours de yoga
 <@J2@ 18:30>
+
+* DONE Réserver le train
+CLOSED: [@J0@ 09:15] SCHEDULED: <@J2@>
+
+* TODO Préparer le sac
+SCHEDULED: <@J2@>
 
 * TODO [#A] Déclaration d'impôts
 DEADLINE: <@J3@ -0d>

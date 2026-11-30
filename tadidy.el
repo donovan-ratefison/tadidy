@@ -213,6 +213,54 @@ DARK non-nil tries the dark file first."
                           names))
               (append tadidy-asset-directories (list tadidy--asset-directory)))))
 
+(defconst tadidy--frame-rates
+  '((habit-water-done . 10) (person-done . 10) (mailbox-done . 10) (phone-done . 8)
+    (clinic-done . 8) (restaurant-done . 8) (monster-done . 8) (task-done . 8)
+    (habit-exercise-done . 6) (habit-plants-done . 8) (habit-reading-done . 8)
+    (habit-meditation-done . 6) (habit-journal-done . 6) (habit-sleep-done . 6)
+    (panel-done . 8) (routine-grown . 8) (restaurant . 8) (clinic . 6)
+    (habit-meditation . 8) (habit-plants . 8) (routine . 8) (monster . 8) (phone . 4)
+    (phone-ring . 12) (person . 4) (habit-sleep . 4) (panel . 1) (smoke . 8) (cloud-puff . 4))
+  "Alist of asset symbol to the images per second of its frames.
+An asset without a rate here shows its frames at 8 images per second.")
+
+(defvar tadidy--frames-cache (make-hash-table :test #'equal)
+  "Hash table from (ASSET DARK DIRECTORIES) to the frames of ASSET.
+See `tadidy-asset-frames'.")
+
+(defun tadidy-asset-frames (asset &optional dark)
+  "Return the frame files of the symbol ASSET in the theme DARK, or nil.
+The frames are the files NAME@0, NAME@1... (SVG or PNG) in the
+directory of the still image of `tadidy-asset-file', with NAME its
+name without extension: ASSET-dark in a dark theme, when this file
+exists, else ASSET.  So a still file of the user has no frames from
+the default assets.  Return nil when there are less than 2 frames,
+and for an image of the user (a file name).  The value is cached."
+  (when (symbolp asset)
+    (let ((key (list asset (and dark t) tadidy-asset-directories)))
+      (pcase (gethash key tadidy--frames-cache 'none)
+        ('none (puthash key (tadidy--find-frames asset dark) tadidy--frames-cache))
+        (frames frames)))))
+
+(defun tadidy--find-frames (asset dark)
+  "Return the frame files of ASSET in the theme DARK, see `tadidy-asset-frames'."
+  (when-let* ((file (tadidy--asset-file asset dark))
+              (name (regexp-quote (file-name-base file)))
+              (files (directory-files (file-name-directory file) t
+                                      (concat "\\`" name "@[0-9]+\\.\\(?:svg\\|png\\)\\'")))
+              ((cdr files)))
+    (sort files :key (lambda (f) (string-match "@\\([0-9]+\\)\\.[a-z]+\\'" f)
+                       (string-to-number (match-string 1 f))))))
+
+(defun tadidy--frame-keys (asset dark id)
+  "Return the keys :frames, :fps and :phase of a node ID that shows ASSET.
+DARK is the theme.  The phase in seconds comes from ID: two fountains
+do not move together, and a node keeps its phase.  Return nil when
+ASSET has no frames."
+  (when-let* ((frames (tadidy-asset-frames asset dark)))
+    (list :frames frames :fps (alist-get asset tadidy--frame-rates 8)
+          :phase (/ (mod (sxhash-equal id) 1000) 400.0))))
+
 ;;;; Layout options
 
 (defcustom tadidy-hour-width 120
@@ -589,18 +637,18 @@ platform is (X Y W).  Each ladder is (X Y-TOP Y-BOTTOM)."
            :ink #x3a3852 :coral #xe8705e :gold #xf3b847 :done #x4e8b66
            :hud #x3a3852 :muted #x6b6880 :cloud #xfff7ea :haze #xfff7ea
            :veil #xfff7ea :sun #xf3b847 :line #x3a3852 :float #xfff7ea
-           :label #xfff7ea :label-line #x5a3a28
+           :label #xfff7ea :label-line #x5a3a28 :night #x1d2550 :night-sky #x2b3868 :moon #xfff7ea
            ;; Opacities.
            :haze-a 0.8 :cloud-a 0.75 :far-a 0.22 :mid-a 0.55 :veil-a 0.12
-           :dirt-a0 0.12 :dirt-a1 0.5)
+           :dirt-a0 0.12 :dirt-a1 0.5 :night-a 0.3 :night-sky-a 0.85 :gold-a 0.24)
     (dark :cream #xece4d4 :sky #x27314f :dawn #x4b3d5f :dusk #x563f69
           :leaf #x3e6a55 :forest #x24433a :wood #x8a5a40 :slate #x5c78a8
           :ink #x12121f :coral #xe8705e :gold #xf3b847 :done #x4fa374
           :hud #xece4d4 :muted #xa7a4bd :cloud #x5c78a8 :haze #x5c78a8
           :veil #x12121f :sun #xece4d4 :line #xece4d4 :float #x4a5577
-          :label #xece4d4 :label-line #x2e1d14
+          :label #xece4d4 :label-line #x2e1d14 :night #x070a1c :night-sky #x10152e :moon #xfff7ea
           :haze-a 0.35 :cloud-a 0.3 :far-a 0.3 :mid-a 0.7 :veil-a 0.18
-          :dirt-a0 0.35 :dirt-a1 0.7))
+          :dirt-a0 0.35 :dirt-a1 0.7 :night-a 0.3 :night-sky-a 0.7 :gold-a 0.2))
   "Colors #xRRGGBB and opacities of the scene for the light and the dark theme.")
 
 (defun tadidy--color (key &optional dark)
@@ -715,6 +763,24 @@ absolute coordinates of the hill.  The polygon goes down to y = 300."
   "Return a fill from COLOR0 at X X0 to COLOR1 at X X1, with ALPHA."
   (list 'linear x0 0 x1 0 color0 alpha color1 alpha))
 
+(defconst tadidy--dusk 1170
+  "Minutes after midnight of the sunset: 19:30.  See `tadidy--night-p'.")
+
+(defconst tadidy--dawn 390
+  "Minutes after midnight of the dawn: 6:30.  See `tadidy--night-p'.")
+
+(defun tadidy--night-p (minutes)
+  "Return non-nil when MINUTES after midnight is in the night.
+The night is from `tadidy--dusk' to `tadidy--dawn'."
+  (or (< minutes tadidy--dawn) (>= minutes tadidy--dusk)))
+
+(defun tadidy--accomplished-p (entries)
+  "Return non-nil when the day of ENTRIES is accomplished.
+The day has 2 entries or more with a TODO keyword (or done), and all
+of them are done.  An event without keyword does not count."
+  (let ((doable (seq-filter (lambda (e) (or (plist-get e :todo) (plist-get e :done))) entries)))
+    (and (cdr doable) (cl-every (lambda (e) (plist-get e :done)) doable) t)))
+
 (defun tadidy-scene (layout date &optional dark now prefix)
   "Return the scene of LAYOUT as data, without side effects.
 LAYOUT is a value of `tadidy-layout'.  DATE is (MONTH DAY YEAR).
@@ -726,10 +792,17 @@ day is all gray.  PREFIX, a string, starts the ID of each node.
 The value is (:nodes NODES :backdrop RECTS :decor ITEMS :passes
 PASSES :hud HUD).  NODES is a list of node plists for
 `rary-add-nodes'.  An item node has :data (:entry ITEM :late LATE
-:fade FADE): FADE is the opacity of an open TODO entry of a past day,
-else nil.  A badge node has :data (:of ID), with ID the node of its
+:night NIGHT :fade FADE): FADE is the opacity of an open TODO entry of
+a past day, else nil.  NIGHT is non-nil for an item in the night (see
+`tadidy--night-p'): it has the images of the dark theme.  An item with
+frames has the keys :frames, :fps and :phase (see `tadidy--frame-keys').
+A badge node has :data (:of ID), with ID the node of its
 item.  A done item has 3 sparkle nodes with :data (:of ID :sparkle
-PHASE).  RECTS
+PHASE).  Three clouds in the sky and smoke above an open restaurant
+or clinic are nodes without data.  The night after `tadidy--dusk' and
+before `tadidy--dawn' has a blue veil above the nodes and stars; at
+night, the sun of now is a moon.  An accomplished day (see
+`tadidy--accomplished-p') has a gold light in its sky.  RECTS
 are for `rary-set-backdrop', HUD for `rary-set-hud'.  PASSES is a
 vector of `tadidy--pass-count' lists of decor items of the day, for
 `tadidy--window-decor'.  ITEMS is all the PASSES in one list, for
@@ -757,7 +830,15 @@ next."
          (shift (- (* abs w) x0))
          (items (plist-get layout :items))
          (hour-x (lambda (h) (tadidy-time-x (round (* 60 h)) day)))
-         (now-x (and (numberp clock) (tadidy-time-x clock day)))
+         ;; Now on the road: the hours before the start of the hours zone
+         ;; are in the zone of the routines, and the end of the hours zone
+         ;; is the end of the day.
+         (now-x (and (numberp clock)
+                     (if (< clock (* 60 tadidy-day-start))
+                         (+ x0 (* tadidy-routine-zone (/ clock (* 60.0 tadidy-day-start))))
+                       (min x1 (tadidy-time-x clock day)))))
+         (dusk (funcall hour-x (/ tadidy--dusk 60.0)))
+         (dawn (funcall hour-x (/ tadidy--dawn 60.0)))
          (near (cdr (nth 2 tadidy--hills)))
          ;; Ranges (X0 . X1) where a tree must not stand: behind an entry.
          (busy (append (mapcar (lambda (it) (cons (- (plist-get it :x) 30)
@@ -787,6 +868,14 @@ next."
                  (funcall c :dusk) 1.0 (funcall c :dusk) 0.0))
       (add 0 'rect (list (funcall hour-x 21) -1e6 x1 0 0)
            (list 'linear (funcall hour-x 21) 0 x1 0 (funcall c :dawn) 0.0 (funcall c :dawn) 1.0))
+      ;; The sky of the night, after the sunset and before the dawn, with
+      ;; a soft edge of one hour.
+      (let ((night (funcall c :night-sky))
+            (alpha (funcall c :night-sky-a)))
+        (add 0 'rect (list (- dusk 60) -1e6 x1 0 0)
+             (list 'linear (- dusk 60) 0 (+ dusk 60) 0 night 0.0 night alpha))
+        (add 0 'rect (list x0 -1e6 (+ dawn 60) 0 0)
+             (list 'linear (- dawn 60) 0 (+ dawn 60) 0 night alpha night 0.0)))
       ;; Pass 2: the near hill, with trees that never stand behind an entry.
       (halves (lambda (a b g0 g1 d0 d1)
                 (add 2 'path (tadidy--hill-path a b shift near)
@@ -878,17 +967,56 @@ next."
       ;; Gray past: the decor only, so the entries keep the colors of their state.
       (when clock
         (add 7 'rect (list x0 -1e6 (or now-x x1) 1e6 0) '(#x808080 0.38) 'back 'saturation))
-      ;; Sun (moon at night) and the time of now.
+      ;; An accomplished day keeps a light gold light in its sky, above
+      ;; the gray of the past.
+      (when (tadidy--accomplished-p items)
+        (add 7 'rect (list x0 -1e6 x1 0 0)
+             (list 'radial xc 0 (/ w 2.0) (funcall c :gold) (funcall c :gold-a) (funcall c :gold) 0.0)))
+      ;; Night: a blue veil above the nodes, with the same edges as the
+      ;; sky of the night, and a few stars.
+      (let ((night (funcall c :night))
+            (alpha (funcall c :night-a))
+            (stars (tadidy--random (+ abs 104729))))
+        (add 7 'rect (list (- dusk 60) -1e6 x1 1e6 0)
+             (list 'linear (- dusk 60) 0 (+ dusk 60) 0 night 0.0 night alpha) 'front)
+        (add 7 'rect (list x0 -1e6 (+ dawn 60) 1e6 0)
+             (list 'linear (- dawn 60) 0 (+ dawn 60) 0 night alpha night 0.0) 'front)
+        (dotimes (n 12)
+          (let ((x (if (< n 8)
+                       (+ dusk 60 (* (- x1 dusk 60) (funcall stars)))
+                     (+ x0 (* (- dawn 60 x0) (funcall stars)))))
+                (y (+ -950 (* 600 (funcall stars))))
+                (r (+ 1.6 (* 1.2 (funcall stars)))))
+            (add 7 'ellipse (list x y r r) (list (funcall c :moon) (+ 0.5 (* 0.4 (funcall stars))))
+                 'front))))
+      ;; Sun, or moon at night, and the time of now.
       (when now-x
         (add 7 'rect (list (- now-x 22) 24 (+ now-x 22) 41 8.5) (list (funcall c :gold) 1.0))
-        (add 7 'ellipse (list now-x -560 90 90)
-             (list 'radial now-x -560 90 (funcall c :gold) 0.45 (funcall c :gold) 0.0) 'front)
-        (add 7 'ellipse (list now-x -560 17 17) (list (funcall c :sun) 1.0) 'front)
-        (add 7 'ellipse (list (- now-x 5) -565 6 6) (list (funcall c :cream) 0.45) 'front)))
+        (if (tadidy--night-p clock)
+            (progn
+              (add 7 'ellipse (list now-x -560 80 80)
+                   (list 'radial now-x -560 80 (funcall c :moon) 0.3 (funcall c :moon) 0.0) 'front)
+              (add 7 'ellipse (list now-x -560 16 16) (list (funcall c :moon) 1.0) 'front)
+              (pcase-dolist (`(,dx ,dy ,r) '((-5 -4 4) (5 3 3) (-3 7 2)))
+                (add 7 'ellipse (list (+ now-x dx) (+ -560 dy) r r) (list (funcall c :slate) 0.25)
+                     'front)))
+          (add 7 'ellipse (list now-x -560 90 90)
+               (list 'radial now-x -560 90 (funcall c :gold) 0.45 (funcall c :gold) 0.0) 'front)
+          (add 7 'ellipse (list now-x -560 17 17) (list (funcall c :sun) 1.0) 'front)
+          (add 7 'ellipse (list (- now-x 5) -565 6 6) (list (funcall c :cream) 0.45) 'front))))
     (dotimes (p tadidy--pass-count)
       (aset passes p (nreverse (aref passes p))))
     ;; Entries, their badges and the sparkles of the done entries.  An
     ;; open TODO entry of a past day is faded.
+    ;; Clouds that breathe in the sky: below the other nodes.
+    (let ((rand (tadidy--random (+ abs 7919))))
+      (dotimes (n 3)
+        (let ((id (format "%scloud%d" prefix n))
+              (cx (+ x0 tadidy-routine-zone (* (- w tadidy-routine-zone) (/ (+ n 0.2 (* 0.6 (funcall rand))) 3)))))
+          (push (append (list :id id :kind 'image :x (- cx 36) :y (+ -720 (* 240 (funcall rand)))
+                              :w 72 :h 36 :title "" :image (tadidy-asset-file 'cloud-puff dark))
+                        (tadidy--frame-keys 'cloud-puff dark id))
+                nodes))))
     (dolist (it items)
       (let* ((id (format "%se%d" prefix (setq i (1+ i))))
              (done (plist-get it :done))
@@ -899,33 +1027,46 @@ next."
              (bw (car (alist-get 'badge tadidy--asset-size)))
              (x (plist-get it :x)) (y (plist-get it :y))
              (w (plist-get it :w)) (h (plist-get it :h))
+             (asset (plist-get it :asset))
+             ;; An item in the night has the look of the dark theme: its
+             ;; windows are lit.
+             (night (tadidy--night-p (cdr (tadidy-x-time (+ x (/ w 2.0))))))
+             (look (or dark night))
              (k -1))
-        (push (list :id id :kind 'image :x x :y y :w w :h h
-                    :title (or (plist-get it :label) "")
-                    :image (tadidy-asset-file (plist-get it :asset) dark)
-                    :data (list :entry it :late late
-                                :fade (and (eq clock 'past) (plist-get it :todo) (not done)
-                                           tadidy--past-opacity)))
+        (push (append (list :id id :kind 'image :x x :y y :w w :h h
+                            :title (or (plist-get it :label) "")
+                            :image (tadidy-asset-file asset look)
+                            :data (list :entry it :late late :night night
+                                        :fade (and (eq clock 'past) (plist-get it :todo) (not done)
+                                                   tadidy--past-opacity)))
+                      (tadidy--frame-keys asset look id))
               nodes)
+        ;; Smoke above the roof of an open restaurant or clinic.
+        (when (memq asset '(restaurant clinic))
+          (let ((sid (concat id "-smoke")))
+            (push (append (list :id sid :kind 'image :x (+ x (* (if (eq asset 'restaurant) 0.2 0.8) w) -9)
+                                :y (- y 26) :w 18 :h 30 :title "" :image (tadidy-asset-file 'smoke look))
+                          (tadidy--frame-keys 'smoke look sid))
+                  nodes)))
         (dolist (badge badges)
           (push (list :id (format "%s-%s" id badge) :kind 'image
                       :x (- (+ x w) (* 0.7 bw) (* (setq k (1+ k)) (+ bw 2)))
                       :y (- y 4) :w bw :h bw :title ""
-                      :image (tadidy-asset-file badge dark)
+                      :image (tadidy-asset-file badge look)
                       :data (list :of id))
                 nodes))
         (when done
           ;; The check is small: the victory image says it first.
           (push (list :id (format "%s-badge-done" id) :kind 'image
                       :x (- (+ x w) 7) :y (- (+ y h) 16) :w 12 :h 12 :title ""
-                      :image (tadidy-asset-file 'badge-done dark) :data (list :of id))
+                      :image (tadidy-asset-file 'badge-done look) :data (list :of id))
                 nodes)
           (cl-loop for (fx fy size) in tadidy--sparkle-places
                    for n from 0
                    do (push (list :id (format "%s-sp%d" id n) :kind 'image
                                   :x (- (+ x (* fx w)) (/ size 2.0)) :y (- (+ y (* fy h)) (/ size 2.0))
                                   :w size :h size :title ""
-                                  :image (tadidy-asset-file 'fx-sparkle dark)
+                                  :image (tadidy-asset-file 'fx-sparkle look)
                                   :data (list :of id :sparkle (+ (* 2.1 n) i)))
                             nodes)))))
     ;; Hour labels below the ground, and the time of now.
@@ -1122,6 +1263,7 @@ Day index K is at x = K times the width of a day.")
   "Hash table from day index to the record of a loaded day.
 See `tadidy--load-day' and `tadidy--load-light'.")
 (defvar-local tadidy--day 0 "Day index of the player.")
+(defvar-local tadidy--hud-night nil "Non-nil when the player is in the night: the date is cream.")
 (defvar-local tadidy--focus nil
   "(DAY . EDGE) at the last check of `tadidy--follow'.
 EDGE is -1 or 1 near the left or right end of DAY, else 0.")
@@ -1208,10 +1350,24 @@ A bird, a butterfly or an item moves: 20 frames per second.")
     (habit-water nil sway) (habit-journal nil sway) (habit-sleep nil sway))
   "Reactions of the open items near the player: (ASSET IMAGE MOTION).
 IMAGE replaces the image of the item, MOTION is `shake', `bounce',
-`sway' or nil.")
+`sway' or nil.  An item without a motion here does a small `hop'.")
 
-(defconst tadidy--reaction-time '((shake . 0.8) (bounce . 0.6) (sway . 1.6))
+(defconst tadidy--reaction-time '((shake . 0.8) (bounce . 0.6) (sway . 1.6) (hop . 0.35))
   "Time in seconds of each motion of a reaction.")
+
+(defconst tadidy--hover-scale 1.06
+  "Size factor of the item under the mouse pointer.")
+
+(defconst tadidy--hover-time 0.12
+  "Time in seconds of the change of size of an item under the pointer.")
+
+(defvar-local tadidy--hovered nil "ID of the item under the mouse pointer, or nil.")
+(defvar-local tadidy--grow nil
+  "Alist of item ID to the part (0.0 to 1.0) of its growth under the pointer.
+See `tadidy--place-item'.")
+(defvar-local tadidy--grow-clock nil "Time of the last frame of the growth animation, or nil.")
+(defvar-local tadidy--greeted nil
+  "Hash table of the victories that the player passed: (ABS . TITLE) to t.")
 
 (defvar rary--board)
 (declare-function rary-core-set-node-opacity "rary-core" (board id alpha))
@@ -1232,6 +1388,10 @@ the item, :motion, :time the time since the start.")
 (defvar-local tadidy--life-count 0 "Count of the nodes of the life, for their IDs.")
 (defvar-local tadidy--sparkle-alpha nil "Hash table from sparkle ID to its opacity on the screen.")
 (defvar-local tadidy--life-dirty nil "Non-nil when the life changed the board without a redraw.")
+(defvar-local tadidy--life-delay nil "The time to the next frame of the life timer, or nil.")
+
+(defvar rary--anim-timer)
+(defvar rary--in-tick)
 
 (defvar tadidy--quiet nil
   "Non-nil while Tadidy selects an item itself.
@@ -1459,6 +1619,10 @@ Forget the current item, the goal and the popover when they are in it."
         (setq tadidy--at nil))
       (when (member (plist-get tadidy--reacting :id) ids)
         (setq tadidy--reacting nil))
+      (when (member tadidy--hovered ids)
+        (tadidy--glow nil)
+        (setq tadidy--hovered nil))
+      (setq tadidy--grow (seq-remove (lambda (g) (member (car g) ids)) tadidy--grow))
       (when (and tadidy--goal (member (plist-get tadidy--goal :id) ids))
         (setq tadidy--goal nil))
       ;; No leave effect of rary-fx: the day goes at once, without ghosts.
@@ -1539,13 +1703,20 @@ the game.  Then put the player on top."
 
 (defun tadidy--set-hud ()
   "Show the title and the help line of the game, or of the week view.
-Then update the toolbar: see `tadidy--update-toolbar'."
+An accomplished day of the player has a gold star below its date: see
+`tadidy--accomplished-p'.  Then update the toolbar: see
+`tadidy--update-toolbar'."
   (tadidy--update-toolbar)
   (let ((dark (tadidy--dark-p)))
-    (rary-set-hud (list (list (if tadidy--week (tadidy--week-title) (tadidy--date-text tadidy--date))
-                              0.5 20 'center 15 (tadidy--color :hud dark))
-                        (list (if tadidy--week (tadidy--week-help-line) (tadidy--help-line))
-                              0.5 -12 'center 10 (tadidy--color :cream dark))))))
+    (rary-set-hud (append
+                   (list (list (if tadidy--week (tadidy--week-title) (tadidy--date-text tadidy--date))
+                               0.5 20 'center 15
+                               (tadidy--color (if (and tadidy--hud-night (not tadidy--week)) :cream :hud) dark))
+                         (list (if tadidy--week (tadidy--week-help-line) (tadidy--help-line))
+                               0.5 -12 'center 10 (tadidy--color :cream dark)))
+                   (and (not tadidy--week)
+                        (tadidy--accomplished-p (plist-get (gethash tadidy--day tadidy--days) :entries))
+                        (list (list "★" 0.5 44 'center 16 (tadidy--color :gold dark))))))))
 
 (defun tadidy--sync-later ()
   "Run `tadidy--sync-window' in a timer, just after the current frame."
@@ -1580,7 +1751,13 @@ world once.  The week view does not change."
 When the player passes midnight, set `tadidy--date' and the date of
 the HUD at once.  When the player gets to another day, or to a third
 of a day from an end, plan `tadidy--sync-window' after this frame."
-  (let ((focus (tadidy--focus-of (tadidy-motion-state-x tadidy--body))))
+  (let* ((x (tadidy-motion-state-x tadidy--body))
+         (focus (tadidy--focus-of x))
+         (night (and (tadidy--night-p (cdr (tadidy-x-time x))) t)))
+    ;; The date is cream over the night, ink over the day.
+    (unless (eq night tadidy--hud-night)
+      (setq tadidy--hud-night night)
+      (tadidy--set-hud))
     (unless (equal focus tadidy--focus)
       (setq tadidy--focus focus)
       (unless (= (car focus) tadidy--day)
@@ -1715,16 +1892,21 @@ week again."
     ;; again (up to 5 reads, about 30 ms each for 400 headings), to find
     ;; the days that changed.  Upgrade path: read only the days that the
     ;; changed region names, when the file has no repeater and no sexp.
-    (let ((changed nil))
+    (let ((changed nil)
+          (accomplished nil))
       (dolist (k (tadidy--loaded))
-        (let ((entries (tadidy-day-entries (tadidy--k-date k))))
-          (when (or force (not (equal entries (plist-get (gethash k tadidy--days) :entries))))
+        (let ((entries (tadidy-day-entries (tadidy--k-date k)))
+              (old (plist-get (gethash k tadidy--days) :entries)))
+          (when (or force (not (equal entries old)))
             (tadidy--rebuild-day k entries)
+            (when (and (tadidy--accomplished-p entries) (not (tadidy--accomplished-p old)))
+              (push k accomplished))
             (setq changed t))))
       (when changed
         (tadidy--refresh-scene)
-        (tadidy--update-toolbar)
-        (tadidy--hover (rary-hovered) nil nil)))
+        (tadidy--set-hud)
+        (tadidy--hover (rary-hovered) nil nil))
+      (mapc #'tadidy--day-accomplished accomplished))
     (tadidy--sync-later)))
 
 (defun tadidy--window-size (&optional zoom)
@@ -2373,6 +2555,7 @@ pointer is on it, and goes away on the rest of the board."
   (pcase hit
     (`(popover . ,_) nil)
     (_ (let ((id (and (eq (car hit) 'node) (tadidy--item-id (cadr hit)))))
+         (tadidy--hover-item (and (not (equal (cadr hit) "player")) id))
          (cond ((not id) (rary-hide-popover))
                ((not (equal id (rary-popover))) (tadidy--popover id)))))))
 
@@ -2565,6 +2748,8 @@ player and, when `tadidy-sound' is non-nil, a short sound."
   (let* ((item (tadidy--item id))
          (x (+ (plist-get item :x) (/ (plist-get item :w) 2.0)))
          (y (+ (plist-get item :y) (* 0.3 (plist-get item :h)))))
+    ;; The burst says it: no second burst when the player passes it.
+    (puthash (cons (tadidy--k-abs (tadidy--id-day id)) (plist-get item :title)) t tadidy--greeted)
     (tadidy--change id (lambda () (org-todo 'done)))
     (tadidy--celebrate x y)
     (tadidy--hop)
@@ -2875,49 +3060,121 @@ part of the speed per second.")
         (start-process "tadidy-sound" nil player tadidy--sound-file)
       (ding t))))
 
-(defun tadidy--celebrate (x y)
-  "Throw a burst of confetti and stars from the world point X, Y.
-There are `tadidy--burst-count' particles.  They go up, fall back in
-about one second and go away.  The animation `tadidy-burst' of
-`rary-run-animation' moves them."
-  (let ((dark (tadidy--dark-p))
-        (rand (tadidy--random (+ (round x) tadidy--fx-count)))
-        nodes)
-    (unless tadidy--burst
-      (setq tadidy--burst-clock nil))
-    (dotimes (i tadidy--burst-count)
-      (let* ((star (< i 6))
-             (size (if star 16.0 11.0))
-             (angle (+ (* -0.5 float-pi) (* 2.4 (- (funcall rand) 0.5))))
-             (speed (+ 380 (* 360 (funcall rand))))
+(defconst tadidy--bursts
+  '((nil 20 1.2 380 360 0.8 0.3 (fx-star fx-star fx-star fx-star fx-star fx-star
+                                 fx-confetti-0 fx-confetti-1 fx-confetti-2))
+    (small 8 1.4 180 140 0.5 0.2 (fx-sparkle fx-star))
+    (firework 26 3.2 220 200 0.9 0.3 (fx-star fx-sparkle fx-confetti-0 fx-star fx-sparkle
+                                      fx-confetti-1 fx-confetti-2)))
+  "Kinds of bursts: (KIND COUNT SPREAD SPEED SPEED+ LIFE LIFE+ IMAGES).
+COUNT particles go in a fan of SPREAD radians around the top, at a
+speed from SPEED to SPEED + SPEED+ units per second, and live LIFE to
+LIFE + LIFE+ seconds.  The particle N has the image N of the cycle
+IMAGES.  A star or a sparkle is 16 units and slows down a little, a
+confetto is 11 units and slows down more.")
+
+(defconst tadidy--banner-time 4.0 "Time in seconds of the banner of an accomplished day.")
+
+(defvar-local tadidy--salvos nil
+  "Salvos of fireworks to come: a list of (DELAY X Y), DELAY in seconds.")
+(defvar-local tadidy--banner nil
+  "The banner of an accomplished day: its age in seconds, or nil.")
+
+(defvar rary--anims)
+
+(defun tadidy--burst-run ()
+  "Start the animation `tadidy-burst' when it does not run."
+  ;; ponytail: rary has no public call that tells if an animation runs;
+  ;; a new `rary-run-animation' stops the old one, and its stop deletes
+  ;; the particles.  Use a public call when rary has one.
+  (unless (assoc 'tadidy-burst rary--anims)
+    (setq tadidy--burst-clock nil)
+    (rary-run-animation 'tadidy-burst #'tadidy--burst-frame)))
+
+(defun tadidy--celebrate (x y &optional kind)
+  "Throw a burst of particles from the world point X, Y.
+KIND is nil (the confetti and the stars of a done entry), `small' (a
+few sparkles from a victory) or `firework' (a salvo in all
+directions).  See `tadidy--bursts'.  The particles fly, fall back and
+go away.  The animation `tadidy-burst' of `rary-run-animation' moves
+them."
+  (tadidy--spawn x y kind)
+  (tadidy--burst-run))
+
+(defun tadidy--spawn (x y kind)
+  "Add the particles of a burst of KIND at the world point X, Y.
+See `tadidy--celebrate'."
+  (pcase-let ((dark (tadidy--dark-p))
+              (rand (tadidy--random (+ (round x) tadidy--fx-count)))
+              (`(,count ,spread ,speed ,more ,life ,longer ,images) (alist-get kind tadidy--bursts))
+              (nodes nil))
+    (dotimes (i count)
+      (let* ((image (nth (% i (length images)) images))
+             (star (memq image '(fx-star fx-sparkle)))
+             (size (if star (if (eq kind 'small) 12.0 16.0) 11.0))
+             (angle (+ (* -0.5 float-pi) (* spread (- (funcall rand) 0.5))))
+             (v (+ speed (* more (funcall rand))))
              (p (vector (format "fx-%d" (cl-incf tadidy--fx-count)) x y
-                        (* speed (cos angle)) (* speed (sin angle)) 0.0
-                        (+ 0.8 (* 0.3 (funcall rand))) size (if star 0.8 2.4))))
+                        (* v (cos angle)) (* v (sin angle)) 0.0
+                        (+ life (* longer (funcall rand))) size (if star 0.8 2.4))))
         (push p tadidy--burst)
         (push (list :id (aref p 0) :kind 'image :x (- x (/ size 2)) :y (- y size) :w size :h size
-                    :title ""
-                    :image (tadidy-asset-file (if star 'fx-star (nth (% i 3) '(fx-confetti-0 fx-confetti-1
-                                                                                  fx-confetti-2)))
-                                              dark))
+                    :title "" :image (tadidy-asset-file image dark))
               nodes)))
     (let ((rary-inhibit-change-hooks t)
           (rary-fx nil))
-      (rary-add-nodes nodes))
-    (rary-run-animation 'tadidy-burst #'tadidy--burst-frame)))
+      (rary-add-nodes (nreverse nodes)))))
+
+(defun tadidy--day-accomplished (k)
+  "Celebrate day K, where all the entries are now done.
+Three salvos of fireworks in 2 seconds above the day, in the part of
+the view that shows it, and a banner \"Journée accomplie\" for
+`tadidy--banner-time' seconds.  The gold light of the sky and the
+star of the HUD stay: see `tadidy-scene' and `tadidy--set-hud'."
+  (let* ((w (tadidy--day-width))
+         (view (tadidy--view-box))
+         (a (if view (max (nth 0 view) (* k w)) (* k w)))
+         (b (if view (min (nth 2 view) (* (1+ k) w)) (* (1+ k) w)))
+         (a (if (< a b) a (* k w)))
+         (b (if (< a b) b (* (1+ k) w)))
+         (y (if view (+ (nth 1 view) (* 0.3 (- (nth 3 view) (nth 1 view)))) -420.0))
+         (xc (/ (+ a b) 2.0))
+         (rary-inhibit-change-hooks t)
+         (rary-fx nil))
+    (setq tadidy--salvos (list (list 0.0 (+ a (* 0.3 (- b a))) y)
+                               (list 0.7 (+ a (* 0.72 (- b a))) (- y 50))
+                               (list 1.4 xc (- y 90)))
+          tadidy--banner 0.0)
+    (when (rary-node "banner")
+      (rary-delete-node "banner"))
+    (rary-add-node :id "banner" :kind 'caption :x (- xc 300) :y (- y 170) :w 600 :h 60 :title ""
+                   :format 'tadidy-markup
+                   :text (format "<span size=\"20pt\" weight=\"bold\" foreground=\"#%06x\" background=\"#%06x\"> ★ Journée accomplie ★ </span>"
+                                 (tadidy--color :ink) (tadidy--color :gold)))
+    (rary-fade-node "banner" 0.0 1.0 0.3)
+    (tadidy--set-hud)
+    (message "Journée accomplie : toutes les entrées du jour sont faites")
+    (tadidy--burst-run)))
 
 (defun tadidy--burst-frame (now)
-  "Move the particles of the burst at time NOW.
-This is the animation `tadidy-burst'.  NOW 1.0e+INF is a step of 1/60
-second without a screen.  NOW nil deletes all the particles.  A
-particle fades in its last 0.25 seconds, then goes away.  Return
-non-nil while particles stay."
+  "Move the particles of the bursts at time NOW.
+This is the animation `tadidy-burst'.  It also fires the salvos of
+`tadidy--salvos' at their time, and fades out and deletes the banner
+of an accomplished day.  NOW 1.0e+INF is a step of 1/60 second
+without a screen.  NOW nil deletes all the particles and the banner.
+A particle fades in its last 0.25 seconds, then goes away.  Return
+non-nil while particles, salvos or the banner stay."
   (let ((rary-inhibit-change-hooks t)
         (rary-fx nil))
     (if (not now)
         (progn (dolist (p tadidy--burst)
                  (when (rary-node (aref p 0))
                    (rary-delete-node (aref p 0))))
-               (setq tadidy--burst nil))
+               (when (rary-node "banner")
+                 (rary-delete-node "banner"))
+               (setq tadidy--burst nil
+                     tadidy--salvos nil
+                     tadidy--banner nil))
       (let ((dt (cond ((= now 1.0e+INF) (/ 1.0 60))
                       (tadidy--burst-clock (min 0.05 (- now tadidy--burst-clock)))
                       (t 0.0))))
@@ -2939,8 +3196,28 @@ non-nil while particles stay."
                      (aset p 5 age)
                      (rary-move-node (aref p 0) (- (aref p 1) (/ (aref p 7) 2)) (- (aref p 2) (aref p 7)))
                      t)))
-               tadidy--burst))))
-    tadidy--burst))
+               tadidy--burst))
+        ;; The salvos: the burst of a salvo moves from the next frame.
+        (let ((due nil))
+          (setq tadidy--salvos
+                (seq-remove (lambda (s)
+                              (setcar s (- (car s) dt))
+                              (and (<= (car s) 0) (push s due)))
+                            tadidy--salvos))
+          (pcase-dolist (`(,_ ,x ,y) (nreverse due))
+            (tadidy--spawn x y 'firework)))
+        (when tadidy--banner
+          (let ((age (+ tadidy--banner dt)))
+            (cond ((>= age tadidy--banner-time)
+                   (when (rary-node "banner")
+                     (rary-delete-node "banner"))
+                   (setq age nil))
+                  ((and (< tadidy--banner (- tadidy--banner-time 0.4))
+                        (>= age (- tadidy--banner-time 0.4))
+                        (rary-node "banner"))
+                   (rary-fade-node "banner" 1.0 0.0 0.4)))
+            (setq tadidy--banner age)))))
+    (or tadidy--burst tadidy--salvos tadidy--banner)))
 
 (defun tadidy--hop ()
   "Make the player do a small hop of joy when it stands still on a surface."
@@ -3017,7 +3294,8 @@ In the week view, it is the selected day."
 
 (defun tadidy--update-toolbar ()
   "Show the toolbar with the progress of the day and the state of the week button.
-Send it only when it changed."
+Send it only when it changed.  A change of the progress moves the ring
+from the old value to the new one: see `tadidy--ring-to'."
   (unless tadidy--toolbar-static
     (tadidy--toolbar-make))
   (pcase-let* ((`(,done . ,total) (tadidy--progress))
@@ -3034,8 +3312,36 @@ Send it only when it changed."
                                     (_ b)))
                                 tadidy--toolbar-static)))
     (unless (equal buttons tadidy--toolbar-shown)
-      (setq tadidy--toolbar-shown buttons)
-      (rary-set-toolbar 'top-right buttons))))
+      (let* ((ring (lambda (bs) (plist-get (seq-find (lambda (b) (eq (plist-get b :key) 'progress)) bs)
+                                           :progress)))
+             (from (and tadidy--toolbar-shown (funcall ring (cadr (rary-toolbar)))))
+             (to (funcall ring buttons)))
+        (setq tadidy--toolbar-shown buttons)
+        (if (and from to (/= from to))
+            (progn
+              (rary-set-toolbar 'top-right (mapcar (lambda (b) (if (eq (plist-get b :key) 'progress)
+                                                                   (plist-put (copy-sequence b) :progress from)
+                                                                 b))
+                                                   buttons))
+              (tadidy--ring-to from to))
+          (rary-stop-animation 'tadidy-ring)
+          (rary-set-toolbar 'top-right buttons))))))
+
+(defconst tadidy--ring-time 0.4 "Time in seconds of a change of the progress ring.")
+
+(defun tadidy--ring-to (from to)
+  "Move the progress ring of the toolbar from FROM to TO, with an ease-out.
+This is the animation `tadidy-ring', of `tadidy--ring-time' seconds."
+  (let ((start nil))
+    (rary-run-animation
+     'tadidy-ring
+     (lambda (now)
+       (when now
+         (let ((u (if (= now 1.0e+INF)
+                      1.0
+                    (min 1.0 (/ (- now (or start (setq start now))) tadidy--ring-time)))))
+           (rary-update-toolbar-button 'progress :progress (+ from (* (- to from) (- 1 (expt (- 1 u) 3)))))
+           (< u 1.0)))))))
 
 (defun tadidy--toolbar-click (key)
   "Run the command of the toolbar button KEY.  This is in `rary-toolbar-functions'.
@@ -3302,52 +3608,159 @@ lines of its body.  Do nothing when the mouse points at an item."
                       (tadidy--dark-p))
        nil))))
 
+;; The node of an item has one place: `tadidy--place-item' puts it
+;; there with its growth under the pointer and the offset of its
+;; reaction.
+
+(defun tadidy--place-item (id)
+  "Put the node of item ID at its place in the scene.
+The growth under the pointer (`tadidy--grow') makes the node up to
+`tadidy--hover-scale' times larger: its feet and its center in x stay.
+The reaction (`tadidy--reacting') moves it by its :dx and :dy."
+  (when-let* ((n (gethash id tadidy--nodes))
+              (node (rary-node id)))
+    (let* ((u (alist-get id tadidy--grow 0.0 nil #'equal))
+           (k (+ 1 (* (- tadidy--hover-scale 1) (- 1 (expt (- 1 u) 3)))))
+           (r (and (equal id (plist-get tadidy--reacting :id)) tadidy--reacting))
+           (w (plist-get n :w)) (h (plist-get n :h))
+           (nw (* k w)) (nh (* k h))
+           (x (+ (plist-get n :x) (or (plist-get r :dx) 0) (/ (- w nw) 2)))
+           (y (+ (plist-get n :y) (or (plist-get r :dy) 0) (- h nh)))
+           (rary-inhibit-change-hooks t))
+      (if (and (= nw (rary-node-w node)) (= nh (rary-node-h node)))
+          (rary-move-node id x y)
+        (rary-update-node id :x x :y y :w nw :h nh)))))
+
+(defun tadidy--glow (id)
+  "Show a gold glow on the ground below item ID.  ID nil removes the glow.
+The glow is the node \"glow\", below the item: the item and its
+badges go on top, then the player."
+  (let ((rary-inhibit-change-hooks t)
+        (rary-fx nil))
+    (when (rary-node "glow")
+      (rary-delete-node "glow"))
+    (when-let* ((it (and id (tadidy--item id)))
+                (file (tadidy-asset-file 'shadow)))
+      (let* ((w (* 2.0 (plist-get it :w)))
+             (h (/ w 5))
+             (cx (+ (plist-get it :x) (/ (plist-get it :w) 2.0)))
+             (b (+ (plist-get it :y) (plist-get it :h)))
+             (own (concat id "-")))
+        (rary-add-node :id "glow" :kind 'image :x (- cx (/ w 2)) :y (- b (/ h 2)) :w w :h h
+                       :title "" :image file :tint (tadidy--color :gold))
+        (rary-raise-node id)
+        (dolist (other (plist-get (gethash (tadidy--id-day id) tadidy--days) :ids))
+          (when (string-prefix-p own other)
+            (rary-raise-node other)))
+        (tadidy--raise)
+        (rary-fade-node "glow" 0.0 1.0 tadidy--hover-time)))))
+
+(defun tadidy--hover-item (id)
+  "Make item ID the item under the pointer, or no item when ID is nil.
+The item grows a little in `tadidy--hover-time' seconds and its glow
+shows; the last item goes back to its size.  During a drag, do
+nothing."
+  (unless (or (equal id tadidy--hovered) tadidy--dragging)
+    (setq tadidy--hovered id)
+    (tadidy--glow id)
+    (when (and id (not (assoc id tadidy--grow)))
+      (push (cons id 0.0) tadidy--grow))
+    (when tadidy--grow
+      (setq tadidy--grow-clock nil)
+      (rary-run-animation 'tadidy-grow #'tadidy--grow-frame))))
+
+(defun tadidy--grow-frame (now)
+  "Change the size of the items of `tadidy--grow' at time NOW.
+This is the animation `tadidy-grow'.  The item under the pointer grows,
+the others shrink back and leave the list.  NOW 1.0e+INF goes to the
+end, NOW nil stops.  Return non-nil while an item changes."
+  (when now
+    (let ((dt (cond ((= now 1.0e+INF) tadidy--hover-time)
+                    (tadidy--grow-clock (- now tadidy--grow-clock))
+                    (t 0.0)))
+          (step (lambda (g) (if (equal (car g) tadidy--hovered) 1.0 0.0))))
+      (unless (= now 1.0e+INF)
+        (setq tadidy--grow-clock now))
+      (dolist (g tadidy--grow)
+        (let ((to (funcall step g))
+              (du (/ dt tadidy--hover-time)))
+          (setcdr g (if (< (cdr g) to) (min to (+ (cdr g) du)) (max to (- (cdr g) du))))
+          (tadidy--place-item (car g))))
+      (setq tadidy--grow (seq-remove (lambda (g) (and (= (cdr g) 0) (= (funcall step g) 0)))
+                                     tadidy--grow))
+      (seq-some (lambda (g) (/= (cdr g) (funcall step g))) tadidy--grow))))
+
 (defun tadidy--react-end ()
-  "Put the item of the reaction back to its image and its place.
+  "Put the item of the reaction back to its image, its frames and its place.
 Hide its bubble."
-  (when-let* ((id (plist-get tadidy--reacting :id))
+  (when-let* ((r tadidy--reacting)
+              (id (plist-get r :id))
               (n (gethash id tadidy--nodes)))
-    (when (rary-node id)
+    (setq tadidy--reacting nil)
+    (when (and (plist-get r :image) (rary-node id))
       (let ((rary-inhibit-change-hooks t))
-        (rary-update-node id :image (plist-get n :image) :x (plist-get n :x) :y (plist-get n :y))))
+        (rary-update-node id :image (plist-get n :image) :frames (plist-get n :frames)
+                          :fps (plist-get n :fps) :phase (plist-get n :phase))))
+    (tadidy--place-item id)
     (when (and (equal (rary-popover) id) (not (tadidy--hovered-item)))
       (rary-hide-popover)))
   (setq tadidy--reacting nil))
 
+(defun tadidy--greet (id)
+  "Throw a small burst of sparkles from the victory ID.
+Do it only the first time that the player passes this victory."
+  (let* ((item (tadidy--item id))
+         (key (cons (tadidy--k-abs (tadidy--id-day id)) (plist-get item :title))))
+    (unless (gethash key tadidy--greeted)
+      (puthash key t tadidy--greeted)
+      (tadidy--celebrate (+ (plist-get item :x) (/ (plist-get item :w) 2.0))
+                         (+ (plist-get item :y) (* 0.4 (plist-get item :h)))
+                         'small))))
+
 (defun tadidy--react (id)
   "End the last reaction, and make item ID react to the player near it.
-An open item changes its image or moves a little, see
-`tadidy--reactions', and shows its bubble.  ID nil only ends the last
-reaction."
+An open item changes its image (and its frames) or moves a little, see
+`tadidy--reactions'.  The other items do a small hop.  A victory
+throws a few sparkles the first time.  The item shows its bubble.  ID
+nil only ends the last reaction."
   (tadidy--react-end)
   (when-let* ((item (and id (tadidy--item id))))
-    (pcase-let ((`(,image ,motion) (and (not (plist-get item :done))
-                                        (alist-get (tadidy--base-asset item) tadidy--reactions))))
-      (when-let* ((file (and image (tadidy-asset-file image (tadidy--dark-p)))))
+    (pcase-let* ((done (plist-get item :done))
+                 (`(,image ,motion) (and (not done)
+                                         (alist-get (tadidy--base-asset item) tadidy--reactions)))
+                 (look (or (tadidy--dark-p)
+                           (plist-get (plist-get (gethash id tadidy--nodes) :data) :night)))
+                 (file (and image (tadidy-asset-file image look))))
+      (when file
         (let ((rary-inhibit-change-hooks t))
-          (rary-update-node id :image file)))
-      (setq tadidy--reacting (list :id id :motion motion :time 0.0))
+          (apply #'rary-update-node id :image file
+                 (or (tadidy--frame-keys image look id) '(:frames nil)))))
+      (setq tadidy--reacting (list :id id :motion (or motion 'hop) :time 0.0 :image file
+                                   :dx 0 :dy 0))
+      (when done
+        (tadidy--greet id))
       (tadidy--bubble id)
-      (when motion
-        (tadidy--life-wake)))))
+      (tadidy--life-wake))))
 
 (defun tadidy--react-step (dt)
   "Move the item of the reaction for a step of DT seconds.
 Return non-nil while it moves."
   (when-let* ((r tadidy--reacting)
               (motion (plist-get r :motion))
-              (n (gethash (plist-get r :id) tadidy--nodes))
               (time (plist-get r :time))
               ((< time (alist-get motion tadidy--reaction-time))))
-    (let* ((time (plist-put r :time (+ time dt)))
-           (time (plist-get time :time))
-           (end (>= time (alist-get motion tadidy--reaction-time)))
-           (dx (if end 0 (pcase motion
-                           ('shake (* 2.5 (sin (* 55 time))))
-                           ('sway (* 2.0 (sin (* 7 time))))
-                           (_ 0))))
-           (dy (if (or end (not (eq motion 'bounce))) 0 (- (* 9 (abs (sin (* 10.5 time))))))))
-      (rary-move-node (plist-get r :id) (+ (plist-get n :x) dx) (+ (plist-get n :y) dy))
+    (let* ((time (+ time dt))
+           (end (>= time (alist-get motion tadidy--reaction-time))))
+      (plist-put r :time time)
+      (plist-put r :dx (if end 0 (pcase motion
+                                   ('shake (* 2.5 (sin (* 55 time))))
+                                   ('sway (* 2.0 (sin (* 7 time))))
+                                   (_ 0))))
+      (plist-put r :dy (if end 0 (pcase motion
+                                   ('bounce (- (* 9 (abs (sin (* 10.5 time))))))
+                                   ('hop (- (* 8 (sin (/ (* float-pi time) 0.35)))))
+                                   (_ 0))))
+      (tadidy--place-item (plist-get r :id))
       (not end))))
 
 ;;;;;; Birds, butterflies and sparkles
@@ -3504,6 +3917,8 @@ moves, `tadidy--life-slow' for the sparkles, else
   (setq tadidy--birds nil
         tadidy--flies nil
         tadidy--reacting nil
+        tadidy--hovered nil
+        tadidy--grow nil
         tadidy--sparkle-alpha nil))
 
 (defun tadidy--life-live-p ()
@@ -3530,11 +3945,23 @@ loop moves the life."
       (setq tadidy--life-timer nil)
       (cond ((not (tadidy--life-live-p))
              (when (or tadidy--week (>= (- (float-time) tadidy--last-input) tadidy--life-rest))
-               (tadidy--life-clear)))
+               (tadidy--life-clear)
+               ;; After a long rest the animated images stop too: the
+               ;; clock of rary stops and Emacs uses no CPU.
+               (unless tadidy--week
+                 (setq-local rary-ambient-fps 0))))
             ((not tadidy--running)
-             (let* ((now (float-time))
+             ;; ponytail: with the clock of rary on (animated images in the
+             ;; view), a slow frame of the life (sparkles, breath) draws in
+             ;; the next frame of that clock, at most 1/12 s later: no second
+             ;; draw.  This binds internal variables of rary; use a public
+             ;; call when rary has one.
+             (let* ((ambient (and rary--anim-timer (not (eql tadidy--life-delay tadidy--life-fast))))
+                    (rary--in-tick (if ambient (current-buffer) rary--in-tick))
+                    (now (float-time))
                     (dt (min 0.1 (max 0.0 (- now (or tadidy--life-clock now)))))
                     (delay (tadidy--life-step dt)))
+               (setq tadidy--life-delay delay)
                (setq tadidy--life-clock now
                      tadidy--idle-acc (+ tadidy--idle-acc dt))
                (when (and tadidy--anim (>= tadidy--idle-acc tadidy-motion-idle-time))
@@ -3544,14 +3971,18 @@ loop moves the life."
                    (tadidy--place-player)))
                (when tadidy--life-dirty
                  (setq tadidy--life-dirty nil)
-                 (rary-redraw))
+                 (unless ambient
+                   (rary-redraw)))
                (setq tadidy--life-timer (run-with-timer delay nil #'tadidy--life-tick buf))))))))
 
 (defun tadidy--life-wake (&optional key)
   "Start the timer of the ambient life when it can run and does not run.
 KEY non-nil records a key: see `tadidy--life-rest'."
   (when key
-    (setq tadidy--last-input (float-time)))
+    (setq tadidy--last-input (float-time))
+    (when (local-variable-p 'rary-ambient-fps)
+      (kill-local-variable 'rary-ambient-fps)
+      (rary-redraw)))
   (when (and tadidy--life-enabled (not tadidy--life-timer) (not tadidy--running)
              (tadidy--life-live-p))
     (setq tadidy--life-clock (float-time)
@@ -3681,7 +4112,8 @@ The nodes are up to 6 images on the ground, larger than in the game
 them a label, for example \"Lun 30\"; above the label, the weather of
 the load of the day (see `tadidy-month-summary').  ROWS is the number
 of rows of the fullest day of the week: the labels of the week are on
-one line, just above its highest images.  The record of the day has
+one line, just above its highest images.  An accomplished day has a
+crown above its weather.  The record of the day has
 :lod `week', :ids, :images (the images as (X Y W DONE)), :label-y,
 :top (the top of the weather) and :total and :done for the gauge of
 `tadidy--week-decor'."
@@ -3722,11 +4154,18 @@ one line, just above its highest images.  The record of the day has
              for size = (if done big tadidy--week-image)
              for x = (- (+ xc (* col (car tadidy--week-step))) (/ size 2.0))
              for y = (- (+ size (* row (cdr tadidy--week-step))))
+             for id = (format "%sw%d" prefix i)
              do (push (list x y size done) placed)
-             (push (list :id (format "%sw%d" prefix i) :kind 'image
-                         :x x :y y :w size :h size :title "" :image (tadidy-asset-file asset dark)
-                         :data (list :day k))
+             (push (append (list :id id :kind 'image
+                                 :x x :y y :w size :h size :title "" :image (tadidy-asset-file asset dark)
+                                 :data (list :day k))
+                           (tadidy--frame-keys asset dark id))
                    nodes))
+    ;; An accomplished day has a crown above its weather.
+    (when (plist-get summary :accomplished)
+      (push (list :id (concat prefix "crown") :kind 'image :x (- xc 240) :y (- top 400)
+                  :w 480 :h 360 :title "" :image (tadidy-asset-file 'crown dark) :data (list :day k))
+            nodes))
     (setq nodes (nreverse nodes))
     (dolist (n nodes)
       (puthash (plist-get n :id) n tadidy--nodes))
@@ -3734,16 +4173,18 @@ one line, just above its highest images.  The record of the day has
       (rary-add-nodes nodes))
     (puthash k (list :lod 'week :ids (mapcar (lambda (n) (plist-get n :id)) nodes)
                      :images (nreverse placed) :label-y label-y :top top
-                     :total (plist-get summary :total) :done (plist-get summary :done))
+                     :total (plist-get summary :total) :done (plist-get summary :done)
+                     :accomplished (plist-get summary :accomplished))
              tadidy--days)))
 
 (defun tadidy--week-decor ()
   "Return the decor of the week view, in the flat style of the game.
 Back to front: a light column for each day in the hue of the day,
 clouds, a far and a middle range of hills, a hill for each day, a
-light box behind the selected day, a gold pill behind the label of
-today, a gold glow below each done image, the ground of wood with
-its grass, and a gauge of the done entries under each day."
+light box behind the selected day, a gold frame around an
+accomplished day, a gold pill behind the label of today, a gold glow
+below each done image, the ground of wood with its grass, and a gauge
+of the done entries under each day."
   (let* ((dark (tadidy--dark-p))
          (c (lambda (key) (tadidy--color key dark)))
          (w (tadidy--day-width))
@@ -3794,6 +4235,12 @@ its grass, and a gauge of the done entries under each day."
           (when (= k tadidy--week-day)
             (add 'rect (list (+ a 40) (- (or (plist-get day :top) -3000) 120) (+ a w -40) 520 140)
                  (list (funcall c :cream) (if dark 0.16 0.4))))
+          ;; A gold frame around an accomplished day.
+          (when (plist-get day :accomplished)
+            (let ((y0 (- (plist-get day :top) 200)) (bx0 (+ a 20)) (bx1 (+ a w -20)))
+              (dolist (r (list (list bx0 y0 bx1 (+ y0 50)) (list bx0 490 bx1 540)
+                               (list bx0 y0 (+ bx0 50) 540) (list (- bx1 50) y0 bx1 540)))
+                (add 'rect (append r '(20)) (list (funcall c :gold) 0.95)))))
           (when (= k today)
             (let ((y (or (plist-get day :label-y) -2400))
                   (xc (+ a (/ w 2.0))))
@@ -4155,6 +4602,16 @@ World:
 - Birds and butterflies come from time to time.  They move only while
   the game is visible, the frame has the focus, and a key came in the
   last 60 seconds.
+- The items are animated (a fountain, a flag, a plant, smoke), on the
+  clock of rary: at most 12 images per second at rest, none without
+  the focus.  The item under the pointer grows a little and gets a
+  gold glow.  The current item hops when the player arrives.
+- After 19:30 and before 6:30 it is the night: a dark blue sky, stars,
+  lit windows, and a moon for the time of now.
+- When the last entry of a day (2 entries with a keyword at least) is
+  done, the day is accomplished: fireworks and a banner, then a gold
+  sky, a gold star below the date, and a crown in the week and the
+  month views.
 
 Mouse:
 - Click an item: the player goes to it.  Double click an item to open
@@ -4180,7 +4637,8 @@ The edit commands of rary do nothing here.
   (setq-local rary-inhibit-undo t)
   (setq-local rary-theme-function #'tadidy--theme)
   (rary-refresh-theme)
-  (setq tadidy--nodes (make-hash-table :test #'equal))
+  (setq tadidy--nodes (make-hash-table :test #'equal)
+        tadidy--greeted (make-hash-table :test #'equal))
   ;; Without the global functions of rary-text: its node editor and its
   ;; menu items are for cards, not for the sprites.
   (setq-local rary-node-activate-functions (list #'tadidy--activate))

@@ -26,7 +26,7 @@ film = $(call clean-emacs,$(1)) -l tadidy-showcase --eval "(run-with-timer 1 nil
 test:
 	$(EMACS) -Q --batch -L . -L $(RARY) --eval "(setq load-prefer-newer t)" \
 	  -l test/tadidy-test.el -l test/tadidy-motion-test.el -l test/tadidy-month-test.el \
-	  -l test/tadidy-life-test.el -l test/tadidy-add-test.el \
+	  -l test/tadidy-life-test.el -l test/tadidy-add-test.el -l test/tadidy-juice-test.el \
 	  -f ert-run-tests-batch-and-exit
 
 # Compile on each run and delete the .elc files at the end: a stale

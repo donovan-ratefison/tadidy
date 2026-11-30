@@ -23,6 +23,9 @@
 ;; deletes one on the way.  It gives the time of each load and the
 ;; frame interval around it.  Last, it opens and closes the week view
 ;; and gives the time of the two changes of the level of detail.
+;; Last, it leaves the game at rest for 10 seconds with the focus, and
+;; 10 seconds with the focus on another frame: the CPU of Emacs and the
+;; frames of the clock of rary.
 ;; Each run starts a flock of birds and a butterfly: the ambient life
 ;; moves in the frames of the motion loop.
 ;; It appends a summary to the file of BENCH_OUT and writes the top of
@@ -116,6 +119,65 @@ Then call THEN with the text of the times."
                 (funcall then (format "semaine : %d nœuds, %d éléments de décor ; bascule jeu -> semaine %.2f ms, début du zoom retour %.2f ms, bascule semaine -> jeu %.2f ms\n"
                                       nodes decor (nth 2 tadidy-bench--week) (nth 1 tadidy-bench--week)
                                       (nth 0 tadidy-bench--week))))))))))))
+
+;; The rest: the ambient clock of rary draws the animated images at
+;; 12 frames per second while the frame has the focus, and nothing
+;; without the focus.
+
+(defvar tadidy-bench--ticks 0 "Count of the frames of the clock of rary in the rest pass.")
+(defvar tadidy-bench--draws 0 "Count of the calls of `rary-core-render' in the rest pass.")
+
+(defun tadidy-bench--count-tick (&rest _)
+  "Count a frame of the clock of rary.  This is an advice."
+  (cl-incf tadidy-bench--ticks))
+
+(defun tadidy-bench--count-draw (&rest _)
+  "Count a draw of rary.  This is an advice."
+  (cl-incf tadidy-bench--draws))
+
+(defun tadidy-bench--cpu ()
+  "Return the CPU time of Emacs in seconds, user and system."
+  (let ((a (process-attributes (emacs-pid))))
+    (+ (float-time (alist-get 'utime a)) (float-time (alist-get 'stime a)))))
+
+(defun tadidy-bench--rest-pass (label then)
+  "Leave the game at rest for 10 seconds, then call THEN with a line of text.
+The line gives LABEL, the focus state of the game frame, the CPU of
+Emacs and the frames of the clock of rary."
+  (setq tadidy-bench--ticks 0
+        tadidy-bench--draws 0)
+  (with-current-buffer tadidy--buffer
+    (setq tadidy--last-input (float-time))
+    (tadidy--life-wake))
+  (advice-add 'rary--tick :before #'tadidy-bench--count-tick)
+  (advice-add 'rary-core-render :before #'tadidy-bench--count-draw)
+  (let ((cpu (tadidy-bench--cpu))
+        (start (float-time))
+        (focus (frame-focus-state (window-frame (get-buffer-window tadidy--buffer t)))))
+    (run-with-timer
+     10 nil
+     (lambda ()
+       (advice-remove 'rary--tick #'tadidy-bench--count-tick)
+       (advice-remove 'rary-core-render #'tadidy-bench--count-draw)
+       (let ((dt (- (float-time) start)))
+         (funcall then (format "%s (focus %S) : CPU %.1f %%, %d images de l'horloge de rary (%.1f/s), %d rendus\n"
+                               label focus (* 100 (/ (- (tadidy-bench--cpu) cpu) dt))
+                               tadidy-bench--ticks (/ tadidy-bench--ticks dt) tadidy-bench--draws)))))))
+
+(defun tadidy-bench--rest (then)
+  "Measure 10 seconds at rest with the focus, then 10 seconds without it.
+Another frame takes the focus in the second pass.  Call THEN with the
+text of the two passes."
+  (tadidy-bench--rest-pass
+   "repos 10 s avec le focus"
+   (lambda (with)
+     (let ((other (make-frame '((visibility . t)))))
+       (select-frame-set-input-focus other)
+       (tadidy-bench--rest-pass
+        "repos 10 s sans le focus"
+        (lambda (without)
+          (delete-frame other)
+          (funcall then (concat with without))))))))
 
 (defvar tadidy-bench--totals nil
   "(BYTES GCS GC-MS) of the run: all the allocations and the collections.")
@@ -399,9 +461,11 @@ Each frame: `rary-core-render', `canvas-refresh' and `redisplay'."
                                                             (tadidy-bench--syncs-summary))))
                                       (tadidy-bench--week-run
                                        (lambda (week)
-                                         (tadidy-bench--write
-                                          (concat head summary redisplay midnight week "\n"))
-                                         (kill-emacs 0))))))
+                                         (tadidy-bench--rest
+                                          (lambda (rest)
+                                            (tadidy-bench--write
+                                             (concat head summary redisplay midnight week rest "\n"))
+                                            (kill-emacs 0))))))))
                                  #'tadidy-bench--midnight-intent 14.0))))))))))))))))))))))
 
 (provide 'bench)

@@ -201,7 +201,10 @@ NOW and DARK are the arguments of `tadidy-scene'."
 (ert-deftest tadidy-test-scene-decor ()
   (let* ((decor (lambda (&optional date now dark)
                   (plist-get (tadidy-test--scene date nil now dark) :decor)))
-         (sun (lambda (items) (seq-filter (lambda (d) (eq 'front (car d))) items)))
+         ;; The sun (17 units) or the moon (16 units): a disc in the front layer.
+         (sun (lambda (items) (seq-filter (lambda (d) (and (eq 'front (car d)) (eq 'ellipse (nth 1 d))
+                                                           (memql (nth 2 (nth 2 d)) '(16 17))))
+                                          items)))
          (gray (lambda (items) (seq-find (lambda (d) (eq 'saturation (nth 5 d))) items)))
          (future (funcall decor))
          (today (funcall decor nil (cons tadidy-test--date 600)))
@@ -316,17 +319,18 @@ the bottom of the item, 10 units from its side, no overlap in x."
   (tadidy-test--with-game
     (should (derived-mode-p 'tadidy-mode))
     (should rary-inhibit-undo)
-    ;; Day 0: 9 entries, 2 badges and the hour labels.  The days -1 and 1
-    ;; have their hour labels, and day 1 the entry "Autre jour".
+    ;; Day 0: 9 entries, 2 badges, the hour labels, 3 clouds and the
+    ;; smoke of the restaurant.  The days -1 and 1 have their hour
+    ;; labels and 3 clouds, and day 1 the entry "Autre jour".
     (let ((hours (1+ (- tadidy-day-end tadidy-day-start)))
           (of-day (lambda (k) (seq-count (lambda (n) (eql k (tadidy--id-day (rary-node-id n))))
                                          (rary-nodes)))))
       (should (equal '(-1 0 1) (tadidy--loaded)))
       ;; Rapport is done: a check and 3 sparkles.
-      (should (= (funcall of-day 0) (+ 9 2 3 hours)))
-      (should (= (funcall of-day -1) hours))
-      (should (= (funcall of-day 1) (1+ hours)))
-      (should (= (length (rary-nodes)) (+ (* 3 hours) 9 2 3 1 2))))
+      (should (= (funcall of-day 0) (+ 9 2 3 hours 3 1)))
+      (should (= (funcall of-day -1) (+ hours 3)))
+      (should (= (funcall of-day 1) (+ 1 hours 3)))
+      (should (= (length (rary-nodes)) (+ (* 3 hours) 9 2 3 1 2 9 1))))
     (should (rary-node "d0:e0"))
     (should (rary-node "d0:h9"))
     (should (eq 'image (rary-node-kind (rary-node "shadow"))))
@@ -1235,7 +1239,7 @@ BOTTOM (default the ground).  EVENT is the last event of the drag."
                  loads (/ (* 1000 (- (float-time) start)) (max 1 loads)) most-nodes most-days most-cache))
       (should (= 7 tadidy--day))
       (should (<= most-days 5))
-      (should (<= most-nodes (+ (* 5 (1+ (- tadidy-day-end tadidy-day-start))) 9 2 3 1 2)))
+      (should (<= most-nodes (+ (* 5 (+ 3 (1+ (- tadidy-day-end tadidy-day-start)))) 9 2 3 1 2 1)))
       (should (<= most-cache 20))
       (should (equal (tadidy--loaded) '(5 6 7 8)))
       (tadidy-test--check-ids))))
@@ -1264,6 +1268,9 @@ BOTTOM (default the ground).  EVENT is the last event of the drag."
           (should (equal (mapcar #'car (tadidy-showcase--script)) (nreverse names)))
           (should (equal (list tadidy-showcase--file) org-agenda-files))
           (should (string-match-p "^\\* DONE Lire la RFC 9110"
+                                  (funcall read tadidy-showcase--file)))
+          ;; The last entry of the day after tomorrow: an accomplished day.
+          (should (string-match-p "^\\* DONE Préparer le sac"
                                   (funcall read tadidy-showcase--file)))
           (should (string-match-p "^\\* TODO Ranger le bureau\nSCHEDULED: <[-0-9]+ [^ >]+ 16:00>"
                                   (funcall read tadidy-showcase--file)))

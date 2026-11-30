@@ -150,12 +150,15 @@ Keys:
   Nil without entries.
 - :images, up to 3 asset symbols: the done entries first (their
   victory asset, see `tadidy-asset-for'), then the monsters, then the
-  open appointments."
+  open appointments.
+- :accomplished, non-nil when the day is accomplished, see
+  `tadidy--accomplished-p'."
   (let* ((open (seq-remove (lambda (e) (plist-get e :done)) entries))
          (load (apply #'+ (mapcar #'tadidy-month--minutes entries)))
          (ratio (/ load (* 60.0 tadidy-month-free-hours))))
     (list :total (length entries)
           :done (- (length entries) (length open))
+          :accomplished (tadidy--accomplished-p entries)
           :meetings (seq-count (lambda (e) (eq (plist-get e :kind) 'timestamp)) entries)
           :load load
           :weather (and entries (cond ((< ratio 0.5) 'sun) ((< ratio 1.0) 'cloud) (t 'storm)))
@@ -271,7 +274,8 @@ Only the days of the month have a tile node.  The other days are decor."
 
 (defun tadidy-month--day-nodes (abs summary dark)
   "Return the node plists of the content of day ABS with SUMMARY, for DARK.
-The content is the weather and up to 3 images."
+The content is the weather, up to 3 images and, for an accomplished
+day, a crown."
   (let* ((xy (tadidy-month--xy abs))
          (x (car xy)) (y (cdr xy))
          (w (car tadidy-month--tile))
@@ -290,6 +294,11 @@ The content is the weather and up to 3 images."
       (push (list :id (format "d%d-i%d" abs (setq k (1+ k))) :kind 'image
                   :x (+ x0 (* k step)) :y (+ y 44) :w size :h size
                   :title "" :image (tadidy-asset-file asset dark) :data (list :day abs))
+            nodes))
+    ;; An accomplished day: a crown on the top edge of the tile.
+    (when (plist-get summary :accomplished)
+      (push (list :id (format "d%d-crown" abs) :kind 'image :x (+ x (/ w 2) -20) :y (- y 18)
+                  :w 40 :h 30 :title "" :image (tadidy-asset-file 'crown dark) :data (list :day abs))
             nodes))
     (nreverse nodes)))
 

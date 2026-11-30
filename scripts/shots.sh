@@ -71,13 +71,22 @@ hook=$(cat <<'ELISP'
                                                    ("fait" . "14-fait")
                                                    ("fait-victoire" . "05-fait")
                                                    ("proximite" . "15-proximite")
-                                                   ("semaine-precedente" . "16-semaine"))))))
+                                                   ("semaine-precedente" . "16-semaine")
+                                                   ("anime" . "18-anime")
+                                                   ("nuit" . "19-nuit"))))))
                 (sit-for 0.3)
                 (unless (eql 0 (call-process "import" nil nil nil "-display" (getenv "DISPLAY")
                                              "-window" "root"
                                              (format "%s/%s%s.png" (getenv "SHOTS_DIR") file
                                                      (getenv "SHOTS_SUFFIX"))))
                   (kill-emacs 2)))
+              ;; The fireworks move: take the screenshot at once, in the
+              ;; background.  A frame of more than 1/60 s makes the clock
+              ;; of rary run its next frame at once, and `sit-for' waits
+              ;; until the end of the fireworks.
+              (when (equal name "journee-feu")
+                (start-process "shot" nil "import" "-display" (getenv "DISPLAY") "-window" "root"
+                               (format "%s/20-journee%s.png" (getenv "SHOTS_DIR") (getenv "SHOTS_SUFFIX"))))
               (when (equal name "fin")
                 (kill-emacs 0)))))
 ELISP
@@ -90,7 +99,7 @@ env -u WAYLAND_DISPLAY GDK_BACKEND=x11 DISPLAY=:$n SHOTS_DIR="$out" SHOTS_SUFFIX
   || { echo "shots: the film did not end (status $?)" >&2; exit 1; }
 for f in 01-ouverture 02-monstre-survol 03-plateforme 04-entree-ouverte 05-fait 06-jour-suivant \
          07-saut 08-chute 09-replanifie 10-editeur 11-minuit 12-semaine 13-barre 14-fait \
-         15-proximite 16-semaine 17-ajout; do
+         15-proximite 16-semaine 17-ajout 18-anime 19-nuit 20-journee; do
   [ -s "$out/$f$suffix.png" ] || { echo "shots: $out/$f$suffix.png is missing" >&2; exit 1; }
   echo "$out/$f$suffix.png"
 done

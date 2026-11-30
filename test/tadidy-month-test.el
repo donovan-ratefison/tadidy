@@ -88,17 +88,17 @@ The variable `file' is the copy, in `org-agenda-files'.  The cache is empty."
     (should (equal '(task-done habit-water-done habit-meditation-done)
                    (plist-get (tadidy-month-test--summary 11 18 2026) :images)))
     (should (equal '(phone-done person) (plist-get (tadidy-month-test--summary 11 17 2026) :images)))
-    (should (equal '(person restaurant)
+    (should (equal '(person)
                    (plist-get (tadidy-month-test--summary 11 19 2026) :images)))))
 
 (ert-deftest tadidy-month-test-gauge ()
   (tadidy-month-test--with-demo
     (let ((s (tadidy-month-test--summary 11 18 2026)))
-      (should (= 16 (plist-get s :total)))
+      (should (= 17 (plist-get s :total)))
       (should (= 3 (plist-get s :done)))
-      (should (= 4 (plist-get s :meetings))))
+      (should (= 5 (plist-get s :meetings))))
     (with-current-buffer (tadidy-month '(11 18 2026))
-      ;; The fill of the gauge of today is 3/16 of its track.
+      ;; The fill of the gauge of today is 3/17 of its track.
       (let* ((done (tadidy--color :done (tadidy--dark-p)))
              (gx0 (+ 16 (car (tadidy-month--xy (tadidy-month-test--abs 11 18 2026)))))
              (fill (seq-find (lambda (it) (and (eq (car it) 'front) (equal (nth 3 it) (list done 1.0))
@@ -114,9 +114,9 @@ The variable `file' is the copy, in `org-agenda-files'.  The cache is empty."
         (should fill)
         (pcase-let ((`(,x0 ,_ ,x1) (nth 2 track))
                     (`(,f0 ,_ ,f1) (nth 2 fill)))
-          (should (< (abs (- (/ (- f1 f0) (- x1 x0)) (/ 3.0 16))) 1e-6))))
+          (should (< (abs (- (/ (- f1 f0) (- x1 x0)) (/ 3.0 17))) 1e-6))))
       ;; The text of the popover.
-      (should (equal "3/16 faits · 4 rendez-vous · charge lourde"
+      (should (equal "3/17 faits · 5 rendez-vous · charge lourde"
                      (tadidy-month--describe (tadidy-month-test--abs 11 18 2026)))))))
 
 (ert-deftest tadidy-month-test-fade ()
@@ -145,8 +145,8 @@ The variable `file' is the copy, in `org-agenda-files'.  The cache is empty."
                                    '((:title "a" :start 600 :end 900) (:title "b" :effort 200)))
                                   :weather))))
   (tadidy-month-test--with-demo
-    ;; Today: 660 minutes for 8 hours.  Tomorrow: 180 minutes.
-    (should (= 660 (plist-get (tadidy-month-test--summary 11 18 2026) :load)))
+    ;; Today: 690 minutes for 8 hours.  Tomorrow: 150 minutes.
+    (should (= 690 (plist-get (tadidy-month-test--summary 11 18 2026) :load)))
     (should (eq 'storm (plist-get (tadidy-month-test--summary 11 18 2026) :weather)))
     (should (eq 'sun (plist-get (tadidy-month-test--summary 11 19 2026) :weather)))))
 
@@ -240,12 +240,12 @@ The files are open before the measures.  Return (COLD . WARM) in seconds."
            (times (tadidy-month-test--measure "démo" days))
            (tomorrow (tadidy-month-test--abs 11 19 2026)))
       (should (< (cdr times) (car times)))
-      (should (= 4 (length (cdar (tadidy-month-entries (list tomorrow))))))
+      (should (= 3 (length (cdar (tadidy-month-entries (list tomorrow))))))
       ;; A change of the buffer reads the day again.
       (with-current-buffer (find-buffer-visiting file)
         (goto-char (point-max))
         (insert "\n* TODO Nouvelle tâche\nSCHEDULED: <2026-11-19 Thu>\n"))
-      (should (= 5 (length (cdar (tadidy-month-entries (list tomorrow)))))))))
+      (should (= 4 (length (cdar (tadidy-month-entries (list tomorrow)))))))))
 
 (ert-deftest tadidy-month-test-timing-400 ()
   ;; A file of 400 headings in November: tasks, appointments, done tasks.
