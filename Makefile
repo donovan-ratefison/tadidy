@@ -1,7 +1,9 @@
-EMACS ?= /home/donovan/apps/emacs-canvas/bin/emacs
-RARY ?= /home/donovan/dev/rary
+# Local settings (paths of this machine) go in config.mk, which git ignores.
+-include config.mk
+EMACS ?= emacs
+RARY ?= ../rary
 THEME ?= modus-operandi
-ORG_FILES ?= ~/org/tasks.org ~/org/events.org ~/org/agenda.org
+ORG_FILES ?= $(HOME)/org/agenda.org
 
 # rary is not compiled in $(RARY), and interpreted Lisp makes a lot of
 # garbage at each frame.  The rules compile the files of rary that
@@ -20,7 +22,7 @@ clean-emacs = $(EMACS) -Q -mm -L . -L $(ELC) -L $(RARY) \
 # The film in a clean Emacs with the theme $(1).  "shots" uses the same command.
 film = $(call clean-emacs,$(1)) -l tadidy-showcase --eval "(run-with-timer 1 nil 'tadidy-showcase)"
 
-.PHONY: test showcase play shots compile elc bench
+.PHONY: test showcase play shots compile elc bench demo-video
 
 # load-prefer-newer: an old rary.elc must not hide a newer rary.el.
 test:
@@ -72,3 +74,10 @@ bench: elc
 	scripts/bench.sh out/bench.txt echelle-1 1920x1080 1 $(call clean-emacs,modus-operandi) && \
 	  scripts/bench.sh out/bench.txt hidpi 1920x1080 2 $(call clean-emacs,modus-operandi); \
 	  status=$$?; rm -rf $(ELC_FILES) $(ELC) scripts/bench.elc; exit $$status
+
+# The film recorded on a private X server with ffmpeg: docs/tadidy.mp4,
+# docs/tadidy-poster.png, docs/tadidy.gif and docs/mois.png.  The raw
+# capture stays in out/record.  It uses the module of rary as it is.
+demo-video: elc
+	scripts/record.sh docs out/record $(call film,modus-operandi); \
+	  status=$$?; rm -rf $(ELC_FILES) $(ELC); exit $$status

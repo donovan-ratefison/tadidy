@@ -1,14 +1,115 @@
+<p align="center">
+  <img src="docs/logo.svg" alt="La marque de Tadidy : une route sous une colline verte, un soleil et un drapeau" width="128">
+</p>
+
 # Tadidy
 
-Tadidy montre l'agenda Org comme un jeu de plateforme 2D : une route
-sans fin, où chaque soir continue avec le matin du jour suivant.
-Org reste la seule source de données. Chaque geste lance la vraie
-commande Org, et Tadidy affiche son raccourci.
+Votre agenda Org devient un jeu de plateforme 2D dans Emacs. Org reste
+la seule source de vérité : Tadidy lit vos fichiers et écrit dedans
+avec les vraies commandes Org. Chaque geste enseigne la commande Org
+qu'il lance.
+
+![Tadidy : la fontaine des habitudes s'anime, le personnage court, saute sur une plateforme et retombe, une entrée faite lance des confettis, une journée accomplie lance un feu d'artifice, puis la caméra montre la semaine](docs/tadidy.gif)
+
+[Voir le film complet de 60 secondes (MP4)](docs/tadidy.mp4) : la
+course et le saut, la bulle, l'éditeur, une entrée faite, une entrée
+replanifiée, une entrée ajoutée, la nuit, le passage de minuit, la
+journée accomplie, la vue semaine et la vue du mois.
+
+[![Licence : GPL-3.0-or-later](https://img.shields.io/badge/licence-GPL--3.0--or--later-blue.svg)](LICENSE)
+[![Emacs 32 avec canvas](https://img.shields.io/badge/Emacs-32%20avec%20canvas-7f5ab6.svg)](https://github.com/donovan-ratefison/rary)
+
+Tadidy est écrit en Emacs Lisp. Le moteur
+[rary](https://github.com/donovan-ratefison/rary) dessine la scène
+dans l'image canvas d'Emacs 32. État : expérimental. Tadidy demande
+une version de développement d'Emacs 32 avec le type d'image canvas.
+Le script d'installation de rary la construit.
+
+## Sommaire
+
+- [Ce que vous pouvez faire](#ce-que-vous-pouvez-faire)
+- [Voir sans installer](#voir-sans-installer)
+- [Installer](#installer)
+- [Démarrage rapide](#démarrage-rapide)
+- [Touches et souris](#touches-et-souris)
+- [Route sans fin](#route-sans-fin)
+- [Lecture de la scène](#lecture-de-la-scène)
+- [Mouvement et clavier](#mouvement-et-clavier)
+- [Barre d'outils](#barre-doutils)
+- [Vue semaine](#vue-semaine)
+- [Vue du mois](#vue-du-mois)
+- [Éditeur d'entrée](#éditeur-dentrée)
+- [Ajouter avec le clic droit](#ajouter-avec-le-clic-droit)
+- [Image de chaque entrée](#image-de-chaque-entrée)
+- [Victoires et journée accomplie](#victoires-et-journée-accomplie)
+- [Monde vivant](#monde-vivant)
+- [Lumière de la journée](#lumière-de-la-journée)
+- [Mise à jour en direct](#mise-à-jour-en-direct)
+- [Images personnelles](#images-personnelles)
+- [Réglages](#réglages)
+- [Performance](#performance)
+- [Comment ça marche](#comment-ça-marche)
+- [Développement](#développement)
+- [Limites connues](#limites-connues)
+- [Licence](#licence)
+
+## Ce que vous pouvez faire
+
+- **Parcourir vos journées.** Chaque entrée de l'agenda est un objet
+  sur une route sans fin, à son heure. Le soir d'un jour continue avec
+  le matin du jour suivant. Le personnage court, saute et monte aux
+  échelles.
+- **Agir avec les vraies commandes Org.** `t` marque une entrée comme
+  faite (`org-todo`), un glisser la replanifie (`org-schedule`), `c`
+  crée une entrée (`org-capture`). Le message donne chaque fois la
+  touche Org.
+- **Ajouter au bon endroit.** Bouton droit sur le sol : « Ajouter ici »
+  à l'heure du point, avec un type (appel, rendez-vous, habitude...) ou
+  votre propre image.
+- **Voir ce qui est fait.** Une entrée faite devient une victoire
+  dorée avec des étincelles. La dernière entrée d'un jour lance un feu
+  d'artifice : la journée est accomplie.
+- **Prendre du recul.** La vue semaine et la vue du mois montrent les
+  objets marquants, la charge de chaque jour et les journées
+  accomplies.
+
+| La route du jour | La nuit |
+|---|---|
+| ![La route du lundi : l'enclos des habitudes, une plateforme avec Zoé, le monstre d'une tâche lourde, le restaurant, le cabinet, des nuages et la barre d'outils](docs/route.png) | ![Après 19 h 30, le ciel devient bleu nuit, les étoiles sortent, puis l'aube du jour suivant arrive à droite](docs/nuit.png) |
+| **Une victoire et ses étincelles** | **Les confettis d'une entrée faite** |
+| ![Le coffre fait est plus grand, doré, avec un fanion. La bulle dit « Fait à 06:38 »](docs/victoire.png) | ![Des étoiles et des confettis jaillissent du coffre que le personnage vient de marquer comme fait](docs/confettis.png) |
+| **La bulle de survol** | **L'éditeur flottant de rary** |
+| ![La bulle du monstre : « Migration base de données », 10:00-12:00, et les boutons Fait, Replanifier et Ouvrir](docs/survol.png) | ![L'entrée Org « Déjeuner » ouverte dans une fenêtre flottante, avec Save, Cancel et To right](docs/editeur.png) |
+| **La barre d'outils et son infobulle** | **Le menu du clic droit** |
+| ![L'infobulle du bouton Agenda : « Agenda du jour (a) · Dans Org : M-x org-agenda a »](docs/barre.png) | ![Le menu « Ajouter ici (18:40) » ouvert sur les types : Tâche, Rendez-vous, Appel, Courrier, Rappel, Repas, Médecin, Tâche lourde, Habitude, Image personnelle](docs/menu.png) |
+| **La vue semaine** | **La vue du mois** |
+| ![Les 7 jours de la semaine avec leurs objets, la météo de leur charge, une jauge et la couronne d'une journée accomplie](docs/semaine.png) | ![Le mois de décembre en tuiles : chaque jour montre ses objets marquants, sa météo et sa jauge](docs/mois.png) |
+| **Le thème sombre** | **La journée accomplie** |
+| ![La route en thème sombre : le personnage sur la plateforme avec Zoé et sa bulle](docs/sombre.png) | ![La bannière « Journée accomplie », le feu d'artifice et l'étoile dorée sous la date](docs/journee.png) |
 
 ## Voir sans installer
 
-Prérequis : Emacs 32 avec le canevas et le dépôt rary à côté
-(`RARY=/chemin/vers/rary` sinon). Rien n'est installé ni modifié.
+[![Le film de make showcase : une entrée faite et ses confettis](docs/tadidy-poster.png)](docs/tadidy.mp4)
+
+Ces commandes ne touchent pas à vos fichiers Org, sauf `make play`.
+Elles demandent Emacs 32 avec canvas et le dépôt rary (voir
+[Installer](#installer)). Donnez leurs chemins à `make` :
+
+```sh
+make showcase EMACS=~/.local/opt/emacs-canvas/bin/emacs RARY=~/rary
+```
+
+Pour ne pas les répéter, écrivez-les dans un fichier `config.mk` à la
+racine du dépôt (git l'ignore) :
+
+```make
+EMACS = ~/.local/opt/emacs-canvas/bin/emacs
+RARY = ~/rary
+ORG_FILES = ~/org/agenda.org ~/org/taches.org
+```
+
+Sans réglage, `EMACS` vaut `emacs`, `RARY` vaut `../rary` et
+`ORG_FILES` (utilisé par `make play`) vaut `~/org/agenda.org`.
 
 - `make showcase` : ouvre un Emacs propre et joue un film d'environ
   55 secondes sur un agenda fictif (`demo/demo.org`) : objets animés,
@@ -19,36 +120,50 @@ Prérequis : Emacs 32 avec le canevas et le dépôt rary à côté
 - `make showcase THEME=modus-vivendi` : le même film en thème sombre.
 - `make shots` : joue le film sans fenêtre visible (serveur Xvfb privé)
   et écrit des captures PNG dans `out/`, en thème clair et sombre.
-  Demande `Xvfb` et `import` (ImageMagick).
+  Demande `Xvfb`, `import` (ImageMagick) et `xdotool`.
+- `make bench` : mesure la fluidité sans fenêtre visible. Voir
+  [Performance](#performance).
 - `make play` : ouvre Tadidy sur vos fichiers Org, sans film. La liste
   vient de `ORG_FILES`. Les touches `t` et `c`, le glisser et
   l'éditeur écrivent dans ces fichiers.
-- `make bench` : mesure la fluidité sans fenêtre visible (serveur Xvfb
-  privé). Le personnage court et saute pendant 10 secondes, en
-  1920x1080 à l'échelle 1, puis à l'échelle 2 (écran HiDPI). Le résumé
-  par image va dans `out/bench.txt`, le profil dans
-  `out/bench-*-profile.txt`. Une passe « minuit » fait courir le
-  personnage d'un jour au suivant : elle donne la durée de chaque
-  chargement de jour et les images qui le suivent. Le banc mesure
-  aussi les deux bascules de la vue semaine, puis le CPU d'Emacs au
-  repos, avec et sans le focus.
 
-Ces commandes compilent les fichiers Lisp de rary dans `out/elc`, sans
-rien écrire dans le dépôt rary.
+`make showcase`, `make shots` et `make play` construisent d'abord le
+module de rary (`make build` dans rary, avec cargo). `make bench`
+prend le module tel qu'il est. Toutes compilent les fichiers Lisp de
+rary dans `out/elc` et ceux de Tadidy dans le dépôt, puis suppriment
+ces fichiers compilés à la fin.
 
-## Prérequis
+## Installer
 
-- Emacs 32 compilé avec le canevas (`canvas`).
-- Le paquet [rary](https://github.com/donovan-ratefison/rary) avec son
-  module `rary-core` compilé (`make build` dans rary, ou
-  `M-x rary-build-module`).
-- Des fichiers dans `org-agenda-files`.
+Tadidy demande trois choses :
 
-## Installation
+- Emacs 32 compilé avec le type d'image canvas ;
+- le paquet [rary](https://github.com/donovan-ratefison/rary) avec son
+  module `rary-core` compilé ;
+- des fichiers dans `org-agenda-files`.
+
+### 1. Emacs 32 avec canvas et rary
+
+Le script de rary construit les deux, sur Debian 12 ou Ubuntu 22.04 et
+plus récents. Il demande `git`, `sudo` et Rust 1.92 ou plus récent :
+
+```sh
+git clone https://github.com/donovan-ratefison/rary && cd rary && scripts/install.sh --deps
+```
+
+Le script installe Emacs dans `~/.local/opt/emacs-canvas`, sans
+toucher à l'Emacs du système. Il construit le module `rary-core.so`.
+Le [README de rary](https://github.com/donovan-ratefison/rary#install)
+donne le détail, la mise à jour et la désinstallation.
+
+### 2. Tadidy
+
+Clonez ce dépôt, par exemple dans `~/tadidy`. Dans l'Emacs avec
+canvas :
 
 ```elisp
-(add-to-list 'load-path "/chemin/vers/rary")
-(add-to-list 'load-path "/chemin/vers/tadidy")
+(add-to-list 'load-path "~/rary")
+(add-to-list 'load-path "~/tadidy")
 (require 'tadidy)
 ```
 
@@ -57,11 +172,23 @@ Compilez les fichiers Lisp de rary et de Tadidy, par exemple avec
 plus de déchets à chaque image : le ramassage des miettes fait alors
 sauter le jeu. Compilez-les de nouveau après chaque mise à jour.
 
-## Utilisation
+### 3. Lancer
 
-`M-x tadidy` ouvre le jour courant dans le tampon `*tadidy*`.
-Tadidy demande un cadre graphique. Dans un terminal, utilisez
-l'agenda Org (`C-c a` si la touche est liée).
+`M-x tadidy` ouvre le jour courant dans le tampon `*tadidy*`. Tadidy
+demande un cadre graphique. Dans un terminal, utilisez l'agenda Org
+(`C-c a` si la touche est liée).
+
+## Démarrage rapide
+
+1. `M-x tadidy`. La route montre la journée de 7 h à 20 h.
+2. Tenez `→` pour courir, appuyez sur `SPC` pour sauter. `TAB` mène le
+   personnage à l'entrée suivante.
+3. `RET` ouvre l'entrée dans l'éditeur flottant. `t` la marque comme
+   faite.
+4. Bouton droit sur le sol : « Ajouter ici », un type, un titre.
+5. `w` montre la semaine, `m` le mois, `?` toutes les touches.
+
+## Touches et souris
 
 | Touche | Action |
 |---|---|
@@ -89,7 +216,140 @@ l'agenda Org (`C-c a` si la touche est liée).
 Le jeu a un seul zoom : `+`, `-` et la molette passent du jeu à la vue
 semaine et retour.
 
-### Barre d'outils
+Souris :
+
+- Clic sur une entrée : le personnage va jusqu'à elle.
+- Double clic sur une entrée : l'entrée s'ouvre dans l'éditeur
+  flottant.
+- Glisser une entrée puis la relâcher : l'entrée est replanifiée.
+  Pendant le glisser, l'heure visée s'affiche au-dessus de l'objet.
+  - Le centre de l'objet donne l'heure, arrondie à 5 minutes. La
+    durée reste.
+  - Entrée planifiée (`SCHEDULED`) : `org-schedule` à la date du jour
+    affiché et à la nouvelle heure. Échéance seule : `org-deadline`.
+    Rendez-vous (horodatage actif) : l'horodatage prend la nouvelle
+    heure, comme avec `C-c .`.
+  - Relâcher au-dessus des nuages retire l'heure. Relâcher au sol une
+    entrée sans heure lui en donne une.
+  - `Échap` pendant le glisser, ou un relâcher hors des heures de la
+    journée, ne change rien : l'objet revient à sa place.
+  - Le message donne le raccourci Org, par exemple « Replanifié à
+    15:30. Dans Org : C-c C-s ».
+  - Le personnage, les badges et les habitudes ne se replanifient
+    pas ainsi.
+- Double clic sur le sol vide : crée une entrée TODO à cette heure,
+  avec `org-capture`. Sur un nuage ou dans le ciel : entrée sans
+  heure. Le modèle de capture est temporaire : vos
+  `org-capture-templates` ne changent pas.
+- Pointeur sur une entrée : une bulle donne le titre complet, l'heure,
+  le lieu ou la personne, et trois boutons : Fait (`org-todo`),
+  Replanifier (`org-schedule`, la date se choisit dans le calendrier
+  Org) et Ouvrir.
+- Clic sur un badge : comme un clic sur son entrée.
+- Bouton droit sur une entrée, un badge ou la bulle : menu de l'entrée
+  (Ouvrir, Fait, Changer l'image, Copier le titre). Ailleurs : Ajouter
+  ici, puis le menu du jour (Actualiser, Aujourd'hui, Aller à une
+  date). Voir [Ajouter avec le clic droit](#ajouter-avec-le-clic-droit).
+
+## Route sans fin
+
+Les jours se suivent sur une route sans fin. Le soir d'un jour continue
+avec le matin du jour suivant, sans porte : il suffit de courir. La
+date en haut change quand le personnage passe minuit. Le ciel du soir
+passe à l'aube du jour suivant, et les collines se raccordent.
+
+- Tadidy ne charge que le jour du personnage et ses deux voisins.
+  Quand le personnage entre dans le dernier tiers de son jour, le jour
+  d'après se charge, juste après l'image en cours. Un jour à plus de
+  deux jours du personnage disparaît. La mémoire reste donc stable sur
+  une longue marche.
+- Un jour déjà lu n'est pas relu dans Org tant que son fichier ne
+  change pas.
+- `f` et `b` amènent le personnage au début du jour voisin : la caméra
+  glisse jusqu'à lui. `.` et `j` font de même pour un jour chargé.
+  Pour un jour lointain, la route repart de ce jour.
+- `TAB` passe aussi à l'entrée suivante d'un autre jour chargé.
+- Un verbe (fait, replanifier, glisser, créer) et la mise à jour en
+  direct ne redessinent que les jours qui ont changé.
+- Glisser une entrée sur un autre jour ne change rien : elle se
+  replanifie dans les heures de son jour.
+
+## Lecture de la scène
+
+- La première vue montre la journée de 7 h à 20 h sur toute la largeur.
+  Le personnage court et saute librement, et la vue le suit, d'un jour
+  à l'autre.
+- Le sol, le dessus des plateformes et le dessus des nuages portent le
+  personnage. Il traverse une plateforme ou un nuage par en dessous et
+  par les côtés. Au bout d'une plateforme, il tombe.
+- L'entrée courante est l'entrée la plus proche du personnage, sur la
+  même surface. Elle est sélectionnée et la zone d'écho donne son heure
+  et son titre. `RET`, `t`, la bulle et le menu agissent sur elle.
+- Avec `TAB` ou un clic, le personnage va seul à l'entrée : il marche,
+  saute et descend. Il s'arrête à côté de l'entrée. Cette entrée reste
+  l'entrée courante, avec sa bulle, même si une voisine est plus
+  proche. Une touche de déplacement reprend la main.
+- Le soleil (la lune la nuit) et le trait vertical marquent l'heure
+  actuelle. Le décor du passé est grisé. Un jour passé est
+  tout gris.
+- Les habitudes sont dans l'enclos à gauche, chacune avec son image.
+  Une habitude faite aujourd'hui est une victoire.
+- Un badge en haut à droite d'une entrée donne son état : horloge (en
+  retard : tâche à heure fixe dont la fin est passée), « A » (priorité
+  A). Une petite coche verte en bas à droite marque une entrée faite.
+- Chaque jour de la semaine a des teintes un peu différentes.
+- Les commandes d'édition de rary sont désactivées : Tadidy modifie
+  Org seulement par ses verbes.
+
+## Mouvement et clavier
+
+### Mouvement et animation
+
+- Au sol, la course atteint sa pleine vitesse en 0,08 s et s'arrête en
+  0,06 s. Un demi-tour est deux fois plus rapide qu'un départ.
+- En l'air, le personnage garde son élan. Les flèches le dirigent avec
+  moins de force qu'au sol. La chute est plus rapide que la montée.
+- Un saut reste possible juste après le bord d'une plateforme, et un
+  appui sur `SPC` juste avant l'atterrissage fait sauter dès
+  l'atterrissage.
+- Le personnage respire au repos et cligne des yeux. En course, ses
+  pas suivent la distance parcourue : les pieds ne glissent pas. Le
+  saut, le sommet, la chute et la réception ont chacun leur image.
+- Le personnage s'étire au départ d'un saut et s'écrase à la
+  réception, puis reprend sa taille avec un léger rebond.
+- Un peu de poussière part des pieds au départ, au demi-tour et à la
+  réception. Une ombre au sol rétrécit et pâlit avec la hauteur.
+- La vue avance devant le personnage dans le sens de la course.
+
+### Suivi des touches
+
+Emacs ne reçoit pas le relâchement d'une touche. Tadidy lit donc
+l'état réel des touches avec le suivi des touches de rary
+(`rary-key-tracking-start`). Ce suivi demande un Emacs GTK pur
+(`pgtk`). Avec le suivi :
+
+- deux touches marchent ensemble : courir et sauter, ou changer de
+  sens en pleine course ;
+- la hauteur du saut suit la durée de l'appui sur `SPC` : environ
+  90 unités pour un appui bref, 250 pour un appui long ;
+- le suivi s'arrête quand la fenêtre perd le focus et quand le tampon
+  `*tadidy*` est fermé. Il reprend au retour du focus.
+
+Sans le suivi (par exemple un Emacs compilé pour X), Tadidy
+considère une touche enfoncée tant qu'elle se répète :
+
+- après le premier appui, la touche reste enfoncée pendant le délai de
+  répétition. Un appui bref fait donc une courte course ;
+- le clavier ne répète que la dernière touche. Pendant un saut, la
+  direction de la course reste donc active jusqu'à l'atterrissage, puis
+  encore pendant le délai de répétition plus 0,05 s ;
+- le saut a toujours sa hauteur maximale.
+
+Tadidy lit le délai de répétition avec `xset q` sous X, sinon il prend
+`tadidy-key-repeat-delay`. Réglage conseillé : `xset r rate 220 40`,
+ou un délai court dans les réglages du clavier du bureau.
+
+## Barre d'outils
 
 La barre en haut à droite reprend les commandes. Le pointeur sur un
 bouton donne sa touche dans Tadidy et la commande Org qu'il enseigne,
@@ -119,59 +379,166 @@ journée par la caméra, de 6 h à 23 h en 6 secondes environ. Elle
 s'arrête 0,6 s sur chaque entrée et montre sa bulle. Une touche
 arrête la revue, et la caméra revient au personnage.
 
-### Clavier : suivi des touches
+## Vue semaine
 
-Emacs ne reçoit pas le relâchement d'une touche. Tadidy lit donc
-l'état réel des touches avec le suivi des touches de rary
-(`rary-key-tracking-start`). Ce suivi demande un Emacs GTK pur
-(`pgtk`). Avec le suivi :
+`w` fait reculer la caméra : la route montre les 7 jours de la semaine
+du personnage, du lundi au dimanche. `-` et la molette vers le bas font
+de même.
 
-- deux touches marchent ensemble : courir et sauter, ou changer de
-  sens en pleine course ;
-- la hauteur du saut suit la durée de l'appui sur `SPC` : environ
-  90 unités pour un appui bref, 250 pour un appui long ;
-- le suivi s'arrête quand la fenêtre perd le focus et quand le tampon
-  `*tadidy*` est fermé. Il reprend au retour du focus.
+- Chaque jour montre six images au plus sur le sol, sur deux colonnes
+  et trois rangées, son nom (« Lun 30 ») juste au-dessus, la météo de
+  sa charge au-dessus du nom (soleil, nuage, orage, comme la vue du
+  mois) et une jauge des entrées faites dans le sol. Les noms de la
+  semaine sont sur une ligne, juste au-dessus des images les plus
+  hautes. Les images suivent la règle de la vue du mois : les entrées
+  faites d'abord (leur image de victoire, plus grande, sur une lueur
+  or), puis les tâches lourdes, puis les rendez-vous à venir.
+- Le décor reprend le style du jeu en plus simple : un ciel en
+  dégradé, des nuages, une chaîne de collines lointaine et une proche,
+  une colline par jour, le sol en bois. Chaque jour a sa colonne de
+  ciel, dans sa teinte. Aujourd'hui a son nom sur une pastille or et
+  un halo. Pas d'heures, pas d'étiquettes, pas de poussière : huit
+  objets au plus par jour, neuf avec la couronne d'une journée
+  accomplie. Les images sont animées, comme dans le jeu.
 
-Sans le suivi (par exemple un Emacs compilé pour X), Tadidy
-considère une touche enfoncée tant qu'elle se répète :
+| Touche | Action |
+|---|---|
+| `←`, `→` | Choisir un jour. Au bord de la semaine, la semaine voisine s'affiche |
+| `f`, `b` | Semaine suivante, semaine précédente |
+| `.` | Semaine d'aujourd'hui |
+| `j` | Semaine d'une date |
+| `RET`, `w`, `+`, molette vers le haut | Revenir au jeu sur le jour choisi |
+| `m` | Vue du mois du jour choisi |
 
-- après le premier appui, la touche reste enfoncée pendant le délai de
-  répétition. Un appui bref fait donc une courte course ;
-- le clavier ne répète que la dernière touche. Pendant un saut, la
-  direction de la course reste donc active jusqu'à l'atterrissage, puis
-  encore pendant le délai de répétition plus 0,05 s ;
-- le saut a toujours sa hauteur maximale.
+Souris : un clic choisit un jour, un double clic l'ouvre dans le jeu.
+Le bouton droit sur un jour donne « Ajouter ce jour-là… ».
 
-Tadidy lit le délai de répétition avec `xset q` sous X, sinon il prend
-`tadidy-key-repeat-delay`. Réglage conseillé : `xset r rate 220 40`,
-ou un délai court dans les réglages du clavier du bureau.
+## Vue du mois
 
-### Mouvement et animation
+`M-x tadidy-month` montre le mois courant comme une carte, dans le
+tampon `*tadidy mois*`. Une tuile par jour, du lundi au dimanche.
+`m` dans la route (`tadidy-month-open-from-road`) ouvre le mois du jour
+du personnage, ou du jour choisi dans la vue semaine.
 
-- Au sol, la course atteint sa pleine vitesse en 0,08 s et s'arrête en
-  0,06 s. Un demi-tour est deux fois plus rapide qu'un départ.
-- En l'air, le personnage garde son élan. Les flèches le dirigent avec
-  moins de force qu'au sol. La chute est plus rapide que la montée.
-- Un saut reste possible juste après le bord d'une plateforme, et un
-  appui sur `SPC` juste avant l'atterrissage fait sauter dès
-  l'atterrissage.
-- Le personnage respire au repos et cligne des yeux. En course, ses
-  pas suivent la distance parcourue : les pieds ne glissent pas. Le
-  saut, le sommet, la chute et la réception ont chacun leur image.
-- Le personnage s'étire au départ d'un saut et s'écrase à la
-  réception, puis reprend sa taille avec un léger rebond.
-- Un peu de poussière part des pieds au départ, au demi-tour et à la
-  réception. Une ombre au sol rétrécit et pâlit avec la hauteur.
-- La vue avance devant le personnage dans le sens de la course.
+Une tuile montre :
 
-## Habitudes, rappels et victoires
+- le numéro du jour ;
+- trois images au plus : d'abord les entrées faites (leur image de
+  victoire, par exemple `clinic-done`, sinon leur image), puis les
+  tâches lourdes (le monstre), puis les rendez-vous à venir ;
+- une jauge en bas : la part des entrées faites ;
+- la météo de la charge, en haut à droite. La charge est la somme des
+  minutes des entrées : l'effort, sinon la durée, sinon 30 minutes.
+  Sous la moitié de `tadidy-month-free-hours` (8 h par défaut) :
+  soleil. Sous ces heures : nuage. Au-delà : orage ;
+- une couronne sur le bord haut, pour une journée accomplie.
+
+Un anneau or entoure aujourd'hui. Un jour passé avec des entrées non
+faites est pâli. Les jours des mois voisins sont pâles et sans contenu.
+Le week-end a une teinte d'aurore.
+
+| Touche | Action |
+|---|---|
+| Flèches | Choisir un jour. Au bord du mois, le mois voisin s'affiche |
+| `TAB`, `S-TAB` | Jour suivant ou précédent avec des entrées |
+| `RET` | Ouvrir le jour choisi dans la route |
+| `n` ou `f`, `p` ou `b` | Mois suivant, mois précédent |
+| `.` | Mois courant |
+| `j` | Aller au mois d'une date |
+| `g` | Relire le mois |
+| `?` | Aide du mode |
+| `q` | Fermer la fenêtre |
+
+Souris : un clic ou un double clic sur une tuile ouvre le jour. Le clic
+simple attend le délai du double clic, pour que le second clic n'agisse
+pas dans la route. Le pointeur sur une tuile ouvre une bulle : la date,
+« 4/7 faits · 2 rendez-vous · charge légère » et le bouton Ouvrir. La
+barre en haut à droite reprend les touches `p`, `n`, `.`, `j` et `?`.
+Le bouton droit sur une tuile donne « Ajouter ce jour-là… ».
+
+La lecture d'un mois passe par l'agenda Org, jour par jour (environ
+30 ms par jour pour un fichier de 400 titres). Tadidy garde chaque jour
+lu en mémoire tant que le fichier ne change pas. Quand la lecture
+dépasse 0,15 s, les tuiles s'affichent vides, puis se remplissent par
+lots.
+
+## Éditeur d'entrée
+
+`RET`, le double clic, le bouton Ouvrir de la bulle et le menu
+ouvrent l'entrée Org dans l'éditeur de rary. C'est un tampon indirect
+restreint au sous-arbre : vous modifiez le vrai fichier.
+
+- Par défaut, l'éditeur est une fenêtre flottante au-dessus de
+  l'objet (`rary-text-edit-display`).
+- `C-c C-d` le déplace : à droite, puis en bas, puis de nouveau
+  flottant. Les éditeurs suivants s'ouvrent au même endroit.
+- L'en-tête porte trois boutons : Save (enregistre et ferme), Cancel
+  (ferme, le tampon Org garde vos changements) et Move (comme
+  `C-c C-d`). On déplace la fenêtre flottante en tirant son en-tête.
+- Un clic hors de la fenêtre flottante enregistre et la ferme.
+- À la fermeture, le jeu se redessine.
+
+## Ajouter avec le clic droit
+
+Bouton droit sur le sol, le ciel, un nuage vide ou une plateforme : le
+menu commence par « Ajouter ici (10:30) », à l'heure du point, ou
+« Ajouter ici (sans heure) » dans le ciel, sur un nuage et dans
+l'enclos des habitudes. Choisissez un type, puis tapez le titre dans
+le minibuffer. L'entrée est créée par `org-capture`, avec un modèle
+temporaire : `SCHEDULED` au jour et à l'heure du point. Le message
+donne la touche Org : « Créée. Dans Org : C-c c » (ou `M-x
+org-capture`).
+
+| Type | Ce qui est écrit dans Org | Image |
+|---|---|---|
+| Tâche | `TODO` | coffre, ou l'image du titre |
+| Rendez-vous | étiquette `:meeting:` | personne |
+| Appel | `TODO`, étiquette `:appel:` | téléphone |
+| Courrier | `TODO`, étiquette `:mail:` | boîte aux lettres |
+| Rappel | étiquette `:rappel:` | panneau |
+| Repas | étiquette `:restaurant:` | restaurant |
+| Médecin | étiquette `:medecin:` | cabinet |
+| Tâche lourde | `TODO`, `:TADIDY_ASSET: monster` | monstre |
+| Habitude (Sport, Plantes, Lecture, Méditation, Eau, Journal, Sommeil) | `TODO`, répétition `.+1d`, `:STYLE: habit`, `:TADIDY_ASSET: habit-exercise` (ou `habit-plants`...) | l'image de l'habitude |
+| Image personnelle… | `TODO`, `:TADIDY_IMAGE: ~/chemin/image.svg` | votre image |
+
+Exemple, Rendez-vous à 10:30 :
+
+```org
+* Point avec Hery :meeting:
+SCHEDULED: <2026-10-08 jeu. 10:30>
+```
+
+Image personnelle : choisissez un fichier SVG ou PNG, puis le titre.
+Tadidy écrit le chemin du fichier (avec `~`) dans la propriété
+`:TADIDY_IMAGE:`. Il ne copie pas le fichier : gardez-le à sa place.
+L'image tient dans 120 x 80 unités et garde ses proportions. Faite,
+elle grandit comme les autres victoires.
+
+Sur une entrée, « Changer l'image… » propose les mêmes types. Le choix
+écrit ou remplace la propriété avec `org-entry-put` (dans Org :
+`C-c C-x p`) : `:TADIDY_ASSET:` pour un type, `:TADIDY_IMAGE:` pour
+une image personnelle (l'autre propriété est retirée). « Image par
+défaut » retire les deux. Seul le jour de l'entrée se redessine.
+
+Dans la vue semaine et dans la vue du mois, le bouton droit sur un
+jour donne « Ajouter ce jour-là… » : le même menu, sans heure.
+
+Les deux propriétés, à la main :
+
+- `:TADIDY_IMAGE:` : un fichier SVG ou PNG. Si le fichier n'existe
+  pas, les autres règles s'appliquent.
+- `:TADIDY_ASSET:` : le nom d'une image connue (voir [Images
+  personnelles](#images-personnelles)), par exemple `person`,
+  `monster`, `habit-water`. Un nom sans fichier est ignoré.
+
+## Image de chaque entrée
 
 Chaque entrée prend une image. Les règles, dans l'ordre :
 
 1. la propriété `:TADIDY_IMAGE:` (votre image) puis la propriété
-   `:TADIDY_ASSET:` (le nom d'une image connue), voir « Ajouter avec le
-   clic droit » ;
+   `:TADIDY_ASSET:` (le nom d'une image connue), voir [Ajouter avec le
+   clic droit](#ajouter-avec-le-clic-droit) ;
 2. une étiquette de `tadidy-tag-assets` (`:meeting:` donne la
    personne, `:note:`, `:rappel:` et `:reminder:` le panneau) ;
 3. une habitude prend l'image de son titre (`tadidy-habit-assets`) :
@@ -194,6 +561,8 @@ Chaque entrée prend une image. Les règles, dans l'ordre :
 Quand le personnage passe devant un panneau, le panneau se lit : une
 bulle donne son titre et les deux premières lignes de son texte (sans
 les listes, les tableaux ni les tiroirs).
+
+## Victoires et journée accomplie
 
 Une entrée faite devient une victoire : son image `NOM-done` (le
 tournesol pour une habitude sans mot connu), 1,25 fois plus grande,
@@ -273,259 +642,16 @@ sa couronne, sans feu d'artifice.
 - La nuit, le soleil de l'heure actuelle devient une lune. Avant 6 h,
   l'heure actuelle est dans l'enclos des habitudes, au début du jour.
 
-## Route sans fin
-
-Les jours se suivent sur une route sans fin. Le soir d'un jour continue
-avec le matin du jour suivant, sans porte : il suffit de courir. La
-date en haut change quand le personnage passe minuit. Le ciel du soir
-passe à l'aube du jour suivant, et les collines se raccordent.
-
-- Tadidy ne charge que le jour du personnage et ses deux voisins.
-  Quand le personnage entre dans le dernier tiers de son jour, le jour
-  d'après se charge, juste après l'image en cours. Un jour à plus de
-  deux jours du personnage disparaît. La mémoire reste donc stable sur
-  une longue marche.
-- Un jour déjà lu n'est pas relu dans Org tant que son fichier ne
-  change pas.
-- `f` et `b` amènent le personnage au début du jour voisin : la caméra
-  glisse jusqu'à lui. `.` et `j` font de même pour un jour chargé.
-  Pour un jour lointain, la route repart de ce jour.
-- `TAB` passe aussi à l'entrée suivante d'un autre jour chargé.
-- Un verbe (fait, replanifier, glisser, créer) et la mise à jour en
-  direct ne redessinent que les jours qui ont changé.
-- Glisser une entrée sur un autre jour ne change rien : elle se
-  replanifie dans les heures de son jour.
-
-## Vue semaine
-
-`w` fait reculer la caméra : la route montre les 7 jours de la semaine
-du personnage, du lundi au dimanche. `-` et la molette vers le bas font
-de même.
-
-- Chaque jour montre six images au plus sur le sol, sur deux colonnes
-  et trois rangées, son nom (« Lun 30 ») juste au-dessus, la météo de
-  sa charge au-dessus du nom (soleil, nuage, orage, comme la vue du
-  mois) et une jauge des entrées faites dans le sol. Les noms de la
-  semaine sont sur une ligne, juste au-dessus des images les plus
-  hautes. Les images suivent la règle de la vue du mois : les entrées
-  faites d'abord (leur image de victoire, plus grande, sur une lueur
-  or), puis les tâches lourdes, puis les rendez-vous à venir.
-- Le décor reprend le style du jeu en plus simple : un ciel en
-  dégradé, des nuages, une chaîne de collines lointaine et une proche,
-  une colline par jour, le sol en bois. Chaque jour a sa colonne de
-  ciel, dans sa teinte. Aujourd'hui a son nom sur une pastille or et
-  un halo. Pas d'heures, pas d'étiquettes, pas de poussière : huit
-  objets au plus par jour, neuf avec la couronne d'une journée
-  accomplie. Les images sont animées, comme dans le jeu.
-
-| Touche | Action |
-|---|---|
-| `←`, `→` | Choisir un jour. Au bord de la semaine, la semaine voisine s'affiche |
-| `f`, `b` | Semaine suivante, semaine précédente |
-| `.` | Semaine d'aujourd'hui |
-| `j` | Semaine d'une date |
-| `RET`, `w`, `+`, molette vers le haut | Revenir au jeu sur le jour choisi |
-| `m` | Vue du mois du jour choisi |
-
-Souris : un clic choisit un jour, un double clic l'ouvre dans le jeu.
-
-Sur un écran de moins de 1 700 pixels de large, le zoom minimal de
-rary coupe un peu le bord des colonnes du lundi et du dimanche. Les
-images restent entières. Dans une fenêtre de moins de 560 pixels de
-haut, la météo d'une semaine à trois rangées d'images sort du haut de
-la vue.
-
-## Lecture de la scène
-
-- La première vue montre la journée de 7 h à 20 h sur toute la largeur.
-  Le personnage court et saute librement, et la vue le suit, d'un jour
-  à l'autre.
-- Le sol, le dessus des plateformes et le dessus des nuages portent le
-  personnage. Il traverse une plateforme ou un nuage par en dessous et
-  par les côtés. Au bout d'une plateforme, il tombe.
-- L'entrée courante est l'entrée la plus proche du personnage, sur la
-  même surface. Elle est sélectionnée et la zone d'écho donne son heure
-  et son titre. `RET`, `t`, la bulle et le menu agissent sur elle.
-- Avec `TAB` ou un clic, le personnage va seul à l'entrée : il marche,
-  saute et descend. Il s'arrête à côté de l'entrée. Cette entrée reste
-  l'entrée courante, avec sa bulle, même si une voisine est plus
-  proche. Une touche de déplacement reprend la main.
-- Le soleil (la lune la nuit) et le trait vertical marquent l'heure
-  actuelle. Le décor du passé est grisé. Un jour passé est
-  tout gris.
-- Les habitudes sont dans l'enclos à gauche, chacune avec son image.
-  Une habitude faite aujourd'hui est une victoire.
-- Un badge en haut à droite d'une entrée donne son état : horloge (en
-  retard : tâche à heure fixe dont la fin est passée), « A » (priorité
-  A). Une petite coche verte en bas à droite marque une entrée faite.
-- Chaque jour de la semaine a des teintes un peu différentes.
-- Les commandes d'édition de rary sont désactivées : Tadidy modifie
-  Org seulement par ses verbes.
-
-## Vue du mois
-
-`M-x tadidy-month` montre le mois courant comme une carte, dans le
-tampon `*tadidy mois*`. Une tuile par jour, du lundi au dimanche.
-`m` dans la route (`tadidy-month-open-from-road`) ouvre le mois du jour
-du personnage, ou du jour choisi dans la vue semaine.
-
-Une tuile montre :
-
-- le numéro du jour ;
-- trois images au plus : d'abord les entrées faites (leur image de
-  victoire, par exemple `clinic-done`, sinon leur image), puis les
-  tâches lourdes (le monstre), puis les rendez-vous à venir ;
-- une jauge en bas : la part des entrées faites ;
-- la météo de la charge, en haut à droite. La charge est la somme des
-  minutes des entrées : l'effort, sinon la durée, sinon 30 minutes.
-  Sous la moitié de `tadidy-month-free-hours` (8 h par défaut) :
-  soleil. Sous ces heures : nuage. Au-delà : orage ;
-- une couronne sur le bord haut, pour une journée accomplie.
-
-Un anneau or entoure aujourd'hui. Un jour passé avec des entrées non
-faites est pâli. Les jours des mois voisins sont pâles et sans contenu.
-Le week-end a une teinte d'aurore.
-
-| Touche | Action |
-|---|---|
-| Flèches | Choisir un jour. Au bord du mois, le mois voisin s'affiche |
-| `TAB`, `S-TAB` | Jour suivant ou précédent avec des entrées |
-| `RET` | Ouvrir le jour choisi dans la route |
-| `n` ou `f`, `p` ou `b` | Mois suivant, mois précédent |
-| `.` | Mois courant |
-| `j` | Aller au mois d'une date |
-| `g` | Relire le mois |
-| `?` | Aide du mode |
-| `q` | Fermer la fenêtre |
-
-Souris : un clic ou un double clic sur une tuile ouvre le jour. Le clic
-simple attend le délai du double clic, pour que le second clic n'agisse
-pas dans la route. Le pointeur sur une tuile ouvre une bulle : la date,
-« 4/7 faits · 2 rendez-vous · charge légère » et le bouton Ouvrir. La
-barre en haut à droite reprend les touches `p`, `n`, `.`, `j` et `?`.
-
-La lecture d'un mois passe par l'agenda Org, jour par jour (environ
-30 ms par jour pour un fichier de 400 titres). Tadidy garde chaque jour
-lu en mémoire tant que le fichier ne change pas. Quand la lecture
-dépasse 0,15 s, les tuiles s'affichent vides, puis se remplissent par
-lots.
-
-## Éditeur d'entrée
-
-`RET`, le double clic, le bouton Ouvrir de la bulle et le menu
-ouvrent l'entrée Org dans l'éditeur de rary. C'est un tampon indirect
-restreint au sous-arbre : vous modifiez le vrai fichier.
-
-- Par défaut, l'éditeur est une fenêtre flottante au-dessus de
-  l'objet (`rary-text-edit-display`).
-- `C-c C-d` le déplace : à droite, puis en bas, puis de nouveau
-  flottant. Les éditeurs suivants s'ouvrent au même endroit.
-- L'en-tête porte trois boutons : Save (enregistre et ferme), Cancel
-  (ferme, le tampon Org garde vos changements) et Move (comme
-  `C-c C-d`). On déplace la fenêtre flottante en tirant son en-tête.
-- Un clic hors de la fenêtre flottante enregistre et la ferme.
-- À la fermeture, le jeu se redessine.
-
 ## Mise à jour en direct
 
 Tadidy surveille les tampons des fichiers d'agenda. Après une
 modification, un enregistrement ou un rechargement, il relit les jours
 chargés au bout de 0,4 s d'inactivité et redessine ceux qui ont
-changé. Il attend la fin d'un glisser ou
-d'une marche automatique. Le personnage et l'entrée sélectionnée
-restent en place. La surveillance s'arrête quand le tampon `*tadidy*`
-est fermé.
+changé. Il attend la fin d'un glisser ou d'une marche automatique. Le
+personnage et l'entrée sélectionnée restent en place. La surveillance
+s'arrête quand le tampon `*tadidy*` est fermé.
 
-## Souris
-
-- Clic sur une entrée : le personnage va jusqu'à elle.
-- Double clic sur une entrée : l'entrée s'ouvre dans l'éditeur
-  flottant.
-- Glisser une entrée puis la relâcher : l'entrée est replanifiée.
-  Pendant le glisser, l'heure visée s'affiche au-dessus de l'objet.
-  - Le centre de l'objet donne l'heure, arrondie à 5 minutes. La
-    durée reste.
-  - Entrée planifiée (`SCHEDULED`) : `org-schedule` à la date du jour
-    affiché et à la nouvelle heure. Échéance seule : `org-deadline`.
-    Rendez-vous (horodatage actif) : l'horodatage prend la nouvelle
-    heure, comme avec `C-c .`.
-  - Relâcher au-dessus des nuages retire l'heure. Relâcher au sol une
-    entrée sans heure lui en donne une.
-  - `Échap` pendant le glisser, ou un relâcher hors des heures de la
-    journée, ne change rien : l'objet revient à sa place.
-  - Le message donne le raccourci Org, par exemple « Replanifié à
-    15:30. Dans Org : C-c C-s ».
-  - Le personnage, les badges et les habitudes ne se replanifient
-    pas ainsi.
-- Double clic sur le sol vide : crée une entrée TODO à cette heure,
-  avec `org-capture`. Sur un nuage ou dans le ciel : entrée sans
-  heure. Le modèle de capture est temporaire : vos
-  `org-capture-templates` ne changent pas.
-- Pointeur sur une entrée : une bulle donne le titre complet, l'heure,
-  le lieu ou la personne, et trois boutons : Fait (`org-todo`),
-  Replanifier (`org-schedule`, la date se choisit dans le calendrier
-  Org) et Ouvrir.
-- Clic sur un badge : comme un clic sur son entrée.
-- Bouton droit sur une entrée, un badge ou la bulle : menu de l'entrée
-  (Ouvrir, Fait, Changer l'image, Copier le titre). Ailleurs : Ajouter
-  ici, puis le menu du jour (Actualiser, Aujourd'hui, Aller à une
-  date). Voir « Ajouter avec le clic droit ».
-
-## Ajouter avec le clic droit
-
-Bouton droit sur le sol, le ciel, un nuage vide ou une plateforme : le
-menu commence par « Ajouter ici (10:30) », à l'heure du point, ou
-« Ajouter ici (sans heure) » dans le ciel, sur un nuage et dans
-l'enclos des habitudes. Choisissez un type, puis tapez le titre dans
-le minibuffer. L'entrée est créée par `org-capture`, avec un modèle
-temporaire : `SCHEDULED` au jour et à l'heure du point. Le message
-donne la touche Org : « Créée. Dans Org : C-c c » (ou `M-x
-org-capture`).
-
-| Type | Ce qui est écrit dans Org | Image |
-|---|---|---|
-| Tâche | `TODO` | coffre, ou l'image du titre |
-| Rendez-vous | étiquette `:meeting:` | personne |
-| Appel | `TODO`, étiquette `:appel:` | téléphone |
-| Courrier | `TODO`, étiquette `:mail:` | boîte aux lettres |
-| Rappel | étiquette `:rappel:` | panneau |
-| Repas | étiquette `:restaurant:` | restaurant |
-| Médecin | étiquette `:medecin:` | cabinet |
-| Tâche lourde | `TODO`, `:TADIDY_ASSET: monster` | monstre |
-| Habitude (Sport, Plantes, Lecture, Méditation, Eau, Journal, Sommeil) | `TODO`, répétition `.+1d`, `:STYLE: habit`, `:TADIDY_ASSET: habit-exercise` (ou `habit-plants`...) | l'image de l'habitude |
-| Image personnelle… | `TODO`, `:TADIDY_IMAGE: ~/chemin/image.svg` | votre image |
-
-Exemple, Rendez-vous à 10:30 :
-
-```org
-* Point avec Hery :meeting:
-SCHEDULED: <2026-10-08 jeu. 10:30>
-```
-
-Image personnelle : choisissez un fichier SVG ou PNG, puis le titre.
-Tadidy écrit le chemin du fichier (avec `~`) dans la propriété
-`:TADIDY_IMAGE:`. Il ne copie pas le fichier : gardez-le à sa place.
-L'image tient dans 120 x 80 unités et garde ses proportions. Faite,
-elle grandit comme les autres victoires.
-
-Sur une entrée, « Changer l'image… » propose les mêmes types. Le choix
-écrit ou remplace la propriété avec `org-entry-put` (dans Org :
-`C-c C-x p`) : `:TADIDY_ASSET:` pour un type, `:TADIDY_IMAGE:` pour
-une image personnelle (l'autre propriété est retirée). « Image par
-défaut » retire les deux. Seul le jour de l'entrée se redessine.
-
-Dans la vue semaine et dans la vue du mois, le bouton droit sur un
-jour donne « Ajouter ce jour-là… » : le même menu, sans heure.
-
-Les deux propriétés, à la main :
-
-- `:TADIDY_IMAGE:` : un fichier SVG ou PNG. Si le fichier n'existe
-  pas, les autres règles s'appliquent.
-- `:TADIDY_ASSET:` : le nom d'une image connue (voir « Images
-  personnelles »), par exemple `person`, `monster`, `habit-water`.
-  Un nom sans fichier est ignoré.
-
-Les menus d'Emacs n'affichent pas d'image : les types sont en texte.
+La vue du mois ne suit pas les changements seule : `g` la relit.
 
 ## Images personnelles
 
@@ -568,7 +694,9 @@ Les noms :
   `weather-storm` (météo).
 
 Formats SVG ou PNG. Pour le thème sombre, `NOM-dark.svg` remplace
-`NOM.svg` quand il existe.
+`NOM.svg` quand il existe. Une image animée est une suite de fichiers
+`NOM@0.svg`, `NOM@1.svg`... dans le même dossier. Votre image fixe
+`NOM.svg` cache la suite fournie par Tadidy.
 
 ## Réglages
 
@@ -583,5 +711,117 @@ Formats SVG ou PNG. Pour le thème sombre, `NOM-dark.svg` remplace
 | `tadidy-routine-zone` | 340 | Largeur de l'enclos des habitudes, en unités du monde |
 | `tadidy-asset-directories` | aucun | Dossiers des images personnelles |
 | `tadidy-capture-target` | nil | Cible des entrées créées, au format de `org-capture-templates`. Avec nil : `org-default-notes-file` s'il est un fichier d'agenda, sinon le premier fichier d'agenda |
+| `tadidy-month-free-hours` | 8 | Heures de travail d'une journée, pour la météo de la charge |
 | `tadidy-key-hold` | 0,12 | Sans le suivi des touches : secondes où une touche reste enfoncée après une répétition |
 | `tadidy-key-repeat-delay` | 0,45 | Sans le suivi des touches : délai de répétition du clavier en secondes, quand `xset` ne répond pas |
+| `rary-ambient-fps` | 12 | Option de rary : images par seconde au plus des objets animés au repos. 0 les arrête |
+
+## Performance
+
+`make bench` joue le jeu sur un serveur Xvfb privé, dans un cadre de
+1933 x 1080 pixels, à l'échelle 1 puis à l'échelle 2 (écran HiDPI).
+Le personnage court et saute pendant 10 secondes, puis traverse minuit
+en 14 secondes. Le banc mesure aussi la vue semaine et le CPU d'Emacs
+au repos. Le résumé va dans `out/bench.txt`, le profil dans
+`out/bench-*-profile.txt`.
+
+Chiffres sur un ordinateur portable (Intel Core i7-1165G7, 8 fils),
+avec d'autres programmes actifs :
+
+| Mesure | Échelle 1 | Échelle 2 (HiDPI) |
+|---|---|---|
+| Images par seconde, course de 10 s | 57 | 15 |
+| Intervalle entre images, médiane et p95 | 16,9 et 20,6 ms | 52,9 et 188,5 ms |
+| Rendu de rary, médiane | 9,4 ms | 38,7 ms |
+| Lisp de Tadidy par image, médiane | 0,34 ms | 0,29 ms |
+| Ramassage des miettes pendant la course | 0 | 0 |
+| Course sur minuit : images par seconde | 58 | 16 |
+| Chargement d'un jour | 3,5 à 9,3 ms | 3,3 à 10 ms |
+| Jeu vers semaine, semaine vers jeu | 53 et 6 ms | 59 et 13 ms |
+| CPU au repos, avec le focus | 33 % | 42 % |
+| CPU au repos, sans le focus | 0,4 % | 1,2 % |
+
+Au repos avec le focus, le CPU vient de l'horloge des objets animés.
+Mettez `rary-ambient-fps` à 6 pour diviser les rendus par deux, ou à 0
+pour les arrêter. Sans le focus, rien ne bouge. Après 60 secondes sans
+touche, la vie du monde s'arrête aussi.
+
+## Comment ça marche
+
+```mermaid
+flowchart LR
+  org["Fichiers Org<br/>(org-agenda-files)"] -->|"lecture par l'agenda Org"| tadidy["tadidy.el<br/>scène, monde, verbes"]
+  tadidy -->|"org-todo, org-schedule,<br/>org-capture, org-entry-put"| org
+  tadidy -->|"nœuds, décor, animations"| rary["rary.el<br/>scène, caméra, horloge"]
+  rary --> core["rary-core<br/>module Rust (Cairo, Pango)"]
+  core --> canvas["Image canvas<br/>d'Emacs 32"]
+```
+
+- **Org** est la seule source de vérité. Tadidy lit chaque jour avec
+  les fonctions de l'agenda Org et garde un cache par fichier et par
+  jour. Il écrit seulement par les commandes Org : `org-todo`,
+  `org-schedule`, `org-deadline`, `org-capture`, `org-entry-put`.
+- **tadidy.el** place les entrées sur la route (heure, surface,
+  image), construit le décor de chaque jour, fait tourner la physique
+  du personnage (`tadidy-motion.el`) et gère les verbes. La vue du
+  mois est dans `tadidy-month.el`, le film dans `tadidy-showcase.el`.
+- **rary.el** garde la scène : nœuds, caméra, animations, horloge,
+  bulles, menus, barre d'outils et éditeur flottant (`rary-text.el`).
+- **rary-core** est un module Rust. Il dessine la scène avec Cairo et
+  Pango dans l'image canvas d'Emacs 32.
+- Les images de Tadidy sont des fichiers SVG dans `assets/`, avec une
+  variante `-dark` pour le thème sombre et des suites `NOM@n` pour les
+  animations.
+
+## Développement
+
+| Commande | Rôle |
+|---|---|
+| `make test` | Tests ERT en batch |
+| `make showcase` | Le film, dans un Emacs propre |
+| `make shots` | Les captures du film dans `out/`, thème clair et sombre |
+| `make bench` | Le banc de fluidité, dans `out/bench.txt` |
+| `make demo-video` | Les médias de ce README dans `docs/` |
+
+`make demo-video` joue le film sur un serveur Xvfb privé (1600 x 1000)
+et l'enregistre avec ffmpeg (`x11grab`, sans perte) dans
+`out/record/`. Le script `scripts/record.sh` en tire `docs/tadidy.mp4`
+(H.264, 30 images par seconde), `docs/tadidy-poster.png`,
+`docs/mois.png` et `docs/tadidy.gif` (800 pixels de large, palette
+optimisée). Le film note la fin de chaque étape : les coupes du GIF
+suivent les étapes, pas des secondes fixes. Demande `Xvfb` et
+`ffmpeg` avec libx264. Les autres images de `docs/` sont des copies
+des captures de `make shots`.
+
+## Limites connues
+
+- La vue semaine coupe un peu le bord des colonnes du lundi et du
+  dimanche sur un écran de moins de 1 700 pixels de large (zoom
+  minimal de rary). Les images restent entières. Dans une fenêtre de
+  moins de 560 pixels de haut, la météo d'une semaine à trois rangées
+  d'images sort du haut de la vue.
+- Le suivi des touches demande un Emacs `pgtk`. Sans lui, une touche
+  tenue est devinée par la répétition du clavier, et le saut a
+  toujours sa hauteur maximale.
+- Sur un écran HiDPI (échelle 2), le jeu tourne à environ 15 images
+  par seconde et le repos avec le focus coûte environ 40 % d'un cœur.
+- Quand une image d'animation dépasse 1/60 s (écran HiDPI, machine
+  chargée), l'horloge de rary passe avant les touches : `t` ou `RET`
+  attendent la fin de l'animation en cours. Le film enregistré montre
+  ce cas au début du feu d'artifice.
+- La vue du mois ne se met pas à jour seule : `g` la relit.
+- La première bascule vers la vue semaine lit les 7 jours dans Org :
+  environ 50 ms. Les suivantes utilisent le cache.
+- Les menus d'Emacs n'affichent pas d'image : les types du clic droit
+  sont en texte.
+- Une image personnelle (`:TADIDY_IMAGE:`) n'est pas copiée : si le
+  fichier bouge, l'entrée reprend son image par défaut. Elle reste
+  fixe, sans animation.
+- Glisser une entrée sur un autre jour ne la déplace pas de jour.
+- Seul GNU/Linux a été testé. Les tests de fenêtre tournent sous Xvfb.
+
+## Licence
+
+GPL-3.0-or-later, comme rary. Voir [LICENSE](LICENSE). La licence
+couvre le code, les images de `assets/`, l'agenda de démonstration et
+les médias de `docs/`.

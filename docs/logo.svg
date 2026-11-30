@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200" role="img" aria-label="Tadidy mark: a road over a green hill, a sun and a flag">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#B8E2EE"/>
+      <stop offset="1" stop-color="#F8CFA6"/>
+    </linearGradient>
+    <clipPath id="disc"><circle cx="100" cy="100" r="84"/></clipPath>
+  </defs>
+  <circle cx="100" cy="100" r="92" fill="#3B3F5C"/>
+  <g clip-path="url(#disc)">
+    <rect width="200" height="200" fill="url(#sky)"/>
+    <circle cx="62" cy="66" r="15" fill="#F5B942"/>
+    <path d="M0 120 Q60 92 110 112 T200 104 V200 H0 Z" fill="#A9CF9A"/>
+    <path d="M0 140 Q70 100 140 122 Q170 132 200 126 V200 H0 Z" fill="#7DB86E"/>
+    <rect y="148" width="200" height="52" fill="#9A6B52"/>
+    <rect y="146" width="200" height="6" fill="#7DB86E"/>
+    <path d="M36 166 H164" stroke="#C99A7E" stroke-width="5" stroke-linecap="round" stroke-dasharray="14 12"/>
+    <rect x="128" y="62" width="5" height="60" rx="2" fill="#5A4636"/>
+    <path d="M133 64 L162 73 L133 83 Z" fill="#E2574C"/>
+  </g>
+  <circle cx="100" cy="100" r="84" fill="none" stroke="#F5B942" stroke-width="5"/>
+</svg>
