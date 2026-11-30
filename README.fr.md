@@ -246,6 +246,9 @@ Souris :
   flottant.
 - Glisser une entrée puis la relâcher : l'entrée est replanifiée.
   Pendant le glisser, l'heure visée s'affiche au-dessus de l'objet.
+  On peut saisir l'objet, son badge, ses étincelles, sa marque, sa
+  lueur, sa bulle (hors des boutons) ou le nuage d'une entrée sans
+  heure.
   - Le centre de l'objet donne le jour et l'heure, arrondie à
     5 minutes. La hauteur ne compte pas : relâcher au sol, sur une
     plateforme ou dans le ciel donne la même heure. La durée reste.
@@ -257,13 +260,21 @@ Souris :
     `org-deadline`. Rendez-vous (horodatage actif) : l'horodatage
     prend la nouvelle heure (et la nouvelle date sur un autre jour),
     comme avec `C-c .`.
-  - `Échap` pendant le glisser, ou un relâcher dans l'enclos des
-    habitudes ou hors des heures d'un jour, ne change rien : l'objet
-    revient à sa place.
+  - Une habitude se glisse aussi. Dans les heures d'un jour, elle
+    prend une heure : `org-schedule` garde la date de son `SCHEDULED`
+    (sur son propre jour), la répétition (`.+1d`...) et
+    `:STYLE: habit`. Elle se place alors sur la route, à son heure.
+    Relâchée dans l'enclos des habitudes, elle perd son heure et
+    revient dans l'enclos (comme « Retirer l'heure »). L'enclos
+    contient les habitudes sans heure.
+  - `Échap` pendant le glisser, ou un relâcher d'une autre entrée dans
+    l'enclos des habitudes, ne change rien : l'objet revient à sa
+    place.
   - Le message donne le raccourci Org, par exemple « Replanifié à
     15:30. Dans Org : C-c C-s ».
-  - Le personnage, les badges et les habitudes ne se replanifient
-    pas ainsi.
+  - Le personnage ne se replanifie pas ainsi, ni une entrée sexp, ni
+    une habitude sans `SCHEDULED`.
+  - Une entrée faite garde sa ligne `CLOSED`.
 - Double clic sur le sol vide : crée une entrée TODO à cette heure,
   avec `org-capture`. Sur un nuage ou dans le ciel : entrée sans
   heure. Le modèle de capture est temporaire : vos
@@ -326,8 +337,9 @@ passe à l'aube du jour suivant, et les collines se raccordent.
 - Le soleil (la lune la nuit) et le trait vertical marquent l'heure
   actuelle. Le décor du passé est grisé. Un jour passé est
   tout gris.
-- Les habitudes sont dans l'enclos à gauche, chacune avec son image.
-  Une habitude faite aujourd'hui est une victoire.
+- Les habitudes sans heure sont dans l'enclos à gauche, chacune avec
+  son image. Une habitude avec une heure se place sur la route, à son
+  heure. Une habitude faite aujourd'hui est une victoire.
 - Un badge en haut à droite d'une entrée donne son état : horloge (en
   retard : tâche à heure fixe dont la fin est passée), « A » (priorité
   A). Une petite coche verte en bas à droite marque une entrée faite.
@@ -979,6 +991,8 @@ des captures de `make shots`.
   version récente de rary.
 - rary colore toutes les étiquettes d'objet de la même façon :
   l'étiquette d'un objet marqué est un texte à part, sans contour.
+- rary ne compte pas l'étiquette sous un objet dans l'objet : un appui
+  sur l'étiquette déplace la vue, pas l'objet.
 - Un défilement de la vue par rary (`Maj` et la molette) ne passe pas
   par la caméra de Tadidy : la vue n'est alignée sur les pixels qu'au
   déplacement suivant du personnage.

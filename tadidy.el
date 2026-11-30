@@ -585,13 +585,19 @@ width), so the end of the hours zone is the start of the next day."
       (setq pos (max pos (cdr b))))
     (if (> (- to pos) (- (cdr best) (car best))) (cons pos to) best)))
 
+(defun tadidy--penned-p (entry)
+  "Return non-nil when ENTRY is a habit without time: it is in the pen."
+  (and (plist-get entry :habit) (not (plist-get entry :start))))
+
 (defun tadidy-layout (entries &optional day-index)
   "Return the layout of ENTRIES for day DAY-INDEX (default 0).
 The value is (:items ITEMS :platforms PLATFORMS :ladders LADDERS
 :x0 X0 :x1 X1).  Each item is the entry plus :asset :label :x :y :w
 :h :level :floating.  :x and :y are the top left corner of the
 sprite.  The ground is at y = 0 and y increases downward.  Each
-platform is (X Y W).  Each ladder is (X Y-TOP Y-BOTTOM)."
+platform is (X Y W).  Each ladder is (X Y-TOP Y-BOTTOM).  A habit
+without time is in the pen at the start of the day (see
+`tadidy--penned-p'); a habit with a time is on the road at its time."
   (let* ((day (or day-index 0))
          (x0 (* day (tadidy--day-width)))
          (hx0 (+ x0 tadidy-routine-zone))
@@ -609,12 +615,13 @@ platform is (X Y W).  Each ladder is (X Y-TOP Y-BOTTOM)."
                                             :level nil :floating nil))))
                         entries))
          ends busy platforms ladders)
-    ;; Routines: on the ground, in a row, in the received order.  The
-    ;; center of a routine stays: a done routine grows on its feet.  A
-    ;; large routine pushes the next ones.  ROUTINE is (CENTER . W) of
-    ;; the last routine.
+    ;; Routines (habits without time): in the pen, on the ground, in a
+    ;; row, in the received order.  The center of a routine stays: a
+    ;; done routine grows on its feet.  A large routine pushes the next
+    ;; ones.  ROUTINE is (CENTER . W) of the last routine.  A habit with
+    ;; a time is on the road at its time.
     (dolist (it items)
-      (when (plist-get it :habit)
+      (when (tadidy--penned-p it)
         (let* ((w (plist-get it :w))
                (cx (if routine
                        (+ (car routine) (max tadidy-routine-step (+ (/ (+ (cdr routine) w) 2) 22)))
@@ -622,9 +629,7 @@ platform is (X Y W).  Each ladder is (X Y-TOP Y-BOTTOM)."
           (tadidy--put it :x (- cx (/ w 2)) :y (- (plist-get it :h)) :level 0)
           (setq routine (cons cx w)))))
     ;; Timed entries: greedy interval coloring gives the level.
-    (dolist (it (sort (seq-filter (lambda (it) (and (plist-get it :start)
-                                                    (not (plist-get it :habit))))
-                                  items)
+    (dolist (it (sort (seq-filter (lambda (it) (plist-get it :start)) items)
                       :key (lambda (it) (plist-get it :start))))
       (let* ((s (plist-get it :start))
              (e (let ((end (plist-get it :end)))
@@ -904,11 +909,11 @@ frames has the keys :frames, :fps and :phase (see `tadidy--frame-keys').
 A badge node has :data (:of ID), with ID the node of its
 item.  An item with a mark has the nodes of `tadidy--mark-nodes'.  A
 done item has 3 sparkle nodes with :data (:of ID :sparkle PHASE).
-Three clouds in the sky and smoke above an open restaurant or clinic
-are nodes without data.  The night after `tadidy--dusk' and
-before `tadidy--dawn' has a blue veil above the nodes and stars; at
-night, the sun of now is a moon.  An accomplished day (see
-`tadidy--accomplished-p') has a gold light in its sky.  RECTS
+The smoke above an open restaurant or clinic has :data (:of ID).
+Three clouds in the sky are nodes without data.  The night after
+`tadidy--dusk' and before `tadidy--dawn' has a blue veil above the
+nodes and stars; at night, the sun of now is a moon.  An accomplished
+day (see `tadidy--accomplished-p') has a gold light in its sky.  RECTS
 are for `rary-set-backdrop', HUD for `rary-set-hud'.  PASSES is a
 vector of `tadidy--pass-count' lists of decor items of the day, for
 `tadidy--window-decor'.  ITEMS is all the PASSES in one list, for
@@ -1020,7 +1025,7 @@ next."
                      (tadidy--blend g0 g1 (tadidy--day-hue :leaf 7 d0 dark)
                                     (tadidy--day-hue :leaf 7 d1 dark) 1.0))))
       ;; Pass 7: the things of the day.  A low fence around the routines.
-      (when-let* ((routines (seq-filter (lambda (it) (plist-get it :habit)) items)))
+      (when-let* ((routines (seq-filter #'tadidy--penned-p items)))
         (let ((fx0 (- (apply #'min (mapcar (lambda (it) (plist-get it :x)) routines)) 20))
               (fx1 (+ (apply #'max (mapcar (lambda (it) (+ (plist-get it :x) (plist-get it :w)))
                                            routines))
@@ -1169,7 +1174,8 @@ next."
         (when (memq asset '(restaurant clinic))
           (let ((sid (concat id "-smoke")))
             (push (append (list :id sid :kind 'image :x (+ x (* (if (eq asset 'restaurant) 0.2 0.8) w) -9)
-                                :y (- y 26) :w 18 :h 30 :title "" :image (tadidy-asset-file 'smoke look))
+                                :y (- y 26) :w 18 :h 30 :title "" :image (tadidy-asset-file 'smoke look)
+                                :data (list :of id))
                           (tadidy--frame-keys 'smoke look sid))
                   nodes)))
         (dolist (badge badges)
@@ -1428,7 +1434,7 @@ moves the player.")
 (defvar-local tadidy--dragging nil
   "Non-nil from a mouse press on the board to its release.")
 (defvar-local tadidy--fixed nil
-  "Non-nil when the mouse press is on the player or a badge: no drag.")
+  "Non-nil when the mouse press is on the player: no drag.")
 (defvar-local tadidy--click nil
   "Item that the mouse press selected: the player goes to it after a click.")
 (defvar-local tadidy--dropped nil "Non-nil when the mouse press ended in a drop.")
@@ -2781,20 +2787,23 @@ Start from the current item, else from the player."
 (defun tadidy--item-id (id)
   "Return the item ID for node ID, or nil when node ID is not an item.
 The player gives the item `tadidy--at' where it stands, the resize
-handle the item `tadidy--handle'.  A badge or a node of a mark gives
-the item of its entry."
+handle the item `tadidy--handle', the glow the item under the pointer.
+A badge, a sparkle, the smoke or a node of a mark gives the item of
+its entry."
   (cond ((equal id "player") tadidy--at)
         ((equal id "handle") tadidy--handle)
+        ((equal id "glow") tadidy--hovered)
         ((tadidy--item id) id)
         (t (plist-get (plist-get (gethash id tadidy--nodes) :data) :of))))
 
 (defun tadidy--selection-changed ()
   "Keep only items in the selection.
-A mouse press on the player or on a badge selects its item and sets
-`tadidy--fixed'.  A mouse press that selects one item sets
-`tadidy--click'.  A mouse press on the resize handle keeps it
-selected and sets `tadidy--resizing'.  Then show the handle: see
-`tadidy--place-handle'."
+A mouse press on the player selects its item and sets `tadidy--fixed'.
+A mouse press on a node of an entry (a badge, a sparkle, a mark, the
+glow) selects the item: the drag moves the item.  A mouse press that
+selects one item sets `tadidy--click'.  A mouse press on the resize
+handle keeps it selected and sets `tadidy--resizing'.  Then show the
+handle: see `tadidy--place-handle'."
   (let* ((ids (rary-selected-nodes))
          (items (delete-dups (delq nil (mapcar #'tadidy--item-id ids)))))
     (cond ((and tadidy--dragging (equal ids '("handle")) tadidy--handle)
@@ -2802,26 +2811,56 @@ selected and sets `tadidy--resizing'.  Then show the handle: see
            (let ((scale (or (plist-get (tadidy--item tadidy--handle) :scale) 1.0)))
              (setq tadidy--resizing (list tadidy--handle scale scale))))
           ((not (equal items ids))
-           (when tadidy--dragging
+           (when (and tadidy--dragging (member "player" ids))
              (setq tadidy--fixed t))
            (rary-select items))
           ((and (= (length ids) 1) tadidy--dragging (not tadidy--quiet))
            (setq tadidy--click (car ids))))
     (tadidy--place-handle)))
 
+(defun tadidy--cloud-item (x y)
+  "Return the ID of the item without time whose cloud is at the world point X, Y.
+Return nil when no cloud is there.  The cloud is part of the decor,
+see `tadidy-scene': the pointer does not hit it."
+  (catch 'found
+    (maphash (lambda (id n)
+               (when-let* ((it (plist-get (plist-get n :data) :entry))
+                           ((plist-get it :floating))
+                           (half (+ (/ (plist-get it :w) 2.0) tadidy--room))
+                           (cx (+ (plist-get it :x) (/ (plist-get it :w) 2.0)))
+                           (b (+ (plist-get it :y) (plist-get it :h))))
+                 (when (and (<= (- cx half) x (+ cx half)) (<= (- b 30) y (+ b 23)))
+                   (throw 'found id))))
+             tadidy--nodes)
+    nil))
+
 (defun tadidy-mouse-down (event)
   "Run `rary-mouse-down' for the mouse press EVENT.
 A click on an item moves the player to it.  A drag of an item
-reschedules its entry: see `tadidy--drop'.  A drag of the resize
-handle changes the size of the item.  The player and the badges do
-not move."
+reschedules its entry: see `tadidy--drop'.  A drag from a badge, a
+sparkle, a mark or the glow moves the item.  A press on the popover
+of an item, out of its buttons, hides the popover and acts as a press
+on the item: the popover covers the mark above the item.  A press on
+the cloud of an entry without time acts as a press on the entry, see
+`tadidy--cloud-item'.  A drag of the resize handle changes the size of
+the item.  The player does not move."
   (interactive "e")
   (setq tadidy--dragging t
         tadidy--fixed nil
         tadidy--click nil
         tadidy--dropped nil)
   (unwind-protect
-      (rary-mouse-down event)
+      (pcase-let* ((`(,px . ,py) (rary--event-xy event))
+                   (id (pcase (rary-hit px py)
+                         (`(popover ,id nil) (and (tadidy--item id) id))
+                         ('nil (let ((w (rary-pixel-to-world px py)))
+                                 (tadidy--cloud-item (car w) (cdr w)))))))
+        (if (not id)
+            (rary-mouse-down event)
+          (rary-hide-popover)
+          ;; ponytail: rary has no public way to start the drag of a node.
+          (cl-letf (((symbol-function 'rary-hit) (lambda (&rest _) (list 'node id 'body))))
+            (rary-mouse-down event))))
     (setq tadidy--dragging nil)
     (when (rary-node "drag")
       (rary-delete-node "drag"))
@@ -2967,10 +3006,10 @@ when the x is in the routines zone of a day.  See `tadidy--target'."
 
 (defun tadidy--moved (op type id)
   "Follow the drag of item ID.  This is in `rary-change-functions'.
-Show the target time above the sprite.  When the drag started on the
-player or a badge, keep the item at its place.  A drag of the resize
-handle changes the size of its item: see `tadidy--resize-preview'.
-OP and TYPE are the change."
+Show the target time above the sprite, or \"sans heure\" for a habit
+above the pen.  When the drag started on the player, keep the item at
+its place.  A drag of the resize handle changes the size of its item:
+see `tadidy--resize-preview'.  OP and TYPE are the change."
   (when (and tadidy--dragging (eq op 'update) (eq type 'node))
     (if (equal id "handle")
         (when tadidy--resizing
@@ -2984,7 +3023,9 @@ OP and TYPE are the change."
           (tadidy--drag-text (+ (rary-node-x node) (/ (rary-node-w node) 2.0))
                              (- (rary-node-y node) 24)
                              (pcase (tadidy--node-target id)
-                               ('out "hors de la journée")
+                               ('out (if (plist-get (tadidy--item id) :habit)
+                                         "sans heure"
+                                       "hors de la journée"))
                                (`(,_ . ,m) (tadidy--hhmm m)))))))))
 
 ;;;;; Size and resize handle
@@ -3124,8 +3165,8 @@ See `tadidy--marks'."
 (defun tadidy--drop (ids)
   "Reschedule the entry of the dragged item IDS, or put IDS back.
 This is in `rary-drop-functions'.  A key during the drag (for example
-\`<escape>'), a drag from the player or a badge, and a drag of several
-nodes change nothing.  The drop of the resize handle writes the new
+\`<escape>'), a drag from the player and a drag of several nodes
+change nothing.  The drop of the resize handle writes the new
 size: see `tadidy--resize-end'."
   (setq tadidy--dropped t)
   (cond ((and (equal ids '("handle")) tadidy--resizing)
@@ -3140,22 +3181,31 @@ size: see `tadidy--resize-end'."
 (defun tadidy--drop-entry (id)
   "Reschedule the entry of item ID to the place of its node.
 The center x of the sprite gives the day and the time, at any height:
-see `tadidy--node-target'.  An entry without a time gets one.  A place
-in the routines zone or out of the hours changes nothing.  The rules
-are in `tadidy--retime'.  The menu item \"Retirer l'heure\" removes
-the time."
-  (let ((item (tadidy--item id))
-        (target (tadidy--node-target id)))
-    (cond ((eq target 'out)
+see `tadidy--node-target'.  An entry without a time gets one.  A habit
+dropped in the pen loses its time.  Another entry dropped in the pen
+changes nothing.  A sexp entry and a habit without SCHEDULED change
+nothing.  The rules are in `tadidy--retime'.  The menu item \"Retirer
+l'heure\" removes the time."
+  (let* ((item (tadidy--item id))
+         (habit (plist-get item :habit))
+         (start (plist-get item :start))
+         (kind (plist-get item :kind))
+         (target (tadidy--node-target id)))
+    (cond ((or (equal target (cons (tadidy--id-day id) start))
+               (and (eq target 'out) habit (not start)))
+           (tadidy--put-back id))
+          ((eq kind 'sexp)
+           (tadidy--put-back id)
+           (message "Date calculée par une expression : modifiez-la dans Org"))
+          ((and habit (not (eq kind 'scheduled)))
+           (tadidy--put-back id)
+           (message "Habitude sans date planifiée : planifiez-la dans Org (%s)"
+                    (substitute-command-keys "\\<org-mode-map>\\[org-schedule]")))
+          ((and (eq target 'out) (not habit))
            (tadidy--put-back id)
            (message "Hors des heures de la journée : rien ne change"))
-          ((equal target (cons (tadidy--id-day id) (plist-get item :start)))
-           (tadidy--put-back id))
-          ((or (plist-get item :habit) (eq (plist-get item :kind) 'sexp))
-           (tadidy--put-back id)
-           (message "Cette entrée se replanifie dans Org"))
           (t (condition-case err
-                 (tadidy--retime id (cdr target) (car target))
+                 (tadidy--retime id (cdr-safe target) (car-safe target))
                (error (tadidy--put-back id)
                       (message "%s" (error-message-string err))))))))
 
@@ -3188,7 +3238,9 @@ This is in `rary-context-menu-functions'."
           (when (plist-get item :start)
             (define-key-after map [untime]
               `(menu-item "Retirer l'heure" ,(lambda () (interactive) (tadidy--retime id nil))
-                          :enable ,(not (or (plist-get item :habit) (eq (plist-get item :kind) 'sexp))))))
+                          :enable ,(not (or (eq (plist-get item :kind) 'sexp)
+                                            (and (plist-get item :habit)
+                                                 (not (eq (plist-get item :kind) 'scheduled))))))))
           (define-key-after map [image]
             `(menu-item "Changer l'image…"
                         ,(tadidy--kind-menu
@@ -3462,9 +3514,11 @@ START is minutes after midnight, or nil to remove the time.  K
 defaults to the day of the item.  The duration stays.  The Org
 command depends on the kind of the entry: SCHEDULED uses
 `org-schedule' and a deadline uses `org-deadline', with the date of
-the buffer.  An active timestamp gets the new time (and the new date
-on another day), as `org-timestamp' does.  Then save, draw the days
-that changed and show the key."
+the buffer.  A habit keeps the date of its SCHEDULED on its own day,
+and takes the date of day K on another day; Org keeps the repeater.
+A done entry keeps its CLOSED line.  An active timestamp gets the new
+time (and the new date on another day), as `org-timestamp' does.  Then
+save, draw the days that changed and show the key."
   (let* ((item (tadidy--item id))
          (k (or k (tadidy--id-day id)))
          (old (plist-get item :start))
@@ -3474,6 +3528,7 @@ that changed and show the key."
          ;; The function of `tadidy--change' runs in the Org buffer: the
          ;; buffer-local values of the board are not there.
          (day (and (/= k (tadidy--id-day id)) (tadidy--k-date k)))
+         (keep (and (plist-get item :habit) (not day)))
          (date (tadidy--org-date (tadidy--k-date k) start end))
          (command (pcase (plist-get item :kind)
                     ('scheduled 'org-schedule)
@@ -3482,7 +3537,16 @@ that changed and show the key."
     (tadidy--change id (lambda ()
                          (if (eq command 'org-timestamp)
                              (tadidy--retime-stamp start end day)
-                           (funcall command nil date))))
+                           ;; org-schedule and org-deadline remove CLOSED.
+                           (let ((closed (org-entry-get nil "CLOSED")))
+                             (funcall command nil
+                                      (if keep
+                                          (tadidy--org-date (calendar-gregorian-from-absolute
+                                                             (time-to-days (org-get-scheduled-time nil)))
+                                                            start end)
+                                        date))
+                             (when (and closed (not (org-entry-get nil "CLOSED")))
+                               (org-add-planning-info 'closed (org-time-string-to-time closed)))))))
     (message "%s Dans Org : %s"
              (if start (format "Replanifié à %s." (tadidy--hhmm start)) "Heure retirée.")
              (substitute-command-keys (format "\\<org-mode-map>\\[%s]" command)))))
@@ -4205,7 +4269,7 @@ RET or a click on a heading shows it in its Org buffer.  In Org,
                     "\\<org-mode-map>\\[org-set-property] TADIDY_SCALE")
     (tadidy-mark nil "marque : étoile, important, cœur, urgent, aucune"
                  "\\<org-mode-map>\\[org-set-property] TADIDY_MARK")
-    (nil nil "glisser : replanifier à l'heure du point" "\\<org-mode-map>\\[org-schedule]")
+    (nil nil "glisser : replanifier à l'heure du point ; enclos : sans heure" "\\<org-mode-map>\\[org-schedule]")
     (nil nil "clic droit : ajouter ici, image, taille, marque, retirer l'heure" "\\[org-capture]")
     (nil nil "clic droit, Gérer mes images… (M-x tadidy-images) : renommer, retirer une image")
     ("Voir")
@@ -4404,8 +4468,11 @@ The growth under the pointer (`tadidy--grow') makes the node up to
 `tadidy--hover-scale' times larger: its feet and its center in x stay.
 The reaction (`tadidy--reacting') moves it by its :dx and :dy.  During
 a drag of the resize handle (`tadidy--resizing'), the item has the size
-of the handle, without growth."
-  (when-let* ((n (gethash id tadidy--nodes))
+of the handle, without growth.  During a drag of the item, it stays
+under the pointer."
+  (when-let* (((not (and tadidy--dragging (not tadidy--dropped)
+                          (member id (rary-selected-nodes)))))
+              (n (gethash id tadidy--nodes))
               (node (rary-node id)))
     (let* ((u (alist-get id tadidy--grow 0.0 nil #'equal))
            (k (if (equal id (car tadidy--resizing))
@@ -5480,9 +5547,12 @@ Mouse:
 - Drag an item and release it to reschedule its entry: the x of the
   sprite gives the day and the time, at any height (the ground, a
   platform, the sky).  An entry without time gets one; the duration
-  stays.  \\`<escape>' during the drag, or a release in the routines
-  zone or out of the hours of a day, changes nothing.  The menu item
-  \"Retirer l'heure\" removes the time.
+  stays.  A press on a badge, a sparkle, a mark, the glow, the popover
+  or the cloud of the item drags it too.  A habit dropped in the
+  hours gets a time and goes on the road; a habit dropped in the pen
+  loses its time.  \\`<escape>' during the drag, or a release of
+  another entry in the pen, changes nothing.  The menu item \"Retirer
+  l'heure\" removes the time.
 - Double click the ground to make an entry at that time, the sky or a
   cloud to make an entry without time.
 - Point at an item to see its popover: the full title, the time, the
@@ -5520,6 +5590,8 @@ The edit commands of rary do nothing here.
   (add-hook 'rary-toolbar-functions #'tadidy--toolbar-click nil t)
   (add-hook 'rary-drop-functions #'tadidy--drop nil t)
   (add-hook 'rary-change-functions #'tadidy--moved nil t)
+  ;; A drop gives the time of the pointer: no snap to the other nodes.
+  (setq-local rary-snap nil)
   (add-hook 'post-command-hook #'tadidy--raise-player nil t)
   (add-hook 'kill-buffer-hook #'tadidy--unwatch nil t)
   (add-hook 'kill-buffer-hook #'tadidy--stop-keys nil t)

@@ -899,7 +899,7 @@ BOTTOM (default the ground).  EVENT is the last event of the drag."
       (tadidy-test--drag "Échéance" 1140)
       (should (string-match-p "^\\* TODO Échéance\nDEADLINE: <2026-10-08 [^ >]+ 19:00>" (funcall read)))
       (should (string-search "Dans Org : C-c C-d" (funcall messages)))
-      ;; No change in Org: Escape, out of the day, the player, a badge.
+      ;; No change in Org: Escape, out of the day, the player.
       (let ((before (funcall read))
             (dejeuner (tadidy-test--node-of "Déjeuner")))
         (tadidy-test--drag "Déjeuner" 600 0 'escape)
@@ -909,20 +909,19 @@ BOTTOM (default the ground).  EVENT is the last event of the drag."
         (let ((n (gethash dejeuner tadidy--nodes)))
           (should (equal (list (plist-get n :x) (plist-get n :y))
                          (list (rary-node-x (rary-node dejeuner)) (rary-node-y (rary-node dejeuner))))))
-        ;; A press on the player or a badge selects the item, which does not move.
-        (dolist (from (list "player" (concat (tadidy-test--node-of "Rapport") "-badge-done")))
-          (tadidy--go (tadidy-test--node-of "Rapport"))
-          (setq tadidy--dragging t tadidy--fixed nil)
-          (rary-select (list from))
-          (should tadidy--fixed)
-          (let* ((id (car (rary-selected-nodes)))
-                 (n (gethash id tadidy--nodes)))
-            (should (equal id (tadidy-test--node-of "Rapport")))
-            (rary-move-node id 1500 -300)
-            (should (= (plist-get n :x) (rary-node-x (rary-node id))))
-            (let ((last-input-event '(mouse-1 nil)))
-              (run-hook-with-args 'rary-drop-functions (list id))))
-          (setq tadidy--dragging nil tadidy--fixed nil))
+        ;; A press on the player selects the item, which does not move.
+        (tadidy--go (tadidy-test--node-of "Rapport"))
+        (setq tadidy--dragging t tadidy--fixed nil)
+        (rary-select (list "player"))
+        (should tadidy--fixed)
+        (let* ((id (car (rary-selected-nodes)))
+               (n (gethash id tadidy--nodes)))
+          (should (equal id (tadidy-test--node-of "Rapport")))
+          (rary-move-node id 1500 -300)
+          (should (= (plist-get n :x) (rary-node-x (rary-node id))))
+          (let ((last-input-event '(mouse-1 nil)))
+            (run-hook-with-args 'rary-drop-functions (list id))))
+        (setq tadidy--dragging nil tadidy--fixed nil)
         (should (equal before (funcall read)))))))
 
 (ert-deftest tadidy-test-game-drag-anywhere ()
@@ -974,6 +973,155 @@ BOTTOM (default the ground).  EVENT is the last event of the drag."
         (call-interactively (nth 2 (alist-get 'untime (cdr menu))))
         (should (string-match-p "with Zoé +:MEETING:\n<2026-10-08 Thu>" (funcall read)))
         (should (string-search "Heure retirée. Dans Org : C-c ." (funcall messages)))))))
+
+;; A drag by the mouse binding of the buffer, as a real drag.
+
+(defun tadidy-test--mouse-drag (from title minutes &optional k)
+  "Press on node FROM, drag and release by the binding of \=`<down-mouse-1>'.
+The drag moves the item with TITLE by the distance from its center x
+to the x of MINUTES on day index K (default 0).  `rary-hit' gives
+FROM at the press, nil for FROM `none', or (node FROM body) for a
+node ID FROM.  The press is at the pixel (400 . 300); `read-event' gives 3 moves, then the release.
+Return the item ID."
+  (let* ((id (tadidy-test--node-of title))
+         (n (rary-node id))
+         (s (* rary--zoom rary--scale))
+         (dx (* s (- (tadidy-time-x minutes k) (+ (rary-node-x n) (/ (rary-node-w n) 2.0)))))
+         (at (lambda (x) (list (selected-window) nil (cons (round x) 300) 0)))
+         (events (append (mapcar (lambda (f) (list 'mouse-movement (funcall at (+ 400 (* f dx)))))
+                                 '(0.3 0.7 1.0))
+                         (list (list 'mouse-1 (funcall at (+ 400 dx))))))
+         ;; The mock of `read-event' sets it: keep the change here.
+         (last-input-event nil))
+    (cl-letf (((symbol-function 'rary-hit)
+               (lambda (&rest _) (cond ((eq from 'none) nil)
+                                       ((consp from) from)
+                                       (t (list 'node from 'body)))))
+              ((symbol-function 'read-event)
+               (lambda (&rest _) (setq last-input-event (pop events)))))
+      (funcall (key-binding [down-mouse-1]) (list 'down-mouse-1 (funcall at 400))))
+    id))
+
+(ert-deftest tadidy-test-game-drag-parts ()
+  ;; A press on a sparkle, a badge, a mark, the smoke or the glow drags the entry.
+  (tadidy-test--with-game
+    (let ((inhibit-message t)
+          (read (lambda () (tadidy-test--read file))))
+      ;; A done entry keeps its CLOSED line.
+      (with-current-buffer (find-buffer-visiting file)
+        (goto-char (point-min))
+        (search-forward "* DONE Rapport\n")
+        (insert "CLOSED: [2026-10-08 Thu 08:45] ")
+        (save-buffer))
+      (tadidy-refresh)
+      (tadidy-test--mouse-drag (concat (tadidy-test--node-of "Rapport") "-sp0") "Rapport" 1080)
+      (should (string-match-p "^\\* DONE Rapport\n.*SCHEDULED: <2026-10-08 [^ >]+ 18:00>" (funcall read)))
+      (should (string-match-p "^\\* DONE Rapport\n.*CLOSED: \\[2026-10-08 [^ ]+ 08:45\\]" (funcall read)))
+      (tadidy-test--mouse-drag (concat (tadidy-test--node-of "Rapport") "-badge-done") "Rapport" 1110)
+      (should (string-match-p "SCHEDULED: <2026-10-08 [^ >]+ 18:30>" (funcall read)))
+      ;; The halo, the ring and the icon of a mark.
+      (tadidy--set-mark (tadidy-test--node-of "Lire RFC") 'star)
+      (pcase-dolist (`(,part . ,minutes) '(("-halo" . 780) ("-ring" . 810) ("-mark" . 840)))
+        (tadidy-test--mouse-drag (concat (tadidy-test--node-of "Lire RFC") part) "Lire RFC" minutes)
+        (should (string-match-p (format "^\\* TODO Lire RFC\n.*SCHEDULED: <2026-10-08 [^ >]+ %s>"
+                                        (tadidy--hhmm minutes))
+                                (funcall read))))
+      ;; The smoke of the restaurant.
+      (tadidy-test--mouse-drag (concat (tadidy-test--node-of "Déjeuner") "-smoke") "Déjeuner" 750)
+      (should (string-match-p "^\\* Déjeuner\n<2026-10-08 Thu 12:30>" (funcall read)))
+      ;; The glow below the item under the pointer.
+      (tadidy--hover-item (tadidy-test--node-of "Appeler Rado"))
+      (should (rary-node "glow"))
+      (tadidy-test--mouse-drag "glow" "Appeler Rado" 570)
+      (should (string-match-p "^\\* TODO Appeler Rado\nSCHEDULED: <2026-10-08 [^ >]+ 09:30>" (funcall read)))
+      ;; The popover of the item, out of its buttons: it covers the mark.
+      (tadidy--popover (tadidy-test--node-of "Lire RFC"))
+      (should (rary-popover))
+      (tadidy-test--mouse-drag (list 'popover (tadidy-test--node-of "Lire RFC") nil) "Lire RFC" 870)
+      (should-not (rary-popover))
+      (should (string-match-p "^\\* TODO Lire RFC\n.*SCHEDULED: <2026-10-08 [^ >]+ 14:30>" (funcall read)))
+      ;; The cloud of an entry without time: decor, not a node.
+      (let* ((it (tadidy--item (tadidy-test--node-of "Envoyer devis client")))
+             (s (* rary--zoom rary--scale))
+             (wx (- (plist-get it :x) 20))
+             (wy (+ (plist-get it :y) (plist-get it :h) 5)))
+        (should (equal (tadidy-test--node-of "Envoyer devis client") (tadidy--cloud-item wx wy)))
+        (should-not (tadidy--cloud-item wx (+ wy 40)))
+        (rary-set-view (- wx (/ 400.0 s)) (- wy (/ 300.0 s)) rary--zoom)
+        (tadidy-test--mouse-drag 'none "Envoyer devis client" 900))
+      (should (string-match-p "Envoyer devis client\nSCHEDULED: <2026-10-08 [^ >]+ 15:00>" (funcall read)))
+      ;; A press on the player: no change.
+      (let ((before (funcall read)))
+        (tadidy--go (tadidy-test--node-of "Appeler Rado"))
+        (tadidy-test--mouse-drag "player" "Appeler Rado" 700)
+        (should (equal before (funcall read)))))))
+
+(ert-deftest tadidy-test-game-drag-habit ()
+  ;; A habit dropped in the hours gets a time and goes on the road.
+  (tadidy-test--with-game
+    (let ((inhibit-message t)
+          (read (lambda () (tadidy-test--read file)))
+          (messages (lambda () (with-current-buffer (messages-buffer) (buffer-string))))
+          (sport (lambda () (tadidy--item (tadidy-test--node-of "Sport")))))
+      (should (tadidy--penned-p (funcall sport)))
+      (should (< (plist-get (funcall sport) :x) tadidy-routine-zone))
+      (tadidy-test--mouse-drag (tadidy-test--node-of "Sport") "Sport" 450)
+      ;; The date of SCHEDULED, the repeater and the style stay.
+      (should (string-match-p "^\\* TODO Sport\nSCHEDULED: <2026-10-01 [^ >]+ 07:30 \\.\\+1d>\n:PROPERTIES:\n:STYLE: habit\n"
+                              (funcall read)))
+      (should (string-search "Replanifié à 07:30. Dans Org : C-c C-s" (funcall messages)))
+      (let ((it (funcall sport)))
+        (should (= 450 (plist-get it :start)))
+        (should-not (tadidy--penned-p it))
+        (should (eq 'habit-exercise (plist-get it :asset)))
+        (should (= (tadidy-time-x 450) (+ (plist-get it :x) (/ (plist-get it :w) 2))))
+        (should (= 0 (+ (plist-get it :y) (plist-get it :h)))))
+      ;; Above the pen, the caption says "sans heure".
+      (let* ((id (tadidy-test--node-of "Sport"))
+             (n (rary-node id)))
+        (setq tadidy--dragging t)
+        (rary-move-node id 100 (rary-node-y n))
+        (should (string-search ">sans heure<" (rary-node-text (rary-node "drag"))))
+        (setq tadidy--dragging nil)
+        (rary-delete-node "drag"))
+      ;; Back in the pen: no time.
+      (tadidy-test--drag "Sport" (* 60 (- tadidy-day-start 2)))
+      (should (string-match-p "^\\* TODO Sport\nSCHEDULED: <2026-10-01 [^ >]+ \\.\\+1d>\n" (funcall read)))
+      (should (string-search "Heure retirée. Dans Org : C-c C-s" (funcall messages)))
+      (should (tadidy--penned-p (funcall sport)))
+      ;; "Retirer l'heure" of the menu does the same.
+      (tadidy-test--drag "Sport" 1200)
+      (should (string-match-p "SCHEDULED: <2026-10-01 [^ >]+ 20:00 \\.\\+1d>" (funcall read)))
+      (let ((untime (alist-get 'untime (cdr (rary-context-menu
+                                              (list 'node (tadidy-test--node-of "Sport") 'body) 0 0)))))
+        (should (eval (plist-get (nthcdr 3 untime) :enable)))
+        (call-interactively (nth 2 untime)))
+      (should (string-match-p "SCHEDULED: <2026-10-01 [^ >]+ \\.\\+1d>" (funcall read)))
+      ;; On another day: the date of that day.
+      (tadidy-test--drag "Sport" 540)
+      (let* ((id (tadidy-test--node-of "Sport"))
+             (n (rary-node id))
+             (last-input-event '(mouse-1 nil)))
+        (rary-move-node id (- (tadidy-time-x 600 1) (/ (rary-node-w n) 2.0)) -100)
+        (run-hook-with-args 'rary-drop-functions (list id)))
+      (should (string-match-p "SCHEDULED: <2026-10-09 [^ >]+ 10:00 \\.\\+1d>\n:PROPERTIES:\n:STYLE: habit"
+                              (funcall read)))
+      ;; A habit without SCHEDULED: refused.
+      (with-current-buffer (find-buffer-visiting file)
+        (goto-char (point-max))
+        (insert "* TODO Yoga\nDEADLINE: <2026-10-08 Thu 08:00>\n:PROPERTIES:\n:STYLE: habit\n:END:\n")
+        (save-buffer))
+      (tadidy-refresh)
+      (let ((before (funcall read)))
+        (should (= 480 (plist-get (tadidy--item (tadidy-test--node-of "Yoga")) :start)))
+        (should-not (eval (plist-get (nthcdr 3 (alist-get 'untime (cdr (rary-context-menu
+                                                                          (list 'node (tadidy-test--node-of "Yoga") 'body)
+                                                                          0 0))))
+                                     :enable)))
+        (tadidy-test--drag "Yoga" 600)
+        (should (string-search "Habitude sans date planifiée : planifiez-la dans Org (C-c C-s)"
+                               (funcall messages)))
+        (should (equal before (funcall read)))))))
 
 (ert-deftest tadidy-test-game-capture ()
   (tadidy-test--with-game

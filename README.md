@@ -243,7 +243,9 @@ Mouse:
 - Click on an entry: the character goes to it.
 - Double click on an entry: the entry opens in the floating editor.
 - Drag an entry, then release it: the entry is rescheduled. During the
-  drag, the target time shows above the object.
+  drag, the target time shows above the object. You can grab the
+  object, its badge, its sparkles, its mark, its glow, its popover
+  (out of the buttons) or the cloud of an entry with no time.
   - The center of the object gives the day and the time, rounded to 5
     minutes. The height does not count: a release on the ground, on a
     platform or in the sky gives the same time. The duration stays.
@@ -254,14 +256,20 @@ Mouse:
     day of the release and at the new time. Deadline only:
     `org-deadline`. Meeting (active timestamp): the timestamp takes the
     new time (and the new date on another day), as with `C-c .`.
-  - `Échap` (Escape) during the drag, or a release in the habit pen or
-    out of the hours of a day, changes nothing: the object goes back to
-    its place.
+  - A habit is dragged too. In the hours of a day, it gets a time:
+    `org-schedule` keeps the date of its `SCHEDULED` (on its own day),
+    the repeater (`.+1d`...) and `:STYLE: habit`. It then stands on the
+    road at its time. Released in the habit pen, it loses its time and
+    goes back to the pen (as « Retirer l'heure »). The pen holds the
+    habits with no time.
+  - `Échap` (Escape) during the drag, or a release of another entry in
+    the habit pen, changes nothing: the object goes back to its place.
   - The message gives the Org shortcut, for example « Replanifié à
     15:30. Dans Org : C-c C-s » (Rescheduled to 15:30. In Org:
     C-c C-s).
-  - You cannot reschedule the character, the badges and the habits
-    this way.
+  - You cannot reschedule the character this way, nor a sexp entry or
+    a habit with no `SCHEDULED`.
+  - A done entry keeps its `CLOSED` line.
 - Double click on the empty ground: adds a TODO entry at this time,
   with `org-capture`. On a cloud or in the sky: an entry with no time.
   The capture template is temporary: your `org-capture-templates` do
@@ -327,7 +335,8 @@ connect.
   nearer. A move key gives you the control again.
 - The sun (the moon at night) and the vertical line show the current
   time. The decor of the past is gray. A past day is all gray.
-- The habits are in the pen at the left, each one with its image. A
+- The habits with no time are in the pen at the left, each one with
+  its image. A habit with a time stands on the road at its time. A
   habit done today is a win.
 - A badge at the top right of an entry gives its state: clock (late: a
   task at a fixed time whose end is past), « A » (priority A). A small
@@ -979,6 +988,8 @@ screenshots of `make shots`.
   of the popover buttons need a recent rary version.
 - rary colors all object labels in the same way: the label of a marked
   object is a separate text, with no outline.
+- rary does not count the label below an object as part of the object:
+  a press on the label moves the view, not the object.
 - A scroll of the view by rary (`Shift` and the wheel) does not go
   through the Tadidy camera: the view aligns on the pixels only at the
   next move of the character.

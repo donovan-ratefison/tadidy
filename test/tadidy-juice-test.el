@@ -90,7 +90,8 @@
       (should smoke)
       (should (< (plist-get smoke :y) (plist-get clinic :y)))
       (should (= 6 (length (plist-get smoke :frames))))
-      (should-not (plist-get smoke :data)))
+      ;; The smoke belongs to its entry: a press on it drags the clinic.
+      (should (equal (list :of (plist-get clinic :id)) (plist-get smoke :data))))
     (let ((clouds (seq-filter (lambda (n) (string-match-p "cloud[0-9]\\'" (plist-get n :id))) nodes)))
       (should (= 3 (length clouds)))
       (dolist (n clouds)
