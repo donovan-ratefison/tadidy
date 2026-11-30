@@ -243,7 +243,8 @@ Mouse:
 - Click on an entry: the character goes to it.
 - Double click on an entry: the entry opens in the floating editor.
 - Drag an entry, then release it: the entry is rescheduled. During the
-  drag, the target time shows above the object. You can grab the
+  drag, the target day and time show above the object, for example
+  « mar. 1 décembre · 12:00 ». You can grab the
   object, its badge, its sparkles, its mark, its glow, its popover
   (out of the buttons) or the cloud of an entry with no time.
   - The center of the object gives the day and the time, rounded to 5
@@ -298,7 +299,9 @@ Mouse:
 
 The days follow each other on an endless road. The evening of a day
 continues into the morning of the next day, with no door: you only
-run. The date at the top changes when the character passes midnight.
+run. The date at the top is the date of the day at the center of the
+view. It changes when the character passes midnight, and when you pan
+the view: drag the background, or Shift + wheel.
 The evening sky changes into the dawn of the next day, and the hills
 connect.
 

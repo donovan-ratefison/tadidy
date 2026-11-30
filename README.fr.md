@@ -245,7 +245,8 @@ Souris :
 - Double clic sur une entrée : l'entrée s'ouvre dans l'éditeur
   flottant.
 - Glisser une entrée puis la relâcher : l'entrée est replanifiée.
-  Pendant le glisser, l'heure visée s'affiche au-dessus de l'objet.
+  Pendant le glisser, le jour et l'heure visés s'affichent au-dessus de
+  l'objet, par exemple « mar. 1 décembre · 12:00 ».
   On peut saisir l'objet, son badge, ses étincelles, sa marque, sa
   lueur, sa bulle (hors des boutons) ou le nuage d'une entrée sans
   heure.
@@ -300,7 +301,9 @@ Souris :
 
 Les jours se suivent sur une route sans fin. Le soir d'un jour continue
 avec le matin du jour suivant, sans porte : il suffit de courir. La
-date en haut change quand le personnage passe minuit. Le ciel du soir
+date en haut est celle du jour au centre de la vue. Elle change quand
+le personnage passe minuit, et quand on fait défiler la vue à la
+souris (glisser le fond) ou avec Maj + molette. Le ciel du soir
 passe à l'aube du jour suivant, et les collines se raccordent.
 
 - Tadidy ne charge que le jour du personnage et ses deux voisins.

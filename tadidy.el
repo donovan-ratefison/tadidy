@@ -726,6 +726,11 @@ Add the year when it is not the current year."
                 ""
               (format " %d" year)))))
 
+(defun tadidy--short-date (date)
+  "Return DATE (MONTH DAY YEAR) as short French text, for example \"jeu. 8 octobre\"."
+  (format "%s. %d %s" (downcase (substring (aref tadidy--day-names (calendar-day-of-week date)) 0 3))
+          (nth 1 date) (aref tadidy--month-names (1- (car date)))))
+
 (defun tadidy--hue (color degrees)
   "Return COLOR, an integer #xRRGGBB, with its hue turned by DEGREES."
   (pcase-let* ((`(,h ,s ,l) (apply #'color-rgb-to-hsl
@@ -1399,7 +1404,11 @@ Day index K is at x = K times the width of a day.")
   "Hash table from day index to the record of a loaded day.
 See `tadidy--load-day' and `tadidy--load-light'.")
 (defvar-local tadidy--day 0 "Day index of the player.")
-(defvar-local tadidy--hud-night nil "Non-nil when the player is in the night: the date is cream.")
+(defvar-local tadidy--hud-night nil "Non-nil when the center of the view is in the night: the date is cream.")
+
+(defvar-local tadidy--seen nil
+  "The day index that the HUD shows: the day at the center of the view.
+See `tadidy--seen-now'.")
 (defvar-local tadidy--focus nil
   "(DAY . EDGE) at the last check of `tadidy--follow'.
 EDGE is -1 or 1 near the left or right end of DAY, else 0.")
@@ -1887,16 +1896,48 @@ An accomplished day of the player has a gold star below its date: see
 `tadidy--accomplished-p'.  Then update the toolbar: see
 `tadidy--update-toolbar'."
   (tadidy--update-toolbar)
+  (pcase-let ((`(,k . ,night) (tadidy--seen-now)))
+    (setq tadidy--seen k
+          tadidy--hud-night night))
   (let ((dark (tadidy--dark-p)))
     (rary-set-hud (append
-                   (list (list (if tadidy--week (tadidy--week-title) (tadidy--date-text tadidy--date))
+                   (list (list (if tadidy--week (tadidy--week-title) (tadidy--date-text (tadidy--seen-date)))
                                0.5 20 'center 15
                                (tadidy--color (if (and tadidy--hud-night (not tadidy--week)) :cream :hud) dark))
                          (list (if tadidy--week (tadidy--week-help-line) (tadidy--help-line))
                                0.5 -12 'center 10 (tadidy--color :cream dark)))
                    (and (not tadidy--week)
-                        (tadidy--accomplished-p (plist-get (gethash tadidy--day tadidy--days) :entries))
+                        (tadidy--accomplished-p (plist-get (gethash tadidy--seen tadidy--days) :entries))
                         (list (list "★" 0.5 44 'center 16 (tadidy--color :gold dark))))))))
+
+(defun tadidy--seen-now ()
+  "Return (K . NIGHT) for the point at the center of the view.
+K is its day index and NIGHT is non-nil when its time is in the night.
+Without a window, or in the week view, the point is the player."
+  (let* ((size (and (not tadidy--week) (display-graphic-p) (tadidy--window-size)))
+         (x (cond (size (+ (car (rary-view)) (/ (car size) 2.0)))
+                  (tadidy--body (tadidy-motion-state-x tadidy--body)))))
+    (if x
+        (cons (floor x (tadidy--day-width)) (and (tadidy--night-p (cdr (tadidy-x-time x))) t))
+      (cons tadidy--day nil))))
+
+(defun tadidy--seen-date ()
+  "Return the date (MONTH DAY YEAR) of the day at the center of the view.
+Before the first HUD, it is the date of the player."
+  (if tadidy--seen (tadidy--k-date tadidy--seen) tadidy--date))
+
+(defun tadidy--view-moved ()
+  "Follow the center of the view in the HUD.  This is in `rary-view-changed-hook'.
+A pan with the mouse, the wheel or the keys can show another day than
+the day of the player: the date of the HUD changes with the view, and
+the road loads the days around the view.  The date is cream over the
+night.  The week view keeps its title."
+  (unless tadidy--week
+    (let ((seen (tadidy--seen-now)))
+      (unless (equal seen (cons tadidy--seen tadidy--hud-night))
+        (unless (eql (car seen) tadidy--seen)
+          (tadidy--sync-later))
+        (tadidy--set-hud)))))
 
 (defun tadidy--sync-later ()
   "Run `tadidy--sync-window' in a timer, just after the current frame."
@@ -1906,8 +1947,10 @@ An accomplished day of the player has a gold star below its date: see
 (defun tadidy--sync-window (&optional buf)
   "Load the days that the road needs and delete the far days, in BUF.
 BUF defaults to the current buffer.  See `tadidy--wanted': a day more
-than 2 days from the player goes away.  Then send the decor and the
-world once.  The week view does not change."
+than 2 days from the player and from the day at the center of the
+view (`tadidy--seen') goes away, and the view gets its day and its two
+neighbors.  Then send the decor and the world once.  The week view
+does not change."
   (let ((buf (or buf (current-buffer))))
     (when (buffer-live-p buf)
       (with-current-buffer buf
@@ -1916,8 +1959,11 @@ world once.  The week view does not change."
         (setq tadidy--sync-timer nil)
         (unless tadidy--week
           (let* ((k (car tadidy--focus))
-                 (gone (seq-filter (lambda (d) (> (abs (- d k)) 2)) (hash-table-keys tadidy--days)))
-                 (new (seq-remove (lambda (d) (gethash d tadidy--days)) (tadidy--wanted))))
+                 (s (or tadidy--seen k))
+                 (gone (seq-filter (lambda (d) (and (> (abs (- d k)) 2) (> (abs (- d s)) 2)))
+                                   (hash-table-keys tadidy--days)))
+                 (new (seq-remove (lambda (d) (gethash d tadidy--days))
+                                  (seq-union (tadidy--wanted) (list (1- s) s (1+ s))))))
             (when (or gone new)
               (mapc #'tadidy--unload-day gone)
               (dolist (d new)
@@ -1932,12 +1978,8 @@ When the player passes midnight, set `tadidy--date' and the date of
 the HUD at once.  When the player gets to another day, or to a third
 of a day from an end, plan `tadidy--sync-window' after this frame."
   (let* ((x (tadidy-motion-state-x tadidy--body))
-         (focus (tadidy--focus-of x))
-         (night (and (tadidy--night-p (cdr (tadidy-x-time x))) t)))
-    ;; The date is cream over the night, ink over the day.
-    (unless (eq night tadidy--hud-night)
-      (setq tadidy--hud-night night)
-      (tadidy--set-hud))
+         (focus (tadidy--focus-of x)))
+    (tadidy--view-moved)
     (unless (equal focus tadidy--focus)
       (setq tadidy--focus focus)
       (unless (= (car focus) tadidy--day)
@@ -3006,8 +3048,8 @@ when the x is in the routines zone of a day.  See `tadidy--target'."
 
 (defun tadidy--moved (op type id)
   "Follow the drag of item ID.  This is in `rary-change-functions'.
-Show the target time above the sprite, or \"sans heure\" for a habit
-above the pen.  When the drag started on the player, keep the item at
+Show the target day and time above the sprite, or \"sans heure\" for
+a habit above the pen, and hide the popover.  When the drag started on the player, keep the item at
 its place.  A drag of the resize handle changes the size of its item:
 see `tadidy--resize-preview'.  OP and TYPE are the change."
   (when (and tadidy--dragging (eq op 'update) (eq type 'node))
@@ -3020,13 +3062,17 @@ see `tadidy--resize-preview'.  OP and TYPE are the change."
                              (= (rary-node-y node) (plist-get n :y))))))
         (if tadidy--fixed
             (tadidy--put-back id)
+          ;; The popover would cover the target time.
+          (when (rary-popover)
+            (rary-hide-popover))
           (tadidy--drag-text (+ (rary-node-x node) (/ (rary-node-w node) 2.0))
                              (- (rary-node-y node) 24)
                              (pcase (tadidy--node-target id)
                                ('out (if (plist-get (tadidy--item id) :habit)
                                          "sans heure"
                                        "hors de la journée"))
-                               (`(,_ . ,m) (tadidy--hhmm m)))))))))
+                               (`(,k . ,m) (concat (tadidy--short-date (tadidy--k-date k))
+                                                   " · " (tadidy--hhmm m))))))))))
 
 ;;;;; Size and resize handle
 
@@ -3846,13 +3892,13 @@ the road starts again at DATE: it becomes the day index 0."
   "Show the next day."
   (interactive)
   (tadidy-goto (calendar-gregorian-from-absolute
-                (1+ (calendar-absolute-from-gregorian tadidy--date)))))
+                (1+ (calendar-absolute-from-gregorian (tadidy--seen-date))))))
 
 (defun tadidy-previous-day ()
   "Show the previous day."
   (interactive)
   (tadidy-goto (calendar-gregorian-from-absolute
-                (1- (calendar-absolute-from-gregorian tadidy--date)))))
+                (1- (calendar-absolute-from-gregorian (tadidy--seen-date))))))
 
 (defun tadidy-today ()
   "Show today."
@@ -5280,8 +5326,8 @@ VIEW is (X Y ZOOM) or nil."
 
 (defun tadidy--focus-date ()
   "Return the date of the road: the selected day of the week view, else the
-day of the player.  The month view opens on this date."
-  (if tadidy--week (tadidy--k-date tadidy--week-day) tadidy--date))
+day at the center of the view.  The month view opens on this date."
+  (if tadidy--week (tadidy--k-date tadidy--week-day) (tadidy--seen-date)))
 
 (defun tadidy-week ()
   "Show the week of the day of the player, from Monday to Sunday.
@@ -5590,6 +5636,7 @@ The edit commands of rary do nothing here.
   (add-hook 'rary-toolbar-functions #'tadidy--toolbar-click nil t)
   (add-hook 'rary-drop-functions #'tadidy--drop nil t)
   (add-hook 'rary-change-functions #'tadidy--moved nil t)
+  (add-hook 'rary-view-changed-hook #'tadidy--view-moved nil t)
   ;; A drop gives the time of the pointer: no snap to the other nodes.
   (setq-local rary-snap nil)
   (add-hook 'post-command-hook #'tadidy--raise-player nil t)

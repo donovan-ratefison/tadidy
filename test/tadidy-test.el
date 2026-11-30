@@ -760,6 +760,26 @@ Call the function FN after each frame.  Use it in
     (should (eq 'tadidy-mouse-open (lookup-key tadidy-mode-map [double-mouse-1])))
     (should (eq 'tadidy-mouse-down (lookup-key tadidy-mode-map [down-mouse-1])))))
 
+;; ponytail: the hook of rary runs in `rary-redraw', which needs a graphic
+;; window: the test calls `tadidy--view-moved' as the hook does.
+(ert-deftest tadidy-test-game-pan-shows-the-seen-day ()
+  ;; A pan of the view to the next day: the HUD shows its date, the road
+  ;; loads the day after it, and f goes to the day after the seen day.
+  ;; The drag label tells the day of the drop.
+  (tadidy-test--with-game
+    (should (memq #'tadidy--view-moved rary-view-changed-hook))
+    (rary-set-view (- (* 2.5 (tadidy--day-width)) 500) 0 1.0)
+    (cl-letf (((symbol-function 'display-graphic-p) #'always)
+              ((symbol-function 'tadidy--window-size) (lambda (&optional _) '(1000 . 600))))
+      (tadidy--view-moved))
+    (should (equal "Samedi 10 octobre" (car (nth 0 rary--hud))))
+    (should (= 0 tadidy--day))
+    (tadidy--sync-window)
+    (should (memq 3 (tadidy--loaded)))
+    (tadidy-next-day)
+    (should (equal '(10 11 2026) tadidy--date))
+    (should (equal "dim. 11 octobre" (tadidy--short-date '(10 11 2026))))))
+
 (ert-deftest tadidy-test-game-days ()
   ;; f and b: a loaded day, the player goes to its start.  The origin stays.
   (tadidy-test--with-game
@@ -863,7 +883,7 @@ BOTTOM (default the ground).  EVENT is the last event of the drag."
         (setq tadidy--dragging t)
         (rary-move-node id (- (tadidy-time-x 840) (/ (rary-node-w n) 2.0)) (rary-node-y n))
         (should (eq 'caption (rary-node-kind (rary-node "drag"))))
-        (should (string-search ">14:00<" (rary-node-text (rary-node "drag"))))
+        (should (string-search " 14:00<" (rary-node-text (rary-node "drag"))))
         (setq tadidy--dragging nil)
         (rary-delete-node "drag"))
       ;; SCHEDULED with a range: org-schedule, the duration stays.
@@ -940,7 +960,7 @@ BOTTOM (default the ground).  EVENT is the last event of the drag."
       ;; The caption gives the time even in the sky.
       (setq tadidy--dragging t)
       (rary-move-node lire (- (tadidy-time-x 660) (/ (rary-node-w n) 2.0)) (- -400 (rary-node-h n)))
-      (should (string-search ">11:00<" (rary-node-text (rary-node "drag"))))
+      (should (string-search " 11:00<" (rary-node-text (rary-node "drag"))))
       (setq tadidy--dragging nil)
       (rary-delete-node "drag")
       ;; At the height of the clouds, without a vertical move.
