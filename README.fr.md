@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/tadidy.mp4">Voir le film complet (60 s, MP4)</a> : la course et le saut, une entrée faite,<br>
+  <a href="https://donovan-ratefison.github.io/tadidy/">Site</a> · <a href="docs/tadidy.mp4">Voir le film complet (60 s, MP4)</a> : la course et le saut, une entrée faite,<br>
   une entrée replanifiée, la nuit, minuit, une journée accomplie, la semaine et le mois.
 </p>
 

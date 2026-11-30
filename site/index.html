@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tadidy: your Org agenda as a platform game</title>
+<link rel="icon" href="docs/logo.svg" type="image/svg+xml">
+<meta name="description" content="Tadidy turns your Org agenda into a 2D platform game in Emacs. Each move is a real Org command, and Org stays the only source of truth.">
+<meta property="og:title" content="Tadidy: walk through your Org agenda">
+<meta property="og:description" content="A 2D platform game in Emacs, where each move is a real Org command.">
+<meta property="og:image" content="https://donovan-ratefison.github.io/tadidy/docs/tadidy-poster.png">
+<meta property="og:type" content="website">
+<style>
+  :root {
+    --bg: #fbf9f5;
+    --surface: #ffffff;
+    --surface-2: #f2efe9;
+    --border: #e4dfd6;
+    --text: #23253a;
+    --muted: #5d6073;
+    --primary: #3b3f5c;
+    --on-primary: #ffffff;
+    --link: #2f5fa8;
+    --code-bg: #f2efe9;
+    --focus: #f5b942;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12131a;
+      --surface: #1a1c25;
+      --surface-2: #22242f;
+      --border: #2e3140;
+      --text: #ece7dd;
+      --muted: #a9a8b4;
+      --primary: #ece7dd;
+      --on-primary: #1a1c25;
+      --link: #8fb6ff;
+      --code-bg: #22242f;
+      --focus: #f5b942;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { min-height: 100vh; display: flex; flex-direction: column; }
+  .wrap { flex: 1; display: flex; flex-direction: column; width: 100%; }
+  .hero { flex: 1; align-content: center; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  }
+  a { color: var(--link); }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 0 24px; }
+
+  nav { display: flex; align-items: center; justify-content: space-between; height: 72px; }
+  nav .mark { display: block; height: 44px; }
+  nav .mark img { height: 44px; width: auto; display: block; }
+  .icons { display: flex; gap: 4px; }
+  .icon-btn {
+    display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 8px;
+    color: var(--muted); text-decoration: none; position: relative;
+  }
+  .icon-btn:hover { background: var(--surface-2); color: var(--text); }
+  .icon-btn svg { width: 20px; height: 20px; }
+  [data-tip]:hover::after, [data-tip]:focus-visible::after {
+    content: attr(data-tip); position: absolute; top: calc(100% + 6px); right: 0; z-index: 2;
+    white-space: nowrap; padding: 4px 8px; border-radius: 6px; font-size: 13px;
+    background: var(--primary); color: var(--on-primary); pointer-events: none;
+  }
+
+  .hero { display: grid; grid-template-columns: 5fr 7fr; gap: 48px; align-items: center; padding: 16px 0 24px; }
+  .hero > * { min-width: 0; }
+  h1 { font-size: 44px; line-height: 1.08; letter-spacing: -0.02em; margin: 24px 0 16px; }
+  .lead { font-size: 18px; margin: 0 0 12px; }
+  .lead + p { color: var(--muted); margin: 0 0 24px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 24px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 8px;
+    font-weight: 600; font-size: 15px; text-decoration: none; color: var(--text);
+    background: var(--surface); border: 1px solid var(--border);
+  }
+  .btn:hover { background: var(--surface-2); }
+  .btn.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  .btn.primary:hover { opacity: 0.92; }
+  .btn svg { width: 18px; height: 18px; }
+  .label { font-size: 14px; color: var(--muted); margin: 0 0 6px; }
+  .code { position: relative; }
+  pre {
+    margin: 0; padding: 12px 48px 12px 14px; overflow-x: auto; border-radius: 8px; background: var(--code-bg);
+    font: 13.5px/1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  .copy {
+    position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border: 0; border-radius: 6px;
+    background: transparent; color: var(--muted); cursor: pointer; display: grid; place-items: center;
+  }
+  .copy:hover { background: var(--surface); color: var(--text); }
+  .copy svg { width: 16px; height: 16px; }
+  .copy .done { display: none; }
+  .copy.ok .done { display: block; }
+  .copy.ok .todo { display: none; }
+  .note { font-size: 14px; color: var(--muted); margin: 10px 0 0; }
+  code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.92em; }
+  p code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; white-space: nowrap; }
+
+  .stage {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px;
+  }
+  .screen { position: relative; aspect-ratio: 1600 / 950; border-radius: 6px; overflow: hidden; background: var(--surface-2); }
+  .screen video { cursor: pointer; }
+  .screen video, .screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+  .screen [hidden] { display: none; }
+  [role="tablist"] { display: flex; gap: 4px; flex-wrap: wrap; margin: 10px 0 0; }
+  [role="tab"] {
+    height: 32px; padding: 0 12px; border: 0; border-radius: 6px; cursor: pointer;
+    font: 600 14px/1 inherit; font-family: inherit; color: var(--muted); background: transparent;
+  }
+  [role="tab"]:hover { color: var(--text); background: var(--surface-2); }
+  [role="tab"][aria-selected="true"] { color: var(--text); background: var(--surface-2); }
+  .caption { margin: 8px 4px 2px; font-size: 15px; min-height: 48px; }
+  .caption strong { display: block; }
+  .caption span { color: var(--muted); }
+
+  footer { padding: 8px 0 24px; color: var(--muted); font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  footer a { color: inherit; }
+
+  @media (max-width: 960px) {
+    .hero { grid-template-columns: 1fr; gap: 24px; }
+    h1 { margin-top: 8px; font-size: 36px; }
+  }
+  @media (max-width: 560px) {
+    .wrap { padding: 0 16px; }
+    nav .mark img { height: 36px; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12.5px; }
+    h1 { font-size: 30px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="mark" href="./" aria-label="Tadidy">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/logo/tadidy-logo-dark.svg">
+        <img src="docs/logo/tadidy-logo-light.svg" alt="Tadidy" width="160" height="44">
+      </picture>
+    </a>
+    <div class="icons">
+      <a class="icon-btn" href="https://github.com/donovan-ratefison/tadidy#readme" aria-label="README" data-tip="README">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+      </a>
+      <a class="icon-btn" href="https://github.com/donovan-ratefison/tadidy/blob/main/README.fr.md" aria-label="README en français" data-tip="README en français">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>
+      </a>
+      <a class="icon-btn" href="https://github.com/donovan-ratefison/tadidy" aria-label="Source code on GitHub" data-tip="Source code on GitHub">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+      </a>
+    </div>
+  </nav>
+
+  <main class="hero">
+    <div>
+      <h1>Walk through your Org agenda.</h1>
+      <p class="lead">Tadidy turns your agenda into a landscape in Emacs. Each day is a stretch of an endless road,
+        and each entry stands at its time. You run along the road and act on what you meet.</p>
+      <p>Each move is a real Org command on your files: <code>t</code> runs <code>org-todo</code>,
+        a drag runs <code>org-schedule</code>, <code>c</code> runs <code>org-capture</code>.
+        The game shows the Org key each time, so you learn Org while you plan.</p>
+      <div class="actions">
+        <a class="btn primary" href="https://github.com/donovan-ratefison/tadidy/releases/tag/v0.1.0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+          Download v0.1.0</a>
+        <a class="btn" href="https://github.com/donovan-ratefison/tadidy#install">Install guide</a>
+      </div>
+      <p class="label">Emacs 32 with canvas and the engine rary, in one script:</p>
+      <div class="code">
+        <pre id="install"><code>git clone https://github.com/donovan-ratefison/rary
+cd rary &amp;&amp; scripts/install.sh --deps &amp;&amp; cd ..
+git clone https://github.com/donovan-ratefison/tadidy
+cd tadidy &amp;&amp; make showcase \
+  EMACS=~/.local/opt/emacs-canvas/bin/emacs</code></pre>
+        <button class="copy" type="button" aria-label="Copy the commands" data-tip="Copy the commands" data-copy="install">
+          <svg class="todo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+          <svg class="done" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+        </button>
+      </div>
+      <p class="note"><code>make showcase</code> plays the film on a sample agenda and does not touch your files.
+        Debian 12 or Ubuntu 22.04 and later. Status: experimental.</p>
+    </div>
+
+    <section class="stage" aria-label="Tour">
+      <div class="screen">
+        <video id="film" src="docs/tadidy.mp4" poster="docs/tadidy-poster.png" muted loop playsinline preload="metadata"
+          aria-label="The Tadidy film: the run and the jump, a done entry, the night, a completed day, the week and the month"></video>
+        <img id="shot" alt="" hidden>
+      </div>
+      <div role="tablist" aria-label="Views of Tadidy" id="tabs"></div>
+      <p class="caption" id="caption" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <footer>
+    <span>GPL-3.0-or-later</span>
+    <span>Emacs Lisp, drawn by <a href="https://donovan-ratefison.github.io/rary/">rary</a> in the canvas of Emacs 32</span>
+    <span>Org stays the only source of truth</span>
+  </footer>
+</div>
+
+<script>
+  const views = [
+    { id: 'film', tab: 'Film', title: 'The full film, 60 seconds', text: 'A day on the sample agenda, from the morning to the next day.' },
+    { id: 'route', tab: 'Road', title: 'Your day as a road', text: 'Each entry stands at its time. Untimed tasks wait in the clouds.', alt: 'The road of a day with its entries as houses, a phone and a chest' },
+    { id: 'survol', tab: 'Act', title: 'Act on an entry', text: 'Done, reschedule, open or delete. Each button gives its Org key.', alt: 'The popover of an entry with its four buttons' },
+    { id: 'editeur', tab: 'Edit', title: 'Edit in place', text: 'The entry opens in an Org editor next to the scene.', alt: 'The entry editor open beside the road' },
+    { id: 'journee', tab: 'Complete', title: 'A completed day', text: 'The last entry done sends fireworks, and a gold star stays on the date.', alt: 'Fireworks and a banner above a completed day' },
+    { id: 'semaine', tab: 'Week', title: 'The week', text: 'Zoom out to see the load of each day and the important entries.', alt: 'The week view with seven days of entries' },
+    { id: 'mois', tab: 'Month', title: 'The month', text: 'One tile for each day, with its progress and its weather.', alt: 'The month view with a tile for each day' },
+    { id: 'sombre', tab: 'Dark', title: 'Dark theme', text: 'Tadidy follows the theme of Emacs.', alt: 'The road at night in a dark Emacs theme' },
+  ];
+  const film = document.getElementById('film');
+  const shot = document.getElementById('shot');
+  const tabs = document.getElementById('tabs');
+  const caption = document.getElementById('caption');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  film.controls = reduce.matches;
+  film.addEventListener('click', () => { if (!film.controls) film.paused ? film.play() : film.pause(); });
+
+  function show(i, focus) {
+    const v = views[i];
+    tabs.querySelectorAll('[role=tab]').forEach((b, j) => {
+      b.setAttribute('aria-selected', String(j === i));
+      b.tabIndex = j === i ? 0 : -1;
+      if (j === i && focus) b.focus();
+    });
+    const isFilm = v.id === 'film';
+    film.hidden = !isFilm;
+    shot.hidden = isFilm;
+    if (isFilm) { if (!reduce.matches) film.play().catch(() => {}); }
+    else { film.pause(); shot.src = 'docs/' + v.id + '.png'; shot.alt = v.alt; }
+    caption.innerHTML = '';
+    const t = document.createElement('strong'); t.textContent = v.title;
+    const s = document.createElement('span'); s.textContent = v.text;
+    caption.append(t, s);
+  }
+
+  views.forEach((v, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('role', 'tab'); b.textContent = v.tab;
+    b.addEventListener('click', () => show(i));
+    b.addEventListener('keydown', e => {
+      const n = views.length;
+      const k = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: n - 1 }[e.key];
+      if (k !== undefined) { e.preventDefault(); show((k + n) % n, true); }
+    });
+    tabs.append(b);
+  });
+  views.slice(1).forEach(v => { const p = new Image(); p.src = 'docs/' + v.id + '.png'; });
+  show(0);
+
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).innerText);
+      b.classList.add('ok'); b.dataset.tip = 'Copied';
+      setTimeout(() => { b.classList.remove('ok'); b.dataset.tip = 'Copy the commands'; }, 1600);
+    } catch (e) { b.dataset.tip = 'Select the text to copy it'; }
+  }));
+</script>
+</body>
+</html>

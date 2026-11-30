@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/tadidy.mp4">Watch the full film (60 s, MP4)</a>: the run and the jump, a done entry,<br>
+  <a href="https://donovan-ratefison.github.io/tadidy/">Website</a> · <a href="docs/tadidy.mp4">Watch the full film (60 s, MP4)</a>: the run and the jump, a done entry,<br>
   a rescheduled entry, the night, midnight, a completed day, the week and the month.
 </p>
 
