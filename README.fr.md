@@ -1,31 +1,59 @@
 <p align="center">
-  <img src="docs/logo.svg" alt="La marque de Tadidy : une route sous une colline verte, un soleil et un drapeau" width="128">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo/tadidy-logo-dark.svg">
+    <img src="docs/logo/tadidy-logo-light.svg" alt="Tadidy, votre agenda Org en jeu de plateforme" width="420">
+  </picture>
 </p>
 
-[English](README.md) | Français
+<p align="center">
+  <b>Parcourez votre agenda Org à pied.</b><br>
+  Un jeu de plateforme 2D dans Emacs, où chaque geste est une vraie commande Org.
+</p>
 
-# Tadidy
+<p align="center">
+  <a href="https://github.com/donovan-ratefison/tadidy/releases/latest"><img src="https://img.shields.io/github/v/release/donovan-ratefison/tadidy?color=3B3F5C" alt="Dernière version"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0--or--later-3B3F5C" alt="Licence : GPL-3.0-or-later"></a>
+  <img src="https://img.shields.io/badge/Emacs-32%20avec%20canvas-3B3F5C" alt="Emacs 32 avec canvas">
+  <a href="https://github.com/donovan-ratefison/rary"><img src="https://img.shields.io/badge/moteur-rary-3B3F5C" alt="Moteur : rary"></a>
+</p>
 
-Votre agenda Org devient un jeu de plateforme 2D dans Emacs. Org reste
-la seule source de vérité : Tadidy lit vos fichiers et écrit dedans
-avec les vraies commandes Org. Chaque geste enseigne la commande Org
-qu'il lance.
+<p align="center"><a href="README.md">English</a> · Français</p>
 
-![Tadidy : la fontaine des habitudes s'anime, le personnage court, saute sur une plateforme et retombe, une entrée faite lance des confettis, une journée accomplie lance un feu d'artifice, puis la caméra montre la semaine](docs/tadidy.gif)
+## Le voir
 
-[Voir le film complet de 60 secondes (MP4)](docs/tadidy.mp4) : la
-course et le saut, la bulle, l'éditeur, une entrée faite, une entrée
-replanifiée, une entrée ajoutée, la nuit, le passage de minuit, la
-journée accomplie, la vue semaine et la vue du mois.
+<p align="center">
+  <a href="docs/tadidy.mp4"><img src="docs/tadidy.gif" alt="Tadidy : la fontaine des habitudes s'anime, le personnage court, saute sur une plateforme et retombe, une entrée faite lance des confettis, une journée accomplie lance un feu d'artifice, puis la caméra montre la semaine" width="720"></a>
+</p>
 
-[![Licence : GPL-3.0-or-later](https://img.shields.io/badge/licence-GPL--3.0--or--later-blue.svg)](LICENSE)
-[![Emacs 32 avec canvas](https://img.shields.io/badge/Emacs-32%20avec%20canvas-7f5ab6.svg)](https://github.com/donovan-ratefison/rary)
+<p align="center">
+  <a href="docs/tadidy.mp4">Voir le film complet (60 s, MP4)</a> : la course et le saut, une entrée faite,<br>
+  une entrée replanifiée, la nuit, minuit, une journée accomplie, la semaine et le mois.
+</p>
 
-Tadidy est écrit en Emacs Lisp. Le moteur
-[rary](https://github.com/donovan-ratefison/rary) dessine la scène
-dans l'image canvas d'Emacs 32. État : expérimental. Tadidy demande
-une version de développement d'Emacs 32 avec le type d'image canvas.
-Le script d'installation de rary la construit.
+## Ce qu'est Tadidy
+
+Votre agenda devient un paysage. Chaque jour est un tronçon d'une
+route sans fin, du matin à la nuit. Chaque entrée se tient à son
+heure, avec une image qui dit ce qu'elle est : un téléphone pour un
+appel, une personne pour un rendez-vous, un coffre pour une tâche, un
+monstre pour une tâche lourde. Vous courez sur la route et vous agissez
+sur ce que vous croisez.
+
+Tadidy n'a pas de base de données. Il lit vos fichiers Org, et chaque
+action lance sur eux une vraie commande Org : `t` lance `org-todo`, un
+glisser lance `org-schedule`, `c` lance `org-capture`. La zone d'écho
+donne chaque fois la touche Org : le jeu enseigne Org pendant que vous
+planifiez. Fermez le jeu : votre agenda est le même texte brut
+qu'avant.
+
+Tadidy s'adresse aux utilisateurs d'Org qui veulent voir leurs
+journées, et à ceux qui cherchent une porte d'entrée agréable vers
+Emacs et Org.
+
+**État : expérimental.** Tadidy demande une version de développement
+d'Emacs 32 avec le type d'image canvas. Le script d'installation de
+[rary](https://github.com/donovan-ratefison/rary), le moteur qui
+dessine la scène, en construit une.
 
 ## Sommaire
 

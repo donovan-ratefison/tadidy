@@ -1,34 +1,58 @@
 <p align="center">
-  <img src="docs/logo.svg" alt="The Tadidy mark: a road below a green hill, a sun and a flag" width="128">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo/tadidy-logo-dark.svg">
+    <img src="docs/logo/tadidy-logo-light.svg" alt="Tadidy, your Org agenda as a platform game" width="420">
+  </picture>
 </p>
 
-English | [Français](README.fr.md)
+<p align="center">
+  <b>Walk through your Org agenda.</b><br>
+  A 2D platform game in Emacs, where each move is a real Org command.
+</p>
 
-# Tadidy
+<p align="center">
+  <a href="https://github.com/donovan-ratefison/tadidy/releases/latest"><img src="https://img.shields.io/github/v/release/donovan-ratefison/tadidy?color=3B3F5C" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-3B3F5C" alt="License: GPL-3.0-or-later"></a>
+  <img src="https://img.shields.io/badge/Emacs-32%20with%20canvas-3B3F5C" alt="Emacs 32 with canvas">
+  <a href="https://github.com/donovan-ratefison/rary"><img src="https://img.shields.io/badge/engine-rary-3B3F5C" alt="Engine: rary"></a>
+</p>
 
-Your Org agenda becomes a 2D platform game in Emacs. Org stays the
-only source of truth: Tadidy reads your files and writes to them with
-the real Org commands. Each move teaches the Org command that it runs.
+<p align="center">English · <a href="README.fr.md">Français</a></p>
 
-![Tadidy: the habit fountain moves, the character runs, jumps on a platform and lands, a done entry sends confetti, a completed day sends fireworks, then the camera shows the week](docs/tadidy.gif)
+## See it
 
-[Watch the full 60 second film (MP4)](docs/tadidy.mp4): the run and
-the jump, the popover, the editor, a done entry, a rescheduled entry,
-a new entry, the night, the pass at midnight, the completed day, the
-week view and the month view.
+<p align="center">
+  <a href="docs/tadidy.mp4"><img src="docs/tadidy.gif" alt="Tadidy: the habit fountain moves, the character runs, jumps on a platform and lands, a done entry sends confetti, a completed day sends fireworks, then the camera shows the week" width="720"></a>
+</p>
 
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
-[![Emacs 32 with canvas](https://img.shields.io/badge/Emacs-32%20with%20canvas-7f5ab6.svg)](https://github.com/donovan-ratefison/rary)
+<p align="center">
+  <a href="docs/tadidy.mp4">Watch the full film (60 s, MP4)</a>: the run and the jump, a done entry,<br>
+  a rescheduled entry, the night, midnight, a completed day, the week and the month.
+</p>
 
-Tadidy is written in Emacs Lisp. The engine
-[rary](https://github.com/donovan-ratefison/rary) draws the scene in
-the canvas image of Emacs 32. Status: experimental. Tadidy needs a
-development build of Emacs 32 with the canvas image type. The install
-script of rary builds one.
+## What Tadidy is
 
-The game is in French. This README gives the French labels of the
-screen in quotes, with an English translation in parentheses the
-first time.
+Your agenda becomes a landscape. Each day is a stretch of an endless
+road, from the morning to the night. Each entry stands at its time,
+with an image that tells what it is: a phone for a call, a person for
+a meeting, a chest for a task, a monster for a heavy task. You run
+along the road and act on what you meet.
+
+Tadidy has no database. It reads your Org files, and each action runs
+a real Org command on them: `t` runs `org-todo`, a drag runs
+`org-schedule`, `c` runs `org-capture`. The echo area names the Org
+key each time, so the game teaches Org while you plan. Close the game,
+and your agenda is the same plain text as before.
+
+Tadidy is for Org users who want to see their days, and for people
+who want a friendly way into Emacs and Org.
+
+**Status: experimental.** Tadidy needs a development build of Emacs 32
+with the canvas image type. The install script of
+[rary](https://github.com/donovan-ratefison/rary), the engine that
+draws the scene, builds one. The texts of the game are in French: this
+README gives the French labels in quotes, with an English translation
+in parentheses the first time.
 
 ## Contents
 
