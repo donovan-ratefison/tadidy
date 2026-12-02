@@ -170,14 +170,14 @@
         (tadidy--read-date "Aller à une date" '(10 8 2026) (lambda (date) (setq got date)))
         (should (equal '("Aujourd'hui" "Demain" "Lundi prochain" "Dans une semaine")
                        (tadidy-test--labels 'pick)))
-        (should (string-search "Jeudi 8 octobre 2026" (plist-get (tadidy-test--item 'text) :detail)))
+        (should (equal "Date : Jeudi 8 octobre 2026" (plist-get (tadidy-test--item 'text) :detail)))
         ;; A quick date: the detail shows it.
         (tadidy-test--set 'pick 'monday)
         (should (string-search "Lundi 7 décembre 2026" (plist-get (tadidy-test--item 'text) :detail)))
         ;; A text: the quick date goes, the detail shows the date of the text.
         (tadidy-test--set 'text "2027-01-15")
         (should-not (plist-get (tadidy-test--item 'pick) :value))
-        (should (string-search "Vendredi 15 janvier 2027" (plist-get (tadidy-test--item 'text) :detail)))
+        (should (equal "Date : Vendredi 15 janvier 2027" (plist-get (tadidy-test--item 'text) :detail)))
         ;; A bad text: an error, and RET shows the panel again.
         (tadidy-test--set 'text "xyz")
         (should (plist-get (tadidy-test--item 'text) :error))
@@ -232,8 +232,8 @@
             (should (eq 'tadidy-month-help (key-binding "?")))
             (execute-kbd-macro "?")
             (should (equal "Tadidy mois : les touches" (plist-get (rary-panel) :title)))
-            (should (member '(:type keys :rows (("RET" . "ouvrir le jour dans le jeu")))
-                            (tadidy-test--items)))
+            (should (member '("RET" . "ouvrir le jour · Org : d")
+                            (apply #'append (mapcar (lambda (i) (plist-get i :rows)) (tadidy-test--items)))))
             (rary-hide-panel)
             (should (eq 'tadidy-month-context-menu (key-binding (kbd "<down-mouse-3>"))))
             (should (eq 'tadidy-undo (key-binding (kbd "C-/")))))
@@ -248,6 +248,245 @@
       (should (eq 'none (tadidy--intent)))
       (rary-hide-panel)
       (should (equal '(right) (tadidy--intent))))))
+
+;;;; First start
+
+(ert-deftest tadidy-panel-test-files ()
+  (tadidy-test--with-game
+    (let ((inhibit-message t)
+          (tadidy--missing nil)
+          (gone (expand-file-name "parti.org" dir)))
+      (should (equal (list file) (tadidy--files)))
+      ;; A file that does not exist: left out with no question, a toast once.
+      (let ((org-agenda-files (list file gone)))
+        (cl-letf (((symbol-function 'yes-or-no-p) (lambda (&rest _) (error "No question")))
+                  ((symbol-function 'read-char-exclusive) (lambda (&rest _) (error "No question"))))
+          (should (equal (list file) (tadidy--files)))
+          (should (equal "Fichier introuvable : parti.org" (tadidy-test--toast)))
+          (rary-hide-toast)
+          (should (equal (list file) (tadidy--files)))
+          (should-not (tadidy-test--toast))
+          (tadidy-refresh)
+          (should (tadidy-test--node-of "Lire RFC"))))
+      ;; The files of the game buffer win over the agenda files.
+      (let ((demo (tadidy--demo-copy)))
+        (unwind-protect
+            (progn
+              (tadidy--with-files (list demo))
+              (should (equal (list demo) (tadidy--files)))
+              (should (equal (list 'file demo) (tadidy--capture-target)))
+              (should-not (tadidy-test--node-of "Lire RFC"))
+              (should (equal (list file) org-agenda-files)))
+          (setq tadidy--local-files nil)
+          (when-let* ((buf (find-buffer-visiting demo)))
+            (kill-buffer buf))
+          (delete-directory (file-name-directory demo) t))))))
+
+(ert-deftest tadidy-panel-test-welcome ()
+  (let* ((dir (make-temp-file "tadidy-welcome-" t))
+         (mine (expand-file-name "mien.org" dir))
+         (org-agenda-files nil)
+         (rary-animate nil)
+         (inhibit-message t)
+         (tadidy--need-graphic nil)
+         (saved nil))
+    (with-temp-file mine
+      (insert "* TODO Arroser le jardin\nSCHEDULED: <2026-10-08 Thu 09:00>\n"))
+    (cl-letf (((symbol-function 'customize-save-variable)
+               (lambda (var value &rest _) (push (cons var value) saved) (set-default var value))))
+      (unwind-protect
+          (with-current-buffer (tadidy '(10 8 2026))
+            ;; No file: the welcome panel.
+            (should (equal "Bienvenue dans Tadidy" (plist-get (rary-panel) :title)))
+            ;; The demo: a copy, read by the game buffer only.
+            (tadidy-test--press 'demo)
+            (should (string-prefix-p temporary-file-directory (car tadidy--local-files)))
+            (should-not org-agenda-files)
+            (should-not saved)
+            (kill-buffer)
+            ;; Choisir mes fichiers Org: the file goes in org-agenda-files.
+            (with-current-buffer (tadidy '(10 8 2026))
+              (should (rary-panel))
+              (cl-letf (((symbol-function 'read-file-name) (lambda (&rest _) mine)))
+                (tadidy-test--press 'choose))
+              (should (equal (list mine) org-agenda-files))
+              (should (equal (list mine) (alist-get 'org-agenda-files saved)))
+              (should (tadidy-test--node-of "Arroser le jardin"))))
+        (when (get-buffer tadidy--buffer)
+          (kill-buffer tadidy--buffer))
+        (when-let* ((buf (find-buffer-visiting mine)))
+          (kill-buffer buf))
+        (delete-directory dir t)))))
+
+(ert-deftest tadidy-panel-test-target-out-of-files ()
+  ;; A new entry in a file that Tadidy does not read: a panel asks a file first.
+  (tadidy-test--with-game
+    (let* ((inhibit-message t)
+           (saved nil)
+           (tadidy-capture-target (list 'file (expand-file-name "ailleurs.org" dir))))
+      (cl-letf (((symbol-function 'customize-save-variable)
+                 (lambda (var value &rest _) (push (cons var value) saved) (set var value))))
+        (tadidy--create 600 nil (tadidy--kind-spec (assoc "Tâche" tadidy--kinds)) "Appeler la banque")
+        (should (equal "Où créer les entrées ?" (plist-get (rary-panel) :title)))
+        (should (equal (list (file-name-nondirectory file)) (tadidy-test--labels 'file)))
+        (should-not (file-exists-p (expand-file-name "ailleurs.org" dir)))
+        (tadidy-test--press 'ok)
+        (should (equal (list 'file (abbreviate-file-name file)) (alist-get 'tadidy-capture-target saved)))
+        (should (string-search "* TODO Appeler la banque" (tadidy-add-test--org file)))
+        (should (tadidy-test--node-of "Appeler la banque"))))))
+
+(ert-deftest tadidy-panel-test-tour ()
+  (tadidy-test--with-game
+    (let ((inhibit-message t)
+          (tadidy-tour-done nil)
+          (saved nil))
+      (cl-letf (((symbol-function 'customize-save-variable)
+                 (lambda (var value &rest _) (push (cons var value) saved) (set var value))))
+        ;; No tour in the batch mode, nor in the film.
+        (should-not tadidy--tour)
+        ;; The four steps, each one ends with its gesture.
+        (tadidy-tour)
+        (should (equal "Visite 1/4 : tenez ← ou → pour marcher" (tadidy-test--toast)))
+        (should (equal "Passer" (plist-get rary-toast--props :action)))
+        (tadidy--tour-step 'done)
+        (should (= 4 (length tadidy--tour)))
+        (tadidy-right)
+        ;; The next step comes after a pause: the test does not wait.
+        (tadidy--tour-next (current-buffer))
+        (should (equal "Visite 2/4 : RET ouvre l'entrée près du personnage" (tadidy-test--toast)))
+        (with-current-buffer (tadidy--show (tadidy-test--node-of "Lire RFC"))
+          (rary-text-edit-abort))
+        (tadidy--tour-next (current-buffer))
+        (should (equal "Visite 3/4 : t marque l'entrée comme faite" (tadidy-test--toast)))
+        (tadidy--done (tadidy-test--node-of "Lire RFC"))
+        ;; During the pause, the toast of the verb shows.
+        (should (equal "Fait : Lire RFC" (tadidy-test--toast)))
+        (tadidy--tour-next (current-buffer))
+        (should (string-prefix-p "Visite 4/4" (tadidy-test--toast)))
+        (tadidy-test--drag "Appeler Rado" 600)
+        (should-not tadidy--tour)
+        (tadidy--tour-next (current-buffer))
+        (should (equal '((tadidy-tour-done . t)) saved))
+        (should (string-prefix-p "Visite terminée" (tadidy-test--toast)))
+        ;; The help panel shows it again; Escape ends it.
+        (setq saved nil)
+        (tadidy-help)
+        (tadidy-test--press 'tour)
+        (should (= 4 (length tadidy--tour)))
+        (should (eq 'tadidy-escape (key-binding (kbd "<escape>"))))
+        (tadidy-escape)
+        (should-not tadidy--tour)
+        (should (equal '((tadidy-tour-done . t)) saved))))))
+
+;;;; Files changed out of Emacs
+
+(ert-deftest tadidy-panel-test-file-watch ()
+  (tadidy-test--with-game
+    (let ((inhibit-message t)
+          (buf (find-buffer-visiting file)))
+      ;; Each file has a watch.
+      (should (assoc file tadidy--file-watches))
+      (let ((desc (cdr (assoc file tadidy--file-watches)))
+            (later (lambda (old new)
+                     ;; A change on the disk, with a newer time than the buffer.
+                     (with-temp-file file
+                       (insert-file-contents file)
+                       (goto-char (point-min))
+                       (search-forward old)
+                       (replace-match new t t))
+                     (set-file-times file (time-add (current-time) 10)))))
+        ;; A save of Tadidy is not a change: no revert, no toast.
+        (tadidy--done (tadidy-test--node-of "Envoyer devis client"))
+        (rary-hide-toast)
+        (tadidy--file-event (list desc 'changed file))
+        (should (timerp tadidy--file-timer))
+        (tadidy--files-changed)
+        (should-not (tadidy-test--toast))
+        ;; The buffer has no change: it reverts, the day draws again.
+        (funcall later "Lire RFC" "Lire la RFC 9110")
+        (tadidy--file-event (list desc 'changed file))
+        (tadidy--files-changed)
+        (should (tadidy-test--node-of "Lire la RFC 9110"))
+        (should (string-search "Lire la RFC 9110" (with-current-buffer buf (buffer-string))))
+        ;; The buffer has changes: they stay, a toast tells.
+        (with-current-buffer buf
+          (goto-char (point-max))
+          (insert "\n* Note\n"))
+        (funcall later "Lire la RFC 9110" "Lire RFC")
+        (tadidy--file-event (list desc 'changed file))
+        (tadidy--files-changed)
+        (should (equal "fixture.org modifié hors d'Emacs" (tadidy-test--toast)))
+        (should (string-search "* Note" (with-current-buffer buf (buffer-string))))
+        (with-current-buffer buf
+          (set-buffer-modified-p nil)))
+      ;; The watches go with the game buffer.
+      (kill-buffer)
+      (should-not tadidy--file-watches))))
+
+;;;; Menus and toasts under a panel
+
+(ert-deftest tadidy-panel-test-menu-click ()
+  (tadidy-test--with-game
+    (let ((inhibit-message t)
+          (click (lambda (key value)
+                   (let ((this-command 'rary-panel-click))
+                     (tadidy-test--set key value)))))
+      ;; The arrows select a row: nothing runs.
+      (tadidy--menu (list 'node (tadidy-test--node-of "Lire RFC") 'body) 0 0)
+      (let ((this-command 'rary-panel-down))
+        (tadidy-test--set 'do 'done))
+      (should (rary-panel))
+      (should-not (plist-get (tadidy--item (tadidy-test--node-of "Lire RFC")) :done))
+      ;; RET in the panel runs the selected row.
+      (should (eq 'tadidy-menu-run (key-binding (kbd "RET"))))
+      (tadidy-menu-run)
+      (should-not (rary-panel))
+      (should (plist-get (tadidy--item (tadidy-test--node-of "Lire RFC")) :done))
+      ;; A click on a row runs it at once, and the panel closes.
+      (tadidy--menu (list 'node (tadidy-test--node-of "Appeler Rado") 'body) 0 0)
+      (funcall click 'do 'done)
+      (should-not (rary-panel))
+      (should (plist-get (tadidy--item (tadidy-test--node-of "Appeler Rado")) :done))
+      ;; A click on a row that is off does nothing.
+      (tadidy--menu (list 'node (tadidy-test--node-of "Appeler Rado") 'body) 0 0)
+      (funcall click 'do 'done)
+      (should (rary-panel))
+      (rary-hide-panel)
+      ;; A click on a size or a mark applies it at once.
+      (tadidy--menu (list 'node (tadidy-test--node-of "Déjeuner") 'body) 0 0)
+      (funcall click 'size 1.4)
+      (should-not (rary-panel))
+      (should (= 1.4 (plist-get (tadidy--item (tadidy-test--node-of "Déjeuner")) :scale)))
+      (tadidy--menu (list 'node (tadidy-test--node-of "Déjeuner") 'body) 0 0)
+      (funcall click 'mark 'star)
+      (should (eq 'star (plist-get (tadidy--item (tadidy-test--node-of "Déjeuner")) :mark)))
+      ;; RET in another panel is the RET of rary.
+      (tadidy-help)
+      (should (eq 'rary-panel-accept (key-binding (kbd "RET"))))
+      (rary-hide-panel))))
+
+(ert-deftest tadidy-panel-test-toast-under-panel ()
+  (tadidy-test--with-game
+    (let ((inhibit-message t))
+      ;; A panel hides the toast that shows.
+      (tadidy--done (tadidy-test--node-of "Lire RFC"))
+      (should (tadidy-test--toast))
+      (tadidy-help)
+      (should-not (tadidy-test--toast))
+      ;; While a panel shows, no toast: the text goes to the echo area.
+      (tadidy-refuse-edit)
+      (should-not (tadidy-test--toast))
+      (should (string-search "Tadidy modifie Org par ses verbes"
+                             (with-current-buffer (messages-buffer) (buffer-string))))
+      (rary-hide-panel)
+      ;; At the close of the panel, the toast of the tour comes back.
+      (tadidy-tour)
+      (tadidy-help)
+      (should-not (tadidy-test--toast))
+      (rary-hide-panel)
+      (should-not rary-panel--mode)
+      (should (string-prefix-p "Visite 1/4" (tadidy-test--toast)))
+      (setq tadidy--tour nil))))
 
 (provide 'tadidy-panel-test)
 ;;; tadidy-panel-test.el ends here

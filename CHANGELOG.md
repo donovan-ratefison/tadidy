@@ -35,8 +35,10 @@ the branch feat/panel-image-tile, to merge in main).
   the number of entries that use them, and the buttons « Ajouter… »
   (Add), « Renommer » (Rename) and « Retirer » (Remove). The rename
   field shows its errors. A removal of a used image asks in the
-  panel. The toast of a removal has « Annuler » (Undo): it puts the
-  file back. The panel asks no question in the minibuffer.
+  panel. A line of the panel gives the result of each action, and
+  « Annuler le retrait » (Undo the removal) puts the file back (also
+  `C-/` after the close). The panel asks no question in the
+  minibuffer.
 - In the week view and in the month view, `RET` still opens the day.
 
 ### Fixed
@@ -45,8 +47,8 @@ the branch feat/panel-image-tile, to merge in main).
   kind. An appointment with a plain timestamp gets a new date in its
   timestamp. It does not get a `SCHEDULED` line and does not show two
   times.
-- The film (`make showcase`) gives back `org-agenda-files` and
-  `org-log-done` at its end and when you stop it.
+- The film (`make showcase`) no longer leaves its values of
+  `org-agenda-files` and `org-log-done` in the session.
 - The editor of an entry draws the day again at its close, also after
   `M-x org-mode` in the editor.
 - `make elc` compiles all the Lisp files of rary that Tadidy loads,
@@ -70,7 +72,7 @@ the branch feat/panel-image-tile, to merge in main).
 - The creation panel: title, type and time. The double click on the
   ground, « Ajouter ici » and « Ajouter ce jour-là… » open it. The
   switch « Garder l'image dans ma bibliothèque » replaces the question
-  for a new entry with your own image.
+  about your own image.
 - The right click (and the menu key) shows a menu panel next to the
   entry, with the chips Taille and Marquer, or a centered panel for
   the day. The month view has its menu panel too. « Copier le titre »
@@ -79,6 +81,32 @@ the branch feat/panel-image-tile, to merge in main).
   the Org keys. The month view has its own key panel. The side help
   buffer is gone.
 - The keys of the game do not move the character while a panel shows.
+- A menu panel acts at the click, as a menu: no OK button. With the
+  keyboard, the arrows select and `RET` runs. The chips Taille and
+  Marquer apply at the click too.
+- The key panel fits a window of 1600 x 1000 with no scroll: one line
+  for each action, with its Org key at the end.
+- The creation panel groups the kinds: Type, Habitude and Mes images.
+- A panel hides the toast that shows, and no toast covers a panel.
+
+### First start
+
+- All the reads go through one list of files (`tadidy--files`). A file
+  that does not exist does not stop the read: no question from Org,
+  and a toast « Fichier introuvable » one time in the session.
+- With no file to read, `M-x tadidy` shows a welcome panel: choose your
+  Org file (saved in `org-agenda-files`), or try a copy of the demo
+  with no change to your settings.
+- A new entry that would go to a file that Tadidy does not read: a
+  panel asks for one of the files that Tadidy reads, and saves it in
+  `tadidy-capture-target`.
+- A guided tour of four toasts at the first start: walk, open, done,
+  drag. `Échap` or « Passer » ends it for good (`tadidy-tour-done`),
+  the key panel shows it again.
+- Files changed out of Emacs: a buffer with no changes reverts, a
+  buffer with changes keeps them and a toast tells it.
+- The film no longer changes `org-agenda-files` or `org-log-done`: it
+  reads the copy of the demo in the game buffer only.
 
 ### Lot 4
 

@@ -400,7 +400,8 @@ Each frame: `rary-core-render', `canvas-refresh' and `redisplay'."
     (set-frame-parameter nil 'fullscreen nil)
     (set-frame-position nil 0 0)
     (set-frame-size nil (car size) (cadr size) t)
-    (setq org-agenda-files (list (tadidy-showcase--copy)))
+    (setq org-agenda-files (list (tadidy--demo-copy))
+          tadidy-tour-done t)
     (delete-other-windows)
     (tadidy)
     (cl-labels

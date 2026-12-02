@@ -37,9 +37,13 @@
 ;;;; Menus
 
 (defconst tadidy-add-test--panel-kinds
-  '("Tâche" "Rendez-vous" "Appel" "Courrier" "Rappel" "Repas" "Médecin" "Tâche lourde"
-    "Sport" "Plantes" "Lecture" "Méditation" "Eau" "Journal" "Sommeil" "Image personnelle…")
-  "The kinds of the creation panel, without an image library.")
+  '("Tâche" "Rendez-vous" "Appel" "Courrier" "Rappel" "Repas" "Médecin" "Tâche lourde")
+  "The types of the creation panel.")
+
+(defconst tadidy-add-test--drawings
+  (append tadidy-add-test--panel-kinds
+          '("Sport" "Plantes" "Lecture" "Méditation" "Eau" "Journal" "Sommeil"))
+  "The kinds of the tiles Dessin of the sheet, without an image library.")
 
 (ert-deftest tadidy-add-test-menu ()
   (tadidy-test--with-game
@@ -53,12 +57,23 @@
       (tadidy-test--press 'run 'do 'add)
       (should (equal "Nouvelle entrée" (plist-get (rary-panel) :title)))
       (should (equal tadidy-add-test--panel-kinds (tadidy-test--labels 'kind)))
+      (should (equal '("Sport" "Plantes" "Lecture" "Méditation" "Eau" "Journal" "Sommeil")
+                     (tadidy-test--labels 'habit)))
+      (should (equal '("Image personnelle…") (tadidy-test--labels 'image)))
+      (should (equal '("Type" "Habitude" "Mes images" "Heure")
+                     (delq nil (mapcar (lambda (sec) (plist-get sec :label)) (plist-get (rary-panel) :sections)))))
+      ;; One choice for all the groups: a habit clears the type.
+      (should (equal (assoc "Tâche" tadidy--kinds) (plist-get (tadidy-test--item 'kind) :value)))
+      (tadidy-test--set 'habit (assoc "Sport" tadidy--habit-kinds))
+      (should-not (plist-get (tadidy-test--item 'kind) :value))
+      (should (equal (assoc "Sport" tadidy--habit-kinds) (plist-get (tadidy-test--item 'habit) :value)))
       (should (equal '("10:30" "11:00" "11:30" "Sans heure") (tadidy-test--labels 'when)))
       (should (eq 'title (plist-get (rary-panel) :focus)))
       ;; The switch of the library shows for an image of the user only.
       (should-not (tadidy-test--item 'keep))
-      (tadidy-test--set 'kind 'image)
+      (tadidy-test--set 'image 'image)
       (should (tadidy-test--item 'keep))
+      (should-not (plist-get (tadidy-test--item 'habit) :value))
       (rary-hide-panel)
       ;; The sky, a cloud, the routines: no time.
       (dolist (point (list (cons (tadidy-time-x 630) -300) (cons 100 -10)))
@@ -79,7 +94,7 @@
       ;; Changer l'image…: the sheet, with the focus on the drawings.
       (tadidy-test--act "Lire RFC" 'image)
       (should (eq 'drawing (plist-get (rary-panel) :focus)))
-      (should (equal (append '("Actuel") (butlast tadidy-add-test--panel-kinds) '("Par défaut"))
+      (should (equal (append '("Actuel") tadidy-add-test--drawings '("Par défaut"))
                      (tadidy-test--labels 'drawing)))
       (should (eq 'current (plist-get (tadidy-test--item 'drawing) :value)))
       (rary-hide-panel))))
@@ -302,7 +317,7 @@
       (cl-letf (((symbol-function 'y-or-n-p) (lambda (&rest _) (error "No question"))))
         ;; No library: no image in the sheet.
         (should-not (file-exists-p tadidy-image-library))
-        (should (equal (append '("Actuel") (butlast tadidy-add-test--panel-kinds) '("Par défaut"))
+        (should (equal (append '("Actuel") tadidy-add-test--drawings '("Par défaut"))
                        (funcall drawings "Lire RFC")))
         ;; "Image personnelle…" with the switch on (the default): a copy in
         ;; the library, and no question.
@@ -319,11 +334,10 @@
         ;; A file of the library: no copy.
         (should (equal (funcall lib "chat.svg") (tadidy--copy-image (funcall lib "chat.svg"))))
         ;; The sheet and the creation panel list the images by name.
-        (should (equal (append '("Actuel") (butlast tadidy-add-test--panel-kinds) '("chat" "chat-2" "Par défaut"))
+        (should (equal (append '("Actuel") tadidy-add-test--drawings '("chat" "chat-2" "Par défaut"))
                        (funcall drawings "Appeler Rado")))
         (tadidy--add-panel 840)
-        (should (equal (append (butlast tadidy-add-test--panel-kinds) '("chat" "chat-2" "Image personnelle…"))
-                       (tadidy-test--labels 'kind)))
+        (should (equal '("chat" "chat-2" "Image personnelle…") (tadidy-test--labels 'image)))
         (rary-hide-panel)
         ;; A choice uses the image at once: no file to read.
         (cl-letf (((symbol-function 'read-file-name) (lambda (&rest _) (error "No read"))))

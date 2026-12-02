@@ -60,6 +60,7 @@ dessine la scène, en construit une.
 - [Ce que vous pouvez faire](#ce-que-vous-pouvez-faire)
 - [Voir sans installer](#voir-sans-installer)
 - [Installer](#installer)
+- [Premier lancement](#premier-lancement)
 - [Démarrage rapide](#démarrage-rapide)
 - [Touches et souris](#touches-et-souris)
 - [Route sans fin](#route-sans-fin)
@@ -228,6 +229,34 @@ mise à jour :
 demande un cadre graphique. Dans un terminal, utilisez l'agenda Org
 (`C-c a` si la touche est liée).
 
+## Premier lancement
+
+Tadidy lit les fichiers de `org-agenda-files`. Un fichier absent
+n'arrête pas la lecture : Tadidy l'écarte, sans question d'Org, et un
+toast le nomme une fois par session (« Fichier introuvable : NOM »).
+
+Sans fichier à lire, un panneau d'accueil s'ouvre :
+
+- « Choisir mes fichiers Org » lit un fichier dans le minibuffer et
+  l'enregistre dans `org-agenda-files` avec `customize-save-variable`.
+- « Essayer avec la démo » ouvre une copie de `demo/demo.org` dans un
+  dossier temporaire. Vos réglages ne changent pas, et les verbes
+  écrivent dans la copie.
+
+Quand une nouvelle entrée irait dans un fichier que Tadidy ne lit pas
+(par exemple `org-default-notes-file` hors des fichiers d'agenda), un
+panneau propose les fichiers que Tadidy lit. Votre choix va dans
+`tadidy-capture-target`, enregistré pour les sessions suivantes.
+Aucune entrée créée ne disparaît sans avertissement.
+
+Au premier lancement, une visite guidée passe en quatre toasts :
+marcher avec les flèches, ouvrir une entrée (`RET`), la marquer comme
+faite (`t`), glisser une entrée. Chaque étape se termine quand vous
+faites son geste. `Échap` ou le bouton « Passer » du toast termine la
+visite pour toujours (`tadidy-tour-done`). Le bouton « Revoir la
+visite » du panneau des touches (`?`) la relance. Le film de
+`make showcase` et les tests ne montrent pas la visite.
+
 ## Démarrage rapide
 
 1. `M-x tadidy`. La route montre la journée de 7 h à 20 h.
@@ -343,11 +372,12 @@ Souris :
 - Bouton droit sur une entrée, un badge ou la bulle : le panneau de
   menu de l'entrée, à côté d'elle. Les actions sont Ouvrir (la fiche),
   Fait, Replanifier…, Retirer l'heure (pour une entrée avec une heure),
-  Changer l'image… (la fiche, sur ses dessins), Supprimer et Archiver. Dessous, les puces Taille
-  et Marquer. Choisissez une action et appuyez sur `RET` (ou double
-  clic dessus) : l'action se lance, et une nouvelle taille ou marque
-  s'applique aussi. Ailleurs, un panneau centré : Ajouter ici,
-  Actualiser, Aujourd'hui et Aller à une date…. Voir [Ajouter avec le
+  Changer l'image… (la fiche, sur ses dessins), Supprimer et Archiver.
+  Dessous, les puces Taille et Marquer. Comme dans un menu, un clic sur
+  une action, une taille ou une marque la lance tout de suite et ferme
+  le panneau. Au clavier, les flèches choisissent et `RET` lance.
+  Ailleurs, un panneau centré : Ajouter ici, Actualiser, Aujourd'hui et
+  Aller à une date…. Voir [Ajouter avec le
   clic droit](#ajouter-avec-le-clic-droit).
 - Les touches du jeu ne font pas bouger le personnage pendant qu'un
   panneau est ouvert. `Échap` ou un clic hors du panneau le ferme.
@@ -505,7 +535,7 @@ changez s'affiche.
 | Plus | Nouvelle entrée (`c`, `org-capture`) |
 | Œil | Revue du jour (`r`) |
 | Progression | Un anneau et « 6/11 » : les entrées faites du jour. Il suit chaque verbe. Un clic lance la revue du jour |
-| `?` | Panneau des touches sur le canevas, en deux colonnes |
+| `?` | Panneau des touches sur le canevas, en deux colonnes. La touche Org est en fin de ligne |
 
 Dans la vue semaine, les boutons jour précédent et suivant changent de
 semaine, comme leurs touches.
@@ -726,8 +756,10 @@ Le panneau de création a :
 
 - le champ « Titre ». `RET` dans le champ crée l'entrée. Un titre vide
   montre une erreur, et rien n'est créé ;
-- les puces du type : les types ci-dessous, les images de votre
-  bibliothèque et « Image personnelle… » ;
+- les puces du type, en trois groupes : « Type » (les types
+  ci-dessous), « Habitude » et « Mes images » (les images de votre
+  bibliothèque, par leur nom de fichier, et « Image personnelle… »).
+  Un seul choix pour tous les groupes ;
 - les puces de l'heure : l'heure du point, 30 minutes plus tard, une
   heure plus tard, ou « Sans heure ». Dans la vue semaine et la vue du
   mois, l'entrée n'a pas d'heure.
@@ -810,8 +842,10 @@ première image.
   - « Retirer » retire l'image choisie de la bibliothèque. Si des
     entrées l'utilisent, le panneau demande d'abord, avec « Garder » et
     « Retirer quand même ». Ces entrées montrent alors leur image par
-    défaut, et leur propriété reste. Le toast a « Annuler » : il remet
-    le fichier.
+    défaut, et leur propriété reste. Le bouton « Annuler le retrait »
+    remet le fichier ;
+  - une ligne sous les boutons donne le résultat de la dernière action :
+    aucun toast ne couvre le panneau.
 - Tadidy n'écrit que dans la bibliothèque et dans la propriété
   `:TADIDY_IMAGE:` de vos fichiers Org.
 
@@ -1016,6 +1050,20 @@ changé. Il attend la fin d'un glisser ou d'une marche automatique. Le
 personnage et l'entrée sélectionnée restent en place. La surveillance
 s'arrête quand le tampon `*tadidy*` est fermé.
 
+Tadidy surveille aussi les fichiers sur le disque
+(`file-notify-add-watch`), pour un changement hors d'Emacs : un outil
+de synchronisation, un autre éditeur. 0,5 s après le dernier
+changement d'un fichier :
+
+- un tampon du fichier sans modification relit le fichier
+  (`revert-buffer`, sans question), et les jours se redessinent ;
+- un tampon du fichier avec des modifications les garde : un toast dit
+  « NOM modifié hors d'Emacs » ;
+- sans tampon, Tadidy relit le fichier.
+
+Un enregistrement de Tadidy ou d'Emacs n'est pas un changement hors
+d'Emacs.
+
 La vue du mois suit aussi les changements, quand une fenêtre la
 montre : elle relit le mois après le même délai d'inactivité.
 
@@ -1083,13 +1131,14 @@ Formats SVG ou PNG. Pour le thème sombre, `NOM-dark.svg` remplace
 | `tadidy-font` | `"Noto Sans 10"` | Police des étiquettes et de la bulle |
 | `tadidy-sound` | nil | Un son court quand une entrée passe à faite |
 | `tadidy-confirm-delete` | nil | Demander dans un panneau avant de supprimer une entrée. Avec nil, le toast a « Annuler » |
+| `tadidy-tour-done` | nil | t après la visite guidée du premier lancement. Tadidy le règle et l'enregistre |
 | `tadidy-tag-assets` | voir le code | Étiquette vers image |
 | `tadidy-habit-assets` | voir le code | Mots d'une habitude vers image |
 | `tadidy-word-assets` | voir le code | Mots d'un titre vers image |
 | `tadidy-routine-zone` | 340 | Largeur de l'enclos des habitudes, en unités du monde |
 | `tadidy-asset-directories` | aucun | Dossiers des images personnelles |
 | `tadidy-image-library` | `~/.emacs.d/tadidy/images/` | Bibliothèque de vos images pour les menus, voir [Bibliothèque d'images](#bibliothèque-dimages) |
-| `tadidy-capture-target` | nil | Cible des entrées créées, au format de `org-capture-templates`. Avec nil : `org-default-notes-file` s'il est un fichier d'agenda, sinon le premier fichier d'agenda |
+| `tadidy-capture-target` | nil | Cible des entrées créées, au format de `org-capture-templates`. Avec nil : `org-default-notes-file` s'il est un fichier d'agenda, sinon le premier fichier d'agenda. Si le fichier n'est pas un fichier d'agenda, un panneau en demande un et l'enregistre ici |
 | `tadidy-month-free-hours` | 8 | Heures de travail d'une journée, pour la météo de la charge |
 | `tadidy-key-hold` | 0,12 | Sans le suivi des touches : secondes où une touche reste enfoncée après une répétition |
 | `tadidy-key-repeat-delay` | 0,45 | Sans le suivi des touches : délai de répétition du clavier en secondes, quand `xset` ne répond pas |

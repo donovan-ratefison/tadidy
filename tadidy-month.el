@@ -103,7 +103,7 @@ entry, as in `tadidy-day-entries'."
 (defun tadidy-month-entries (days &optional files deadline)
   "Return the agenda entries of DAYS as an alist (ABS . ENTRIES).
 DAYS is a list of absolute days.  FILES is a list of Org files, the
-default is the value of the function `org-agenda-files'.  The files
+default is `tadidy--files'.  The files
 are prepared one time for all DAYS.  The entries of a day sort as in
 `tadidy-day-entries', and have no :marker.  DEADLINE is a time from
 `float-time', or nil: after it, the reading stops at the end of a day.
@@ -114,7 +114,7 @@ The value has at least the first day."
   ;; `tadidy-month--build' hide this cost.  Upgrade path: skip the days
   ;; that no active timestamp of the file names, when the file has no
   ;; repeater and no sexp.
-  (let ((files (or files (org-agenda-files)))
+  (let ((files (or files (tadidy--files)))
         (org-habit-show-all-today t)
         (org-agenda-buffer nil)
         (org-agenda-markers nil)
@@ -729,7 +729,7 @@ The month shows its selection with its own halo."
 This command takes the place of `rary-context-menu-open'.  On a day,
 the panel is next to it: Ouvrir le jour, Ajouter ce jour-là…, Mois
 courant and Aller à un mois….  On the rest of the month, only the last
-two.  RET or a double click runs the selected action."
+two.  A click runs an action at once: see `tadidy--show-menu'."
   (interactive (list last-nonmenu-event))
   (let* ((board (current-buffer))
          (abs (if (mouse-event-p event)
@@ -739,13 +739,13 @@ two.  RET or a double click runs the selected action."
                       (`(node ,id . ,_) (tadidy-month--node-day id))))
                 (tadidy-month--abs)))
          (anchor (and abs (format "d%d" abs))))
-    (rary-show-panel
+    (tadidy--show-menu
      (list :title (if abs (tadidy--date-text (calendar-gregorian-from-absolute abs))
                     (tadidy-month--title tadidy-month--date))
            :anchor (and anchor (rary-node anchor) anchor)
            :width 320
            :sections
-           `((:items ((:type choice :key do :radio nil :value ,(if abs 'open 'tadidy-month-this-month)
+           `((:items ((:type choice :key do :radio nil :value nil
                        :rows (,@(and abs
                                      `((:value open :title "Ouvrir le jour"
                                         :badge ,(tadidy--key 'tadidy-month-open tadidy-month-mode-map))
@@ -753,11 +753,9 @@ two.  RET or a double click runs the selected action."
                               (:value tadidy-month-this-month :title "Mois courant"
                                :badge ,(tadidy--key 'tadidy-month-this-month tadidy-month-mode-map))
                               (:value tadidy-month-goto-date :title "Aller à un mois…"
-                               :badge ,(tadidy--key 'tadidy-month-goto-date tadidy-month-mode-map)))))))
-           :buttons '((:key run :label "OK" :hint "RET" :primary t))
-           :footer "Double clic sur une action : la lancer")
-     (lambda (action values)
-       (when (and (eq action 'run) (buffer-live-p board))
+                               :badge ,(tadidy--key 'tadidy-month-goto-date tadidy-month-mode-map))))))))
+     (lambda (values)
+       (when (buffer-live-p board)
          (with-current-buffer board
            (pcase (alist-get 'do values)
              ('nil nil)
@@ -769,18 +767,19 @@ two.  RET or a double click runs the selected action."
   '(("Choisir un jour")
     (tadidy-month-left tadidy-month-right "jour précédent, suivant")
     (tadidy-month-up tadidy-month-down "semaine précédente, suivante")
-    (tadidy-month-previous tadidy-month-next "jour avec des entrées, précédent, suivant")
+    (tadidy-month-previous tadidy-month-next "jour chargé précédent, suivant")
     ("Ouvrir")
-    (tadidy-month-open nil "ouvrir le jour dans le jeu" "\\<org-agenda-mode-map>\\[org-agenda-day-view]")
-    (tadidy-month-week nil "vue semaine du jour" "\\<org-agenda-mode-map>\\[org-agenda-week-view]")
-    (nil nil "clic, double clic : ouvrir le jour ; clic droit : menu")
+    (tadidy-month-open nil "ouvrir le jour" "\\<org-agenda-mode-map>\\[org-agenda-day-view]")
+    (tadidy-month-week nil "semaine du jour" "\\<org-agenda-mode-map>\\[org-agenda-week-view]")
+    ("clic" nil "ouvrir le jour")
+    ("clic droit" nil "menu du jour")
     ("Voir")
     (tadidy-month-previous-month tadidy-month-next-month "mois précédent, suivant"
                                  "\\<org-agenda-mode-map>\\[org-agenda-earlier] \\[org-agenda-later]")
     (tadidy-month-this-month tadidy-month-goto-date "mois courant, aller à un mois"
                              "\\<org-agenda-mode-map>\\[org-agenda-goto-today] \\[org-agenda-goto-date]")
     (tadidy-month-refresh nil "relire le mois")
-    (tadidy-undo nil "annuler la dernière action sur Org" "\\<org-mode-map>\\[undo]")
+    (tadidy-undo nil "annuler la dernière action" "\\<org-mode-map>\\[undo]")
     (quit-window nil "quitter"))
   "Rows of `tadidy-month-help', as in `tadidy--help-rows'.")
 
@@ -871,6 +870,7 @@ time.
   (add-hook 'rary-selection-changed-hook #'tadidy-month--selection-changed nil t)
   (add-hook 'rary-hover-functions #'tadidy-month--hover nil t)
   (add-hook 'rary-popover-functions #'tadidy-month--popover-click nil t)
+  (add-hook 'rary-panel--mode-hook #'tadidy--panel-mode nil t)
   (add-hook 'rary-toolbar-functions #'tadidy-month--toolbar-click nil t)
   (add-hook 'window-size-change-functions #'tadidy-month--fit nil t)
   (add-hook 'kill-buffer-hook #'tadidy-month--stop nil t))

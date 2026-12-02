@@ -267,13 +267,24 @@ The panel stays, as for a button of a buttons item."
         (should (string-search (concat ":TADIDY_IMAGE: " (abbreviate-file-name (funcall lib "chat gris.svg")))
                                (tadidy-test--read file)))
         (should (equal (funcall lib "chat gris.svg") (funcall asset)))
-        (should (equal "Image renommée en « chat gris.svg »" (tadidy-test--toast)))
+        ;; No toast over the panel: a line of the panel gives the result.
+        (should-not (tadidy-test--toast))
+        (should (equal "Image renommée en « chat gris.svg »" (tadidy-sheet-test--notice)))
         (should (equal "chat gris" (tadidy-sheet-test--value 'name)))
         (should-not (plist-get (tadidy-test--item 'name) :error))
         ;; Remove an image that no entry uses: at once, with Annuler.
         (tadidy-sheet-test--click 'remove 'pick plante)
         (should-not (file-exists-p plante))
         (should (equal '("chat gris.svg") (tadidy-test--labels 'pick)))
+        (should (equal "Image « plante.svg » retirée" (tadidy-sheet-test--notice)))
+        (should (tadidy-sheet-test--button 'undo))
+        (tadidy-sheet-test--click 'undo)
+        (should (file-exists-p plante))
+        (should (equal "Annulé : Image « plante.svg » retirée" (tadidy-sheet-test--notice)))
+        (should-not (tadidy-sheet-test--button 'undo))
+        ;; With no panel: a toast with Annuler.
+        (rary-hide-panel)
+        (tadidy--remove-image plante)
         (should (equal "Image « plante.svg » retirée" (tadidy-test--toast)))
         (should (equal "Annuler" (plist-get rary-toast--props :action)))
         (tadidy-undo)
@@ -298,7 +309,7 @@ The panel stays, as for a button of a buttons item."
           (cl-letf (((symbol-function 'read-file-name) (lambda (&rest _) new)))
             (tadidy-sheet-test--click 'add)))
         (should (equal (funcall lib "fleur.svg") (tadidy-sheet-test--value 'pick)))
-        (should (equal "Image « fleur.svg » ajoutée" (tadidy-test--toast)))
+        (should (equal "Image « fleur.svg » ajoutée" (tadidy-sheet-test--notice)))
         (tadidy-test--press 'close)
         (should-not (rary-panel))
         ;; From the sheet: Gérer mes images…, then Fermer shows the sheet again.
@@ -310,6 +321,18 @@ The panel stays, as for a button of a buttons item."
         (should (eq 'drawing (plist-get (rary-panel) :focus)))
         (should (member "fleur" (tadidy-test--labels 'drawing)))
         (rary-hide-panel)))))
+
+(defun tadidy-sheet-test--notice ()
+  "Return the line of the result of the image library panel, or nil."
+  (seq-some (lambda (i) (and (eq (plist-get i :type) 'text) (plist-get i :text)))
+            (plist-get (seq-find (lambda (s) (equal "Image choisie" (plist-get s :label)))
+                                 (plist-get (rary-panel) :sections))
+                       :items)))
+
+(defun tadidy-sheet-test--button (key)
+  "Return the body button KEY of the panel, or nil."
+  (seq-some (lambda (i) (seq-find (lambda (b) (eq key (plist-get b :key))) (plist-get i :buttons)))
+            (tadidy-test--items)))
 
 (defun tadidy-sheet-test--text-of-confirm ()
   "Return the text of the question of the image library panel."

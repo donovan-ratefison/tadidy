@@ -30,7 +30,7 @@ The variable `file' is the copy, in `org-agenda-files'.  The cache is empty."
               (lambda () (calendar-absolute-from-gregorian tadidy-month-test--today)))
              ((symbol-function 'calendar-current-date)
               (lambda (&rest _) tadidy-month-test--today)))
-     (let* ((file (tadidy-showcase--copy))
+     (let* ((file (tadidy--demo-copy))
             (org-agenda-files (list file))
             (tadidy-image-library (expand-file-name "images/" (file-name-directory file)))
             (rary-animate nil)
