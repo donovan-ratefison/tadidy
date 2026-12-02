@@ -711,11 +711,13 @@ the file at its place. The image fits in 120 x 80 units and keeps its proportion
 When it is done, it grows as the other wins do.
 
 On an entry, « Changer l'image… » (Change the image) in the menu
-panel opens the menu of the same types. The choice writes or replaces the property with
+panel opens a panel with the same groups of kinds as the creation
+panel, and the same switch for « Image personnelle… ». « Changer »
+(Change) writes or replaces the property with
 `org-entry-put` (in Org: `C-c C-x p`): `:TADIDY_ASSET:` for a type,
 `:TADIDY_IMAGE:` for your own image (Tadidy removes the other
-property). « Image par défaut » (Default image) removes the two. Only
-the day of the entry draws again.
+property). The button « Image par défaut » (Default image) removes the
+two. Only the day of the entry draws again.
 
 In the week view and in the month view, a right click on a day gives
 « Ajouter ce jour-là… » (Add on this day): the same creation panel,
@@ -730,17 +732,16 @@ image.
 
 - In the creation panel, « Image personnelle… » (Your own image) with
   the switch on copies the file into the library, and `:TADIDY_IMAGE:`
-  gives the path of the copy. In « Changer l'image… » (Change the
-  image), Tadidy asks « Garder cette image dans votre bibliothèque ? »
-  (Keep this image in your library?). When the library has a file with
-  the same name, the copy gets `-2`, `-3`... Tadidy does not copy a
-  file of the library.
+  gives the path of the copy. The panel « Changer l'image » (Change
+  the image) has the same switch. Tadidy asks no question. When the
+  library has a file with the same name, the copy gets `-2`, `-3`...
+  Tadidy does not copy a file of the library.
 - The creation panel and « Changer l'image… » (Change the image) show
   the images of the library by their name (with no extension), in
   alphabetical order, before « Image personnelle… ». A choice uses the
   image at once.
-- « Gérer mes images… » (Manage my images), in the menu « Changer
-  l'image… », or
+- The button « Gérer mes images… » (Manage my images) of the panel
+  « Changer l'image », or
   `M-x tadidy-images`: choose an image, then « Renommer » (Rename) or
   « Retirer de la bibliothèque » (Remove from the library).
   - Rename: the entries that use the image get the new path in
@@ -1139,8 +1140,8 @@ screenshots of `make shots`.
 - The month view does not update by itself: `g` reads it again.
 - The first change to the week view reads the 7 days from Org: about
   50 ms. The next changes use the cache.
-- The menu « Changer l'image… » (Change the image) is an Emacs menu:
-  it shows no images. The types of the creation panel are text too.
+- The kinds of the creation panel and of the panel « Changer l'image »
+  (Change the image) are text: they show no images.
 - Tadidy copies your own image (`:TADIDY_IMAGE:`) only into the
   library, when you choose it. When a file out of the library moves, the
   entry gets its default image back. Your image has no animation.

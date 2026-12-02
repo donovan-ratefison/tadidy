@@ -432,7 +432,7 @@
                    (let ((this-command 'rary-panel-click))
                      (tadidy-test--set key value)))))
       ;; The arrows select a row: nothing runs.
-      (tadidy--menu (list 'node (tadidy-test--node-of "Lire RFC") 'body) 0 0 nil)
+      (tadidy--menu (list 'node (tadidy-test--node-of "Lire RFC") 'body) 0 0)
       (let ((this-command 'rary-panel-down))
         (tadidy-test--set 'do 'done))
       (should (rary-panel))
@@ -443,21 +443,21 @@
       (should-not (rary-panel))
       (should (plist-get (tadidy--item (tadidy-test--node-of "Lire RFC")) :done))
       ;; A click on a row runs it at once, and the panel closes.
-      (tadidy--menu (list 'node (tadidy-test--node-of "Appeler Rado") 'body) 0 0 nil)
+      (tadidy--menu (list 'node (tadidy-test--node-of "Appeler Rado") 'body) 0 0)
       (funcall click 'do 'done)
       (should-not (rary-panel))
       (should (plist-get (tadidy--item (tadidy-test--node-of "Appeler Rado")) :done))
       ;; A click on a row that is off does nothing.
-      (tadidy--menu (list 'node (tadidy-test--node-of "Appeler Rado") 'body) 0 0 nil)
+      (tadidy--menu (list 'node (tadidy-test--node-of "Appeler Rado") 'body) 0 0)
       (funcall click 'do 'done)
       (should (rary-panel))
       (rary-hide-panel)
       ;; A click on a size or a mark applies it at once.
-      (tadidy--menu (list 'node (tadidy-test--node-of "Déjeuner") 'body) 0 0 nil)
+      (tadidy--menu (list 'node (tadidy-test--node-of "Déjeuner") 'body) 0 0)
       (funcall click 'size 1.4)
       (should-not (rary-panel))
       (should (= 1.4 (plist-get (tadidy--item (tadidy-test--node-of "Déjeuner")) :scale)))
-      (tadidy--menu (list 'node (tadidy-test--node-of "Déjeuner") 'body) 0 0 nil)
+      (tadidy--menu (list 'node (tadidy-test--node-of "Déjeuner") 'body) 0 0)
       (funcall click 'mark 'star)
       (should (eq 'star (plist-get (tadidy--item (tadidy-test--node-of "Déjeuner")) :mark)))
       ;; RET in another panel is the RET of rary.

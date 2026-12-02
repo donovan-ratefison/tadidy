@@ -3455,12 +3455,12 @@ view, the selected day).  See `tadidy--menu'."
                    (hit (rary-hit px py))
                    (w (rary-pixel-to-world px py)))
         (unless (memq (car hit) '(toolbar actions panel toast))
-          (tadidy--menu hit (car w) (cdr w) event)))
+          (tadidy--menu hit (car w) (cdr w))))
     (let ((id (or (tadidy--selected) (and tadidy--at (tadidy--item tadidy--at) tadidy--at))))
-      (cond ((and id (not tadidy--week)) (tadidy--menu (list 'node id 'body) 0 0 nil))
-            (tadidy--week (tadidy--menu nil (* (+ tadidy--week-day 0.5) (tadidy--day-width)) 0 nil))
+      (cond ((and id (not tadidy--week)) (tadidy--menu (list 'node id 'body) 0 0))
+            (tadidy--week (tadidy--menu nil (* (+ tadidy--week-day 0.5) (tadidy--day-width)) 0))
             (t (tadidy--menu nil (tadidy-motion-state-x tadidy--body)
-                             (tadidy-motion-state-y tadidy--body) nil))))))
+                             (tadidy-motion-state-y tadidy--body)))))))
 
 (defvar-local tadidy--menu-run nil
   "(SPEC . RUN): the menu panel SPEC that shows and its function RUN, or nil.
@@ -3518,7 +3518,7 @@ the close of the panel, the toast of the guided tour shows again."
   '((0.7 "Petit") (1.0 "Normal") (1.4 "Grand") (2.0 "Très grand"))
   "Sizes of the menu panel of an item: (SCALE LABEL).")
 
-(defun tadidy--menu (hit x y event)
+(defun tadidy--menu (hit x y)
   "Show the menu panel of HIT at the world point X, Y.
 HIT is a value of `rary-hit'.  On an item (its node or its popover),
 the panel is next to the item: the actions Ouvrir, Fait, Replanifier…,
@@ -3528,8 +3528,8 @@ panel is centered: Ajouter ici with the time of the point (see
 `tadidy--target'), or \"Ajouter ce jour-là…\" in the week view, then
 Actualiser, Aujourd'hui and Aller à une date….  A click on an action,
 a size or a mark runs it at once, as in a menu; the arrows select and
-RET runs: see `tadidy--show-menu'.  EVENT is the mouse event or nil:
-\"Changer l'image…\" shows its menu there."
+RET runs: see `tadidy--show-menu'.  \"Changer l'image…\" shows the
+panel of `tadidy--image-panel'."
   (let* ((board (current-buffer))
          (id (and (memq (car hit) '(node popover)) (tadidy--item-id (cadr hit))))
          (item (and id (tadidy--item id))))
@@ -3582,15 +3582,7 @@ RET runs: see `tadidy--show-menu'.  EVENT is the mouse event or nil:
                        ('done (tadidy--done id))
                        ('reschedule (tadidy--reschedule id))
                        ('untime (tadidy--retime id nil))
-                       ('image (popup-menu
-                                (tadidy--kind-menu
-                                 (lambda (kind) (tadidy--set-image id kind))
-                                 `((sep-default menu-item "--")
-                                   (default menu-item "Image par défaut"
-                                            ,(lambda () (interactive) (tadidy--set-image id nil))
-                                            :enable ,(and (or (plist-get item :image) (plist-get item :asset-name))
-                                                          t))))
-                                event))
+                       ('image (tadidy--image-panel id))
                        ('delete (tadidy--delete id))
                        ('archive (tadidy--archive id))))))))))
       (let* ((k (floor x (tadidy--day-width)))
@@ -4104,9 +4096,10 @@ reads, a panel asks for one first: see `tadidy--choose-target'."
 
 (defcustom tadidy-image-library (locate-user-emacs-file "tadidy/images/")
   "Directory of the images of the user, for quick access.
-The menus \"Ajouter ici\" and \"Changer l'image…\" list its SVG and
-PNG images.  After \"Image personnelle…\", Tadidy asks to keep a copy
-of the image here.  `tadidy-images' renames or removes an image.
+The creation panel and the panel \"Changer l'image\" list its SVG
+and PNG images.  With \"Image personnelle…\", their switch \"Garder
+l'image dans ma bibliothèque\" keeps a copy of the image here.
+`tadidy-images' renames or removes an image.
 Tadidy makes the directory when it keeps the first image."
   :type 'directory)
 
@@ -4135,16 +4128,6 @@ The order is the order of the names without extension."
   "Return non-nil when the image FILE is in `tadidy-image-library'."
   (and (file-directory-p tadidy-image-library)
        (file-equal-p (file-name-directory file) tadidy-image-library)))
-
-(defun tadidy--keep-image (file)
-  "Ask to keep a copy of the image FILE in `tadidy-image-library'.
-Return the copy, else FILE: for the answer no, and for a FILE that is
-in the library.  See `tadidy--copy-image'.  The creation panel has a
-switch in place of the question."
-  (if (or (tadidy--in-library-p file)
-          (not (y-or-n-p "Garder cette image dans votre bibliothèque ? ")))
-      file
-    (tadidy--copy-image file)))
 
 (defun tadidy--copy-image (file)
   "Copy the image FILE to `tadidy-image-library' and return the copy.
@@ -4249,6 +4232,44 @@ library show by their file name: the user names them."
                                            (tadidy--library-images))
                                    '((:value image :label "Image personnelle…")))))))
 
+(defun tadidy--kind-sections (kind keep)
+  "Return the sections of the kinds of a panel: one for each group.
+See `tadidy--add-groups'.  KIND is the selected kind, in one group.
+When KIND is `image', the group Mes images has the switch \"Garder
+l'image dans ma bibliothèque\", with the value KEEP."
+  (mapcar (pcase-lambda (`(,key ,label ,options))
+            `(:label ,label
+              :items ((:type chips :key ,key
+                       :value ,(and (cl-find kind options :key (lambda (o) (plist-get o :value))
+                                             :test #'equal)
+                                    kind)
+                       :options ,options)
+                      ,@(and (eq key 'image) (eq kind 'image)
+                             `((:type toggle :key keep :value ,keep
+                                :label "Garder l'image dans ma bibliothèque"
+                                :detail ,(abbreviate-file-name tadidy-image-library)))))))
+          (tadidy--add-groups)))
+
+(defun tadidy--kind-pick (values old kind)
+  "Return the kind of the panel VALUES: a new choice of a group, else KIND.
+A choice is new when it is not the value of its group in the values
+OLD.  A new choice in a group clears the choice of the other groups."
+  (or (seq-some (lambda (g)
+                  (let ((v (alist-get (car g) values)))
+                    (and v (not (equal v (alist-get (car g) old))) v)))
+                (tadidy--add-groups))
+      kind))
+
+(defun tadidy--kind-resolve (kind keep)
+  "Return KIND, with an image file in place of `image'.
+For `image' (\"Image personnelle…\"), read the file in the minibuffer;
+with KEEP non-nil, copy it to the library first, see
+`tadidy--copy-image'."
+  (if (not (eq kind 'image))
+      kind
+    (let ((file (tadidy--read-image)))
+      (list 'image (if keep (tadidy--copy-image file) file)))))
+
 (defun tadidy--add-spec (date minutes title kind when keep &optional error)
   "Return the spec of the creation panel of an entry on DATE.
 MINUTES is the time of the point, or nil: then the panel has no
@@ -4262,18 +4283,7 @@ is the error of the title or nil."
         :sections
         `((:items ((:type field :key title :label "Titre" :value ,title
                     :placeholder "Appeler le garage" :submit t :error ,error)))
-          ,@(mapcar (pcase-lambda (`(,key ,label ,options))
-                      `(:label ,label
-                        :items ((:type chips :key ,key
-                                 :value ,(and (cl-find kind options :key (lambda (o) (plist-get o :value))
-                                                       :test #'equal)
-                                              kind)
-                                 :options ,options)
-                                ,@(and (eq key 'image) (eq kind 'image)
-                                       `((:type toggle :key keep :value ,keep
-                                          :label "Garder l'image dans ma bibliothèque"
-                                          :detail ,(abbreviate-file-name tadidy-image-library)))))))
-                    (tadidy--add-groups))
+          ,@(tadidy--kind-sections kind keep)
           ,@(and minutes
                  `((:label "Heure"
                     :items ((:type chips :key when :value ,when
@@ -4308,13 +4318,8 @@ an image file after the panel, and a switch keeps a copy in
                              (alist-get 'keep values t)
                              error))
          (pick (values)
-           ;; A new choice in a group clears the choice of the other groups.
-           (when-let* ((new (seq-some (lambda (g)
-                                        (let ((v (alist-get (car g) values)))
-                                          (and v (not (equal v (alist-get (car g) last))) v)))
-                                      (tadidy--add-groups))))
-             (setq kind new))
-           (setq last values))
+           (setq kind (tadidy--kind-pick values last kind)
+                 last values))
          (answer (action values)
            (pick values)
            (pcase action
@@ -4325,55 +4330,19 @@ an image file after the panel, and a switch keeps a copy in
                        (rary-show-panel (spec values "Écrivez un titre") #'answer))
                       ((buffer-live-p board)
                        (with-current-buffer board
-                         (let ((kind (if (eq kind 'image)
-                                         (let ((file (tadidy--read-image)))
-                                           (list 'image (if (alist-get 'keep values t)
-                                                            (tadidy--copy-image file)
-                                                          file)))
-                                       kind)))
+                         (let ((kind (tadidy--kind-resolve kind (alist-get 'keep values t))))
                            (tadidy--create (let ((when (alist-get 'when values)))
                                              (and (numberp when) when))
                                            date (tadidy--kind-spec kind) title))))))))))
       (rary-show-panel (spec nil) #'answer))))
 
-(defun tadidy--kind-menu (fn &optional extra)
-  "Return the keymap of the kinds of entry.  A choice calls FN with the kind.
-The kind is an element of `tadidy--kinds' or `tadidy--habit-kinds',
-\(image FILE) for an image of `tadidy-image-library', or `image'
-\(\"Image personnelle…\": read a file).  \"Gérer mes images…\" runs
-`tadidy-images'.  EXTRA is a list of menu items to add at the end, as
-\(KEY . ITEM)."
-  (let ((map (make-sparse-keymap))
-        (habits (make-sparse-keymap))
-        (item (lambda (map kind)
-                (define-key-after map (vector (intern (car kind)))
-                  `(menu-item ,(car kind) ,(lambda () (interactive) (funcall fn kind)))))))
-    (dolist (kind tadidy--kinds)
-      (funcall item map kind))
-    (dolist (kind tadidy--habit-kinds)
-      (funcall item habits kind))
-    (define-key-after map [habit] `(menu-item "Habitude" ,habits))
-    (define-key-after map [sep-image] '(menu-item "--"))
-    (let ((images (tadidy--library-images)))
-      (dolist (file images)
-        (define-key-after map (vector (intern (concat "image:" file)))
-          `(menu-item ,(file-name-base file)
-                      ,(lambda () (interactive) (funcall fn (list 'image file))))))
-      (define-key-after map [image]
-        `(menu-item "Image personnelle…" ,(lambda () (interactive) (funcall fn 'image))))
-      (define-key-after map [images]
-        `(menu-item "Gérer mes images…" tadidy-images :enable ,(and images t))))
-    (pcase-dolist (`(,key . ,it) extra)
-      (define-key-after map (vector key) it))
-    map))
-
 (defun tadidy--set-image (id kind)
   "Give the entry of item ID the image of KIND, with `org-entry-put'.
-KIND is as in `tadidy--kind-menu'.  An asset goes in TADIDY_ASSET,
-an image file of the user in TADIDY_IMAGE; the other property goes
-away.  KIND nil removes the two properties.  Then the day draws again."
+KIND is an element of `tadidy--kinds' or `tadidy--habit-kinds', or
+\(image FILE).  An asset goes in TADIDY_ASSET, an image file of the
+user in TADIDY_IMAGE; the other property goes away.  KIND nil removes
+the two properties.  Then the day draws again."
   (let ((file (pcase kind
-                ('image (abbreviate-file-name (tadidy--keep-image (tadidy--read-image))))
                 (`(image ,file) (abbreviate-file-name file)))))
     (tadidy--change id (lambda ()
                          (org-entry-delete nil (if file "TADIDY_ASSET" "TADIDY_IMAGE"))
@@ -4383,6 +4352,53 @@ away.  KIND nil removes the two properties.  Then the day draws again."
                     "Image changée")
     (message "Image changée. Dans Org : %s"
              (substitute-command-keys "\\<org-mode-map>\\[org-set-property]"))))
+
+(defun tadidy--image-panel (id)
+  "Show the panel that changes the image of the entry of item ID.
+The kinds are those of the creation panel (`tadidy--kind-sections'):
+a type, a habit, an image of the library or \"Image personnelle…\",
+with the switch that keeps a copy in the library.  The buttons
+\"Image par défaut\" (no property) and \"Gérer mes images…\"
+\(`tadidy-images') act at once.  \"Changer\" writes the property,
+see `tadidy--set-image'."
+  (let* ((board (current-buffer))
+         (item (tadidy--item id))
+         (marker (plist-get item :marker))
+         (kind nil)
+         (last nil))
+    (cl-labels
+        ((spec (keep)
+           (list :title "Changer l'image"
+                 :subtitle (plist-get item :title)
+                 :width 520
+                 :sections
+                 `(,@(tadidy--kind-sections kind keep)
+                   (:items ((:type buttons
+                             :buttons ((:key default :label "Image par défaut"
+                                        :disabled ,(not (or (plist-get item :image) (plist-get item :asset-name))))
+                                       (:key manage :label "Gérer mes images…"
+                                        :disabled ,(not (tadidy--library-images))))))))
+                 :buttons '((:key back :label "Annuler")
+                            (:key ok :label "Changer" :hint "RET" :primary t))))
+         (act (fn)
+           (when (buffer-live-p board)
+             (with-current-buffer board
+               (if (equal marker (plist-get (tadidy--item id) :marker))
+                   (funcall fn)
+                 (tadidy--toast "L'entrée a changé : l'image ne change pas")))))
+         (answer (action values)
+           (setq kind (tadidy--kind-pick values last kind)
+                 last values)
+           (pcase action
+             ('change (rary-panel-update (spec (alist-get 'keep values t))))
+             ('default (rary-hide-panel)
+                       (act (lambda () (tadidy--set-image id nil))))
+             ('manage (rary-hide-panel)
+                      (act #'tadidy-images))
+             ('ok (when kind
+                    (act (lambda ()
+                           (tadidy--set-image id (tadidy--kind-resolve kind (alist-get 'keep values t))))))))))
+      (rary-show-panel (spec t) #'answer))))
 
 (defun tadidy-capture ()
   "Make a TODO entry at the time of the player with `org-capture'.

@@ -38,7 +38,7 @@ Tadidy needs rary at commit `56bfd42` or later (panels and toasts).
 - The creation panel: title, type and time. The double click on the
   ground, « Ajouter ici » and « Ajouter ce jour-là… » open it. The
   switch « Garder l'image dans ma bibliothèque » replaces the question
-  for a new entry with your own image.
+  about your own image.
 - The right click (and the menu key) shows a menu panel next to the
   entry, with the chips Taille and Marquer, or a centered panel for
   the day. The month view has its menu panel too. « Copier le titre »
@@ -54,6 +54,9 @@ Tadidy needs rary at commit `56bfd42` or later (panels and toasts).
   for each action, with its Org key at the end.
 - The creation panel groups the kinds: Type, Habitude and Mes images.
 - A panel hides the toast that shows, and no toast covers a panel.
+- « Changer l'image… » opens a panel with the kinds of the creation
+  panel and its switch « Garder l'image dans ma bibliothèque »: no
+  more question in the minibuffer.
 
 ### First start
 

@@ -17,30 +17,9 @@
 (require 'tadidy)
 (require 'tadidy-month)
 
-(defun tadidy-add-test--names (map)
-  "Return the labels of the items of the keymap MAP, in order."
-  (let (names)
-    (map-keymap (lambda (_ v) (push (nth 1 v) names)) map)
-    (nreverse names)))
-
-(defun tadidy-add-test--sub (map key)
-  "Return the keymap of the submenu KEY of the menu MAP."
-  (nth 2 (alist-get key (cdr map))))
-
-(defun tadidy-add-test--choose (map &rest keys)
-  "Run the command of the item at the path KEYS in the menu MAP."
-  (let ((item (alist-get (car (last keys))
-                         (cdr (seq-reduce #'tadidy-add-test--sub (butlast keys) map)))))
-    (call-interactively (nth 2 item))))
-
 (defun tadidy-add-test--org (file)
   "Return the text of the buffer of FILE."
   (with-current-buffer (find-buffer-visiting file) (buffer-string)))
-
-(defconst tadidy-add-test--kinds
-  '("Tâche" "Rendez-vous" "Appel" "Courrier" "Rappel" "Repas" "Médecin" "Tâche lourde"
-    "Habitude" "--" "Image personnelle…" "Gérer mes images…")
-  "The items of the menu of the kinds.")
 
 (defun tadidy-add-test--svg (dir name w h)
   "Write the SVG file NAME in DIR with a viewBox of W by H, and return its name."
@@ -60,7 +39,7 @@
   (tadidy-test--with-game
     (let ((inhibit-message t))
       ;; The ground at 10:30: the time of the point.
-      (tadidy--menu nil (tadidy-time-x 630) -10 nil)
+      (tadidy--menu nil (tadidy-time-x 630) -10)
       (should (equal '("Ajouter ici (10:30)" "Actualiser" "Aujourd'hui" "Aller à une date…")
                      (tadidy-test--labels 'do)))
       (should-not (plist-get (rary-panel) :anchor))
@@ -88,26 +67,32 @@
       (rary-hide-panel)
       ;; The sky, a cloud, the routines: no time.
       (dolist (point (list (cons (tadidy-time-x 630) -300) (cons 100 -10)))
-        (tadidy--menu nil (car point) (cdr point) nil)
+        (tadidy--menu nil (car point) (cdr point))
         (should (equal "Ajouter ici (sans heure)" (car (tadidy-test--labels 'do))))
         (tadidy-test--press 'run 'do 'add)
         (should-not (tadidy-test--item 'when))
         (rary-hide-panel))
       ;; The menu of an item: next to it, with its actions, size and mark.
       (let ((id (tadidy-test--node-of "Lire RFC")))
-        (tadidy--menu (list 'node id 'body) 0 0 nil)
+        (tadidy--menu (list 'node id 'body) 0 0)
         (should (equal id (plist-get (rary-panel) :anchor)))
         (should (equal '("Ouvrir" "Fait" "Replanifier…" "Changer l'image…" "Supprimer" "Archiver")
                        (tadidy-test--labels 'do)))
         (should (equal '("Petit" "Normal" "Grand" "Très grand") (tadidy-test--labels 'size)))
         (should (equal '("Étoile" "Important" "Cœur" "Urgent" "Aucune") (tadidy-test--labels 'mark)))
         (rary-hide-panel))
-      ;; Changer l'image…: the menu of the kinds.
-      (let ((image (tadidy-test--image-menu "Lire RFC")))
-        (should (equal (append tadidy-add-test--kinds '("--" "Image par défaut"))
-                       (tadidy-add-test--names image)))
-        ;; Without a property, the default image is already there.
-        (should-not (plist-get (nthcdr 3 (alist-get 'default (cdr image))) :enable))))))
+      ;; Changer l'image…: a panel with the kinds of the creation panel.
+      (tadidy-test--act "Lire RFC" 'image)
+      (should (equal "Changer l'image" (plist-get (rary-panel) :title)))
+      (should (equal tadidy-add-test--panel-kinds (tadidy-test--labels 'kind)))
+      (should (equal '("Image personnelle…") (tadidy-test--labels 'image)))
+      ;; Without a property, the default image is already there.
+      (let ((buttons (plist-get (seq-find (lambda (i) (eq 'buttons (plist-get i :type))) (tadidy-test--items))
+                                :buttons)))
+        (should (equal '("Image par défaut" "Gérer mes images…")
+                       (mapcar (lambda (b) (plist-get b :label)) buttons)))
+        (should (cl-every (lambda (b) (plist-get b :disabled)) buttons)))
+      (rary-hide-panel))))
 
 (ert-deftest tadidy-add-test-create-kinds ()
   (tadidy-test--with-game
@@ -162,7 +147,7 @@
     (let ((inhibit-message t)
           (w (tadidy--day-width)))
       (tadidy-week)
-      (tadidy--menu nil (+ w 1000) -100 nil)
+      (tadidy--menu nil (+ w 1000) -100)
       (should (equal "Ajouter ce jour-là…" (car (tadidy-test--labels 'do))))
       (should (= 1 (plist-get (gethash 1 tadidy--days) :total)))
       (tadidy-test--press 'run 'do 'add)
@@ -277,13 +262,12 @@
     (let* ((inhibit-message t)
            (image (tadidy-add-test--svg dir "plante.svg" 100 100))
            (before (mapcar (lambda (k) (cons k (gethash k tadidy--days))) '(-1 1)))
-           (menu (lambda () (tadidy-test--image-menu "Lire RFC")))
            (asset (lambda () (plist-get (tadidy--item (tadidy-test--node-of "Lire RFC")) :asset))))
       (should (eq 'task (funcall asset)))
       (let ((puts 0))
         (cl-letf* ((put (symbol-function 'org-entry-put))
                    ((symbol-function 'org-entry-put) (lambda (&rest args) (cl-incf puts) (apply put args))))
-          (tadidy-add-test--choose (funcall menu) 'Appel))
+          (tadidy-test--image "Lire RFC" "Appel"))
         (should (= 1 puts)))
       (should (string-match-p "^\\* TODO Lire RFC\nSCHEDULED: <2026-10-08 Thu>\n:PROPERTIES:\n:TADIDY_ASSET: phone\n:END:"
                               (tadidy-test--read file)))
@@ -293,19 +277,18 @@
       (dolist (b before)
         (should (eq (cdr b) (gethash (car b) tadidy--days))))
       (tadidy-test--check-ids)
-      ;; An image of the user replaces the asset.
+      ;; An image of the user replaces the asset.  The switch off: no copy.
       (cl-letf (((symbol-function 'read-file-name) (lambda (&rest _) image))
-                ((symbol-function 'y-or-n-p) #'ignore))
-        (tadidy-add-test--choose (funcall menu) 'image))
+                ((symbol-function 'y-or-n-p) (lambda (&rest _) (error "No question"))))
+        (tadidy-test--image "Lire RFC" "Image personnelle…" 'keep nil))
       (let ((text (tadidy-test--read file)))
         (should (string-search (concat ":TADIDY_IMAGE: " (abbreviate-file-name image)) text))
         (should-not (string-search ":TADIDY_ASSET:" text)))
       (should (equal image (funcall asset)))
       ;; A habit kind, then the default image.
-      (tadidy-add-test--choose (funcall menu) 'habit 'Lecture)
+      (tadidy-test--image "Lire RFC" "Lecture")
       (should (eq 'habit-reading (funcall asset)))
-      (should (plist-get (nthcdr 3 (alist-get 'default (cdr (funcall menu)))) :enable))
-      (tadidy-add-test--choose (funcall menu) 'default)
+      (tadidy-test--image "Lire RFC" nil)
       (should-not (string-search ":TADIDY_" (tadidy-test--read file)))
       (should (eq 'task (funcall asset))))))
 
@@ -320,7 +303,6 @@
            (plante (tadidy-add-test--svg dir "plante.svg" 100 100))
            (lib (lambda (name) (expand-file-name name tadidy-image-library)))
            (prop (lambda (f) (concat ":TADIDY_IMAGE: " (abbreviate-file-name f))))
-           (item-menu #'tadidy-test--image-menu)
            (asset (lambda (title) (plist-get (tadidy--item (tadidy-test--node-of title)) :asset)))
            (questions nil)
            (answer t)
@@ -329,7 +311,6 @@
                 ((symbol-function 'read-string) (lambda (&rest _) (pop strings))))
         ;; No library: no image in the menus, "Gérer mes images…" is off.
         (should-not (file-exists-p tadidy-image-library))
-        (should-not (plist-get (nthcdr 3 (alist-get 'images (cdr (funcall item-menu "Lire RFC")))) :enable))
         (should-error (tadidy-images) :type 'user-error)
         ;; "Image personnelle…" with the switch on (the default): a copy in
         ;; the library, and no question.
@@ -339,34 +320,30 @@
         (should (file-exists-p (funcall lib "chat.svg")))
         (should (string-search (funcall prop (funcall lib "chat.svg")) (tadidy-test--read file)))
         (should (equal (funcall lib "chat.svg") (funcall asset "Nourrir le chat")))
-        ;; The same name: chat-2.svg.  The change of the image asks too.
+        ;; The same name: chat-2.svg.  The change of the image has the
+        ;; switch too, and no question.
         (cl-letf (((symbol-function 'read-file-name) (lambda (&rest _) chat-b)))
-          (tadidy-add-test--choose (funcall item-menu "Lire RFC") 'image))
-        (should (equal '("Garder cette image dans votre bibliothèque ? ") questions))
+          (tadidy-test--image "Lire RFC" "Image personnelle…"))
+        (should-not questions)
         (should (file-exists-p (funcall lib "chat-2.svg")))
         (should (string-search (funcall prop (funcall lib "chat-2.svg")) (tadidy-test--read file)))
-        ;; The answer no: no copy, the property names the file.
-        (setq answer nil)
+        ;; The switch off: no copy, the property names the file.
         (cl-letf (((symbol-function 'read-file-name) (lambda (&rest _) plante)))
-          (tadidy-add-test--choose (funcall item-menu "Déjeuner") 'image))
+          (tadidy-test--image "Déjeuner" "Image personnelle…" 'keep nil))
         (should (equal (list (funcall lib "chat.svg") (funcall lib "chat-2.svg")) (tadidy--library-images)))
         (should (string-search (funcall prop plante) (tadidy-test--read file)))
-        ;; A file of the library: no question, no copy.
-        (setq questions nil)
-        (should (equal (funcall lib "chat.svg") (tadidy--keep-image (funcall lib "chat.svg"))))
+        ;; A file of the library: no copy.
         (should (equal (funcall lib "chat.svg") (tadidy--copy-image (funcall lib "chat.svg"))))
-        (should-not questions)
-        ;; The menus list the images by name, before "Image personnelle…".
-        (let ((names (append (butlast tadidy-add-test--kinds 2)
-                             '("chat" "chat-2" "Image personnelle…" "Gérer mes images…"))))
-          (should (equal (append names '("--" "Image par défaut"))
-                         (tadidy-add-test--names (funcall item-menu "Appeler Rado"))))
-          (tadidy--add-panel 840)
-          (should (equal '("chat" "chat-2" "Image personnelle…") (tadidy-test--labels 'image)))
-          (rary-hide-panel))
+        ;; The panels list the images by name, before "Image personnelle…".
+        (tadidy-test--act "Appeler Rado" 'image)
+        (should (equal '("chat" "chat-2" "Image personnelle…") (tadidy-test--labels 'image)))
+        (rary-hide-panel)
+        (tadidy--add-panel 840)
+        (should (equal '("chat" "chat-2" "Image personnelle…") (tadidy-test--labels 'image)))
+        (rary-hide-panel)
         ;; A choice uses the image at once: no file to read, no question.
         (cl-letf (((symbol-function 'read-file-name) (lambda (&rest _) (error "No read"))))
-          (tadidy-add-test--choose (funcall item-menu "Appeler Rado") (intern (concat "image:" (funcall lib "chat-2.svg"))))
+          (tadidy-test--image "Appeler Rado" "chat-2")
           (tadidy-test--add (tadidy-time-x 900) -10 "Caresser le chat" "chat"))
         (should-not questions)
         (should (equal (funcall lib "chat-2.svg") (funcall asset "Appeler Rado")))
@@ -374,7 +351,18 @@
                                         (regexp-quote (funcall prop (funcall lib "chat.svg"))))
                                 (tadidy-test--read file)))
         ;; "Gérer mes images…": rename.  The entries get the new name.
-        (should (plist-get (nthcdr 3 (alist-get 'images (cdr (funcall item-menu "Lire RFC")))) :enable))
+        ;; "Gérer mes images…" of the panel is on, and runs `tadidy-images'.
+        (let ((ran nil))
+          (cl-letf (((symbol-function 'tadidy-images) (lambda () (setq ran t))))
+            (tadidy-test--act "Lire RFC" 'image)
+            (should-not (plist-get (seq-find (lambda (b) (eq 'manage (plist-get b :key)))
+                                             (plist-get (seq-find (lambda (i) (eq 'buttons (plist-get i :type)))
+                                                                  (tadidy-test--items))
+                                                        :buttons))
+                                   :disabled))
+            (tadidy-test--press 'manage))
+          (should ran)
+          (should-not (rary-panel)))
         (let ((choices (list "chat-2.svg" "Renommer")))
           (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) (pop choices))))
             (setq strings (list "chat gris"))
