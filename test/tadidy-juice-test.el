@@ -311,8 +311,12 @@
         (should-not (rary-node "banner"))
         (should-not (tadidy-life-test--fx))
         (should-not (assoc 'tadidy-burst rary--anims))
-        ;; No timer of Tadidy: the clock of rary moves all.
-        (should (cl-every (lambda (tm) (memq (timer--function tm) '(rary--tick tadidy--life-tick)))
+        ;; No timer of Tadidy: the clock of rary moves all.  The toast has
+        ;; its timers: its end, and the help line that comes back.
+        (should (equal "Journée accomplie : toutes les entrées du jour sont faites" (tadidy-test--toast)))
+        (should (cl-every (lambda (tm) (memq (timer--function tm)
+                                             '(rary--tick tadidy--life-tick rary-toast--expire
+                                                          tadidy--toast-check)))
                           (seq-difference timer-list before)))))))
 
 ;;;; Ring

@@ -328,12 +328,20 @@ as a real click: `rary-hit' gives the button."
       (should (eq (find-buffer-visiting file) (current-buffer)))
       (should (looking-at-p "\\* TODO Migration DB"))
       (tadidy-life-test--only board)
-      ;; The help: the keys of the game and of Org.
+      ;; The help: a panel on the board, in two columns, with the keys
+      ;; of the game and of Org.  No side window.
       (tadidy-help)
-      (should (equal tadidy--help-buffer (buffer-name)))
-      (should (string-search "t         marquer fait" (buffer-string)))
-      (should (string-search "Dans Org : C-c C-t" (buffer-string)))
-      (tadidy-life-test--only board))))
+      (should (eq board (current-buffer)))
+      (should (= 1 (length (window-list))))
+      (should (equal '(380 380) (plist-get (rary-panel) :columns)))
+      (should (equal '("Se déplacer" "Agir sur l'entrée" "Voir")
+                     (mapcar (lambda (sec) (plist-get sec :label)) (plist-get (rary-panel) :sections))))
+      (should (equal '(1 2 1)
+                     (mapcar (lambda (sec) (plist-get sec :column)) (plist-get (rary-panel) :sections))))
+      (let ((items (tadidy-test--items)))
+        (should (member '(:type keys :rows (("t" . "marquer fait"))) items))
+        (should (member '(:type text :face dim :text "Dans Org : C-c C-t") items)))
+      (rary-hide-panel))))
 
 (ert-deftest tadidy-life-test-review ()
   (tadidy-test--with-game

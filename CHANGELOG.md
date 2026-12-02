@@ -5,6 +5,49 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+Tadidy needs rary at commit `56bfd42` or later (panels and toasts).
+
+### Fixed
+
+- Reschedule (the popover button) uses the Org command of the entry
+  kind. An appointment with a plain timestamp gets a new date in its
+  timestamp. It does not get a `SCHEDULED` line and does not show two
+  times.
+- The film (`make showcase`) gives back `org-agenda-files` and
+  `org-log-done` at its end and when you stop it.
+- The editor of an entry draws the day again at its close, also after
+  `M-x org-mode` in the editor.
+- `make elc` compiles all the Lisp files of rary that Tadidy loads,
+  `rary-panel.el` included.
+
+### Panels on the canvas and undo
+
+- Each verb shows a toast at the bottom of the canvas. The help line
+  hides under it. The echo area still gives the Org key.
+- `C-/` (and the button « Annuler » of the toast) undoes the last
+  verb in Org: done, reschedule, drag, remove the time, size, mark,
+  image, delete, archive and add. Tadidy keeps 50 steps. The undo
+  refuses, with a toast, when the entry changed after the verb.
+- Delete has no question by default (`tadidy-confirm-delete` is now
+  nil): the toast has « Annuler ». With t, a panel asks.
+- The date panel: quick dates and a field with the syntax of
+  `org-read-date` (French day names too), with the date that Tadidy
+  understands under the field. `j` in the game, the week view and the
+  month view, and Reschedule (popover and menu) use it. Reschedule
+  keeps the time.
+- The creation panel: title, type and time. The double click on the
+  ground, « Ajouter ici » and « Ajouter ce jour-là… » open it. The
+  switch « Garder l'image dans ma bibliothèque » replaces the question
+  for a new entry with your own image.
+- The right click (and the menu key) shows a menu panel next to the
+  entry, with the chips Taille and Marquer, or a centered panel for
+  the day. The month view has its menu panel too. « Copier le titre »
+  is gone.
+- `?` shows the keys in a panel on the canvas, in two columns, with
+  the Org keys. The month view has its own key panel. The side help
+  buffer is gone.
+- The keys of the game do not move the character while a panel shows.
+
 ### Lot 4
 
 #### Added
@@ -28,7 +71,6 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 #### Changed
 
 - The month view follows the changes of Org, as the road does.
-- The character does not move while a panel is open.
 
 ## [0.1.0] - 2026-11-30
 

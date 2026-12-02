@@ -70,6 +70,8 @@ dessine la scène, en construit une.
 - [Vue semaine](#vue-semaine)
 - [Vue du mois](#vue-du-mois)
 - [Éditeur d'entrée](#éditeur-dentrée)
+- [Toasts et annulation](#toasts-et-annulation)
+- [Panneau de date](#panneau-de-date)
 - [Ajouter avec le clic droit](#ajouter-avec-le-clic-droit)
 - [Supprimer et archiver](#supprimer-et-archiver)
 - [Taille et marques](#taille-et-marques)
@@ -94,15 +96,17 @@ dessine la scène, en construit une.
   échelles.
 - **Agir avec les vraies commandes Org.** `t` marque une entrée comme
   faite (`org-todo`), un glisser la replanifie (`org-schedule`), `c`
-  crée une entrée (`org-capture`). Le message donne chaque fois la
-  touche Org.
+  crée une entrée (`org-capture`). Chaque fois, un toast confirme
+  l'action avec un bouton « Annuler », et le message donne la touche
+  Org.
 - **Ajouter au bon endroit.** Bouton droit sur le sol : « Ajouter ici »
-  à l'heure du point, avec un type (appel, rendez-vous, habitude...) ou
-  votre propre image.
-- **Supprimer, agrandir, marquer.** `Suppr` supprime une entrée après
-  une question (`org-cut-subtree`), la poignée change la taille d'un
-  objet, `*` lui donne une marque pour le mettre en avant dans la
-  journée.
+  à l'heure du point. Un panneau sur le canevas demande le titre, le
+  type (appel, rendez-vous, habitude...) ou votre propre image, et
+  l'heure.
+- **Supprimer, agrandir, marquer, annuler.** `Suppr` supprime une
+  entrée (`org-cut-subtree`), la poignée change la taille d'un objet,
+  `*` lui donne une marque pour le mettre en avant dans la journée.
+  `C-/` annule la dernière action dans Org.
 - **Voir ce qui est fait.** Une entrée faite devient une victoire
   dorée avec des étincelles. La dernière entrée d'un jour lance un feu
   d'artifice : la journée est accomplie.
@@ -176,8 +180,8 @@ ces fichiers compilés à la fin.
 Tadidy demande trois choses :
 
 - Emacs 32 compilé avec le type d'image canvas ;
-- le paquet [rary](https://github.com/donovan-ratefison/rary) avec son
-  module `rary-core` compilé ;
+- le paquet [rary](https://github.com/donovan-ratefison/rary), au
+  commit `56bfd42` ou plus récent, avec son module `rary-core` compilé ;
 - des fichiers dans `org-agenda-files`.
 
 ### 1. Emacs 32 avec canvas et rary
@@ -228,7 +232,8 @@ demande un cadre graphique. Dans un terminal, utilisez l'agenda Org
    personnage à l'entrée suivante.
 3. `RET` ouvre l'entrée dans l'éditeur flottant. `t` la marque comme
    faite.
-4. Bouton droit sur le sol : « Ajouter ici », un type, un titre.
+4. Bouton droit sur le sol : « Ajouter ici ». Tapez le titre,
+   choisissez un type, appuyez sur `RET`.
 5. `+` et `-` zooment, `w` montre la semaine, `m` le mois, `?` toutes
    les touches.
 
@@ -244,7 +249,8 @@ demande un cadre graphique. Dans un terminal, utilisez l'agenda Org
 | `RET` | Ouvrir l'entrée courante dans l'éditeur flottant |
 | `t` | Marquer l'entrée comme faite (`org-todo`) |
 | `c` | Créer une entrée à l'heure du personnage (`org-capture`). Sur un nuage : sans heure |
-| `Suppr` ou `DEL` | Supprimer l'entrée courante, après une question (`org-cut-subtree`). Voir [Supprimer et archiver](#supprimer-et-archiver) |
+| `Suppr` ou `DEL` | Supprimer l'entrée courante (`org-cut-subtree`). Voir [Supprimer et archiver](#supprimer-et-archiver) |
+| `C-/` ou `C-_` | Annuler la dernière action de Tadidy dans Org. Voir [Toasts et annulation](#toasts-et-annulation) |
 | `<`, `>` | Objet plus petit, plus grand : la propriété `TADIDY_SCALE` change de 0,1 |
 | `*` | Marque suivante : étoile, important, cœur, urgent, aucune (propriété `TADIDY_MARK`) |
 | `+` ou `=`, `-` | Zoom avant, arrière, centré sur le personnage |
@@ -252,7 +258,7 @@ demande un cadre graphique. Dans un terminal, utilisez l'agenda Org
 | `g` | Relire le jour dans Org |
 | `f`, `b` | Aller au début du jour suivant ou précédent |
 | `.` | Aller à aujourd'hui |
-| `j` | Aller à une date |
+| `j` | Aller à une date, dans le panneau de date. Voir [Panneau de date](#panneau-de-date) |
 | `w` | Vue semaine |
 | `m` | Vue du mois du jour du personnage |
 | `a` | Agenda Org du jour, dans une fenêtre à côté |
@@ -260,7 +266,8 @@ demande un cadre graphique. Dans un terminal, utilisez l'agenda Org
 | `r` | Revue du jour |
 | `/` | Chercher une entrée dans tous les fichiers d'agenda, par titre ou étiquette. Voir [Lire le jour d'un coup d'œil](#lire-le-jour-dun-coup-dœil) |
 | `v` | Montrer ou cacher le titre de tous les objets. Sur un Emacs `pgtk`, tenir `Alt` les montre |
-| `?` | Panneau des touches, avec la touche Org de chaque commande |
+| `?` | Panneau des touches sur le canevas, avec la touche Org de chaque commande |
+| `menu` ou `S-F10` | Panneau de menu de l'entrée courante, ou du jour |
 | `h` | Aide complète du mode |
 | `q` | Fermer la fenêtre |
 
@@ -290,8 +297,8 @@ Souris :
     5 minutes. La hauteur ne compte pas : relâcher au sol, sur une
     plateforme ou dans le ciel donne la même heure. La durée reste.
   - Une entrée sans heure (sur un nuage) prend l'heure du relâcher.
-    Pour retirer l'heure : « Retirer l'heure » dans le menu de
-    l'entrée (bouton droit).
+    Pour retirer l'heure : « Retirer l'heure » dans le panneau de
+    menu de l'entrée (bouton droit).
   - Entrée planifiée (`SCHEDULED`) : `org-schedule` à la date du jour
     du relâcher et à la nouvelle heure. Échéance seule :
     `org-deadline`. Rendez-vous (horodatage actif) : l'horodatage
@@ -307,34 +314,40 @@ Souris :
   - `Échap` pendant le glisser, ou un relâcher d'une autre entrée dans
     l'enclos des habitudes, ne change rien : l'objet revient à sa
     place.
-  - Le message donne le raccourci Org, par exemple « Replanifié à
-    15:30. Dans Org : C-c C-s ».
+  - Un toast dit « Replanifié à 15:30 », avec « Annuler ». Sur un
+    autre jour, il nomme le jour. Le message donne le raccourci Org,
+    par exemple « Replanifié à 15:30. Dans Org : C-c C-s ».
   - Le personnage ne se replanifie pas ainsi, ni une entrée sexp, ni
     une habitude sans `SCHEDULED`.
   - Une entrée faite garde sa ligne `CLOSED`.
 - Glisser le bout droit d'une bande de durée (sous le sol) : l'heure de
   fin de l'entrée change. Voir
   [Lire le jour d'un coup d'œil](#lire-le-jour-dun-coup-dœil).
-- Double clic sur le sol vide : crée une entrée TODO à cette heure,
-  avec `org-capture`. Sur un nuage ou dans le ciel : entrée sans
-  heure. Le modèle de capture est temporaire : vos
+- Double clic sur le sol vide : le panneau de création à cette heure
+  (voir [Ajouter avec le clic droit](#ajouter-avec-le-clic-droit)).
+  Sur un nuage ou dans le ciel : entrée sans heure. Le modèle de capture est temporaire : vos
   `org-capture-templates` ne changent pas.
 - Pointeur sur une entrée : une bulle donne le titre complet, l'heure,
   le lieu ou la personne, et quatre boutons : Fait (`org-todo`),
-  Replanifier (`org-schedule`, la date se choisit dans le calendrier
-  Org), Ouvrir et Supprimer. L'infobulle de chaque bouton donne sa
+  Replanifier (la date se choisit dans le panneau de date, l'heure
+  reste), Ouvrir et Supprimer. L'infobulle de chaque bouton donne sa
   touche et la touche Org, par exemple « Supprimer (Suppr) · Dans
   Org : C-c C-x C-w ».
 - Pointeur sur une entrée, ou entrée choisie : une poignée ronde
   apparaît en haut à droite de l'objet. La glisser change la taille de
   l'objet. Voir [Taille et marques](#taille-et-marques).
 - Clic sur un badge : comme un clic sur son entrée.
-- Bouton droit sur une entrée, un badge ou la bulle : menu de l'entrée
-  (Ouvrir, Fait, Retirer l'heure pour une entrée avec une heure,
-  Changer l'image, Taille, Marquer, Supprimer…, Archiver, Copier le
-  titre). Ailleurs : Ajouter ici, puis le menu du
-  jour (Actualiser, Aujourd'hui, Aller à une date). Voir [Ajouter avec
-  le clic droit](#ajouter-avec-le-clic-droit).
+- Bouton droit sur une entrée, un badge ou la bulle : le panneau de
+  menu de l'entrée, à côté d'elle. Les actions sont Ouvrir, Fait,
+  Replanifier…, Retirer l'heure (pour une entrée avec une heure),
+  Changer l'image…, Supprimer et Archiver. Dessous, les puces Taille
+  et Marquer. Choisissez une action et appuyez sur `RET` (ou double
+  clic dessus) : l'action se lance, et une nouvelle taille ou marque
+  s'applique aussi. Ailleurs, un panneau centré : Ajouter ici,
+  Actualiser, Aujourd'hui et Aller à une date…. Voir [Ajouter avec le
+  clic droit](#ajouter-avec-le-clic-droit).
+- Les touches du jeu ne font pas bouger le personnage pendant qu'un
+  panneau est ouvert. `Échap` ou un clic hors du panneau le ferme.
 
 ## Route sans fin
 
@@ -481,7 +494,7 @@ changez s'affiche.
 
 | Bouton | Action |
 |---|---|
-| Calendrier | Aller à un jour (`j`) : le calendrier de `org-read-date` s'ouvre |
+| Calendrier | Aller à un jour (`j`) : le panneau de date s'ouvre |
 | `<`, cible, `>` | Jour précédent (`b`), aujourd'hui (`.`), jour suivant (`f`) |
 | Semaine, carte | Vue semaine (`w`), vue du mois (`m`) |
 | Agenda | Le vrai agenda Org du jour affiché, dans une fenêtre à côté (`a`). Dans Org : `C-c a a` |
@@ -489,7 +502,7 @@ changez s'affiche.
 | Plus | Nouvelle entrée (`c`, `org-capture`) |
 | Œil | Revue du jour (`r`) |
 | Progression | Un anneau et « 6/11 » : les entrées faites du jour. Il suit chaque verbe. Un clic lance la revue du jour |
-| `?` | Panneau des touches |
+| `?` | Panneau des touches sur le canevas, en deux colonnes |
 
 Dans la vue semaine, les boutons jour précédent et suivant changent de
 semaine, comme leurs touches.
@@ -534,10 +547,9 @@ du personnage, du lundi au dimanche. Au zoom le plus faible du jeu,
 | `m` | Vue du mois du jour choisi |
 
 Souris : un clic choisit un jour, un double clic l'ouvre dans le jeu.
-Le bouton droit sur un jour donne « Ajouter ce jour-là… ». Glisser une
-image dans la colonne d'un autre jour : son entrée prend ce jour et
-garde son heure (`org-schedule`, `org-deadline` ou l'horodatage), puis
-la semaine se redessine. `Échap` pendant le glisser ne change rien.
+Le bouton droit sur un jour donne « Ajouter ce jour-là… » : le panneau
+de création, sans heure. `j` ouvre le panneau de date.
+Glisser une image dans la colonne d'un autre jour : son entrée prend ce jour et garde son heure (`org-schedule`, `org-deadline` ou l'horodatage), puis la semaine se redessine. `Échap` pendant le glisser ne change rien.
 
 ## Vue du mois
 
@@ -575,9 +587,10 @@ Le week-end a une teinte d'aurore.
 | `w` | Semaine du jour choisi, dans la vue semaine de la route. Là, `m` revient au mois |
 | `n` ou `f`, `p` ou `b` | Mois suivant, mois précédent |
 | `.` | Mois courant |
-| `j` | Aller au mois d'une date |
+| `j` | Aller au mois d'une date, dans le panneau de date |
 | `g` | Relire le mois |
-| `?` | Aide du mode |
+| `?` | Panneau des touches du mois, avec les touches Org |
+| `C-/` | Annuler la dernière action de Tadidy dans Org (une entrée créée ici) |
 | `q` | Fermer la fenêtre |
 
 Souris : un clic ou un double clic sur une tuile ouvre le jour. Le clic
@@ -586,10 +599,10 @@ pas dans la route. Le pointeur sur une tuile ouvre une bulle : la date,
 « 4/7 faits · 2 rendez-vous · charge légère » et le bouton Ouvrir. La
 barre en haut à droite reprend les touches `p`, `n`, `.`, `j`, `w` et
 `?`.
-Le bouton droit sur une tuile donne « Ajouter ce jour-là… ». Glisser
-une image d'une tuile sur la tuile d'un autre jour : son entrée prend
-ce jour et garde son heure, puis le mois se redessine. Un relâcher hors
-de la grille ou `Échap` ne change rien.
+Le bouton droit sur une tuile ouvre son panneau de menu : « Ouvrir le
+jour », « Ajouter ce jour-là… » (le panneau de création, sans heure),
+« Mois courant » et « Aller à un mois… ».
+Glisser une image d'une tuile sur la tuile d'un autre jour : son entrée prend ce jour et garde son heure, puis le mois se redessine. Un relâcher hors de la grille ou `Échap` ne change rien.
 
 La lecture d'un mois passe par l'agenda Org, jour par jour (environ
 30 ms par jour pour un fichier de 400 titres). Tadidy garde chaque jour
@@ -613,16 +626,77 @@ restreint au sous-arbre : vous modifiez le vrai fichier.
 - Un clic hors de la fenêtre flottante enregistre et la ferme.
 - À la fermeture, le jeu se redessine.
 
+## Toasts et annulation
+
+Chaque verbe de Tadidy montre un toast en bas au centre du canevas,
+par exemple « Fait : Lire RFC » ou « Replanifié à 15:30 ». Le toast
+reste 6 secondes, plus longtemps quand le pointeur est dessus. La
+ligne d'aide du bas se cache pendant qu'un toast est visible. Quand
+l'action a une touche Org, le message de l'écho la donne toujours, par
+exemple « Fait. Dans Org : C-c C-t ».
+
+Le toast d'un verbe qui écrit dans Org a le bouton « Annuler ». Le
+bouton et `C-/` (ou `C-_`, ou `C-x u`) annulent le dernier verbe :
+fait, replanifier, glisser, retirer l'heure, taille, marque, image,
+supprimer, archiver et créer.
+
+- Avant chaque verbe, Tadidy garde le texte du titre et de son
+  sous-arbre. L'annulation remet ce texte à sa place, sauve le fichier
+  (s'il n'avait pas de modification) et redessine le jour.
+- L'annulation d'une entrée créée supprime l'entrée.
+- L'annulation d'un archivage retire aussi la copie du fichier
+  d'archive. Si cette copie n'est plus le dernier titre de ce nom dans
+  le fichier d'archive, rien ne change et un toast dit pourquoi. Seule
+  la commande d'archivage par défaut, `org-archive-subtree`, s'annule.
+- Si l'entrée a changé dans Org après le verbe, ou si son fichier est
+  fermé, rien ne change et un toast dit pourquoi.
+- Tadidy garde les 50 dernières actions. Sans action, le toast dit
+  « Rien à annuler ».
+
+L'annulation de Tadidy n'est pas celle d'Emacs : dans un tampon Org,
+`C-/` reste l'annulation d'Org.
+
+## Panneau de date
+
+`j`, le bouton calendrier, « Aller à une date… » et « Replanifier… »
+ouvrent un panneau sur le canevas :
+
+- quatre puces : Aujourd'hui, Demain, Lundi prochain et Dans une
+  semaine ;
+- un champ « Autre date » avec la syntaxe de l'invite de
+  `org-read-date` : `+2d`, `fri`, `2027-01-15`... Il accepte aussi les
+  jours en français (`lun`, `ven`, `vendredi`), `demain` et
+  `aujourd'hui`. Pendant la saisie, la ligne sous le champ donne la
+  date comprise, ou une erreur en rouge.
+
+`RET` choisit la date. Sans choix, la date reste : le jour de la vue,
+ou le jour de l'entrée. Replanifier garde l'heure de l'entrée et passe
+par la commande Org de son type (`org-schedule`, `org-deadline`, ou
+l'horodatage d'un rendez-vous).
+
 ## Ajouter avec le clic droit
 
 Bouton droit sur le sol, le ciel, un nuage vide ou une plateforme : le
-menu commence par « Ajouter ici (10:30) », à l'heure du point, ou
-« Ajouter ici (sans heure) » dans le ciel, sur un nuage et dans
-l'enclos des habitudes. Choisissez un type, puis tapez le titre dans
-le minibuffer. L'entrée est créée par `org-capture`, avec un modèle
-temporaire : `SCHEDULED` au jour et à l'heure du point. Le message
-donne la touche Org : « Créée. Dans Org : C-c c » (ou `M-x
-org-capture`).
+panneau de menu commence par « Ajouter ici (10:30) », à l'heure du
+point, ou « Ajouter ici (sans heure) » dans le ciel, sur un nuage et
+dans l'enclos des habitudes. `RET` ouvre le panneau de création. Un
+double clic sur le sol l'ouvre tout de suite.
+
+Le panneau de création a :
+
+- le champ « Titre ». `RET` dans le champ crée l'entrée. Un titre vide
+  montre une erreur, et rien n'est créé ;
+- les puces du type : les types ci-dessous, les images de votre
+  bibliothèque et « Image personnelle… » ;
+- les puces de l'heure : l'heure du point, 30 minutes plus tard, une
+  heure plus tard, ou « Sans heure ». Dans la vue semaine et la vue du
+  mois, l'entrée n'a pas d'heure.
+
+L'entrée est créée tout de suite par `org-capture`, avec un modèle
+temporaire : `SCHEDULED` au jour et à l'heure choisis. Un toast dit
+« Créée : Titre », avec « Annuler ». Le message donne la touche Org :
+« Créée. Dans Org : C-c c » (ou `M-x org-capture`). `c` ouvre toujours
+`org-capture` à l'heure du personnage, avec son tampon de capture.
 
 | Type | Ce qui est écrit dans Org | Image |
 |---|---|---|
@@ -644,22 +718,25 @@ Exemple, Rendez-vous à 10:30 :
 SCHEDULED: <2026-10-08 jeu. 10:30>
 ```
 
-Image personnelle : choisissez un fichier SVG ou PNG, puis le titre.
-Tadidy propose de garder l'image dans votre bibliothèque (voir
-[Bibliothèque d'images](#bibliothèque-dimages)). Puis il écrit le
+Image personnelle : l'interrupteur « Garder l'image dans ma
+bibliothèque » apparaît dans le panneau, actif par défaut (voir
+[Bibliothèque d'images](#bibliothèque-dimages)). Après `RET`,
+choisissez un fichier SVG ou PNG dans le minibuffer. Puis Tadidy écrit le
 chemin du fichier (avec `~`) dans la propriété `:TADIDY_IMAGE:`. Sans
 copie, gardez le fichier à sa place.
 L'image tient dans 120 x 80 unités et garde ses proportions. Faite,
 elle grandit comme les autres victoires.
 
-Sur une entrée, « Changer l'image… » propose les mêmes types. Le choix
+Sur une entrée, « Changer l'image… » du panneau de menu ouvre le menu
+des mêmes types. Le choix
 écrit ou remplace la propriété avec `org-entry-put` (dans Org :
 `C-c C-x p`) : `:TADIDY_ASSET:` pour un type, `:TADIDY_IMAGE:` pour
 une image personnelle (l'autre propriété est retirée). « Image par
 défaut » retire les deux. Seul le jour de l'entrée se redessine.
 
 Dans la vue semaine et dans la vue du mois, le bouton droit sur un
-jour donne « Ajouter ce jour-là… » : le même menu, sans heure.
+jour donne « Ajouter ce jour-là… » : le même panneau de création, sans
+heure.
 
 ### Bibliothèque d'images
 
@@ -668,16 +745,17 @@ bibliothèque est le dossier `tadidy-image-library` (par défaut
 `~/.emacs.d/tadidy/images/`). Tadidy le crée quand vous gardez la
 première image.
 
-- Après « Image personnelle… », Tadidy demande « Garder cette image
-  dans votre bibliothèque ? ». Oui : Tadidy copie le fichier dans la
-  bibliothèque, et `:TADIDY_IMAGE:` donne le chemin de la copie. Si la
-  bibliothèque a déjà ce nom, la copie prend `-2`, `-3`... Tadidy ne
-  pose pas la question pour un fichier de la bibliothèque.
-- Les menus « Ajouter ici » et « Changer l'image… » montrent les
-  images de la bibliothèque par leur nom (sans extension), dans l'ordre
-  alphabétique, avant « Image personnelle… ». Un clic utilise l'image
+- Dans le panneau de création, « Image personnelle… » avec
+  l'interrupteur actif copie le fichier dans la bibliothèque, et
+  `:TADIDY_IMAGE:` donne le chemin de la copie. Dans « Changer
+  l'image… », Tadidy demande « Garder cette image dans votre
+  bibliothèque ? ». Si la bibliothèque a déjà ce nom, la copie prend
+  `-2`, `-3`... Tadidy ne copie pas un fichier de la bibliothèque.
+- Le panneau de création et « Changer l'image… » montrent les images
+  de la bibliothèque par leur nom (sans extension), dans l'ordre
+  alphabétique, avant « Image personnelle… ». Un choix utilise l'image
   tout de suite.
-- « Gérer mes images… », dans les mêmes menus, ou
+- « Gérer mes images… », dans le menu « Changer l'image… », ou
   `M-x tadidy-images` : choisissez une image, puis « Renommer » ou
   « Retirer de la bibliothèque ».
   - Renommer : les entrées qui utilisent l'image reçoivent le nouveau
@@ -700,26 +778,27 @@ Les deux propriétés, à la main :
 
 `Suppr` (ou `DEL`) supprime l'entrée courante : l'entrée choisie, sinon
 l'entrée près du personnage. Le bouton Supprimer de la bulle et
-« Supprimer… » du clic droit font de même.
+« Supprimer » du panneau de menu font de même. Il n'y a pas de
+question : le toast « Supprimé : Titre » a le bouton « Annuler », voir
+[Toasts et annulation](#toasts-et-annulation).
 
-1. Tadidy pose la question « Supprimer « Titre » de vos fichiers Org ? ».
-   Pour une habitude ou une entrée répétée, la question dit que toute
-   la répétition part : `org-cut-subtree` coupe le titre entier, avec
-   sa répétition.
-2. `org-cut-subtree` coupe le titre et son contenu. Le texte va dans le
-   presse-papiers d'Emacs : `C-y` dans un tampon Org le remet, `undo`
-   dans le tampon Org aussi.
-3. Le fichier est sauvé s'il n'avait pas de modification. Seul le jour
+1. `org-cut-subtree` coupe le titre et son contenu, avec sa
+   répétition. Le texte va aussi dans le presse-papiers d'Emacs : `C-y`
+   dans un tampon Org le remet.
+2. Le fichier est sauvé s'il n'avait pas de modification. Seul le jour
    de l'entrée se redessine. L'objet rétrécit et s'efface en 0,25 s,
    dans un peu de poussière.
-4. Le message donne la touche : « Supprimé (C-y dans Org pour le
+3. Le message donne la touche : « Supprimé (C-y dans Org pour le
    remettre). Dans Org : C-c C-x C-w ».
 
-Pour supprimer sans question : `(setq tadidy-confirm-delete nil)`.
+Pour avoir une question avant : `(setq tadidy-confirm-delete t)`. Un
+panneau demande alors « Supprimer « Titre » ? ». Pour une habitude ou
+une entrée répétée, il dit que toute la répétition part.
 
-« Archiver » (clic droit) range l'entrée dans le fichier d'archive avec
-`org-archive-subtree-default`, sans question, avec la même animation.
-Le message dit « Archivé. Dans Org : C-c C-x C-a ».
+« Archiver » (panneau de menu) range l'entrée dans le fichier d'archive
+avec `org-archive-subtree-default`, sans question, avec la même
+animation. Le toast a « Annuler ». Le message dit « Archivé. Dans
+Org : C-c C-x C-a ».
 
 ## Taille et marques
 
@@ -739,8 +818,8 @@ suivent.
 - `<` et `>` retirent ou ajoutent 0,1 à la taille de l'objet courant.
   Sur un clavier AZERTY, `<` et `>` sont sur la même touche, sans
   `AltGr` ; `[` et `]` en demandent un.
-- Le menu « Taille » du clic droit : Petit (0,7), Normal (1), Grand
-  (1,4), Très grand (2), et « Réinitialiser » qui retire la propriété.
+- Les puces « Taille » du panneau de menu : Petit (0,7), Normal (1,
+  qui retire la propriété), Grand (1,4) et Très grand (2).
 - Le message donne la commande Org : « Taille 1,4. Dans Org :
   propriété TADIDY_SCALE (C-c C-x p) ».
 
@@ -750,8 +829,8 @@ mettre en avant dans la journée : `star` (Étoile), `important`
 entrée.
 
 - `*` fait tourner la marque de l'objet courant : aucune, étoile,
-  important, cœur, urgent, aucune. Le menu « Marquer » du clic droit
-  donne les mêmes choix, et « Aucune ».
+  important, cœur, urgent, aucune. Les puces « Marquer » du panneau de
+  menu donnent les mêmes choix, et « Aucune ».
 - Un objet marqué a une icône animée au-dessus de lui, un halo animé et
   un anneau tournant de la couleur de la marque au sol, son étiquette
   en gras dans la couleur de la marque, et une taille un peu plus
@@ -946,9 +1025,15 @@ Formats SVG ou PNG. Pour le thème sombre, `NOM-dark.svg` remplace
 | Option | Défaut | Rôle |
 |---|---|---|
 | `tadidy-view-start`, `tadidy-view-end` | 7, 20 | Heures de la première vue |
+| `tadidy-day-start`, `tadidy-day-end` | 6, 23 | Première et dernière heure de la zone des heures d'un jour |
+| `tadidy-hour-width` | 120 | Largeur d'une heure, en unités du monde |
+| `tadidy-level-height` | 160 | Hauteur entre deux niveaux de plateformes, en unités du monde |
+| `tadidy-float-height` | 210 | Hauteur au-dessus du sol du bas des entrées sans heure |
+| `tadidy-routine-step` | 62 | Pas horizontal entre deux habitudes de l'enclos, en unités du monde |
+| `tadidy-default-duration` | 30 | Durée en minutes d'une entrée avec une heure et sans fin |
 | `tadidy-font` | `"Noto Sans 10"` | Police des étiquettes et de la bulle |
 | `tadidy-sound` | nil | Un son court quand une entrée passe à faite |
-| `tadidy-confirm-delete` | t | Poser une question avant de supprimer une entrée |
+| `tadidy-confirm-delete` | nil | Demander dans un panneau avant de supprimer une entrée. Avec nil, le toast a « Annuler » |
 | `tadidy-tag-assets` | voir le code | Étiquette vers image |
 | `tadidy-habit-assets` | voir le code | Mots d'une habitude vers image |
 | `tadidy-word-assets` | voir le code | Mots d'un titre vers image |
@@ -1057,10 +1142,10 @@ des captures de `make shots`.
   ce cas au début du feu d'artifice.
 - La première bascule vers la vue semaine lit les 7 jours dans Org :
   environ 50 ms. Les suivantes utilisent le cache.
-- Les menus d'Emacs n'affichent pas d'image : les types du clic droit
-  sont en texte.
+- Le menu « Changer l'image… » est un menu d'Emacs : il n'affiche pas
+  d'image. Les types du panneau de création sont aussi en texte.
 - Tadidy copie une image personnelle (`:TADIDY_IMAGE:`) seulement dans
-  la bibliothèque, si vous répondez oui. Si un fichier hors de la
+  la bibliothèque, si vous le choisissez. Si un fichier hors de la
   bibliothèque bouge, l'entrée reprend son image par défaut. L'image
   reste fixe, sans animation.
 - `M-x tadidy-images` lit tous les titres des fichiers d'agenda pour

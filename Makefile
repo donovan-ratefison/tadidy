@@ -11,7 +11,7 @@ ORG_FILES ?= $(HOME)/org/agenda.org
 # written in $(RARY).  With load-prefer-newer, a newer source wins
 # over an old .elc file.
 ELC = out/elc
-RARY_EL = rary-motion rary rary-fx rary-text
+RARY_EL = rary-motion rary rary-fx rary-actions rary-image rary-group rary-panel rary-text
 ELC_FILES = tadidy-motion.elc tadidy.elc tadidy-showcase.elc tadidy-month.elc
 
 # A clean Emacs: no init file, maximized frame without bars, theme $(1).
@@ -29,7 +29,7 @@ test:
 	$(EMACS) -Q --batch -L . -L $(RARY) --eval "(setq load-prefer-newer t)" \
 	  -l test/tadidy-test.el -l test/tadidy-motion-test.el -l test/tadidy-month-test.el \
 	  -l test/tadidy-life-test.el -l test/tadidy-add-test.el -l test/tadidy-juice-test.el \
-	  -l test/tadidy-edit-test.el -l test/tadidy-glance-test.el \
+	  -l test/tadidy-edit-test.el -l test/tadidy-glance-test.el -l test/tadidy-panel-test.el \
 	  -f ert-run-tests-batch-and-exit
 
 # Compile on each run and delete the .elc files at the end: a stale

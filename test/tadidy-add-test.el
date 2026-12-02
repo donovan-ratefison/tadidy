@@ -52,26 +52,48 @@
 
 ;;;; Menus
 
+(defconst tadidy-add-test--panel-kinds
+  '("Tâche" "Rendez-vous" "Appel" "Courrier" "Rappel" "Repas" "Médecin" "Tâche lourde"
+    "Sport" "Plantes" "Lecture" "Méditation" "Eau" "Journal" "Sommeil" "Image personnelle…")
+  "The kinds of the creation panel, without an image library.")
+
 (ert-deftest tadidy-add-test-menu ()
   (tadidy-test--with-game
     (let ((inhibit-message t))
       ;; The ground at 10:30: the time of the point.
-      (let ((menu (rary-context-menu nil (tadidy-time-x 630) -10)))
-        (should (equal '("Ajouter ici (10:30)" "--" "Actualiser" "Aujourd'hui" "Aller à une date…")
-                       (tadidy-add-test--names menu)))
-        (should (equal tadidy-add-test--kinds
-                       (tadidy-add-test--names (tadidy-add-test--sub menu 'add))))
-        (should (equal '("Sport" "Plantes" "Lecture" "Méditation" "Eau" "Journal" "Sommeil")
-                       (tadidy-add-test--names (tadidy-add-test--sub (tadidy-add-test--sub menu 'add)
-                                                                     'habit)))))
+      (tadidy--menu nil (tadidy-time-x 630) -10 nil)
+      (should (equal '("Ajouter ici (10:30)" "Actualiser" "Aujourd'hui" "Aller à une date…")
+                     (tadidy-test--labels 'do)))
+      (should-not (plist-get (rary-panel) :anchor))
+      ;; Ajouter ici: the creation panel, with the kinds and the times.
+      (tadidy-test--press 'run 'do 'add)
+      (should (equal "Nouvelle entrée" (plist-get (rary-panel) :title)))
+      (should (equal tadidy-add-test--panel-kinds (tadidy-test--labels 'kind)))
+      (should (equal '("10:30" "11:00" "11:30" "Sans heure") (tadidy-test--labels 'when)))
+      (should (eq 'title (plist-get (rary-panel) :focus)))
+      ;; The switch of the library shows for an image of the user only.
+      (should-not (tadidy-test--item 'keep))
+      (tadidy-test--set 'kind 'image)
+      (should (tadidy-test--item 'keep))
+      (rary-hide-panel)
       ;; The sky, a cloud, the routines: no time.
       (dolist (point (list (cons (tadidy-time-x 630) -300) (cons 100 -10)))
-        (should (equal "Ajouter ici (sans heure)"
-                       (car (tadidy-add-test--names (rary-context-menu nil (car point) (cdr point)))))))
-      ;; The menu of an item: change the image, with the same kinds.
-      (let* ((id (tadidy-test--node-of "Lire RFC"))
-             (menu (rary-context-menu (list 'node id 'body) 0 0))
-             (image (tadidy-add-test--sub menu 'image)))
+        (tadidy--menu nil (car point) (cdr point) nil)
+        (should (equal "Ajouter ici (sans heure)" (car (tadidy-test--labels 'do))))
+        (tadidy-test--press 'run 'do 'add)
+        (should-not (tadidy-test--item 'when))
+        (rary-hide-panel))
+      ;; The menu of an item: next to it, with its actions, size and mark.
+      (let ((id (tadidy-test--node-of "Lire RFC")))
+        (tadidy--menu (list 'node id 'body) 0 0 nil)
+        (should (equal id (plist-get (rary-panel) :anchor)))
+        (should (equal '("Ouvrir" "Fait" "Replanifier…" "Changer l'image…" "Supprimer" "Archiver")
+                       (tadidy-test--labels 'do)))
+        (should (equal '("Petit" "Normal" "Grand" "Très grand") (tadidy-test--labels 'size)))
+        (should (equal '("Étoile" "Important" "Cœur" "Urgent" "Aucune") (tadidy-test--labels 'mark)))
+        (rary-hide-panel))
+      ;; Changer l'image…: the menu of the kinds.
+      (let ((image (tadidy-test--image-menu "Lire RFC")))
         (should (equal (append tadidy-add-test--kinds '("--" "Image par défaut"))
                        (tadidy-add-test--names image)))
         ;; Without a property, the default image is already there.
@@ -81,42 +103,48 @@
   (tadidy-test--with-game
     (let ((inhibit-message nil)
           (templates (copy-tree org-capture-templates))
-          (x (tadidy-time-x 630))
-          (title nil))
-      (cl-letf (((symbol-function 'read-string) (lambda (&rest _) title)))
-        (pcase-dolist (`(,path ,name ,text ,asset)
-                       '(((add Rendez-vous) "Point avec Hery"
-                          "^\\* Point avec Hery :meeting:\nSCHEDULED: <2026-10-08 [^ >]+ 10:30>\n"
-                          person)
-                         ((add Appel) "Joindre la banque"
-                          "^\\* TODO Joindre la banque :appel:\nSCHEDULED: <2026-10-08 [^ >]+ 10:30>\n"
-                          phone)
-                         ((add Courrier) "Répondre au client"
-                          "^\\* TODO Répondre au client :mail:\n" mailbox)
-                         ((add Rappel) "Pharmacie" "^\\* Pharmacie :rappel:\n" panel)
-                         ((add Repas) "Pique-nique" "^\\* Pique-nique :restaurant:\n" restaurant)
-                         ((add Médecin) "Vaccin" "^\\* Vaccin :medecin:\n" clinic)
-                         ((add Tâche\ lourde) "Préparer le budget"
-                          "^\\* TODO Préparer le budget\nSCHEDULED: <2026-10-08 [^ >]+ 10:30>\n:PROPERTIES:\n:TADIDY_ASSET: monster\n:END:\n"
-                          monster)
-                         ((add Tâche) "100% du tri" "^\\* TODO 100% du tri\nSCHEDULED: <[^>]+>\n" task)
-                         ((add habit Sport) "Corde à sauter"
-                          "^\\* TODO Corde à sauter\nSCHEDULED: <2026-10-08 [^ >]+ 10:30 \\.\\+1d>\n:PROPERTIES:\n:STYLE: habit\n:TADIDY_ASSET: habit-exercise\n:END:\n"
-                          habit-exercise)))
-          (setq title name)
-          (apply #'tadidy-add-test--choose (rary-context-menu nil x -10) path)
-          (should (string-match-p text (tadidy-add-test--org file)))
-          ;; The day draws again: the item has the asset of its kind.
-          (let ((item (tadidy--item (tadidy-test--node-of name))))
-            (should (eq asset (plist-get item :asset))))
-          (should (string-search "Créée. Dans Org : M-x org-capture"
-                                 (with-current-buffer (messages-buffer) (buffer-string))))))
+          (x (tadidy-time-x 630)))
+      (pcase-dolist (`(,kind ,name ,text ,asset)
+                     '(("Rendez-vous" "Point avec Hery"
+                        "^\\* Point avec Hery :meeting:\nSCHEDULED: <2026-10-08 [^ >]+ 10:30>\n"
+                        person)
+                       ("Appel" "Joindre la banque"
+                        "^\\* TODO Joindre la banque :appel:\nSCHEDULED: <2026-10-08 [^ >]+ 10:30>\n"
+                        phone)
+                       ("Courrier" "Répondre au client"
+                        "^\\* TODO Répondre au client :mail:\n" mailbox)
+                       ("Rappel" "Pharmacie" "^\\* Pharmacie :rappel:\n" panel)
+                       ("Repas" "Pique-nique" "^\\* Pique-nique :restaurant:\n" restaurant)
+                       ("Médecin" "Vaccin" "^\\* Vaccin :medecin:\n" clinic)
+                       ("Tâche lourde" "Préparer le budget"
+                        "^\\* TODO Préparer le budget\nSCHEDULED: <2026-10-08 [^ >]+ 10:30>\n:PROPERTIES:\n:TADIDY_ASSET: monster\n:END:\n"
+                        monster)
+                       ("Tâche" "100% du tri" "^\\* TODO 100% du tri\nSCHEDULED: <[^>]+>\n" task)
+                       ("Sport" "Corde à sauter"
+                        "^\\* TODO Corde à sauter\nSCHEDULED: <2026-10-08 [^ >]+ 10:30 \\.\\+1d>\n:PROPERTIES:\n:STYLE: habit\n:TADIDY_ASSET: habit-exercise\n:END:\n"
+                        habit-exercise)))
+        (tadidy-test--add x -10 name kind)
+        (should (string-match-p text (tadidy-add-test--org file)))
+        ;; The day draws again: the item has the asset of its kind.
+        (let ((item (tadidy--item (tadidy-test--node-of name))))
+          (should (eq asset (plist-get item :asset))))
+        (should (equal (concat "Créée : " name) (tadidy-test--toast)))
+        (should (string-search "Créée. Dans Org : M-x org-capture"
+                               (with-current-buffer (messages-buffer) (buffer-string)))))
       (should (plist-get (tadidy--item (tadidy-test--node-of "Corde à sauter")) :habit))
-      ;; An empty title makes nothing.
-      (setq title "  ")
-      (cl-letf (((symbol-function 'read-string) (lambda (&rest _) title)))
-        (should-error (tadidy-add-test--choose (rary-context-menu nil x -10) 'add 'Tâche)
-                      :type 'user-error))
+      ;; The chips of the time: 30 minutes later, and no time.
+      (tadidy-test--add x -10 "Plus tard" "Tâche" 'when 660)
+      (should (string-match-p "^\\* TODO Plus tard\nSCHEDULED: <2026-10-08 [^ >]+ 11:00>\n"
+                              (tadidy-add-test--org file)))
+      (tadidy-test--add x -10 "Sans heure" "Tâche" 'when 'none)
+      (should (string-match-p "^\\* TODO Sans heure\nSCHEDULED: <2026-10-08 [^ >:]+>\n"
+                              (tadidy-add-test--org file)))
+      ;; An empty title makes nothing: the panel shows again with an error.
+      (let ((before (tadidy-add-test--org file)))
+        (tadidy-test--add x -10 "  " "Tâche")
+        (should (equal "Écrivez un titre" (plist-get (tadidy-test--item 'title) :error)))
+        (should (equal before (tadidy-add-test--org file)))
+        (rary-hide-panel))
       (should (equal templates org-capture-templates)))))
 
 (ert-deftest tadidy-add-test-week-and-month ()
@@ -124,11 +152,13 @@
     (let ((inhibit-message t)
           (w (tadidy--day-width)))
       (tadidy-week)
-      (let ((menu (rary-context-menu nil (+ w 1000) -100)))
-        (should (equal "Ajouter ce jour-là…" (car (tadidy-add-test--names menu))))
-        (should (= 1 (plist-get (gethash 1 tadidy--days) :total)))
-        (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Banque")))
-          (tadidy-add-test--choose menu 'add 'Appel)))
+      (tadidy--menu nil (+ w 1000) -100 nil)
+      (should (equal "Ajouter ce jour-là…" (car (tadidy-test--labels 'do))))
+      (should (= 1 (plist-get (gethash 1 tadidy--days) :total)))
+      (tadidy-test--press 'run 'do 'add)
+      ;; No time in the week view.
+      (should-not (tadidy-test--item 'when))
+      (tadidy-test--press 'create 'title "Banque" 'kind (assoc "Appel" tadidy--kinds))
       (should (string-match-p "^\\* TODO Banque :appel:\nSCHEDULED: <2026-10-09 [^ >:]+>\n"
                               (tadidy-add-test--org file)))
       ;; The week draws again.
@@ -137,17 +167,20 @@
       ;; The month: a day has "Ajouter ce jour-là…".
       (with-current-buffer (tadidy-month tadidy-test--date)
         (unwind-protect
-            (let* ((abs (calendar-absolute-from-gregorian '(10 10 2026)))
-                   (id (seq-find (lambda (id) (eql abs (tadidy-month--node-day id)))
-                                 (mapcar #'rary-node-id (rary-nodes))))
-                   (menu (tadidy-month--menu nil (list 'node id 'body) 0 0)))
-              (should (equal '("Ouvrir le jour" "Ajouter ce jour-là…" "--" "Mois courant" "Aller à un mois")
-                             (tadidy-add-test--names menu)))
-              (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Marché")))
-                (tadidy-add-test--choose menu 'add 'Repas))
+            (let ((abs (calendar-absolute-from-gregorian '(10 10 2026))))
+              (tadidy-month--select abs)
+              (tadidy-month-context-menu)
+              (should (equal '("Ouvrir le jour" "Ajouter ce jour-là…" "Mois courant" "Aller à un mois…")
+                             (tadidy-test--labels 'do)))
+              (should (equal (format "d%d" abs) (plist-get (rary-panel) :anchor)))
+              (tadidy-test--press 'run 'do 'add)
+              (tadidy-test--press 'create 'title "Marché" 'kind (assoc "Repas" tadidy--kinds))
               (should (string-match-p "^\\* Marché :restaurant:\nSCHEDULED: <2026-10-10 [^ >:]+>\n"
                                       (tadidy-add-test--org file)))
-              (should (derived-mode-p 'tadidy-month-mode)))
+              (should (derived-mode-p 'tadidy-month-mode))
+              ;; The undo in the month deletes the new entry.
+              (tadidy-undo)
+              (should-not (string-search "Marché" (tadidy-add-test--org file))))
           (kill-buffer))))))
 
 ;;;; Properties
@@ -212,10 +245,10 @@
   (tadidy-test--with-game
     (let* ((inhibit-message t)
            (image (tadidy-add-test--svg dir "chat.svg" 300 100)))
+      ;; The switch of the library off: no copy, no question.
       (cl-letf (((symbol-function 'read-file-name) (lambda (&rest _) image))
-                ((symbol-function 'y-or-n-p) #'ignore)
-                ((symbol-function 'read-string) (lambda (&rest _) "Nourrir le chat")))
-        (tadidy-add-test--choose (rary-context-menu nil (tadidy-time-x 840) -10) 'add 'image))
+                ((symbol-function 'y-or-n-p) (lambda (&rest _) (error "No question"))))
+        (tadidy-test--add (tadidy-time-x 840) -10 "Nourrir le chat" "Image personnelle…" 'keep nil))
       (should (string-match-p (concat "^\\* TODO Nourrir le chat\nSCHEDULED: <2026-10-08 [^ >]+ 14:00>\n"
                                       ":PROPERTIES:\n:TADIDY_IMAGE: " (regexp-quote (abbreviate-file-name image))
                                       "\n:END:\n")
@@ -234,9 +267,7 @@
     (let* ((inhibit-message t)
            (image (tadidy-add-test--svg dir "plante.svg" 100 100))
            (before (mapcar (lambda (k) (cons k (gethash k tadidy--days))) '(-1 1)))
-           (menu (lambda () (tadidy-add-test--sub
-                             (rary-context-menu (list 'node (tadidy-test--node-of "Lire RFC") 'body) 0 0)
-                             'image)))
+           (menu (lambda () (tadidy-test--image-menu "Lire RFC")))
            (asset (lambda () (plist-get (tadidy--item (tadidy-test--node-of "Lire RFC")) :asset))))
       (should (eq 'task (funcall asset)))
       (let ((puts 0))
@@ -279,10 +310,7 @@
            (plante (tadidy-add-test--svg dir "plante.svg" 100 100))
            (lib (lambda (name) (expand-file-name name tadidy-image-library)))
            (prop (lambda (f) (concat ":TADIDY_IMAGE: " (abbreviate-file-name f))))
-           (item-menu (lambda (title)
-                        (tadidy-add-test--sub
-                         (rary-context-menu (list 'node (tadidy-test--node-of title) 'body) 0 0)
-                         'image)))
+           (item-menu #'tadidy-test--image-menu)
            (asset (lambda (title) (plist-get (tadidy--item (tadidy-test--node-of title)) :asset)))
            (questions nil)
            (answer t)
@@ -293,18 +321,18 @@
         (should-not (file-exists-p tadidy-image-library))
         (should-not (plist-get (nthcdr 3 (alist-get 'images (cdr (funcall item-menu "Lire RFC")))) :enable))
         (should-error (tadidy-images) :type 'user-error)
-        ;; "Image personnelle…" and yes: a copy in the library, named by the entry.
-        (setq strings (list "Nourrir le chat"))
+        ;; "Image personnelle…" with the switch on (the default): a copy in
+        ;; the library, and no question.
         (cl-letf (((symbol-function 'read-file-name) (lambda (&rest _) chat)))
-          (tadidy-add-test--choose (rary-context-menu nil (tadidy-time-x 840) -10) 'add 'image))
-        (should (equal '("Garder cette image dans votre bibliothèque ? ") questions))
+          (tadidy-test--add (tadidy-time-x 840) -10 "Nourrir le chat" "Image personnelle…"))
+        (should-not questions)
         (should (file-exists-p (funcall lib "chat.svg")))
         (should (string-search (funcall prop (funcall lib "chat.svg")) (tadidy-test--read file)))
         (should (equal (funcall lib "chat.svg") (funcall asset "Nourrir le chat")))
         ;; The same name: chat-2.svg.  The change of the image asks too.
         (cl-letf (((symbol-function 'read-file-name) (lambda (&rest _) chat-b)))
           (tadidy-add-test--choose (funcall item-menu "Lire RFC") 'image))
-        (should (= 2 (length questions)))
+        (should (equal '("Garder cette image dans votre bibliothèque ? ") questions))
         (should (file-exists-p (funcall lib "chat-2.svg")))
         (should (string-search (funcall prop (funcall lib "chat-2.svg")) (tadidy-test--read file)))
         ;; The answer no: no copy, the property names the file.
@@ -313,24 +341,24 @@
           (tadidy-add-test--choose (funcall item-menu "Déjeuner") 'image))
         (should (equal (list (funcall lib "chat.svg") (funcall lib "chat-2.svg")) (tadidy--library-images)))
         (should (string-search (funcall prop plante) (tadidy-test--read file)))
-        ;; A file of the library: no question.
+        ;; A file of the library: no question, no copy.
         (setq questions nil)
-        (cl-letf (((symbol-function 'read-file-name) (lambda (&rest _) (funcall lib "chat.svg"))))
-          (should (equal (funcall lib "chat.svg") (tadidy--read-image))))
+        (should (equal (funcall lib "chat.svg") (tadidy--keep-image (funcall lib "chat.svg"))))
+        (should (equal (funcall lib "chat.svg") (tadidy--copy-image (funcall lib "chat.svg"))))
         (should-not questions)
         ;; The menus list the images by name, before "Image personnelle…".
         (let ((names (append (butlast tadidy-add-test--kinds 2)
                              '("chat" "chat-2" "Image personnelle…" "Gérer mes images…"))))
-          (should (equal names (tadidy-add-test--names
-                                (tadidy-add-test--sub (rary-context-menu nil (tadidy-time-x 840) -10) 'add))))
           (should (equal (append names '("--" "Image par défaut"))
-                         (tadidy-add-test--names (funcall item-menu "Appeler Rado")))))
+                         (tadidy-add-test--names (funcall item-menu "Appeler Rado"))))
+          (tadidy--add-panel 840)
+          (should (equal (append (butlast tadidy-add-test--panel-kinds) '("chat" "chat-2" "Image personnelle…"))
+                         (tadidy-test--labels 'kind)))
+          (rary-hide-panel))
         ;; A choice uses the image at once: no file to read, no question.
         (cl-letf (((symbol-function 'read-file-name) (lambda (&rest _) (error "No read"))))
           (tadidy-add-test--choose (funcall item-menu "Appeler Rado") (intern (concat "image:" (funcall lib "chat-2.svg"))))
-          (setq strings (list "Caresser le chat"))
-          (tadidy-add-test--choose (rary-context-menu nil (tadidy-time-x 900) -10)
-                                   'add (intern (concat "image:" (funcall lib "chat.svg")))))
+          (tadidy-test--add (tadidy-time-x 900) -10 "Caresser le chat" "chat"))
         (should-not questions)
         (should (equal (funcall lib "chat-2.svg") (funcall asset "Appeler Rado")))
         (should (string-match-p (concat "^\\* TODO Caresser le chat\nSCHEDULED: <2026-10-08 [^ >]+ 15:00>\n:PROPERTIES:\n"

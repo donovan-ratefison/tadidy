@@ -69,6 +69,8 @@ in parentheses the first time.
 - [Week view](#week-view)
 - [Month view](#month-view)
 - [Entry editor](#entry-editor)
+- [Toasts and undo](#toasts-and-undo)
+- [Date panel](#date-panel)
 - [Add with a right click](#add-with-a-right-click)
 - [Delete and archive](#delete-and-archive)
 - [Size and marks](#size-and-marks)
@@ -93,13 +95,16 @@ in parentheses the first time.
   ladders.
 - **Act with the real Org commands.** `t` marks an entry as done
   (`org-todo`), a drag reschedules it (`org-schedule`), `c` adds an
-  entry (`org-capture`). Each time, the message gives the Org key.
+  entry (`org-capture`). Each time, a toast confirms the action with
+  an « Annuler » (Undo) button, and the message gives the Org key.
 - **Add at the right place.** Right click on the ground: « Ajouter
-  ici » (Add here) at the time of that point, with a type (call,
-  meeting, habit...) or your own image.
-- **Delete, enlarge, mark.** `Suppr` deletes an entry after a question
+  ici » (Add here) at the time of that point. A panel on the canvas
+  asks the title, the type (call, meeting, habit...) or your own image,
+  and the time.
+- **Delete, enlarge, mark, undo.** `Suppr` deletes an entry
   (`org-cut-subtree`). The handle changes the size of an object. `*`
-  gives it a mark to show it in the day.
+  gives it a mark to show it in the day. `C-/` undoes the last action
+  in Org.
 - **See what is done.** A done entry becomes a golden win with
   sparkles. The last entry of a day sends fireworks: the day is
   complete.
@@ -171,8 +176,8 @@ these compiled files at the end.
 Tadidy needs three things:
 
 - Emacs 32 built with the canvas image type;
-- the package [rary](https://github.com/donovan-ratefison/rary) with
-  its compiled module `rary-core`;
+- the package [rary](https://github.com/donovan-ratefison/rary) at
+  commit `56bfd42` or later, with its compiled module `rary-core`;
 - files in `org-agenda-files`.
 
 ### 1. Emacs 32 with canvas and rary
@@ -221,8 +226,8 @@ the key is bound).
 2. Hold `→` to run, press `SPC` to jump. `TAB` takes the character to
    the next entry.
 3. `RET` opens the entry in the floating editor. `t` marks it as done.
-4. Right click on the ground: « Ajouter ici » (Add here), a type, a
-   title.
+4. Right click on the ground: « Ajouter ici » (Add here). Type the
+   title, choose a type, press `RET`.
 5. `+` and `-` zoom, `w` shows the week, `m` the month, `?` all the
    keys.
 
@@ -238,7 +243,8 @@ the key is bound).
 | `RET` | Open the current entry in the floating editor |
 | `t` | Mark the entry as done (`org-todo`) |
 | `c` | Add an entry at the time of the character (`org-capture`). On a cloud: with no time |
-| `Suppr` or `DEL` | Delete the current entry, after a question (`org-cut-subtree`). See [Delete and archive](#delete-and-archive) |
+| `Suppr` or `DEL` | Delete the current entry (`org-cut-subtree`). See [Delete and archive](#delete-and-archive) |
+| `C-/` or `C-_` | Undo the last action of Tadidy in Org. See [Toasts and undo](#toasts-and-undo) |
 | `<`, `>` | Smaller, larger object: the property `TADIDY_SCALE` changes by 0.1 |
 | `*` | Next mark: star, important, heart, urgent, none (property `TADIDY_MARK`) |
 | `+` or `=`, `-` | Zoom in, zoom out, centered on the character |
@@ -246,7 +252,7 @@ the key is bound).
 | `g` | Read the day from Org again |
 | `f`, `b` | Go to the start of the next or the previous day |
 | `.` | Go to today |
-| `j` | Go to a date |
+| `j` | Go to a date, in the date panel. See [Date panel](#date-panel) |
 | `w` | Week view |
 | `m` | Month view of the day of the character |
 | `a` | Org agenda of the day, in a window next to the game |
@@ -254,7 +260,8 @@ the key is bound).
 | `r` | Review of the day |
 | `/` | Search an entry in all the agenda files, by title or tag. See [Read the day at a glance](#read-the-day-at-a-glance) |
 | `v` | Show or hide the titles of all the objects. On a `pgtk` Emacs, hold `Alt` to show them |
-| `?` | Key panel, with the Org key of each command |
+| `?` | Key panel on the canvas, with the Org key of each command |
+| `menu` or `S-F10` | Menu panel of the current entry, or of the day |
 | `h` | Full help of the mode |
 | `q` | Close the window |
 
@@ -283,7 +290,7 @@ Mouse:
     platform or in the sky gives the same time. The duration stays.
   - An entry with no time (on a cloud) gets the time of the release.
     To remove the time, use « Retirer l'heure » (Remove the time) in
-    the menu of the entry (right click).
+    the menu panel of the entry (right click).
   - Scheduled entry (`SCHEDULED`): `org-schedule` at the date of the
     day of the release and at the new time. Deadline only:
     `org-deadline`. Meeting (active timestamp): the timestamp takes the
@@ -296,23 +303,24 @@ Mouse:
     habits with no time.
   - `Échap` (Escape) during the drag, or a release of another entry in
     the habit pen, changes nothing: the object goes back to its place.
-  - The message gives the Org shortcut, for example « Replanifié à
-    15:30. Dans Org : C-c C-s » (Rescheduled to 15:30. In Org:
-    C-c C-s).
+  - A toast says « Replanifié à 15:30 » (Rescheduled to 15:30), with
+    « Annuler » (Undo). On another day, it names the day. The message
+    gives the Org shortcut, for example « Replanifié à 15:30. Dans
+    Org : C-c C-s » (Rescheduled to 15:30. In Org: C-c C-s).
   - You cannot reschedule the character this way, nor a sexp entry or
     a habit with no `SCHEDULED`.
   - A done entry keeps its `CLOSED` line.
 - Drag the right end of a duration band (below the ground): the end
   time of the entry changes. See
   [Read the day at a glance](#read-the-day-at-a-glance).
-- Double click on the empty ground: adds a TODO entry at this time,
-  with `org-capture`. On a cloud or in the sky: an entry with no time.
-  The capture template is temporary: your `org-capture-templates` do
-  not change.
+- Double click on the empty ground: the creation panel at this time
+  (see [Add with a right click](#add-with-a-right-click)). On a cloud
+  or in the sky: an entry with no time. The capture template is
+  temporary: your `org-capture-templates` do not change.
 - Pointer on an entry: a popover gives the full title, the time, the
   place or the person, and four buttons: Fait (Done, `org-todo`),
-  Replanifier (Reschedule, `org-schedule`, you choose the date in the
-  Org calendar), Ouvrir (Open) and Supprimer (Delete). The tooltip of
+  Replanifier (Reschedule: you choose the date in the date panel, the
+  time stays), Ouvrir (Open) and Supprimer (Delete). The tooltip of
   each button gives its key and the Org key, for example « Supprimer
   (Suppr) · Dans Org : C-c C-x C-w » (Delete (Suppr), in Org:
   C-c C-x C-w).
@@ -320,14 +328,18 @@ Mouse:
   top right of the object. Drag it to change the size of the object.
   See [Size and marks](#size-and-marks).
 - Click on a badge: the same as a click on its entry.
-- Right click on an entry, a badge or the popover: menu of the entry
-  (Ouvrir (Open), Fait (Done), Retirer l'heure (Remove the time, for
-  an entry with a time), Changer l'image (Change the image),
-  Taille (Size), Marquer (Mark), Supprimer… (Delete), Archiver
-  (Archive), Copier le titre (Copy the title)). At other places:
-  Ajouter ici (Add here), then the menu of the day (Actualiser
-  (Refresh), Aujourd'hui (Today), Aller à une date (Go to a date)).
-  See [Add with a right click](#add-with-a-right-click).
+- Right click on an entry, a badge or the popover: the menu panel of
+  the entry, next to it. The actions are Ouvrir (Open), Fait (Done),
+  Replanifier… (Reschedule), Retirer l'heure (Remove the time, for an
+  entry with a time), Changer l'image… (Change the image), Supprimer
+  (Delete) and Archiver (Archive). Below them, the chips Taille (Size)
+  and Marquer (Mark). Select an action and press `RET` (or double
+  click it): the action runs, and a new size or mark applies too.
+  At other places, a centered panel: Ajouter ici (Add here), Actualiser
+  (Refresh), Aujourd'hui (Today) and Aller à une date… (Go to a
+  date). See [Add with a right click](#add-with-a-right-click).
+- The keys of the game do not move the character while a panel
+  shows. `Échap` (Escape) or a click out of the panel closes it.
 
 ## Endless road
 
@@ -474,7 +486,7 @@ key that you change shows.
 
 | Button | Action |
 |---|---|
-| Calendar | Go to a day (`j`): the calendar of `org-read-date` opens |
+| Calendar | Go to a day (`j`): the date panel opens |
 | `<`, target, `>` | Previous day (`b`), today (`.`), next day (`f`) |
 | Week, map | Week view (`w`), month view (`m`) |
 | Agenda | The real Org agenda of the day on the screen, in a window next to the game (`a`). In Org: `C-c a a` |
@@ -482,7 +494,7 @@ key that you change shows.
 | Plus | New entry (`c`, `org-capture`) |
 | Eye | Review of the day (`r`) |
 | Progress | A ring and « 6/11 »: the done entries of the day. It follows each verb. A click starts the review of the day |
-| `?` | Key panel |
+| `?` | Key panel on the canvas, in two columns |
 
 In the week view, the previous day and next day buttons change the
 week, as their keys do.
@@ -526,11 +538,9 @@ game, `-` and the wheel down do the same.
 | `m` | Month view of the selected day |
 
 Mouse: a click selects a day, a double click opens it in the game. A
-right click on a day gives « Ajouter ce jour-là… » (Add on this
-day). Drag an image to the column of another day: its entry gets this
-day and keeps its time (`org-schedule`, `org-deadline` or the
-timestamp), then the week draws again. `Échap` (Escape) during the
-drag changes nothing.
+right click on a day gives « Ajouter ce jour-là… » (Add on this day):
+the creation panel, with no time. `j` opens the date panel.
+Drag an image to the column of another day: its entry gets this day and keeps its time (`org-schedule`, `org-deadline` or the timestamp), then the week draws again. `Échap` (Escape) during the drag changes nothing.
 
 ## Month view
 
@@ -567,9 +577,10 @@ weekend has a dawn color.
 | `w` | Week of the selected day, in the week view of the road. There, `m` comes back to the month |
 | `n` or `f`, `p` or `b` | Next month, previous month |
 | `.` | Current month |
-| `j` | Go to the month of a date |
+| `j` | Go to the month of a date, in the date panel |
 | `g` | Read the month again |
-| `?` | Help of the mode |
+| `?` | Key panel of the month, with the Org keys |
+| `C-/` | Undo the last action of Tadidy in Org (an entry added here) |
 | `q` | Close the window |
 
 Mouse: a click or a double click on a tile opens the day. The single
@@ -577,11 +588,11 @@ click waits for the double click delay, so that the second click does
 not act on the road. The pointer on a tile opens a popover: the date,
 « 4/7 faits · 2 rendez-vous · charge légère » (4/7 done, 2 meetings,
 light load) and the button Ouvrir (Open). The toolbar at the top right
-has the keys `p`, `n`, `.`, `j`, `w` and `?`. A right click on a tile gives
-« Ajouter ce jour-là… » (Add on this day). Drag an image of a tile to
-the tile of another day: its entry gets this day and keeps its time,
-then the month draws again. A release out of the grid or `Échap`
-(Escape) changes nothing.
+has the keys `p`, `n`, `.`, `j`, `w` and `?`. A right click on a tile
+opens its menu panel: « Ouvrir le jour » (Open the day), « Ajouter ce
+jour-là… » (Add on this day, the creation panel with no time), « Mois
+courant » (Current month) and « Aller à un mois… » (Go to a month).
+Drag an image of a tile to the tile of another day: its entry gets this day and keeps its time, then the month draws again. A release out of the grid or `Échap` (Escape) changes nothing.
 
 Tadidy reads a month through the Org agenda, day by day (about 30 ms
 for each day for a file of 400 headings). Tadidy keeps each day that
@@ -604,16 +615,79 @@ buffer narrowed to the subtree: you edit the real file.
 - A click out of the floating window saves and closes it.
 - When the editor closes, the game draws again.
 
+## Toasts and undo
+
+Each verb of Tadidy shows a toast at the bottom center of the canvas,
+for example « Fait : Lire RFC » (Done: Lire RFC) or « Replanifié à
+15:30 » (Rescheduled to 15:30). The toast stays 6 seconds, longer while
+the pointer is on it. The help line of the bottom hides while a toast
+shows. When the action gives an Org key, the message in the echo area
+still gives it, for example « Fait. Dans Org : C-c C-t » (Done. In
+Org: C-c C-t).
+
+The toast of a verb that writes in Org has the button « Annuler »
+(Undo). The button and `C-/` (or `C-_`, or `C-x u`) undo the last
+verb: done, reschedule, drag, remove the time, size, mark, image,
+delete, archive and add.
+
+- Before each verb, Tadidy keeps the text of the heading and its
+  subtree. The undo puts this text back at its place, saves the file
+  (when it had no changes before) and draws the day again.
+- The undo of an added entry deletes the entry.
+- The undo of an archive also removes the copy from the archive file.
+  When that copy is not the last heading with this title in the archive
+  file, nothing changes and a toast tells why. Only the default archive
+  command, `org-archive-subtree`, has an undo.
+- When the entry changed in Org after the verb, or its file is closed,
+  nothing changes and a toast tells why.
+- Tadidy keeps the last 50 actions. With no action, the toast says
+  « Rien à annuler » (Nothing to undo).
+
+The undo of Tadidy is not the undo of Emacs: in an Org buffer, `C-/`
+is the undo of Org, as usual.
+
+## Date panel
+
+`j`, the calendar button, « Aller à une date… » (Go to a date) and
+« Replanifier… » (Reschedule) open a panel on the canvas:
+
+- four chips: Aujourd'hui (Today), Demain (Tomorrow), Lundi prochain
+  (Next Monday) and Dans une semaine (In a week);
+- a text field « Autre date » (Other date) with the syntax of the
+  prompt of `org-read-date`: `+2d`, `fri`, `2027-01-15`... It also
+  takes the French day names (`lun`, `ven`, `vendredi`), `demain` and
+  `aujourd'hui`. During the typing, the line below the field gives the
+  date that Tadidy understands, or an error in red.
+
+`RET` chooses the date. With no choice, the date stays: the day of the
+view, or the day of the entry. Replanifier (Reschedule) keeps the time
+of the entry and uses the Org command of its kind (`org-schedule`,
+`org-deadline`, or the timestamp of a meeting).
+
 ## Add with a right click
 
 Right click on the ground, the sky, an empty cloud or a platform: the
-menu starts with « Ajouter ici (10:30) » (Add here), at the time of
-that point, or « Ajouter ici (sans heure) » (Add here, with no time)
-in the sky, on a cloud and in the habit pen. Choose a type, then type
-the title in the minibuffer. `org-capture` adds the entry, with a
-temporary template: `SCHEDULED` at the day and the time of the point.
-The message gives the Org key: « Créée. Dans Org : C-c c » (Added. In
-Org: C-c c) (or `M-x org-capture`).
+menu panel starts with « Ajouter ici (10:30) » (Add here), at the time
+of that point, or « Ajouter ici (sans heure) » (Add here, with no time)
+in the sky, on a cloud and in the habit pen. `RET` opens the creation
+panel. A double click on the ground opens it at once.
+
+The creation panel has:
+
+- the field « Titre » (Title). `RET` in the field adds the entry. An
+  empty title shows an error, and nothing is added;
+- the chips of the type: the types below, the images of your library
+  and « Image personnelle… » (Your own image);
+- the chips of the time: the time of the point, 30 minutes later, one
+  hour later, or « Sans heure » (No time). In the week view and the
+  month view, the entry has no time.
+
+`org-capture` adds the entry at once, with a temporary template:
+`SCHEDULED` at the day and the time that you chose. A toast says
+« Créée : Titre » (Added: Title), with « Annuler » (Undo). The message
+gives the Org key: « Créée. Dans Org : C-c c » (Added. In Org: C-c c)
+(or `M-x org-capture`). `c` still opens `org-capture` at the time of
+the character, with its capture buffer.
 
 | Type | What Tadidy writes in Org | Image |
 |---|---|---|
@@ -635,23 +709,24 @@ Example, Rendez-vous (Meeting) at 10:30:
 SCHEDULED: <2026-10-08 jeu. 10:30>
 ```
 
-Image personnelle (Your own image): choose an SVG or PNG file, then
-the title. Tadidy asks if you keep the image in your library (see
-[Image library](#image-library)). Then Tadidy writes the path of the
+Image personnelle (Your own image): the switch « Garder l'image dans
+ma bibliothèque » (Keep the image in my library) shows in the panel,
+on by default (see [Image library](#image-library)). After `RET`,
+choose an SVG or PNG file in the minibuffer. Then Tadidy writes the path of the
 file (with `~`) in the property `:TADIDY_IMAGE:`. With no copy, keep
 the file at its place. The image fits in 120 x 80 units and keeps its proportions.
 When it is done, it grows as the other wins do.
 
-On an entry, « Changer l'image… » (Change the image) gives the same
-types. The choice writes or replaces the property with
+On an entry, « Changer l'image… » (Change the image) in the menu
+panel opens the menu of the same types. The choice writes or replaces the property with
 `org-entry-put` (in Org: `C-c C-x p`): `:TADIDY_ASSET:` for a type,
 `:TADIDY_IMAGE:` for your own image (Tadidy removes the other
 property). « Image par défaut » (Default image) removes the two. Only
 the day of the entry draws again.
 
 In the week view and in the month view, a right click on a day gives
-« Ajouter ce jour-là… » (Add on this day): the same menu, with no
-time.
+« Ajouter ce jour-là… » (Add on this day): the same creation panel,
+with no time.
 
 ### Image library
 
@@ -660,17 +735,19 @@ directory `tadidy-image-library` (by default
 `~/.emacs.d/tadidy/images/`). Tadidy makes it when you keep the first
 image.
 
-- After « Image personnelle… » (Your own image), Tadidy asks « Garder
-  cette image dans votre bibliothèque ? » (Keep this image in your
-  library?). Yes: Tadidy copies the file into the library, and
-  `:TADIDY_IMAGE:` gives the path of the copy. When the library has a
-  file with the same name, the copy gets `-2`, `-3`... Tadidy does not
-  ask for a file of the library.
-- The menus « Ajouter ici » (Add here) and « Changer l'image… »
-  (Change the image) show the images of the library by their name
-  (with no extension), in alphabetical order, before « Image
-  personnelle… ». A click uses the image at once.
-- « Gérer mes images… » (Manage my images), in the same menus, or
+- In the creation panel, « Image personnelle… » (Your own image) with
+  the switch on copies the file into the library, and `:TADIDY_IMAGE:`
+  gives the path of the copy. In « Changer l'image… » (Change the
+  image), Tadidy asks « Garder cette image dans votre bibliothèque ? »
+  (Keep this image in your library?). When the library has a file with
+  the same name, the copy gets `-2`, `-3`... Tadidy does not copy a
+  file of the library.
+- The creation panel and « Changer l'image… » (Change the image) show
+  the images of the library by their name (with no extension), in
+  alphabetical order, before « Image personnelle… ». A choice uses the
+  image at once.
+- « Gérer mes images… » (Manage my images), in the menu « Changer
+  l'image… », or
   `M-x tadidy-images`: choose an image, then « Renommer » (Rename) or
   « Retirer de la bibliothèque » (Remove from the library).
   - Rename: the entries that use the image get the new path in
@@ -693,28 +770,28 @@ The two properties, by hand:
 
 `Suppr` (or `DEL`) deletes the current entry: the selected entry, else
 the entry near the character. The Supprimer (Delete) button of the
-popover and « Supprimer… » (Delete) of the right click do the same.
+popover and « Supprimer » (Delete) of the menu panel do the same.
+There is no question: the toast « Supprimé : Titre » (Deleted: Title)
+has the button « Annuler » (Undo), see [Toasts and undo](#toasts-and-undo).
 
-1. Tadidy asks « Supprimer « Titre » de vos fichiers Org ? » (Delete
-   "Title" from your Org files?). For a habit or a repeated entry, the
-   question tells that all the repetition goes: `org-cut-subtree` cuts
-   the full heading, with its repeater.
-2. `org-cut-subtree` cuts the heading and its content. The text goes
-   to the Emacs kill ring: `C-y` in an Org buffer puts it back, and
-   `undo` in the Org buffer too.
-3. Tadidy saves the file when it had no changes before. Only the day
+1. `org-cut-subtree` cuts the heading and its content, with its
+   repeater. The text also goes to the Emacs kill ring: `C-y` in an
+   Org buffer puts it back.
+2. Tadidy saves the file when it had no changes before. Only the day
    of the entry draws again. The object becomes smaller and fades out
    in 0.25 s, in a little dust.
-4. The message gives the key: « Supprimé (C-y dans Org pour le
+3. The message gives the key: « Supprimé (C-y dans Org pour le
    remettre). Dans Org : C-c C-x C-w » (Deleted (C-y in Org to put it
    back). In Org: C-c C-x C-w).
 
-To delete with no question: `(setq tadidy-confirm-delete nil)`.
+To get a question first: `(setq tadidy-confirm-delete t)`. A panel then
+asks « Supprimer « Titre » ? » (Delete "Title"?). For a habit or a
+repeated entry, it tells that all the repetition goes.
 
-« Archiver » (Archive, right click) moves the entry to the archive
+« Archiver » (Archive, menu panel) moves the entry to the archive
 file with `org-archive-subtree-default`, with no question, with the
-same animation. The message says « Archivé. Dans Org : C-c C-x C-a »
-(Archived. In Org: C-c C-x C-a).
+same animation. The toast has « Annuler » (Undo). The message says
+« Archivé. Dans Org : C-c C-x C-a » (Archived. In Org: C-c C-x C-a).
 
 ## Size and marks
 
@@ -735,9 +812,9 @@ follow.
 - `<` and `>` remove or add 0.1 to the size of the current object. On
   an AZERTY keyboard, `<` and `>` are on the same key, with no
   `AltGr`. `[` and `]` need `AltGr`.
-- The « Taille » (Size) menu of the right click: Petit (Small, 0.7),
-  Normal (1), Grand (Large, 1.4), Très grand (Very large, 2), and
-  « Réinitialiser » (Reset), which removes the property.
+- The chips « Taille » (Size) of the menu panel: Petit (Small, 0.7),
+  Normal (1, which removes the property), Grand (Large, 1.4) and Très
+  grand (Very large, 2).
 - The message gives the Org command: « Taille 1,4. Dans Org :
   propriété TADIDY_SCALE (C-c C-x p) » (Size 1.4. In Org: property
   TADIDY_SCALE (C-c C-x p)).
@@ -747,8 +824,8 @@ the day: `star` (Étoile, Star), `important` (Important), `heart`
 (Cœur, Heart) or `fire` (Urgent). One mark only for each entry.
 
 - `*` turns the mark of the current object: none, star, important,
-  heart, urgent, none. The « Marquer » (Mark) menu of the right click
-  gives the same choices, and « Aucune » (None).
+  heart, urgent, none. The chips « Marquer » (Mark) of the menu panel
+  give the same choices, and « Aucune » (None).
 - A marked object has an animated icon above it, an animated halo and
   a turning ring in the color of the mark on the ground, its label in
   bold in the color of the mark, and a slightly larger size (x 1.1).
@@ -939,9 +1016,15 @@ SVG or PNG formats. For the dark theme, `NAME-dark.svg` replaces
 | Option | Default | Effect |
 |---|---|---|
 | `tadidy-view-start`, `tadidy-view-end` | 7, 20 | Hours of the first view |
+| `tadidy-day-start`, `tadidy-day-end` | 6, 23 | First and last hour of the hours zone of a day |
+| `tadidy-hour-width` | 120 | Width of one hour, in world units |
+| `tadidy-level-height` | 160 | Height between two platform levels, in world units |
+| `tadidy-float-height` | 210 | Height above the ground of the bottom of the entries with no time |
+| `tadidy-routine-step` | 62 | Horizontal step between two habits of the pen, in world units |
+| `tadidy-default-duration` | 30 | Duration in minutes of an entry with a time and no end |
 | `tadidy-font` | `"Noto Sans 10"` | Font of the labels and the popover |
 | `tadidy-sound` | nil | A short sound when an entry becomes done |
-| `tadidy-confirm-delete` | t | Ask a question before Tadidy deletes an entry |
+| `tadidy-confirm-delete` | nil | Ask in a panel before Tadidy deletes an entry. With nil, the toast has « Annuler » (Undo) |
 | `tadidy-tag-assets` | see the code | Tag to image |
 | `tadidy-habit-assets` | see the code | Words of a habit to image |
 | `tadidy-word-assets` | see the code | Words of a title to image |
@@ -1049,10 +1132,10 @@ screenshots of `make shots`.
   at the start of the fireworks.
 - The first change to the week view reads the 7 days from Org: about
   50 ms. The next changes use the cache.
-- The Emacs menus show no images: the types of the right click are
-  text.
+- The menu « Changer l'image… » (Change the image) is an Emacs menu:
+  it shows no images. The types of the creation panel are text too.
 - Tadidy copies your own image (`:TADIDY_IMAGE:`) only into the
-  library, when you say yes. When a file out of the library moves, the
+  library, when you choose it. When a file out of the library moves, the
   entry gets its default image back. Your image has no animation.
 - `M-x tadidy-images` reads all the headings of the agenda files to
   count the entries of an image. It compares the paths: a link to the
