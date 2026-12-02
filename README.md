@@ -63,6 +63,7 @@ in parentheses the first time.
 - [Keys and mouse](#keys-and-mouse)
 - [Endless road](#endless-road)
 - [How to read the scene](#how-to-read-the-scene)
+- [Read the day at a glance](#read-the-day-at-a-glance)
 - [Movement and keyboard](#movement-and-keyboard)
 - [Toolbar](#toolbar)
 - [Week view](#week-view)
@@ -251,6 +252,8 @@ the key is bound).
 | `a` | Org agenda of the day, in a window next to the game |
 | `p` | Outline of the agenda files, in a window next to the game |
 | `r` | Review of the day |
+| `/` | Search an entry in all the agenda files, by title or tag. See [Read the day at a glance](#read-the-day-at-a-glance) |
+| `v` | Show or hide the titles of all the objects. On a `pgtk` Emacs, hold `Alt` to show them |
 | `?` | Key panel, with the Org key of each command |
 | `h` | Full help of the mode |
 | `q` | Close the window |
@@ -299,6 +302,9 @@ Mouse:
   - You cannot reschedule the character this way, nor a sexp entry or
     a habit with no `SCHEDULED`.
   - A done entry keeps its `CLOSED` line.
+- Drag the right end of a duration band (below the ground): the end
+  time of the entry changes. See
+  [Read the day at a glance](#read-the-day-at-a-glance).
 - Double click on the empty ground: adds a TODO entry at this time,
   with `org-capture`. On a cloud or in the sky: an entry with no time.
   The capture template is temporary: your `org-capture-templates` do
@@ -375,6 +381,39 @@ connect.
 - Each day of the week has slightly different colors.
 - The edit commands of rary are off: Tadidy changes Org only with its
   verbs.
+
+## Read the day at a glance
+
+- **Duration bands.** An entry with a start and an end (or a start and
+  an `Effort`) has a thin band on the ruler of the hours, just below
+  the ground, from its start to its end. The color tells the kind:
+  slate for a meeting, gold for a priority A or a heavy task, cream for
+  the other entries. A done entry keeps its band, paler. The habits in
+  the pen have no band.
+- **Change the end.** Drag the right end of a band. A label gives the
+  end and the duration, for example « fin 14:30 · 1 h 30 » (end 14:30,
+  1 h 30). The minutes round to 5, as for a drop. The release writes
+  the end in Org: `org-schedule` for a `SCHEDULED` entry
+  (`<2026-10-08 Thu 10:00-14:30>`), `org-deadline` for a deadline, the
+  range of the timestamp for a meeting. The start and the date stay.
+  `Échap` (Escape) during the drag changes nothing.
+- **Conflicts.** When the bands of two open entries of a day overlap,
+  the two bands are red. The pointer on a red band gives « Conflit :
+  TITRE A et TITRE B, de 10:30 à 11:30 » (Conflict: title A and title
+  B, from 10:30 to 11:30) in the echo area.
+- **Search.** `/` opens a panel with a search field and a list of 12
+  entries at most: title, date and time. The search covers all the
+  agenda files, not only the loaded days. It compares the title and the
+  tags, without case. While you type, the objects found in the view
+  keep their opacity and have the selection halo; the others fade. `↑`
+  and `↓` choose a row. `RET` or a click on a row closes the panel,
+  takes the character to the day and to the object, selects it and
+  shows its popover. `Échap` closes the panel and gives the objects
+  their opacity back. The character does not move while a panel is
+  open.
+- **Names.** While you hold `Alt` (on a `pgtk` Emacs, with the key
+  tracking), all the objects show their title. The titles go at the
+  release. `v` shows or hides the titles on all Emacs builds.
 
 ## Movement and keyboard
 
@@ -488,7 +527,10 @@ game, `-` and the wheel down do the same.
 
 Mouse: a click selects a day, a double click opens it in the game. A
 right click on a day gives « Ajouter ce jour-là… » (Add on this
-day).
+day). Drag an image to the column of another day: its entry gets this
+day and keeps its time (`org-schedule`, `org-deadline` or the
+timestamp), then the week draws again. `Échap` (Escape) during the
+drag changes nothing.
 
 ## Month view
 
@@ -536,7 +578,10 @@ not act on the road. The pointer on a tile opens a popover: the date,
 « 4/7 faits · 2 rendez-vous · charge légère » (4/7 done, 2 meetings,
 light load) and the button Ouvrir (Open). The toolbar at the top right
 has the keys `p`, `n`, `.`, `j`, `w` and `?`. A right click on a tile gives
-« Ajouter ce jour-là… » (Add on this day).
+« Ajouter ce jour-là… » (Add on this day). Drag an image of a tile to
+the tile of another day: its entry gets this day and keeps its time,
+then the month draws again. A release out of the grid or `Échap`
+(Escape) changes nothing.
 
 Tadidy reads a month through the Org agenda, day by day (about 30 ms
 for each day for a file of 400 headings). Tadidy keeps each day that
@@ -838,8 +883,8 @@ of a drag or of an automatic walk. The character and the selected
 entry stay in place. The watch stops when you close the buffer
 `*tadidy*`.
 
-The month view does not follow the changes by itself: `g` reads it
-again.
+The month view follows the changes too, while a window shows it: it
+reads the month again after the same idle time.
 
 ## Your own images
 
@@ -1002,7 +1047,6 @@ screenshots of `make shots`.
   machine), the rary clock comes before the keys: `t` or `RET` wait
   for the end of the current animation. The recorded film shows this
   at the start of the fireworks.
-- The month view does not update by itself: `g` reads it again.
 - The first change to the week view reads the 7 days from Org: about
   50 ms. The next changes use the cache.
 - The Emacs menus show no images: the types of the right click are
@@ -1022,6 +1066,11 @@ screenshots of `make shots`.
 - A scroll of the view by rary (`Shift` and the wheel) does not go
   through the Tadidy camera: the view aligns on the pixels only at the
   next move of the character.
+- A drag in the week or the month view finds the entry in Org by its
+  title, its time and its kind. Of two entries of a day with the same
+  title and the same time, it moves the first one.
+- The search panel is at the center of the canvas, on a scrim: the
+  objects found show through the scrim.
 - Only GNU/Linux was tested. The window tests run under Xvfb.
 
 ## License

@@ -592,10 +592,11 @@ width), so the end of the hours zone is the start of the next day."
 (defun tadidy-layout (entries &optional day-index)
   "Return the layout of ENTRIES for day DAY-INDEX (default 0).
 The value is (:items ITEMS :platforms PLATFORMS :ladders LADDERS
-:x0 X0 :x1 X1).  Each item is the entry plus :asset :label :x :y :w
+:bands BANDS :x0 X0 :x1 X1).  Each item is the entry plus :asset :label :x :y :w
 :h :level :floating.  :x and :y are the top left corner of the
 sprite.  The ground is at y = 0 and y increases downward.  Each
-platform is (X Y W).  Each ladder is (X Y-TOP Y-BOTTOM).  A habit
+platform is (X Y W).  Each ladder is (X Y-TOP Y-BOTTOM).  BANDS are
+the duration bands of `tadidy--bands'.  A habit
 without time is in the pen at the start of the day (see
 `tadidy--penned-p'); a habit with a time is on the road at its time."
   (let* ((day (or day-index 0))
@@ -676,6 +677,7 @@ without time is in the pen at the start of the day (see
     (list :items items
           :platforms (nreverse platforms)
           :ladders (nreverse ladders)
+          :bands (tadidy--bands items day)
           :x0 x0
           :x1 (apply #'max hx1 (mapcar (lambda (it) (+ (plist-get it :x) (plist-get it :w)
                                                        (if (plist-get it :floating) tadidy--room 0)))
@@ -1129,6 +1131,8 @@ next."
                (list 'radial now-x -560 90 (funcall c :gold) 0.45 (funcall c :gold) 0.0) 'front)
           (add 7 'ellipse (list now-x -560 17 17) (list (funcall c :sun) 1.0) 'front)
           (add 7 'ellipse (list (- now-x 5) -565 6 6) (list (funcall c :cream) 0.45) 'front))))
+    (dolist (d (tadidy--band-decor (plist-get layout :bands) dark))
+      (push d (aref passes 7)))
     (dotimes (p tadidy--pass-count)
       (aset passes p (nreverse (aref passes p))))
     ;; Entries, their badges and the sparkles of the done entries.  An
@@ -1768,9 +1772,10 @@ the day before the previous one."
 Keep the record of the day in `tadidy--days': a plist with :lod
 `game', :entries, :ids (the node IDs), :total and :done (the counts of
 the entries and of the done entries), :sparkles (the IDs of the
-sparkles), :passes and :backdrop (of `tadidy-scene') and :world (of
-`tadidy--world-of').  The faded nodes of a past day fade in 0.3
-seconds.  The nodes go on top: call `tadidy--refresh-scene' after it."
+sparkles), :passes and :backdrop (of `tadidy-scene'), :bands (of
+`tadidy-layout') and :world (of `tadidy--world-of').  The faded nodes
+of a past day fade in 0.3 seconds.  The nodes go on top: call
+`tadidy--refresh-scene' after it."
   (let* ((layout (tadidy-layout entries k))
          (scene (tadidy-scene layout (tadidy--k-date k) (tadidy--dark-p) (tadidy--now)
                               (tadidy--prefix k)))
@@ -1789,6 +1794,7 @@ seconds.  The nodes go on top: call `tadidy--refresh-scene' after it."
                                                         (list (plist-get n :id))))
                                        nodes)
                      :passes (plist-get scene :passes) :backdrop (plist-get scene :backdrop)
+                     :bands (plist-get layout :bands)
                      :world (tadidy--world-of layout))
              tadidy--days)))
 
@@ -1888,6 +1894,7 @@ the game.  Then put the player on top."
       (rary-set-decor (tadidy--window-decor))
       (setq tadidy--world (tadidy--window-world))
       (tadidy--fix-body))
+    (tadidy--names-apply)
     (tadidy--raise)))
 
 (defun tadidy--set-hud ()
@@ -2514,7 +2521,8 @@ Else the key events give the input."
 The keys are `left', `right', `jump', `up' and `down'.  The source is
 `tadidy--intent-function', else the key tracking of rary.  Return
 `none' without a source."
-  (cond (tadidy--intent-function (funcall tadidy--intent-function))
+  (cond ((rary-panel) 'none)
+        (tadidy--intent-function (funcall tadidy--intent-function))
         ((tadidy--keys-seen-p) (tadidy-motion-keys-of (rary-keys-down)))
         (t 'none)))
 
@@ -2903,7 +2911,8 @@ of an item, out of its buttons, hides the popover and acts as a press
 on the item: the popover covers the mark above the item.  A press on
 the cloud of an entry without time acts as a press on the entry, see
 `tadidy--cloud-item'.  A drag of the resize handle changes the size of
-the item.  The player does not move."
+the item.  A drag of the right end of a duration band changes the end
+of its entry: see `tadidy--band-drag'.  The player does not move."
   (interactive "e")
   (setq tadidy--dragging t
         tadidy--fixed nil
@@ -2916,7 +2925,7 @@ the item.  The player does not move."
                          ('nil (let ((w (rary-pixel-to-world px py)))
                                  (tadidy--cloud-item (car w) (cdr w)))))))
         (if (not id)
-            (rary-mouse-down event)
+            (or (tadidy--band-drag event) (rary-mouse-down event))
           (rary-hide-popover)
           ;; ponytail: rary has no public way to start the drag of a node.
           (cl-letf (((symbol-function 'rary-hit) (lambda (&rest _) (list 'node id 'body))))
@@ -4335,6 +4344,9 @@ RET or a click on a heading shows it in its Org buffer.  In Org,
     (tadidy-mark nil "marque : étoile, important, cœur, urgent, aucune"
                  "\\<org-mode-map>\\[org-set-property] TADIDY_MARK")
     (nil nil "glisser : replanifier à l'heure du point ; enclos : sans heure" "\\<org-mode-map>\\[org-schedule]")
+    (nil nil "glisser le bout droit d'une bande de durée : heure de fin" "\\<org-mode-map>\\[org-schedule]")
+    (nil nil "vues semaine et mois : glisser une image sur un autre jour, même heure"
+         "\\<org-mode-map>\\[org-schedule]")
     (nil nil "clic droit : ajouter ici, image, taille, marque, retirer l'heure" "\\[org-capture]")
     (nil nil "clic droit, Gérer mes images… (M-x tadidy-images) : renommer, retirer une image")
     ("Voir")
@@ -4349,6 +4361,9 @@ RET or a click on a heading shows it in its Org buffer.  In Org,
     (tadidy-agenda nil "agenda du jour" "\\[org-agenda] a")
     (tadidy-outline nil "plan des fichiers" "\\<org-mode-map>\\[org-shifttab]")
     (tadidy-review nil "revue du jour")
+    (tadidy-search nil "chercher une entrée par titre ou étiquette")
+    (tadidy-names nil "montrer ou cacher les noms ; Alt tenu (pgtk) : les montrer")
+    (nil nil "bande rouge : conflit ; au survol, les deux titres et l'heure")
     (quit-window nil "quitter"))
   "Rows of `tadidy-help': (COMMAND COMMAND2 TEXT ORG), or (TITLE).
 ORG is a string for `substitute-command-keys': the key in Org.")
@@ -4949,7 +4964,8 @@ This is in `kill-buffer-hook' of the game buffer."
 (defun tadidy--source-changed (&rest _)
   "Draw the day again after `tadidy--live-delay' seconds of idle time.
 A new change starts the delay again."
-  (when (get-buffer tadidy--buffer)
+  (when (or (get-buffer tadidy--buffer)
+            (and (boundp 'tadidy-month--buffer) (get-buffer tadidy-month--buffer)))
     (tadidy--live-schedule t)))
 
 ;; Keep the watch when the agenda buffer changes its major mode, for
@@ -4966,7 +4982,7 @@ IDLE non-nil means seconds of idle time."
                  tadidy--live-delay nil #'tadidy--live-update)))
 
 (defun tadidy--live-update ()
-  "Draw the days that changed.
+  "Draw the days that changed, and the month view.
 During a drag or an automatic walk, try again later: the scene does
 not change under the pointer or under the player."
   (setq tadidy--live-timer nil)
@@ -4974,7 +4990,539 @@ not change under the pointer or under the player."
     (with-current-buffer buf
       (if (or tadidy--dragging tadidy--goal)
           (tadidy--live-schedule nil)
-        (tadidy--build)))))
+        (tadidy--build))))
+  (tadidy--month-live))
+
+;;;;; Glance: bands, conflicts, search and names
+
+;; Four helps to read a day at a glance.  A thin band on the ruler of
+;; the hours, just below the ground, shows the time range of each
+;; entry with an end (or an effort); its right end drags to change the
+;; end in Org.  Two open entries of a day whose bands overlap have red
+;; bands.  `/' searches the entries of all the agenda files.  Alt held
+;; (or `v') shows the titles of all the items.
+
+(declare-function rary-panel "rary-panel" ())
+(declare-function rary-show-panel "rary-panel" (spec callback))
+(declare-function rary-panel-update "rary-panel" (spec))
+(declare-function rary-hide-panel "rary-panel" ())
+(declare-function rary-panel-edit "rary-panel" (key))
+(declare-function tadidy-month-refresh "tadidy-month" ())
+(defvar tadidy-month--buffer)
+
+(defconst tadidy--band-top 16 "Top of the duration bands in world units, below the ground.")
+
+(defconst tadidy--band-bottom 24 "Bottom of the duration bands in world units.")
+
+(defconst tadidy--conflict-colors '(#xc81e1e . #xff6b5e)
+  "Colors #xRRGGBB of a band in conflict: (LIGHT . DARK).")
+
+(defvar tadidy--drag-loop nil "Non-nil while `tadidy--track-mouse' reads the moves of a drag.")
+
+(defvar-local tadidy--band-shown nil "The band of the last conflict message, or nil.")
+
+(defun tadidy--bands (items day)
+  "Return the duration bands of the ITEMS of day index DAY.
+An item with a start and an end, or a start and an effort, has a band:
+a plist (:item IT :start S :end E :x0 X0 :x1 X1 :conflict C).  X0 and
+X1 stay in the hours of the day.  C is nil, or (TITLE FROM TO) for an
+open item whose range meets the range of another open item: TITLE is
+the title of the other item, FROM and TO the common minutes."
+  (let* ((w (tadidy--day-width))
+         (bands (mapcan (lambda (it)
+                          (when-let* ((s (plist-get it :start))
+                                      (e (or (plist-get it :end)
+                                             (and (plist-get it :effort) (+ s (plist-get it :effort)))))
+                                      ((> e s)))
+                            (list (list :item it :start s :end e
+                                        :x0 (max (tadidy-time-x s day) (tadidy-time-x (* 60 tadidy-day-start) day))
+                                        :x1 (min (tadidy-time-x e day) (* (1+ day) w))))))
+                        items))
+         (open (seq-remove (lambda (b) (plist-get (plist-get b :item) :done)) bands)))
+    (dolist (a open)
+      (when-let* ((b (seq-find (lambda (b) (and (not (eq a b))
+                                                (< (plist-get a :start) (plist-get b :end))
+                                                (< (plist-get b :start) (plist-get a :end))))
+                               open)))
+        (plist-put a :conflict (list (plist-get (plist-get b :item) :title)
+                                     (max (plist-get a :start) (plist-get b :start))
+                                     (min (plist-get a :end) (plist-get b :end))))))
+    bands))
+
+(defun tadidy--band-decor (bands dark)
+  "Return the decor items of BANDS for the theme DARK.
+A band is a thin bar with a light edge.  Its color tells its kind: red
+for a conflict, gold for a priority A or a heavy task, slate for an
+appointment, cream for the others.  A done entry has a pale band."
+  (mapcan (lambda (b)
+            (let* ((it (plist-get b :item))
+                   (x0 (plist-get b :x0))
+                   (x1 (max (+ x0 4) (plist-get b :x1)))
+                   (alpha (if (plist-get it :done) 0.4 1.0))
+                   (color (cond ((plist-get b :conflict)
+                                 (if dark (cdr tadidy--conflict-colors) (car tadidy--conflict-colors)))
+                                ((or (eq (plist-get it :priority) ?A) (eq (plist-get it :asset) 'monster))
+                                 (tadidy--color :gold dark))
+                                ((eq (plist-get it :kind) 'timestamp) (tadidy--color :slate dark))
+                                (t (tadidy--color :cream dark)))))
+              (list (list 'back 'rect (list x0 tadidy--band-top x1 tadidy--band-bottom 4)
+                          (list (tadidy--color :cream dark) (* 0.6 alpha)) 1.0 'over)
+                    (list 'back 'rect (list (+ x0 1) (1+ tadidy--band-top) (- x1 1) (1- tadidy--band-bottom) 3)
+                          (list color alpha) 1.0 'over))))
+          bands))
+
+(defun tadidy--band-at (x y &optional edge)
+  "Return (K . BAND), the duration band at the world point X, Y, or nil.
+K is the day index of the band.  EDGE non-nil: only a band whose right
+end is near X.  The tolerance is 8 pixels on the screen."
+  (let ((tol (/ 8.0 (* (nth 2 (rary-view)) (tadidy--pixel-scale)))))
+    (when (<= (- tadidy--band-top tol) y (+ tadidy--band-bottom tol))
+      (seq-some (lambda (k)
+                  (when-let* ((b (seq-find (lambda (b)
+                                             (if edge
+                                                 (<= (abs (- x (plist-get b :x1))) tol)
+                                               (<= (plist-get b :x0) x (plist-get b :x1))))
+                                           (plist-get (gethash k tadidy--days) :bands))))
+                    (cons k b)))
+                (let ((k (floor x (tadidy--day-width)))) (list k (1- k)))))))
+
+(defun tadidy--band-hover (px py)
+  "Tell the conflict of the band under the pointer at the canvas pixel PX, PY.
+The echo area gives the two titles and the common time, once for each
+band.  This is in `rary-pointer-move-functions'."
+  (unless tadidy--week
+    (let* ((w (rary-pixel-to-world px py))
+           (band (cdr (tadidy--band-at (car w) (cdr w)))))
+      (unless (eq band tadidy--band-shown)
+        (setq tadidy--band-shown band)
+        (pcase (plist-get band :conflict)
+          (`(,other ,from ,to)
+           (message "Conflit : %s et %s, de %s à %s" (plist-get (plist-get band :item) :title)
+                    other (tadidy--hhmm from) (tadidy--hhmm to))))))))
+
+(defun tadidy--duration-text (minutes)
+  "Return MINUTES as French text: \"45 min\", \"2 h\" or \"1 h 30\"."
+  (cond ((< minutes 60) (format "%d min" minutes))
+        ((zerop (% minutes 60)) (format "%d h" (/ minutes 60)))
+        (t (format "%d h %02d" (/ minutes 60) (% minutes 60)))))
+
+(defun tadidy--org-command (kind)
+  "Return the Org command that sets the time of an entry of KIND."
+  (pcase kind
+    ('scheduled 'org-schedule)
+    ('deadline 'org-deadline)
+    (_ 'org-timestamp)))
+
+(defun tadidy--write-time (kind start end &optional date)
+  "Set the time START to END of the Org entry of KIND at point.
+START and END are minutes after midnight or nil.  DATE (MONTH DAY YEAR)
+is the new date; nil keeps the date of the timestamp.  A `scheduled'
+entry uses `org-schedule', a `deadline' entry `org-deadline' and the
+other kinds the first active timestamp of the entry (see
+`tadidy--retime-stamp').  A done entry keeps its CLOSED line."
+  (if (not (memq kind '(scheduled deadline)))
+      (tadidy--retime-stamp start end date)
+    ;; org-schedule and org-deadline remove CLOSED.
+    (let ((closed (org-entry-get nil "CLOSED"))
+          (date (or date (calendar-gregorian-from-absolute
+                          (time-to-days (if (eq kind 'scheduled)
+                                            (org-get-scheduled-time nil)
+                                          (org-get-deadline-time nil)))))))
+      (funcall (tadidy--org-command kind) nil (tadidy--org-date date start end))
+      (when (and closed (not (org-entry-get nil "CLOSED")))
+        (org-add-planning-info 'closed (org-time-string-to-time closed))))))
+
+(defun tadidy--refusal (item)
+  "Return the reason why Tadidy cannot change the time of ITEM, or nil.
+A sexp entry and a habit without SCHEDULED change in Org only."
+  (cond ((eq (plist-get item :kind) 'sexp) "Date calculée par une expression : modifiez-la dans Org")
+        ((and (plist-get item :habit) (not (eq (plist-get item :kind) 'scheduled)))
+         (format "Habitude sans date planifiée : planifiez-la dans Org (%s)"
+                 (substitute-command-keys "\\<org-mode-map>\\[org-schedule]")))))
+
+(defun tadidy--set-end (id end)
+  "Give the entry of item ID the end time END, minutes after midnight.
+The start and the date in Org stay.  Then save and draw the days that
+changed, see `tadidy--change'."
+  (let* ((item (tadidy--item id))
+         (kind (plist-get item :kind))
+         (start (plist-get item :start)))
+    (tadidy--change id (lambda () (tadidy--write-time kind start end)))
+    (message "Fin à %s (%s). Dans Org : %s" (tadidy--hhmm end) (tadidy--duration-text (- end start))
+             (substitute-command-keys (format "\\<org-mode-map>\\[%s]" (tadidy--org-command kind))))))
+
+(defun tadidy--track-mouse (event fn)
+  "Read the mouse moves after the press EVENT, up to the release.
+Call FN with the world point (X . Y) of each move, once the pointer
+moved more than `double-click-fuzz' pixels.  Return the world point of
+the release, `click' when the pointer did not move, or nil when a key
+\(for example `<escape>') ends the drag."
+  (let* ((start (rary--event-xy event))
+         (echo-keystrokes 0)
+         ;; Without this, Emacs sends no movement events while the
+         ;; pointer stays on the same glyph (the whole canvas).
+         (mouse-fine-grained-tracking t)
+         (tadidy--drag-loop t)
+         (moved nil)
+         ev)
+    (track-mouse
+      (while (mouse-movement-p (setq ev (read-event)))
+        (let ((xy (rary--event-xy ev)))
+          (when (or moved (> (max (abs (- (car xy) (car start))) (abs (- (cdr xy) (cdr start))))
+                             double-click-fuzz))
+            (setq moved t)
+            (funcall fn (rary-pixel-to-world (car xy) (cdr xy)))
+            (rary-redraw)
+            (redisplay)))))
+    (cond ((not (mouse-event-p ev)) nil)
+          ((not moved) 'click)
+          (t (let ((xy (rary--event-xy ev))) (rary-pixel-to-world (car xy) (cdr xy)))))))
+
+(defun tadidy--band-drag (event)
+  "Drag the right end of the duration band under the press EVENT.
+Return nil when no band end is under the press.  During the drag, the
+band follows the pointer and a label gives the end and the duration,
+for example \"fin 14:30 · 1 h 30\".  The minutes round as at a drop:
+see `tadidy-x-time'.  The end stays on the day of the band, 5 minutes
+after the start at least.  The release writes the end in Org, see
+`tadidy--set-end'; a key (`<escape>') changes nothing."
+  (pcase-let* ((`(,px . ,py) (rary--event-xy event))
+               (w (rary-pixel-to-world px py))
+               (`(,k . ,band) (tadidy--band-at (car w) (cdr w) t)))
+    (when band
+      (select-window (posn-window (event-start event)))
+      (let* ((item (plist-get band :item))
+             (id (seq-find (lambda (id) (eq (tadidy--item id) item)) (plist-get (gethash k tadidy--days) :ids)))
+             (start (plist-get band :start))
+             (end (plist-get band :end))
+             (dark (tadidy--dark-p))
+             (own (tadidy--band-decor (list band) dark))
+             (base (seq-remove (lambda (d) (member d own)) (tadidy--window-decor)))
+             (minutes (lambda (x)
+                        (pcase-let ((`(,d . ,m) (tadidy-x-time (- x (* k (tadidy--day-width))))))
+                          (min (- (* 24 60) 5) (max (+ start 5) (+ m (* d 24 60)))))))
+             (show (lambda (x)
+                     (setq end (funcall minutes x))
+                     (let ((x1 (min (tadidy-time-x end k) (* (1+ k) (tadidy--day-width)))))
+                       (rary-set-decor (append base (tadidy--band-decor
+                                                     (list (append (list :x1 x1) band)) dark)))
+                       (tadidy--drag-text x1 -30 (format "fin %s · %s" (tadidy--hhmm end)
+                                                         (tadidy--duration-text (- end start))))))))
+        (if-let* ((why (tadidy--refusal item)))
+            (message "%s" why)
+          (let ((at (tadidy--track-mouse event (lambda (p) (funcall show (car p))))))
+            (when (consp at)
+              (setq end (funcall minutes (car at))))
+            (if (and (consp at) id (/= end (plist-get band :end)))
+                (condition-case err
+                    (tadidy--set-end id end)
+                  (error (rary-set-decor (tadidy--window-decor))
+                         (message "%s" (error-message-string err))))
+              (rary-set-decor (tadidy--window-decor))
+              (unless at
+                (message "Heure de fin inchangée")))))
+        t))))
+
+;;;;;; Search
+
+(defvar-local tadidy--search-all nil
+  "The dated headings of the agenda files at the open of the search panel.
+See `tadidy--search-entries'.")
+(defvar-local tadidy--search-found nil "The headings that the search panel shows.")
+(defvar-local tadidy--search-query nil "The text of the search field, or nil.")
+(defvar-local tadidy--search-alpha nil "Hash table from node ID to the opacity that the search gave.")
+
+(defconst tadidy--search-rows 12 "Most rows of the search panel.")
+
+(defun tadidy--search-entries ()
+  "Return the headings of the agenda files with a date, as plists.
+A plist has :title, :tags (in lower case), :abs (the absolute day of
+SCHEDULED, else DEADLINE, else the first active timestamp; the next
+repeat from today for a repeated date), :start (minutes after midnight
+or nil), :buffer and :pos (the heading).  The headings sort by their
+distance to today, the next days first."
+  (let ((today (org-today))
+        found)
+    (org-map-entries
+     (lambda ()
+       (when-let* ((stamp (or (org-entry-get nil "SCHEDULED") (org-entry-get nil "DEADLINE")
+                              (org-entry-get nil "TIMESTAMP")))
+                   ;; A diary sexp has no date of its own.
+                   (abs (ignore-errors (org-time-string-to-absolute stamp today 'future))))
+         (push (list :title (org-link-display-format (org-get-heading t t t t))
+                     :tags (mapcar #'downcase (org-get-tags))
+                     :abs abs
+                     :start (and (string-match "\\([0-9]\\{1,2\\}\\):\\([0-9]\\{2\\}\\)" stamp)
+                                 (+ (* 60 (string-to-number (match-string 1 stamp)))
+                                    (string-to-number (match-string 2 stamp))))
+                     :buffer (current-buffer) :pos (point))
+               found)))
+     nil 'agenda)
+    (sort found :key (lambda (e) (let ((d (- (plist-get e :abs) today)))
+                                   (list (if (< d 0) 1 0) (abs d) (or (plist-get e :start) 1440)))))))
+
+(defun tadidy--search-match-p (query title tags)
+  "Return non-nil when QUERY is in TITLE or in one of the TAGS, without case."
+  (string-search (downcase query) (downcase (string-join (cons title tags) " "))))
+
+(defun tadidy--search-spec (rows &optional query)
+  "Return the spec of the search panel with ROWS.
+QUERY non-nil gives the text of the field: at the open only."
+  (list :title "Rechercher une entrée"
+        :sections
+        (list (list :items
+                    (list (append (list :type 'field :key 'query :label "Titre ou étiquette"
+                                        :placeholder "Texte à chercher" :submit t :list 'hit)
+                                  (and query (list :value query)))
+                          (list :type 'choice :key 'hit :radio nil :rows rows
+                                :value (plist-get (car rows) :value)))))
+        :buttons '((:key go :label "Aller" :primary t :hint "RET"))
+        :footer "Échap pour fermer"))
+
+(defun tadidy--search-rows (query)
+  "Set `tadidy--search-found' for QUERY and return the rows of the panel.
+An empty QUERY gives the next entries."
+  (setq tadidy--search-found
+        (take tadidy--search-rows
+              (seq-filter (lambda (e) (tadidy--search-match-p query (plist-get e :title) (plist-get e :tags)))
+                          tadidy--search-all)))
+  (or (seq-map-indexed (lambda (e i)
+                         (list :value i :title (plist-get e :title)
+                               :detail (concat (tadidy--short-date (calendar-gregorian-from-absolute
+                                                                    (plist-get e :abs)))
+                                               (and (plist-get e :start)
+                                                    (concat " · " (tadidy--hhmm (plist-get e :start)))))))
+                       tadidy--search-found)
+      (list (list :value 'none :title "Aucune entrée trouvée" :disabled t))))
+
+(defun tadidy--search-dim (query)
+  "Show the items of the loaded days that QUERY finds, and fade the others.
+The found items keep their opacity and are selected: they have the
+selection halo.  The other items and their parts fade.  QUERY nil or
+empty gives all items their opacity back and clears the selection."
+  (let* ((on (and query (not (string-empty-p query))))
+         (alpha (or tadidy--search-alpha (setq tadidy--search-alpha (make-hash-table :test #'equal))))
+         (rary-inhibit-change-hooks t)
+         found)
+    (maphash (lambda (id n)
+               (let* ((data (plist-get n :data))
+                      (owner (if (plist-get data :entry) id (plist-get data :of)))
+                      (it (and owner (not (plist-get data :sparkle)) (tadidy--item owner))))
+                 (when it
+                   (let* ((base (or (plist-get (plist-get (gethash owner tadidy--nodes) :data) :fade) 1.0))
+                          (hit (and on (tadidy--search-match-p query (plist-get it :title) (plist-get it :tags))))
+                          (to (if (or hit (not on)) base (* 0.25 base)))
+                          (from (gethash id alpha base)))
+                     (unless (= from to)
+                       (rary-fade-node id from to 0.15)
+                       (puthash id to alpha))
+                     (when (and hit (equal owner id))
+                       (push id found))))))
+             tadidy--nodes)
+    (let ((tadidy--quiet t))
+      (rary-select found))))
+
+(defun tadidy--search-update (query)
+  "Show the entries that QUERY finds in the search panel and in the view."
+  (setq tadidy--search-query query)
+  (rary-panel-update (tadidy--search-spec (tadidy--search-rows query)))
+  (tadidy--search-dim query))
+
+(defun tadidy--search-go (index)
+  "Go to the found heading INDEX of `tadidy--search-found'.
+Show its day (see `tadidy-goto'), move the player to its item (see
+`tadidy--go'), select the item and show its popover."
+  (tadidy--search-dim nil)
+  (when-let* ((e (and (integerp index) (nth index tadidy--search-found))))
+    (tadidy-goto (calendar-gregorian-from-absolute (plist-get e :abs)))
+    (if-let* ((id (seq-find (lambda (id)
+                              (when-let* ((m (plist-get (tadidy--item id) :marker)))
+                                (and (eq (marker-buffer m) (plist-get e :buffer)) (= m (plist-get e :pos)))))
+                            (plist-get (gethash (- (plist-get e :abs) tadidy--origin) tadidy--days) :ids))))
+        (progn (tadidy--go id)
+               (let ((tadidy--quiet t))
+                 (rary-select (list id)))
+               (tadidy--popover id))
+      (message "« %s » ne se montre pas ce jour-là" (plist-get e :title)))))
+
+(defun tadidy--search-action (action values)
+  "Act on the ACTION of the search panel with its VALUES.
+A change of the text finds the entries again.  A click on a row, the
+button or `RET' goes to the selected entry.  A cancel gives the items
+their opacity back."
+  (let ((index (alist-get 'hit values)))
+    (pcase action
+      ('change
+       (let ((query (alist-get 'query values)))
+         (cond ((not (equal query tadidy--search-query)) (tadidy--search-update query))
+               ;; ponytail: the panel gives `change' for a click on a row
+               ;; and for the arrows; the mouse event tells them apart.
+               ((mouse-event-p last-input-event)
+                (rary-hide-panel)
+                (tadidy--search-go index)))))
+      ('go (tadidy--search-go index))
+      (_ (tadidy--search-dim nil)))))
+
+(defun tadidy-search ()
+  "Search the entries of all the agenda files by title or tag.
+A panel with a field and a list of 12 entries at most shows; the list
+changes as you type.  In the view, the items found stay bright and the
+others fade.  `RET' or a click on a row goes to the entry: its day,
+its item, its popover.  `<escape>' closes the panel."
+  (interactive)
+  (setq tadidy--search-all (tadidy--search-entries)
+        tadidy--search-query "")
+  (rary-show-panel (tadidy--search-spec (tadidy--search-rows "") "") #'tadidy--search-action)
+  (rary-panel-edit 'query))
+
+;;;;;; Names
+
+(defvar-local tadidy--names-on nil "Non-nil when the key `tadidy-names' shows the titles.")
+(defvar-local tadidy--names-held nil "Non-nil while the Alt key is down: the titles show.")
+(defvar-local tadidy--names-timer nil "Timer that reads the Alt key, or nil.")
+(defvar-local tadidy--names-shown nil "Non-nil when the items show their titles.")
+
+(defun tadidy--names-apply ()
+  "Show the titles of all items, or give them back their usual labels.
+The titles show while `tadidy--names-on' or `tadidy--names-held' is
+non-nil, out of the week view.  The label caption of a mark hides
+during that time: the title takes its place.  The days that load get
+the titles too: `tadidy--refresh-scene' calls this function."
+  (let ((on (and (not tadidy--week) (or tadidy--names-on tadidy--names-held)))
+        (rary-inhibit-change-hooks t))
+    (when (or on tadidy--names-shown)
+      (setq tadidy--names-shown on)
+      (maphash (lambda (id n)
+                 (when-let* ((node (rary-node id))
+                             (text (let ((it (plist-get (plist-get n :data) :entry)))
+                                     (cond ((string-suffix-p "-mark-label" id) (if on "" (plist-get n :text)))
+                                           ((not it) nil)
+                                           (on (truncate-string-to-width (plist-get it :title) 28 nil nil "…"))
+                                           (t (plist-get n :title))))))
+                   (if (eq (rary-node-kind node) 'caption)
+                       (unless (equal text (rary-node-text node))
+                         (rary-update-node id :text text))
+                     (unless (equal text (rary-node-title node))
+                       (rary-update-node id :title text)))))
+               tadidy--nodes))))
+
+(defun tadidy-names ()
+  "Show the titles of all the items, or hide them.
+On a pgtk Emacs, the titles also show while Alt is held down."
+  (interactive)
+  (setq tadidy--names-on (not tadidy--names-on))
+  (tadidy--names-apply)
+  (message (if tadidy--names-on "Noms visibles" "Noms cachés")))
+
+(defun tadidy--names-poll (buf)
+  "Show the titles in BUF while Alt is held down, and hide them at the release.
+This is the function of `tadidy--names-timer'."
+  (when (buffer-live-p buf)
+    (with-current-buffer buf
+      (let ((held (and (seq-intersection '("Alt_L" "Alt_R") (rary-keys-down)) t)))
+        (unless (eq held tadidy--names-held)
+          (setq tadidy--names-held held)
+          (tadidy--names-apply))))))
+
+(defun tadidy--glance-stop ()
+  "Cancel the timer of the names.  This is in `kill-buffer-hook'."
+  (when (timerp tadidy--names-timer)
+    (cancel-timer tadidy--names-timer))
+  (setq tadidy--names-timer nil))
+
+(defun tadidy--glance-setup ()
+  "Set the hooks of the bands and the timer of the names in the game buffer.
+With the key tracking of rary (a pgtk Emacs), a timer reads the Alt key
+10 times per second.  This is in `tadidy-mode-hook'."
+  (add-hook 'rary-pointer-move-functions #'tadidy--band-hover nil t)
+  (add-hook 'kill-buffer-hook #'tadidy--glance-stop nil t)
+  (tadidy--glance-stop)
+  (when tadidy--tracking
+    (setq tadidy--names-timer (run-with-timer 0.1 0.1 #'tadidy--names-poll (current-buffer)))))
+
+(add-hook 'tadidy-mode-hook #'tadidy--glance-setup)
+(keymap-set tadidy-mode-map "/" #'tadidy-search)
+(keymap-set tadidy-mode-map "v" #'tadidy-names)
+
+;;;;;; Move an entry to another day
+
+(defun tadidy--month-live ()
+  "Draw the month view again after a change of Org, when a window shows it.
+During a drag, try again later.  See `tadidy--live-update'."
+  (when-let* ((buf (and (boundp 'tadidy-month--buffer) (get-buffer tadidy-month--buffer)))
+              ((get-buffer-window buf t)))
+    (if tadidy--drag-loop
+        (tadidy--live-schedule nil)
+      (with-current-buffer buf
+        (tadidy-month-refresh)))))
+
+(defun tadidy--source-entry (source abs)
+  "Return the entry of day ABS with a marker that is the same as SOURCE, or nil.
+SOURCE is an entry without a marker, of `tadidy-month-entries'.  The
+same entry has the title, the start and the kind of SOURCE."
+  ;; ponytail: two entries of a day with the same title, start and kind
+  ;; give the first one.  Keep a marker in the month entries if it shows.
+  (seq-find (lambda (e) (and (equal (plist-get e :title) (plist-get source :title))
+                             (eql (plist-get e :start) (plist-get source :start))
+                             (eq (plist-get e :kind) (plist-get source :kind))))
+            (tadidy-day-entries (calendar-gregorian-from-absolute abs))))
+
+(defun tadidy--move-entry (source from to)
+  "Give the entry SOURCE of the absolute day FROM the absolute day TO.
+The time stays.  SOURCE is as in `tadidy--source-entry'.  Save the Org
+buffer when it had no changes before.  Return non-nil when Org changed,
+else show why in the echo area."
+  (let ((entry (tadidy--source-entry source from))
+        (date (calendar-gregorian-from-absolute to)))
+    (cond ((= from to) nil)
+          ((not entry) (message "Entrée introuvable dans Org") nil)
+          ((tadidy--refusal entry) (message "%s" (tadidy--refusal entry)) nil)
+          (t (let* ((m (plist-get entry :marker))
+                    (buf (marker-buffer m))
+                    (modified (buffer-modified-p buf)))
+               (condition-case err
+                   (progn
+                     (org-with-point-at m
+                       (tadidy--write-time (plist-get entry :kind) (plist-get entry :start)
+                                           (plist-get entry :end) date))
+                     (unless modified
+                       (with-current-buffer buf
+                         (save-buffer)))
+                     (message "Replanifié au %s. Dans Org : %s" (tadidy--short-date date)
+                              (substitute-command-keys
+                               (format "\\<org-mode-map>\\[%s]"
+                                       (tadidy--org-command (plist-get entry :kind)))))
+                     t)
+                 (error (message "%s" (error-message-string err)) nil)))))))
+
+(defun tadidy--week-drag (event)
+  "Drag the image under the press EVENT to another day of the week view.
+The image follows the pointer.  At the release, the center of the
+image gives the day: its entry gets that day and keeps its time (see
+`tadidy--move-entry'), and the week draws again.  Return nil when the
+press is not on an image of an entry, or when the pointer did not
+move: then the press selects a day."
+  (pcase-let* ((`(,px . ,py) (rary--event-xy event))
+               (`(,kind ,id . ,_) (rary-hit px py))
+               (n (and (eq kind 'node) (gethash id tadidy--nodes)))
+               (source (plist-get (plist-get n :data) :source)))
+    (when source
+      (let* ((w0 (rary-pixel-to-world px py))
+             (x (plist-get n :x)) (y (plist-get n :y))
+             (rary-inhibit-change-hooks t)
+             ;; The live update waits for the end of the drag.
+             (tadidy--dragging t)
+             (at (tadidy--track-mouse
+                  event (lambda (p) (rary-move-node id (+ x (- (car p) (car w0))) (+ y (- (cdr p) (cdr w0))))))))
+        (unless (eq at 'click)
+          (let* ((from (plist-get (plist-get n :data) :day))
+                 (to (and (consp at) (floor (+ x (/ (plist-get n :w) 2.0) (- (car at) (car w0)))
+                                            (tadidy--day-width)))))
+            (if (and to (<= tadidy--week-first to (+ tadidy--week-first 6))
+                     (tadidy--move-entry source (tadidy--k-abs from) (tadidy--k-abs to)))
+                (tadidy--build)
+              (tadidy--put-back id)))
+          t)))))
 
 ;;;;; Week view
 
@@ -5010,16 +5558,15 @@ ends of the week in a window of 1600 pixels, but not the images.")
 
 (defun tadidy--week-images (entries)
   "Return up to 6 images for the ENTRIES of one day, as the month view does.
-Each image is (ASSET DONE MARK).  First the entries with a mark, then
-the done entries (their victory asset), then the monsters, then the
-open appointments."
-  (let* ((image (lambda (e) (list (tadidy-asset-for e) (plist-get e :done) (plist-get e :mark))))
+Each image is (ASSET DONE MARK ENTRY).  First the entries with a mark,
+then the done entries (their victory asset), then the monsters, then
+the open appointments."
+  (let* ((image (lambda (e) (list (tadidy-asset-for e) (plist-get e :done) (plist-get e :mark) e)))
          (rest (seq-remove (lambda (e) (plist-get e :mark)) entries))
          (open (seq-remove (lambda (e) (plist-get e :done)) rest)))
     (take 6 (append (mapcar image (seq-filter (lambda (e) (plist-get e :mark)) entries))
                     (mapcar image (seq-filter (lambda (e) (plist-get e :done)) rest))
-                    (make-list (seq-count (lambda (e) (eq (tadidy-asset-for e) 'monster)) open)
-                               '(monster nil nil))
+                    (mapcar image (seq-filter (lambda (e) (eq (tadidy-asset-for e) 'monster)) open))
                     (mapcar image (seq-filter (lambda (e) (eq (plist-get e :kind) 'timestamp)) open))))))
 
 (defun tadidy--week-height ()
@@ -5072,7 +5619,7 @@ crown above its weather.  The record of the day has
                   :image (tadidy-asset-file (intern (format "weather-%s" weather)) dark)
                   :data (list :day k))
             nodes))
-    (cl-loop for (asset done mark) in images
+    (cl-loop for (asset done mark entry) in images
              for i from 0
              ;; Two images on the ground, then two above them, and so on.
              for row = (/ i 2)
@@ -5085,7 +5632,7 @@ crown above its weather.  The record of the day has
              do (push (list x y size done) placed)
              (push (append (list :id id :kind 'image
                                  :x x :y y :w size :h size :title "" :image (tadidy-asset-file asset dark)
-                                 :data (list :day k))
+                                 :data (list :day k :source entry))
                            (tadidy--frame-keys asset dark id))
                    nodes)
              ;; A mark: its icon at the top right corner of the image.
@@ -5456,15 +6003,18 @@ The toolbar and the popover are above the days: there, the value is nil."
 
 (defun tadidy-week-mouse (event)
   "Select the day under the mouse press EVENT in the week view.
-On the toolbar or the popover, run `rary-mouse-down': a click on a
-button runs its command, as in the game."
+A drag of an image moves its entry to another day: see
+`tadidy--week-drag'.  On the toolbar or the popover, run
+`rary-mouse-down': a click on a button runs its command, as in the
+game."
   (interactive "e")
   ;; ponytail: rary has no public function for the canvas pixel of an event.
   (pcase-let ((`(,px . ,py) (rary--event-xy event)))
     (if (memq (car (rary-hit px py)) '(toolbar popover))
         (rary-mouse-down event)
       (when-let* ((k (tadidy--week-event-day event)))
-        (tadidy--week-select k)))))
+        (unless (tadidy--week-drag event)
+          (tadidy--week-select k))))))
 
 (defun tadidy-week-mouse-open (event)
   "Go back to the game on the day under the double click EVENT."
@@ -5512,7 +6062,8 @@ Keys:
 - \\[tadidy-week-open-day], \\[tadidy-week], \\`+', \\`0' or the wheel up go back to the game on
   the selected day.
 - \\[tadidy-month-open-from-road] shows the month of the selected day.
-- A click selects a day.  A double click opens it.
+- A click selects a day.  A double click opens it.  A drag of an image
+  to another day moves its entry to that day, at the same time.
 
 The game buffer turns this mode on and off itself."
   :lighter " Semaine")
@@ -5570,6 +6121,11 @@ Keys:
 - \\[tadidy-agenda] shows the Org agenda of the day beside the game, \\[tadidy-outline] the
   headings of the agenda files, \\[tadidy-review] flies the camera over the day,
   \\[tadidy-help] shows the panel of the keys with the keys of Org.
+- \\[tadidy-search] searches the entries of all the agenda files by title or tag,
+  in a panel: see `tadidy-search'.  While a panel is open, the player
+  does not move.
+- \\[tadidy-names] shows or hides the titles of all the items.  On a pgtk Emacs,
+  the titles also show while Alt is held down.
 
 Toolbar: at the top right, a button for each command.  The tip of a
 button gives its key and the Org command that it teaches.  The ring
@@ -5599,6 +6155,11 @@ World:
   clock of rary: at most 12 images per second at rest, none without
   the focus.  The item under the pointer grows a little and gets a
   gold glow.  The current item hops when the player arrives.
+- An entry with an end (or an effort) has a thin band below the
+  ground, from its start to its end: slate for an appointment, gold
+  for a priority A or a heavy task, cream for the others, pale when
+  done.  The bands of two open entries that overlap are red: the
+  pointer on a red band tells the conflict in the echo area.
 - After 19:30 and before 6:30 it is the night: a dark blue sky, stars,
   lit windows, and a moon for the time of now.
 - When the last entry of a day (2 entries with a keyword at least) is
@@ -5636,6 +6197,11 @@ Mouse:
 - Point at an item or select it: a handle shows at its top right
   corner.  Drag it to change the size of the item; the release writes
   the property TADIDY_SCALE.
+- Drag the right end of a duration band to change the end of its
+  entry: the minutes round to 5, \\`<escape>' changes nothing.  See
+  `tadidy--band-drag'.
+- In the week view and in the month view, drag an image to another day:
+  its entry gets that day and keeps its time.
 
 The edit commands of rary do nothing here.
 

@@ -64,6 +64,7 @@ dessine la scène, en construit une.
 - [Touches et souris](#touches-et-souris)
 - [Route sans fin](#route-sans-fin)
 - [Lecture de la scène](#lecture-de-la-scène)
+- [Lire le jour d'un coup d'œil](#lire-le-jour-dun-coup-dœil)
 - [Mouvement et clavier](#mouvement-et-clavier)
 - [Barre d'outils](#barre-doutils)
 - [Vue semaine](#vue-semaine)
@@ -257,6 +258,8 @@ demande un cadre graphique. Dans un terminal, utilisez l'agenda Org
 | `a` | Agenda Org du jour, dans une fenêtre à côté |
 | `p` | Plan des fichiers d'agenda, dans une fenêtre à côté |
 | `r` | Revue du jour |
+| `/` | Chercher une entrée dans tous les fichiers d'agenda, par titre ou étiquette. Voir [Lire le jour d'un coup d'œil](#lire-le-jour-dun-coup-dœil) |
+| `v` | Montrer ou cacher le titre de tous les objets. Sur un Emacs `pgtk`, tenir `Alt` les montre |
 | `?` | Panneau des touches, avec la touche Org de chaque commande |
 | `h` | Aide complète du mode |
 | `q` | Fermer la fenêtre |
@@ -309,6 +312,9 @@ Souris :
   - Le personnage ne se replanifie pas ainsi, ni une entrée sexp, ni
     une habitude sans `SCHEDULED`.
   - Une entrée faite garde sa ligne `CLOSED`.
+- Glisser le bout droit d'une bande de durée (sous le sol) : l'heure de
+  fin de l'entrée change. Voir
+  [Lire le jour d'un coup d'œil](#lire-le-jour-dun-coup-dœil).
 - Double clic sur le sol vide : crée une entrée TODO à cette heure,
   avec `org-capture`. Sur un nuage ou dans le ciel : entrée sans
   heure. Le modèle de capture est temporaire : vos
@@ -382,6 +388,40 @@ passe à l'aube du jour suivant, et les collines se raccordent.
 - Chaque jour de la semaine a des teintes un peu différentes.
 - Les commandes d'édition de rary sont désactivées : Tadidy modifie
   Org seulement par ses verbes.
+
+## Lire le jour d'un coup d'œil
+
+- **Bandes de durée.** Une entrée avec un début et une fin (ou un
+  début et un `Effort`) a une bande fine sur la règle des heures, juste
+  sous le sol, du début à la fin. La couleur donne le type : ardoise
+  pour un rendez-vous, or pour une priorité A ou une tâche lourde,
+  crème pour les autres entrées. Une entrée faite garde sa bande, plus
+  pâle. Les habitudes de l'enclos n'ont pas de bande.
+- **Changer la fin.** Glisser le bout droit d'une bande. Une étiquette
+  donne la fin et la durée, par exemple « fin 14:30 · 1 h 30 ». Les
+  minutes s'arrondissent à 5, comme au dépôt d'un objet. Le relâcher
+  écrit la fin dans Org : `org-schedule` pour une entrée `SCHEDULED`
+  (`<2026-10-08 jeu. 10:00-14:30>`), `org-deadline` pour une échéance,
+  la plage de l'horodatage pour un rendez-vous. Le début et la date
+  restent. `Échap` pendant le glisser ne change rien.
+- **Conflits.** Quand les bandes de deux entrées non faites d'un jour
+  se chevauchent, les deux bandes sont rouges. Le pointeur sur une
+  bande rouge donne « Conflit : TITRE A et TITRE B, de 10:30 à 11:30 »
+  dans la zone d'écho.
+- **Recherche.** `/` ouvre un panneau avec un champ de recherche et une
+  liste de 12 entrées au plus : titre, date et heure. La recherche
+  couvre tous les fichiers d'agenda, pas seulement les jours chargés.
+  Elle compare le titre et les étiquettes, sans casse. Pendant la
+  saisie, les objets trouvés dans la vue gardent leur opacité et ont le
+  halo de sélection ; les autres pâlissent. `↑` et `↓` choisissent une
+  ligne. `RET` ou un clic sur une ligne ferme le panneau, emmène le
+  personnage au jour et à l'objet, le sélectionne et montre sa bulle.
+  `Échap` ferme le panneau et rend leur opacité aux objets. Le
+  personnage ne bouge pas tant qu'un panneau est ouvert.
+- **Noms.** Tant que la touche `Alt` est tenue (sur un Emacs `pgtk`,
+  avec le suivi des touches), tous les objets montrent leur titre. Les
+  titres disparaissent au relâcher. `v` montre ou cache les titres sur
+  tous les Emacs.
 
 ## Mouvement et clavier
 
@@ -494,7 +534,10 @@ du personnage, du lundi au dimanche. Au zoom le plus faible du jeu,
 | `m` | Vue du mois du jour choisi |
 
 Souris : un clic choisit un jour, un double clic l'ouvre dans le jeu.
-Le bouton droit sur un jour donne « Ajouter ce jour-là… ».
+Le bouton droit sur un jour donne « Ajouter ce jour-là… ». Glisser une
+image dans la colonne d'un autre jour : son entrée prend ce jour et
+garde son heure (`org-schedule`, `org-deadline` ou l'horodatage), puis
+la semaine se redessine. `Échap` pendant le glisser ne change rien.
 
 ## Vue du mois
 
@@ -543,7 +586,10 @@ pas dans la route. Le pointeur sur une tuile ouvre une bulle : la date,
 « 4/7 faits · 2 rendez-vous · charge légère » et le bouton Ouvrir. La
 barre en haut à droite reprend les touches `p`, `n`, `.`, `j`, `w` et
 `?`.
-Le bouton droit sur une tuile donne « Ajouter ce jour-là… ».
+Le bouton droit sur une tuile donne « Ajouter ce jour-là… ». Glisser
+une image d'une tuile sur la tuile d'un autre jour : son entrée prend
+ce jour et garde son heure, puis le mois se redessine. Un relâcher hors
+de la grille ou `Échap` ne change rien.
 
 La lecture d'un mois passe par l'agenda Org, jour par jour (environ
 30 ms par jour pour un fichier de 400 titres). Tadidy garde chaque jour
@@ -842,7 +888,8 @@ changé. Il attend la fin d'un glisser ou d'une marche automatique. Le
 personnage et l'entrée sélectionnée restent en place. La surveillance
 s'arrête quand le tampon `*tadidy*` est fermé.
 
-La vue du mois ne suit pas les changements seule : `g` la relit.
+La vue du mois suit aussi les changements, quand une fenêtre la
+montre : elle relit le mois après le même délai d'inactivité.
 
 ## Images personnelles
 
@@ -1008,7 +1055,6 @@ des captures de `make shots`.
   chargée), l'horloge de rary passe avant les touches : `t` ou `RET`
   attendent la fin de l'animation en cours. Le film enregistré montre
   ce cas au début du feu d'artifice.
-- La vue du mois ne se met pas à jour seule : `g` la relit.
 - La première bascule vers la vue semaine lit les 7 jours dans Org :
   environ 50 ms. Les suivantes utilisent le cache.
 - Les menus d'Emacs n'affichent pas d'image : les types du clic droit
@@ -1030,6 +1076,11 @@ des captures de `make shots`.
 - Un défilement de la vue par rary (`Maj` et la molette) ne passe pas
   par la caméra de Tadidy : la vue n'est alignée sur les pixels qu'au
   déplacement suivant du personnage.
+- Un glisser dans la vue semaine ou mois retrouve l'entrée dans Org
+  par son titre, son heure et son type. De deux entrées d'un jour avec
+  le même titre et la même heure, il déplace la première.
+- Le panneau de recherche est au centre du canvas, sur un voile : les
+  objets trouvés se voient à travers le voile.
 - Seul GNU/Linux a été testé. Les tests de fenêtre tournent sous Xvfb.
 
 ## Licence

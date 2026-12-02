@@ -3,6 +3,33 @@
 All notable changes to this project are in this file. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Lot 4
+
+#### Added
+
+- Duration bands: an entry with an end (or an `Effort`) has a thin
+  band below the ground, from its start to its end. Drag the right end
+  of a band to change the end in Org (`org-schedule`, `org-deadline` or
+  the range of the timestamp), with the label « fin 14:30 · 1 h 30 ».
+  `Escape` cancels.
+- Conflicts: the bands of two open entries of a day that overlap are
+  red. The pointer on a red band gives the two titles and the common
+  time in the echo area.
+- `/` searches the entries of all the agenda files by title or tag,
+  in a rary panel. The objects found in the view stay bright, the
+  others fade. `RET` or a click goes to the day and the object.
+- Hold `Alt` (`pgtk` Emacs) to show the titles of all the objects.
+  `v` shows or hides them on all Emacs builds.
+- A drag of an image in the week view or in the month view moves its
+  entry to another day, at the same time.
+
+#### Changed
+
+- The month view follows the changes of Org, as the road does.
+- The character does not move while a panel is open.
+
 ## [0.1.0] - 2026-11-30
 
 The first version. Tadidy needs Emacs 32 with the canvas image type

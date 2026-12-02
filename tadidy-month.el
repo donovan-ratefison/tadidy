@@ -152,6 +152,7 @@ Keys:
 - :images, up to 3 asset symbols: the entries with a mark first,
   then the done entries (their victory asset, see `tadidy-asset-for'),
   then the monsters, then the open appointments.
+- :shown, the entries of these images, in the same order.
 - :mark, the mark of the day: the first of fire, important, star and
   heart that an entry has (see `tadidy--marks'), else nil.
 - :accomplished, non-nil when the day is accomplished, see
@@ -160,7 +161,16 @@ Keys:
          (marked (seq-filter (lambda (e) (plist-get e :mark)) entries))
          (rest (seq-remove (lambda (e) (plist-get e :mark)) entries))
          (load (apply #'+ (mapcar #'tadidy-month--minutes entries)))
-         (ratio (/ load (* 60.0 tadidy-month-free-hours))))
+         (ratio (/ load (* 60.0 tadidy-month-free-hours)))
+         (shown (take 3 (append
+                         marked
+                         (seq-filter (lambda (e) (plist-get e :done)) rest)
+                         (seq-filter (lambda (e) (and (not (plist-get e :done))
+                                                      (eq (tadidy-asset-for e) 'monster)))
+                                     rest)
+                         (seq-filter (lambda (e) (and (not (plist-get e :done))
+                                                      (eq (plist-get e :kind) 'timestamp)))
+                                     rest)))))
     (list :total (length entries)
           :done (- (length entries) (length open))
           :accomplished (tadidy--accomplished-p entries)
@@ -169,16 +179,8 @@ Keys:
           :weather (and entries (cond ((< ratio 0.5) 'sun) ((< ratio 1.0) 'cloud) (t 'storm)))
           :mark (seq-find (lambda (mark) (seq-some (lambda (e) (eq (plist-get e :mark) mark)) marked))
                           '(fire important star heart))
-          :images (take 3 (mapcar #'tadidy-asset-for
-                                  (append
-                                   marked
-                                   (seq-filter (lambda (e) (plist-get e :done)) rest)
-                                   (seq-filter (lambda (e) (and (not (plist-get e :done))
-                                                                (eq (tadidy-asset-for e) 'monster)))
-                                               rest)
-                                   (seq-filter (lambda (e) (and (not (plist-get e :done))
-                                                                (eq (plist-get e :kind) 'timestamp)))
-                                               rest)))))))
+          :images (mapcar #'tadidy-asset-for shown)
+          :shown shown)))
 
 ;;;; Grid
 
@@ -284,7 +286,8 @@ Only the days of the month have a tile node.  The other days are decor."
 (defun tadidy-month--day-nodes (abs summary dark)
   "Return the node plists of the content of day ABS with SUMMARY, for DARK.
 The content is the weather, up to 3 images, the icon of the mark of
-the day beside its number and, for an accomplished day, a crown."
+the day beside its number and, for an accomplished day, a crown.  An
+image has the entry that it shows in the key :source of its data."
   (let* ((xy (tadidy-month--xy abs))
          (x (car xy)) (y (cdr xy))
          (w (car tadidy-month--tile))
@@ -304,11 +307,13 @@ the day beside its number and, for an accomplished day, a crown."
       (push (list :id (format "d%d-mark" abs) :kind 'image :x (+ x 44) :y (+ y 7) :w 24 :h 24
                   :title "" :image file :data (list :day abs))
             nodes))
-    (dolist (asset images)
-      (push (list :id (format "d%d-i%d" abs (setq k (1+ k))) :kind 'image
-                  :x (+ x0 (* k step)) :y (+ y 44) :w size :h size
-                  :title "" :image (tadidy-asset-file asset dark) :data (list :day abs))
-            nodes))
+    (cl-loop for asset in images
+             for entry in (plist-get summary :shown)
+             do (push (list :id (format "d%d-i%d" abs (setq k (1+ k))) :kind 'image
+                            :x (+ x0 (* k step)) :y (+ y 44) :w size :h size
+                            :title "" :image (tadidy-asset-file asset dark)
+                            :data (list :day abs :source entry))
+                      nodes))
     ;; An accomplished day: a crown on the top edge of the tile.
     (when (plist-get summary :accomplished)
       (push (list :id (format "d%d-crown" abs) :kind 'image :x (+ x (/ w 2) -20) :y (- y 18)
@@ -421,7 +426,8 @@ in the cdr."
 (defun tadidy-month--build ()
   "Draw the month of the selected date.
 Read the days for `tadidy-month--budget' seconds, then show the month.
-A timer reads the other days by batches."
+A timer reads the other days by batches.  A change of an agenda buffer
+draws the month again: see `tadidy--watch' and `tadidy--month-live'."
   (tadidy-month--stop)
   (pcase-let* ((dark (tadidy--dark-p))
                (colors (tadidy-month--colors dark))
@@ -432,6 +438,8 @@ A timer reads the other days by batches."
           tadidy-month--rows rows
           tadidy-month--days (make-hash-table))
     (pcase-let ((`(,read . ,rest) (tadidy-month--read-some days tadidy-month--budget)))
+      ;; After the read: the read visits the agenda files.
+      (tadidy--watch)
       (rary-hide-popover)
       (let ((rary-inhibit-change-hooks t))
         (rary-clear)
@@ -612,11 +620,12 @@ not exist.  In the week view, \\`m' comes back to the month."
 (defun tadidy-month-mouse-down (event)
   "Act on the mouse press EVENT.
 On a day, select it and open it after the delay of a double click:
-the second click of a double click does not reach the game.  Else run
+the second click of a double click does not reach the game.  A drag of
+an image of a day moves its entry: see `tadidy-month--drag'.  Else run
 `rary-mouse-down': the toolbar, the popover and the pan."
   (interactive "e")
   (if-let* ((abs (tadidy-month--event-day event)))
-      (progn
+      (unless (tadidy-month--drag event)
         (unless (= abs (tadidy-month--abs))
           (tadidy-month--select abs))
         (unless (timerp tadidy-month--open-timer)
@@ -624,6 +633,41 @@ the second click of a double click does not reach the game.  Else run
                 (run-with-timer (if (numberp double-click-time) (/ double-click-time 1000.0) 0.4)
                                 nil #'tadidy-month--open-later (current-buffer) abs))))
     (rary-mouse-down event)))
+
+(defun tadidy-month--drag (event)
+  "Drag the image under the press EVENT to the tile of another day.
+The image follows the pointer.  At the release, the tile under the
+pointer gives the day: the entry of the image gets that day and keeps
+its time (see `tadidy--move-entry'), and the month draws again.
+Return nil when the press is not on an image of an entry, or when the
+pointer did not move: then the press is a click on the day."
+  (pcase-let* ((`(,px . ,py) (rary--event-xy event))
+               (`(,kind ,id . ,_) (rary-hit px py))
+               (node (and (eq kind 'node) (rary-node id)))
+               (data (and node (rary-node-data node))))
+    (when-let* ((source (plist-get data :source)))
+      (let* ((w0 (rary-pixel-to-world px py))
+             (x (rary-node-x node)) (y (rary-node-y node))
+             (rary-inhibit-change-hooks t)
+             (at (progn (rary-hide-popover)
+                        (rary-raise-node id)
+                        (tadidy--track-mouse
+                         event (lambda (p) (rary-move-node id (+ x (- (car p) (car w0)))
+                                                           (+ y (- (cdr p) (cdr w0)))))))))
+        (unless (eq at 'click)
+          (if-let* ((to (and (consp at) (tadidy-month--abs-at (car at) (cdr at))))
+                    ((tadidy--move-entry source (plist-get data :day) to)))
+              (tadidy-month--build)
+            (rary-move-node id x y))
+          t)))))
+
+(defun tadidy-month--abs-at (x y)
+  "Return the absolute day of the tile at the world point X, Y.
+Return nil out of the grid."
+  (let ((col (floor x (+ (car tadidy-month--tile) tadidy-month--gap)))
+        (row (floor y (+ (cdr tadidy-month--tile) tadidy-month--gap))))
+    (and (<= 0 col 6) (<= 0 row (1- tadidy-month--rows))
+         (+ tadidy-month--first (* 7 row) col))))
 
 (defun tadidy-month-mouse-open (event)
   "Open the day under the double click EVENT at once."
@@ -751,8 +795,11 @@ Keys:
   \\[tadidy-month-this-month] shows the current month, \\[tadidy-month-goto-date] reads a date.
 - \\[tadidy-month-refresh] reads the month again.  \\[quit-window] closes the window.
 
-Mouse: a click or a double click on a day opens it.  The popover of a
-day gives its date, the done entries, the appointments and the load.
+Mouse: a click or a double click on a day opens it.  Drag an image of
+a day to the tile of another day: its entry gets that day and keeps
+its time.  The popover of a day gives its date, the done entries, the
+appointments and the load.  A change in an agenda buffer, a save or a
+revert draws the month again after a short idle time.
 
 \\{tadidy-month-mode-map}"
   (setq-local rary-inhibit-undo t)
