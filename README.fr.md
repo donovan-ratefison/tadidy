@@ -674,10 +674,11 @@ sur la sortie l'utilise. Une entrée avec des sous-titres ou des cases
 à cocher montre un petit signe à son coin haut gauche sous le
 pointeur.
 
-Le passage est une petite scène : le personnage s'enfonce dans la
-plaque, un iris se ferme sur elle, le lieu change pendant le noir,
+Le passage est une petite scène : la plaque s'ouvre, le personnage
+s'y enfonce, un iris se ferme sur elle, le lieu change pendant le noir,
 l'iris s'ouvre sur la sortie du nouveau lieu, et le personnage en sort
-en montant. La sortie fait le chemin inverse et rend le personnage et
+en montant. La sortie fait le chemin inverse (la plaque de la route s'ouvre sous
+le personnage, puis se referme) et rend le personnage et
 la caméra à leur place exacte sur la route. Pendant la scène, les
 touches du jeu ne bougent pas le personnage. Il faut un rary avec
 `rary-run-transition` : avec un rary plus ancien, le lieu change tout

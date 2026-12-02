@@ -9124,17 +9124,36 @@ Fade it from A0 to A1, and the shadow too.  It takes
 
 (declare-function rary-run-transition "rary" (kind &rest props))
 
-(defun tadidy--pass (from to dy switch)
+(defun tadidy--manhole-look (id open)
+  "Show the manhole of item ID open when OPEN is non-nil, else closed.
+The image `room-manhole-open' has the same hole and the same ground
+as `room-manhole'.  Do nothing for another item, or without the image."
+  (when-let* ((n (gethash id tadidy--nodes))
+              ((eq 'room-manhole (plist-get (plist-get (plist-get n :data) :entry) :asset)))
+              ((rary-node id))
+              (file (tadidy-asset-file 'room-manhole-open (tadidy--dark-p))))
+    (let ((rary-inhibit-change-hooks t))
+      (if open
+          (rary-update-node id :image file :frames nil)
+        (rary-update-node id :image (plist-get n :image) :frames (plist-get n :frames)
+                          :fps (plist-get n :fps) :phase (plist-get n :phase))))))
+
+(defun tadidy--pass (from to dy switch &optional from-id)
   "Change the place with SWITCH, a function that draws the new place.
 With `rary-run-transition', the player goes out at the world point
 FROM (X . Y): it goes DY times its height down (a negative DY goes up)
 and fades in `tadidy--pass-time' seconds.  Then an iris closes on FROM,
 SWITCH draws the new place while the screen is covered, the iris
 opens on the world point TO, and the player comes up out of the
-ground.  During the pass, the keys of the game do not move the
-player.  Without `rary-run-transition', call SWITCH at once."
-  (if (not (fboundp 'rary-run-transition))
-      (funcall switch)
+ground.  A manhole opens under the player that goes in (item FROM-ID)
+or comes out (the item near it), see `tadidy--manhole-look'.  During
+the pass, the keys of the game do not move the player, and a second
+pass does nothing.  Without `rary-run-transition', call SWITCH at
+once."
+  (cond
+   ((tadidy--passing-p) nil)
+   ((not (fboundp 'rary-run-transition)) (funcall switch))
+   (t
     (let ((buf (current-buffer))
           (h (cdr (tadidy--player-size))))
       (rary-stop-animation 'tadidy-motion)
@@ -9142,6 +9161,7 @@ player.  Without `rary-run-transition', call SWITCH at once."
       (setq tadidy--passing (float-time)
             tadidy--goal nil
             tadidy--keys nil)
+      (tadidy--manhole-look from-id t)
       (tadidy--slide
        0 (* dy h) 1.0 0.0 'tadidy-pass-out
        (lambda ()
@@ -9151,6 +9171,7 @@ player.  Without `rary-run-transition', call SWITCH at once."
                       (when (buffer-live-p buf)
                         (with-current-buffer buf
                           (funcall switch)
+                          (tadidy--manhole-look tadidy--at t)
                           (dolist (id '("player" "shadow"))
                             (when (rary-node id)
                               (rary-fade-node id 0.0 0.0)))
@@ -9161,8 +9182,9 @@ player.  Without `rary-run-transition', call SWITCH at once."
                       (tadidy--slide (* 0.8 h) 0 0.0 1.0 'tadidy-pass-in
                                      (lambda ()
                                        (setq tadidy--passing nil)
+                                       (tadidy--manhole-look tadidy--at nil)
                                        (let ((rary-inhibit-change-hooks t))
-                                         (tadidy--place-player)))))))))))))
+                                         (tadidy--place-player))))))))))))))
 
 (defun tadidy--item-point (id)
   "Return the center (X . Y) of item ID, else of the player."
@@ -9238,7 +9260,8 @@ sewer."
                       (or dy 1)
                       (lambda ()
                         (push place tadidy--places)
-                        (tadidy--place-draw layout)))))))
+                        (tadidy--place-draw layout))
+                      from)))))
 
 (defun tadidy--leave (depth &optional now)
   "Leave the places down to DEPTH places on the stack: 0 is the road.

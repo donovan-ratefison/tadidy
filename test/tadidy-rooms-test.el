@@ -412,9 +412,15 @@ is no transition: see `tadidy-rooms-test-transition'."
       (cl-letf (((symbol-function 'rary-run-transition)
                  (lambda (kind &rest props)
                    (push (cons kind props) calls)
-                   ;; The keys of the game do not move the player.
+                   ;; The keys of the game do not move the player, and
+                   ;; a second pass does nothing.
                    (should (tadidy--passing-p))
                    (should (eq 'none (tadidy--intent)))
+                   (should-not (tadidy--pass '(0 . 0) '(0 . 0) 1 (lambda () (error "Second pass"))))
+                   ;; The manhole is open under the player that goes in.
+                   (when (and (rary-node "d0:manhole") (tadidy-asset-file 'room-manhole-open))
+                     (should (equal (tadidy-asset-file 'room-manhole-open (tadidy--dark-p))
+                                    (rary-node-image (rary-node "d0:manhole")))))
                    (funcall (plist-get props :midpoint))
                    (funcall (plist-get props :done)))))
         (tadidy-rooms-test--stand "d0:manhole")
@@ -445,6 +451,28 @@ is no transition: see `tadidy-rooms-test-transition'."
     (should-not tadidy--passing)
     (tadidy-escape)
     (should-not tadidy--places)))
+
+(ert-deftest tadidy-rooms-test-rary-transition ()
+  ;; The transition of rary: with `rary-animate' nil it ends at once,
+  ;; :midpoint then :done.  The place, the player and the manhole are
+  ;; as before.
+  (skip-unless (fboundp 'rary-run-transition))
+  (let ((real (symbol-function 'rary-run-transition)))
+    (tadidy-rooms-test--with-game
+      (cl-letf (((symbol-function 'rary-run-transition) real))
+        (tadidy-rooms-test--stand "d0:manhole")
+        (let ((x (tadidy-motion-state-x tadidy--body)))
+          (tadidy-down)
+          (should (eq 'sewer (plist-get (car tadidy--places) :kind)))
+          (should-not (rary-transition-active-p))
+          (should-not (tadidy--passing-p))
+          (tadidy-escape)
+          (should-not tadidy--places)
+          (should-not (tadidy--passing-p))
+          (should (= x (tadidy-motion-state-x tadidy--body)))
+          ;; The manhole is closed again.
+          (should (equal (plist-get (gethash "d0:manhole" tadidy--nodes) :image)
+                         (rary-node-image (rary-node "d0:manhole")))))))))
 
 ;;;; Help
 

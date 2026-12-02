@@ -672,10 +672,11 @@ character, in its popover, and in its menu (right click). `RET` on a
 door or on the exit uses it. An entry with subheadings or check boxes
 shows a small sign at its top left corner when the pointer is on it.
 
-The way in is a short scene: the character sinks into the manhole,
-an iris closes on it, the place changes while the screen is black,
+The way in is a short scene: the manhole opens, the character sinks
+into it, an iris closes on it, the place changes while the screen is black,
 the iris opens on the exit of the new place, and the character comes
-up out of it. The way out does the same in reverse and gives back
+up out of it. The way out does the same in reverse (the manhole of the road opens
+under the character, then closes) and gives back
 the character and the camera at their exact place on the road. During
 the scene, the keys of the game do not move the character. This
 needs a rary with `rary-run-transition`: with an older rary, the place

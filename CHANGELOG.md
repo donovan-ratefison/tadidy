@@ -41,7 +41,7 @@ tiles, panels, toasts and the HUD).
   a room, the title is a breadcrumb; a click on a title goes back to
   that place.
 - With `rary-run-transition` in rary, the way in is a short scene: the
-  character sinks into the manhole, an iris closes on it and opens on
+  manhole opens (`room-manhole-open`), the character sinks into it, an iris closes on it and opens on
   the exit of the new place, and the character comes up. Without it,
   the place changes at once. The keys of the game do not move the
   character during the scene.
