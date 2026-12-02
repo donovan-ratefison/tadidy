@@ -5037,33 +5037,32 @@ that TEXT has no date."
   "Return DATE (MONTH DAY YEAR) as (YEAR MONTH DAY), the dates of rary, or nil."
   (and date (list (nth 2 date) (car date) (nth 1 date))))
 
-(defun tadidy--date-marks (date)
-  "Return the days (YEAR MONTH DAY) of the month of DATE with an open entry.
-DATE is (MONTH DAY YEAR).  The read uses the cache of the month view,
+(defun tadidy--date-marks (month)
+  "Return the days (YEAR MONTH DAY) of MONTH with an open entry.
+MONTH is (YEAR MONTH).  The read uses the cache of the month view,
 see `tadidy-month-entries'."
   ;; ponytail: the first read of a month costs about 30 ms a day for
   ;; 400 headings (0.2 s for a month of a real agenda), then the cache
   ;; answers.  Upgrade path: a deadline and a timer, as in
   ;; `tadidy-month--build'.
   (require 'tadidy-month)
-  (pcase-let* ((`(,month ,_ ,year) date)
+  (pcase-let* ((`(,year ,month) month)
                (one (calendar-absolute-from-gregorian (list month 1 year))))
     (cl-loop for (abs . entries) in (tadidy-month-entries
                                      (number-sequence one (+ one (calendar-last-day-of-month month year) -1)))
              when (seq-some (lambda (e) (not (plist-get e :done))) entries)
              collect (tadidy--ymd (calendar-gregorian-from-absolute abs)))))
 
-(defun tadidy--date-spec (title date pick text &optional error day)
+(defun tadidy--date-spec (title date pick text &optional error day month)
   "Return the spec of the date panel TITLE.
 DATE is the date that the panel gives now, PICK the key of the quick
 date or nil, TEXT the text of the field and ERROR its error or nil.
 DAY is the selected day of the calendar, default DATE.  The calendar
-shows the month of DAY, and marks its days with an open entry."
-  ;; ponytail: the buttons of the month of the calendar call no
-  ;; callback, so the marks stay those of the month of DAY.  Upgrade
-  ;; path: a callback of rary for a new month.
-  (let ((day (or day date))
-        (today (calendar-current-date)))
+shows MONTH (YEAR MONTH), default the month of DAY, and marks its days
+with an open entry."
+  (let* ((day (or day date))
+         (today (calendar-current-date))
+         (month (or month (take 2 (tadidy--ymd (or day today))))))
     (list :title title
           :width 440
           :sections
@@ -5071,10 +5070,10 @@ shows the month of DAY, and marks its days with an open entry."
                       :options ,(mapcar (pcase-lambda (`(,key ,label ,_)) (list :value key :label label))
                                         (tadidy--date-picks)))
                      (:type calendar :key day :value ,(tadidy--ymd day)
-                      :month ,(take 2 (tadidy--ymd (or day today))) :today ,(tadidy--ymd today)
+                      :month ,month :today ,(tadidy--ymd today)
                       :first-day 1 :day-names ("L" "M" "M" "J" "V" "S" "D")
                       :month-names ,(mapcar #'capitalize tadidy--month-names)
-                      :marks ,(tadidy--date-marks (or day today)))
+                      :marks ,(tadidy--date-marks month))
                      (:type field :key text :label "Autre date" :value ,text
                       :placeholder "+2d, ven, 2027-01-15" :submit t
                       :detail ,(and date (concat "Date : " (tadidy--date-text date t)))
@@ -5090,7 +5089,8 @@ tomorrow, next Monday, in a week), a calendar of the month and a
 field with the syntax of `org-read-date': \"+2d\", \"ven\",
 \"2027-01-15\".  A quick date, a day of the calendar or a text gives
 the date: the calendar selects it, and the detail of the field shows
-it, or an error.  A double click on a day chooses it at once.  DEFAULT
+it, or an error.  A new month of the calendar gets its marks.  A
+double click on a day chooses it at once.  DEFAULT
 is the date when the user picks nothing.  CALLBACK runs in the current
 buffer.  A cancel calls CANCEL with no argument, when it is non-nil."
   (let ((board (current-buffer))
@@ -5120,6 +5120,9 @@ buffer.  A cancel calls CANCEL with no argument, when it is non-nil."
                    day (or date day))
              (pcase action
                ('change (rary-panel-update (tadidy--date-spec title date new text error day)))
+               ;; The buttons of the calendar show another month: its marks.
+               ('month (rary-panel-update (tadidy--date-spec title date new text error day
+                                                             (alist-get 'day-month values))))
                ('ok (if error
                         (rary-show-panel (tadidy--date-spec title nil new text error day) #'answer)
                       (when (buffer-live-p board)

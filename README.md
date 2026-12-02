@@ -185,9 +185,9 @@ Tadidy needs three things:
 
 - Emacs 32 built with the canvas image type;
 - the package [rary](https://github.com/donovan-ratefison/rary) with
-  the calendar item of panels and `rary-appearance-changed-hook`
-  (commit `bb53e08` or later), with its compiled module
-  `rary-core`;
+  the calendar item of panels (with its action `month`) and
+  `rary-appearance-changed-hook` (commit `cd96e05` or later), with its
+  compiled module `rary-core`;
 - files in `org-agenda-files`.
 
 ### 1. Emacs 32 with canvas and rary
@@ -1350,10 +1350,6 @@ screenshots of `make shots`.
 - The key tracking needs a `pgtk` Emacs. With no key tracking, Tadidy
   guesses a held key from the keyboard repeat, and the jump always has
   its maximum height.
-- In the calendar of the date panel, the buttons `‹` and `›` show
-  another month without its dots: the dots are those of the month of
-  the selected day. Select a day of that month (or use `<prior>` and
-  `<next>`) to see them.
 - On a HiDPI screen (scale 2), the game runs at about 15 frames per
   second, and the rest with the focus uses about 40 % of a core.
 - When an animation frame takes more than 1/60 s (HiDPI screen, busy

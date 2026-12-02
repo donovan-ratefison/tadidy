@@ -189,9 +189,9 @@ Tadidy demande trois choses :
 
 - Emacs 32 compilé avec le type d'image canvas ;
 - le paquet [rary](https://github.com/donovan-ratefison/rary) avec
-  l'item calendrier des panneaux et `rary-appearance-changed-hook`
-  (commit `bb53e08` ou plus récent), avec son module
-  `rary-core` compilé ;
+  l'item calendrier des panneaux (avec son action `month`) et
+  `rary-appearance-changed-hook` (commit `cd96e05` ou plus récent),
+  avec son module `rary-core` compilé ;
 - des fichiers dans `org-agenda-files`.
 
 ### 1. Emacs 32 avec canvas et rary
@@ -1356,10 +1356,6 @@ des captures de `make shots`.
 - Le suivi des touches demande un Emacs `pgtk`. Sans lui, une touche
   tenue est devinée par la répétition du clavier, et le saut a
   toujours sa hauteur maximale.
-- Dans le calendrier du panneau de date, les boutons `‹` et `›`
-  montrent un autre mois sans ses points : les points sont ceux du
-  mois du jour choisi. Choisir un jour de ce mois (ou utiliser
-  `<prior>` et `<next>`) les montre.
 - Sur un écran HiDPI (échelle 2), le jeu tourne à environ 15 images
   par seconde et le repos avec le focus coûte environ 40 % d'un cœur.
 - Quand une image d'animation dépasse 1/60 s (écran HiDPI, machine

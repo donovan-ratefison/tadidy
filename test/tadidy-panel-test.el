@@ -249,7 +249,18 @@
                                12)
                          t)
         (should-not (rary-panel))
-        (should (equal '(10 10 2026) got))))))
+        (should (equal '(10 10 2026) got))
+        ;; The button ‹ shows October: the marks of October, the same day.
+        (tadidy--read-date "Aller à une date" '(11 20 2026) #'ignore)
+        (should-not (member '(2026 10 9) (plist-get (tadidy-test--item 'day) :marks)))
+        (rary-panel--act (list "nav" (cl-position 'day rary-panel--items
+                                                  :key (lambda (i) (plist-get i :key)))
+                               0)
+                         nil)
+        (should (equal '(2026 10) (plist-get (tadidy-test--item 'day) :month)))
+        (should (member '(2026 10 9) (plist-get (tadidy-test--item 'day) :marks)))
+        (should (equal '(2026 11 20) (alist-get 'day (rary-panel-values))))
+        (rary-hide-panel)))))
 
 (ert-deftest tadidy-panel-test-goto-keys ()
   (tadidy-test--with-game

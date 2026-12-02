@@ -5,8 +5,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-Tadidy needs rary at commit `bb53e08` or later (the calendar item of
-panels and `rary-appearance-changed-hook`).
+Tadidy needs rary at commit `cd96e05` or later (the calendar item of
+panels with its action `month`, and `rary-appearance-changed-hook`).
 
 ### The calendar of the date panel
 
@@ -20,6 +20,8 @@ panels and `rary-appearance-changed-hook`).
   same date: the calendar selects it and the line below the field
   shows it. A double click on a day chooses it at once. `RET` chooses
   the date that shows.
+- The buttons `‹` and `›` of the calendar show another month with the
+  dots of its open entries.
 
 ### Fixed: the light and dark look
 
