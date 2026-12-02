@@ -1,0 +1,12 @@
+#+TITLE: Grenier
+#+TADIDY_ROOM: palace
+#+TADIDY_SECRET: t
+
+# Données fictives.  Une salle secrète : une fissure du souterrain,
+# cachée jusqu'à ce que le personnage passe près d'elle.
+
+* Malle
+** Lettres de grand-mère
+Le paquet noué d'un ruban rouge.
+** Boîte à boutons
+Celle en fer, sur l'étagère du haut.

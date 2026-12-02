@@ -20,9 +20,10 @@ clean-emacs = $(EMACS) -Q -mm -L . -L $(ELC) -L $(RARY) \
   --eval "(progn (tool-bar-mode -1) (menu-bar-mode -1) (scroll-bar-mode -1) (load-theme '$(1) t))"
 
 # The film in a clean Emacs with the theme $(1).  "shots" uses the same command.
-film = $(call clean-emacs,$(1)) -l tadidy-showcase --eval "(run-with-timer 1 nil 'tadidy-showcase)"
+# $(2) is the command of the film, tadidy-showcase by default.
+film = $(call clean-emacs,$(1)) -l tadidy-showcase --eval "(run-with-timer 1 nil '$(or $(2),tadidy-showcase))"
 
-.PHONY: test showcase play shots compile elc bench demo-video
+.PHONY: test showcase showcase-hidden-room play shots shots-hidden-room compile elc bench demo-video
 
 # load-prefer-newer: an old rary.elc must not hide a newer rary.el.
 test:
@@ -31,6 +32,7 @@ test:
 	  -l test/tadidy-life-test.el -l test/tadidy-add-test.el -l test/tadidy-juice-test.el \
 	  -l test/tadidy-edit-test.el -l test/tadidy-glance-test.el -l test/tadidy-panel-test.el -l test/tadidy-sheet-test.el \
 	  -l test/tadidy-rituals-test.el -l test/tadidy-rooms-test.el -l test/tadidy-rooms2-test.el \
+	  -l test/tadidy-showcase-test.el \
 	  -f ert-run-tests-batch-and-exit
 
 # Compile on each run and delete the .elc files at the end: a stale
@@ -53,6 +55,10 @@ elc:
 showcase: compile
 	$(call film,$(THEME)); rm -rf $(ELC_FILES) $(ELC)
 
+# The film of the secret rooms on the demo agenda and the demo rooms.
+showcase-hidden-room: compile
+	$(call film,$(THEME),tadidy-showcase-rooms); rm -rf $(ELC_FILES) $(ELC)
+
 # Tadidy on your Org files, without the film.
 # Écrit dans vos fichiers Org quand vous utilisez t.
 play: compile
@@ -64,6 +70,13 @@ play: compile
 shots: compile
 	scripts/shots.sh out "" $(call film,modus-operandi) && \
 	  scripts/shots.sh out -sombre $(call film,modus-vivendi); \
+	  status=$$?; rm -rf $(ELC_FILES) $(ELC); exit $$status
+
+# The film of the secret rooms on a private X server, with a screenshot
+# at each numbered step in out/salles/.
+shots-hidden-room: compile
+	SHOTS_FILES= scripts/shots.sh out/salles "" $(call film,modus-operandi,tadidy-showcase-rooms) && \
+	  SHOTS_FILES= scripts/shots.sh out/salles -sombre $(call film,modus-vivendi,tadidy-showcase-rooms); \
 	  status=$$?; rm -rf $(ELC_FILES) $(ELC); exit $$status
 
 # Frame times of the motion loop on a private X server, in out/bench.txt:

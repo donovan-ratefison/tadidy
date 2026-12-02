@@ -172,13 +172,21 @@ Sans réglage, `EMACS` vaut `emacs`, `RARY` vaut `../rary` et
 - `make shots` : joue le film sans fenêtre visible (serveur Xvfb privé)
   et écrit des captures PNG dans `out/`, en thème clair et sombre.
   Demande `Xvfb`, `import` (ImageMagick) et `xdotool`.
+- `make showcase-hidden-room` : joue un film d'environ 75 secondes sur
+  les salles secrètes : le souterrain, le palais de mémoire, le
+  quartier de projet, l'atelier d'une entrée et la grotte d'une entrée
+  secrète. Voir [Salles secrètes](#salles-secrètes).
+- `make shots-hidden-room` : joue ce film sans fenêtre visible et écrit
+  une capture de chaque étape dans `out/salles/`, en thème clair et
+  sombre.
 - `make bench` : mesure la fluidité sans fenêtre visible. Voir
   [Performance](#performance).
 - `make play` : ouvre Tadidy sur vos fichiers Org, sans film. La liste
   vient de `ORG_FILES`. Les touches `t` et `c`, le glisser et
   l'éditeur écrivent dans ces fichiers.
 
-`make showcase`, `make shots` et `make play` construisent d'abord le
+`make showcase`, `make showcase-hidden-room`, `make shots`,
+`make shots-hidden-room` et `make play` construisent d'abord le
 module de rary (`make build` dans rary, avec cargo). `make bench`
 prend le module tel qu'il est. Toutes compilent les fichiers Lisp de
 rary dans `out/elc` et ceux de Tadidy dans le dépôt, puis suppriment
@@ -656,6 +664,21 @@ Une salle est une vue de vos fichiers Org sous la route : jamais une
 base à part. Org reste la seule source de données. Chaque verbe d'une
 salle lance la vraie commande Org, avec le même toast et la même
 annulation que sur la route.
+
+Pour voir les salles sans rien régler, lancez
+`make showcase-hidden-room`. Le film copie l'agenda de démonstration et
+trois salles de démonstration (`demo/rooms/` : un palais de mémoire, un
+quartier de projet et un grenier secret) dans un dossier temporaire.
+Le personnage marche jusqu'à chaque entrée et utilise les vraies
+commandes : la plaque, le souterrain et sa fissure cachée, le palais
+(la bulle d'un objet, un glisser vers un socle, la promenade `r`), le
+quartier (une maison glissée vers `DONE`, la nuit et le jour avec `T`),
+l'atelier de « Repeindre le salon » (`t` sur une sous-tâche) et la
+grotte de l'entrée secrète « Coffre aux souvenirs ». Une touche arrête
+le film. Le film ne change que la copie : votre dossier des salles,
+votre fichier d'état et `org-agenda-files` ne changent pas.
+`make shots-hidden-room` écrit une capture de chaque étape dans
+`out/salles/`.
 
 | | |
 |---|---|

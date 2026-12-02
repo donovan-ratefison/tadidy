@@ -85,6 +85,14 @@ SCHEDULED: <@J0@>
 * DONE Rapport mensuel
 CLOSED: [@J0@ 08:45] SCHEDULED: <@J0@ 17:00>
 
+* TODO Repeindre le salon
+SCHEDULED: <@J0@ 18:30>
+- [X] Protéger le sol
+- [ ] Acheter les rouleaux
+** DONE Vider la pièce
+** TODO Poncer les murs
+** TODO Peindre les murs
+
 * Dîner avec Hery
 <@J0@ 20:00>
 
@@ -139,3 +147,12 @@ DEADLINE: <@J3@ -0d>
 * Fête des voisins
 <@J4@>
 Apporter une tarte.
+
+* [#B] Coffre aux souvenirs
+SCHEDULED: <@J0@>
+:PROPERTIES:
+:TADIDY_SECRET: t
+:END:
+** Photos de vacances
+** Lettres de Lova
+** Clé du grenier

@@ -1,0 +1,27 @@
+#+TITLE: Palais de mémoire
+#+TADIDY_ROOM: palace
+
+# Données fictives.  Une pièce par titre de niveau 1, un objet par
+# titre de niveau 2.  La première ligne du corps s'affiche au survol.
+
+* Entrée
+** Code du portail
+4521B, puis la touche verte.
+** Taille de chaussures
+42 pour moi, 37 pour Lova.
+
+* Salon
+** Mot de passe wifi
+Réseau Maison, clé : soleil-de-mars.
+** Anniversaire de Lova
+Le 14 mai. Elle aime les pivoines.
+** Numéro de la plombière
+034 00 000 00, le matin seulement.
+
+* Bureau
+** Groupe sanguin
+O positif.
+** Code de la consigne
+Casier 12, code 0715.
+** Clé de la cave
+Dans la boîte bleue, derrière la porte.

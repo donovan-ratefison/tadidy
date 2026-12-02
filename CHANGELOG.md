@@ -8,6 +8,28 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Tadidy needs rary at commit `cd96e05` or later (the calendar item of
 panels with its action `month`, and `rary-appearance-changed-hook`).
 
+### The film of the secret rooms
+
+- `make showcase-hidden-room` plays a film of about 75 seconds,
+  `tadidy-showcase-rooms`: the character walks to the manhole, the
+  sewer and its hidden crack, the memory palace (bubble, drag to a
+  pedestal, the walk `r`), the project district (a house dragged to
+  `DONE`, night and day with `T`), the workshop of an entry (`t` on a
+  subtask) and the cave of a secret entry. It uses the real commands
+  and the real transitions. A key stops it.
+- `make shots-hidden-room` writes a screenshot of each step to
+  `out/salles/`, in the light and the dark theme. A step of a film
+  with a name that starts with two digits gives a screenshot of that
+  name (`scripts/shots.sh`).
+- The demo has three rooms in `demo/rooms/` (`palais.org`,
+  `projet.org` and the secret `grenier.org`), and two entries of
+  today: « Repeindre le salon » (subtasks and check boxes) and the
+  secret « Coffre aux souvenirs ».
+- The two films set `tadidy-rooms-directory` and the state file in the
+  copy of the demo, as local values of the game buffer: they do not
+  read or write your rooms and your state file. At its end, a film
+  gives back the light or dark look of before.
+
 ### The calendar of the date panel
 
 - The date panel (`j` in the game, in the week view and in the month

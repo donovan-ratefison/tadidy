@@ -168,13 +168,21 @@ With no setting, `EMACS` is `emacs`, `RARY` is `../rary` and
 - `make shots`: plays the film with no visible window (a private Xvfb
   server) and writes PNG screenshots to `out/`, in the light and the
   dark theme. It needs `Xvfb`, `import` (ImageMagick) and `xdotool`.
+- `make showcase-hidden-room`: plays a film of about 75 seconds on the
+  secret rooms: the sewer, the memory palace, the project district,
+  the workshop of an entry and the cave of a secret entry. See
+  [Secret rooms](#secret-rooms).
+- `make shots-hidden-room`: plays this film with no visible window and
+  writes a screenshot of each step to `out/salles/`, in the light and
+  the dark theme.
 - `make bench`: measures the smoothness with no visible window. See
   [Performance](#performance).
 - `make play`: opens Tadidy on your Org files, with no film. The list
   comes from `ORG_FILES`. The keys `t` and `c`, the drag and the
   editor write to these files.
 
-`make showcase`, `make shots` and `make play` first build the rary
+`make showcase`, `make showcase-hidden-room`, `make shots`,
+`make shots-hidden-room` and `make play` first build the rary
 module (`make build` in rary, with cargo). `make bench` uses the
 module as it is. All of them compile the Lisp files of rary into
 `out/elc` and the Lisp files of Tadidy in the repository, then delete
@@ -655,6 +663,19 @@ A room is a view of your Org files under the road: it is never a
 separate base. Org stays the only source of data. Each verb in a room
 runs the real Org command, with the same toast and the same undo as
 on the road.
+
+To see the rooms with no setup, run `make showcase-hidden-room`. The
+film copies the demo agenda and three demo rooms (`demo/rooms/`: a
+memory palace, a project district and a secret attic) to a temporary
+directory. The character walks to each way in and uses the real
+commands: the manhole, the sewer and its hidden crack, the palace (the
+bubble of an object, a drag to a pedestal, the walk `r`), the district
+(a house dragged to `DONE`, the night and the day with `T`), the
+workshop of « Repeindre le salon » (`t` on a subtask) and the cave of
+the secret entry « Coffre aux souvenirs ». A key stops the film. The
+film changes the copy only: your rooms directory, your state file and
+`org-agenda-files` do not change. `make shots-hidden-room` writes a
+screenshot of each step to `out/salles/`.
 
 | | |
 |---|---|

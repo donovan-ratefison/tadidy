@@ -1,0 +1,13 @@
+#+TITLE: Projet Atlas
+#+TADIDY_ROOM: district
+#+TODO: TODO DOING WAIT | DONE
+
+# Données fictives.  Une maison par entrée, un pâté par mot TODO.
+
+* TODO Écrire le cahier des charges
+* TODO Choisir l'hébergeur
+* DOING Maquette de l'accueil
+* DOING Base des clients
+* WAIT Retour du juriste
+* DONE Réunion de lancement
+* DONE Nom de domaine

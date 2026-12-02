@@ -2,7 +2,10 @@
 # Play the film of Tadidy on a private Xvfb server and write screenshots.
 # Usage: scripts/shots.sh OUT SUFFIX EMACS ARGS...
 # EMACS ARGS is the command of "make showcase".  Emacs takes the
-# screenshots itself at the end of the steps, then exits.
+# screenshots itself at the end of the steps, then exits.  A step with
+# a name that starts with two digits, as "04-palais", gives the
+# screenshot of that name.  SHOTS_FILES is the list of the screenshots
+# to check at the end, by default the screenshots of "make shots".
 set -eu
 out=$1 suffix=$2
 shift 2
@@ -45,7 +48,9 @@ hook=$(cat <<'ELISP'
                 (call-process "import" nil nil nil "-display" (getenv "DISPLAY") "-window" "root"
                               (format "%s/17-ajout%s.png" (getenv "SHOTS_DIR") (getenv "SHOTS_SUFFIX")))
                 (rary-hide-panel))
-              (when-let* ((file (cdr (assoc name '(("ouverture" . "01-ouverture")
+              (when-let* ((file (if (string-match-p "\\`[0-9][0-9]-" name)
+                                    name
+                                  (cdr (assoc name '(("ouverture" . "01-ouverture")
                                                    ("monstre-survol" . "02-monstre-survol")
                                                    ("plateforme" . "03-plateforme")
                                                    ("entree-ouverte" . "04-entree-ouverte")
@@ -66,7 +71,7 @@ hook=$(cat <<'ELISP'
                                                    ("zoom" . "21-zoom")
                                                    ("marques" . "22-marques")
                                                    ("taille" . "23-taille")
-                                                   ("infobulle" . "24-infobulle"))))))
+                                                   ("infobulle" . "24-infobulle")))))))
                 (sit-for 0.3)
                 (unless (eql 0 (call-process "import" nil nil nil "-display" (getenv "DISPLAY")
                                              "-window" "root"
@@ -90,9 +95,9 @@ ELISP
 env -u WAYLAND_DISPLAY GDK_BACKEND=x11 DISPLAY=:$n SHOTS_DIR="$out" SHOTS_SUFFIX="$suffix" \
   timeout 300 "$@" --eval "$hook" >/dev/null 2>&1 \
   || { echo "shots: the film did not end (status $?)" >&2; exit 1; }
-for f in 01-ouverture 02-monstre-survol 03-plateforme 04-entree-ouverte 05-fait 06-jour-suivant \
+for f in ${SHOTS_FILES-01-ouverture 02-monstre-survol 03-plateforme 04-entree-ouverte 05-fait 06-jour-suivant \
          07-saut 08-chute 09-replanifie 10-editeur 11-minuit 12-semaine 13-barre 14-fait \
-         15-proximite 16-semaine 17-ajout 18-anime 19-nuit 20-journee 21-zoom 22-marques 23-taille 24-infobulle; do
+         15-proximite 16-semaine 17-ajout 18-anime 19-nuit 20-journee 21-zoom 22-marques 23-taille 24-infobulle}; do
   [ -s "$out/$f$suffix.png" ] || { echo "shots: $out/$f$suffix.png is missing" >&2; exit 1; }
   echo "$out/$f$suffix.png"
 done
