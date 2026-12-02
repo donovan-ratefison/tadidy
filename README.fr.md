@@ -189,8 +189,8 @@ Tadidy demande trois choses :
 
 - Emacs 32 compilé avec le type d'image canvas ;
 - le paquet [rary](https://github.com/donovan-ratefison/rary) avec
-  `:image` dans les tuiles de panneau (commit `ed8696b` de la branche
-  feat/panel-image-tile, à fusionner dans main), avec son module
+  `:image` dans les panneaux, les toasts et l'affichage fixe (commit
+  `327f705` ou plus récent), avec son module
   `rary-core` compilé ;
 - des fichiers dans `org-agenda-files`.
 
@@ -633,8 +633,8 @@ un seul toast, et « Annuler » (ou `C-/`) les remet tous.
 
 ### Météo du jour
 
-Sous la date en haut, un petit signe donne la météo de la charge du
-jour, avec les seuils de la vue du mois : soleil (moins de la moitié
+Sous la date en haut, une petite icône donne la météo de la charge du
+jour, avec les images et les seuils de la vue du mois : soleil (moins de la moitié
 des heures libres), nuage, orage (plus que les heures libres). Le
 pointeur dessus donne la charge dans la zone d'écho, par exemple
 « Charge : 6 h 30 sur 8 h libres ». Tadidy la calcule à la
@@ -1335,9 +1335,6 @@ des captures de `make shots`.
   minimal de rary). Les images restent entières. Dans une fenêtre de
   moins de 560 pixels de haut, la météo d'une semaine à trois rangées
   d'images sort du haut de la vue.
-- L'affichage fixe (HUD) de rary ne montre que du texte : la météo et
-  la lune sous la date sont des signes texte aux couleurs de la vue du
-  mois, pas ses images. Les panneaux et le toast utilisent les images.
 - Le ciel des tâches prend sa hauteur dans la fenêtre au moment où il
   s'affiche : dans une fenêtre très basse et large, il descend près des
   plateformes de niveau 3.

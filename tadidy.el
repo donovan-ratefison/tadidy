@@ -2177,9 +2177,6 @@ window is too narrow for the two side by side: see `tadidy--hud-top'."
                    (and (not tadidy--week) (tadidy--hud-signs top dark)))))
   (tadidy--sky-show))
 
-(defconst tadidy--weather-signs '((sun "☀" :gold) (cloud "☁" :slate) (storm "☈" :coral))
-  "Text and color key of each weather of the load, below the date.")
-
 (defvar-local tadidy--weather-box nil
   "(X0 X1 Y0 Y1), the box in canvas pixels of the weather below the date, or nil.
 See `tadidy--weather-hover'.")
@@ -2189,18 +2186,21 @@ See `tadidy--weather-hover'.")
 (defun tadidy--hud-signs (top dark)
   "Return the HUD items below the date, at TOP + 24 pixels, for the theme DARK.
 They are the weather of the load of the day at the center of the view
-\(see `tadidy--weather'), and a gold star for an accomplished day (see
-`tadidy--accomplished-p'), else a moon for a day that the evening
-ritual closed (see `tadidy--closed-p').  With the two signs, the
-weather is at the left of the center.  Set `tadidy--weather-box'."
-  ;; ponytail: the HUD of rary takes texts only, so the signs are text
-  ;; glyphs in the colors of the month view, not the SVG images of the
-  ;; month view.  Use the images when the HUD of rary takes images.
+\(see `tadidy--weather'), with the image weather-WEATHER of the month
+view, and a gold star for an accomplished day (see
+`tadidy--accomplished-p'), else the image `moon' for a day that the
+evening ritual closed (see `tadidy--closed-p').  The images have 20
+pixels.  With the two signs, the weather is at the left of the center.
+Set `tadidy--weather-box'."
   (let* ((day (gethash tadidy--seen tadidy--days))
-         (weather (assq (cdr (plist-get day :weather)) tadidy--weather-signs))
-         (sign (cond ((tadidy--accomplished-p (plist-get day :entries)) (cons "★" :gold))
-                     ((tadidy--closed-p (tadidy--k-abs tadidy--seen)) (cons "☾" :muted))))
+         (weather (cdr (plist-get day :weather)))
          (y (+ top 24))
+         (image (lambda (asset fx align)
+                  (list nil fx y align nil nil :image (tadidy-asset-file asset dark) :size 20)))
+         (sign (cond ((tadidy--accomplished-p (plist-get day :entries))
+                      (lambda (fx align) (list "★" fx y align 16 (tadidy--color :gold dark))))
+                     ((tadidy--closed-p (tadidy--k-abs tadidy--seen))
+                      (lambda (fx align) (funcall image 'moon fx align)))))
          (win (get-buffer-window nil t))
          (w (if win (window-body-width win t) 0))
          ;; With the two signs, each one is 5 pixels from the center.
@@ -2209,11 +2209,9 @@ weather is at the left of the center.  Set `tadidy--weather-box'."
           (and weather (> w 0)
                (list (- (/ w 2) (if sign 28 14)) (+ (/ w 2) (if sign 0 14)) (+ top 20) (+ top 48))))
     (delq nil (list (and weather
-                         (list (nth 1 weather) (- 0.5 gap) y (if sign 'right 'center) 15
-                               (tadidy--color (nth 2 weather) dark)))
-                    (and sign
-                         (list (car sign) (+ 0.5 gap) y (if weather 'left 'center) 16
-                               (tadidy--color (cdr sign) dark)))))))
+                         (funcall image (intern (format "weather-%s" weather))
+                                  (- 0.5 gap) (if sign 'right 'center)))
+                    (and sign (funcall sign (+ 0.5 gap) (if weather 'left 'center)))))))
 
 (defun tadidy--weather-hover (px py)
   "Give the load of the day in the echo area while the pointer is on its weather.
@@ -7542,7 +7540,7 @@ board."
                    tasks (mapcan (lambda (g) (copy-sequence (nth 2 g))) gs)
                    cur (and tasks (min (or cur 0) (1- (length tasks)))))
              (let ((task (and cur (nth cur tasks))))
-               (list :title title :subtitle subtitle :icon icon :width 520
+               (list :title title :subtitle subtitle :image icon :width 520
                      :sections
                      (append
                       (mapcar (pcase-lambda (`(,key ,label ,es))
@@ -7637,7 +7635,7 @@ closed: see `tadidy--close-day'.  Escape stops the ritual."
                    (rary-show-panel
                     (list :title (plist-get e :title)
                           :subtitle (format "%s · %d sur %d" (or (tadidy--when e) "sans heure") (1+ i) n)
-                          :icon (tadidy-asset-file 'moon (tadidy--dark-p))
+                          :image (tadidy-asset-file 'moon (tadidy--dark-p))
                           :width 460
                           :buttons `((:key tomorrow :label "Demain" :hint "d")
                                      (:key other :label "Autre date…" :hint "o")
@@ -7664,7 +7662,7 @@ A closed day that is not accomplished has a moon below its date, see
     (tadidy--state-put :closed (cons today (take 365 (remq today (plist-get (tadidy--state) :closed))))))
   (tadidy--set-hud)
   (apply #'tadidy--toast "Journée close" nil
-         (and (tadidy-asset-file 'moon) (list :icon (tadidy-asset-file 'moon (tadidy--dark-p))))))
+         (and (tadidy-asset-file 'moon) (list :image (tadidy-asset-file 'moon (tadidy--dark-p))))))
 
 (defun tadidy-ritual ()
   "Show the ritual of the moment of the day.

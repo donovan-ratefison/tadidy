@@ -202,7 +202,7 @@ The press and the moves come from `tadidy-mouse-down', as for a mouse."
       (tadidy--morning)
       (should (equal "Votre journée" (plist-get (rary-panel) :title)))
       (should (string-search "Charge : " (plist-get (rary-panel) :subtitle)))
-      (should (string-suffix-p ".svg" (plist-get (rary-panel) :icon)))
+      (should (string-match-p "/weather-[a-z]+\\(-dark\\)?\\.svg\\'" (plist-get (rary-panel) :image)))
       (should (equal '("Ancienne tâche" "Échéance passée") (tadidy-test--labels 'late)))
       (should (equal '("Payer les impôts" "Ranger le garage") (tadidy-test--labels 'sky)))
       (should (equal "Prévue le lun. 5 octobre" (plist-get (tadidy-test--option 'late "Ancienne tâche") :detail)))
@@ -309,11 +309,12 @@ The press and the moves come from `tadidy-mouse-down', as for a mouse."
       (tadidy-test--press 'keep)
       (should-not (rary-panel))
       (should (equal "Journée close" (tadidy-test--toast)))
-      (should (string-match-p "/moon\\(-dark\\)?\\.svg\\'" (plist-get rary-toast--props :icon)))
+      (should (string-match-p "/moon\\(-dark\\)?\\.svg\\'" (plist-get rary-toast--props :image)))
       (should (equal (list (org-today)) (plist-get (tadidy--state) :closed)))
       (should (string-search ":closed" (tadidy-test--read tadidy--state-file)))
       ;; A closed day that is not accomplished has a moon below its date.
-      (should (member "☾" (mapcar #'car rary--hud)))
+      (should (seq-some (lambda (it) (string-match-p "/moon\\(-dark\\)?\\.svg\\'" (or (plist-get (nthcdr 6 it) :image) "")))
+                        rary--hud))
       (should-not (member "★" (mapcar #'car rary--hud))))))
 
 (ert-deftest tadidy-rituals-test-evening-archive ()
@@ -375,7 +376,10 @@ The press and the moves come from `tadidy-mouse-down', as for a mouse."
       ;; 120 (Migration DB: its duration, not its effort) + 60 + 7 x 30.
       (should (equal '(390 . cloud) (plist-get (gethash 0 tadidy--days) :weather)))
       (should (equal "Charge : 6 h 30 sur 8 h libres" (tadidy--load-text 390)))
-      (should (member "☁" (mapcar #'car rary--hud)))
+      (should (seq-some (lambda (it) (and (string-match-p "/weather-cloud\\(-dark\\)?\\.svg\\'"
+                                                          (or (plist-get (nthcdr 6 it) :image) ""))
+                                          (eql 20 (plist-get (nthcdr 6 it) :size))))
+                        rary--hud))
       ;; The pointer on the weather gives the load in the echo area.
       (setq tadidy--weather-box '(0 10 0 10)
             tadidy--weather-shown nil)
