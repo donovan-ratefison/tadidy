@@ -67,6 +67,13 @@ tiles, panels, toasts and the HUD).
   stalactites, crystals `cave-crystal` that move, halos `cave-glow`,
   rocks `cave-rock`, fireflies. A room file shows its entries of level
   1 in a row, as Org objects, until the layouts of its kind exist.
+- In a room, the texts of the HUD (the breadcrumb and the help line)
+  are light with a dark outline: the top and the bottom of each room
+  are dark. The road keeps its colors.
+- The props of the ground (rocks, crystals, grates) keep 40 units away
+  from the objects, the ladders, the platforms and the base of the
+  tower. A workshop in the cave keeps its tower, its ladders, its
+  platforms and its workbench.
 - The help panel has the group « Salles secrètes ». It keeps 19 lines in
   each column: some rows of « Voir » are now one row for two keys.
 

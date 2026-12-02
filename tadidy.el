@@ -1642,6 +1642,9 @@ See `tadidy--pass' and `tadidy--passing-p'.")
   "IDs of the nodes of the secret ways that the player did not find yet.
 See `tadidy--secret-hide' and `tadidy--secrets-near'.")
 
+(defvar-local tadidy--hud-outline nil
+  "The color of the outline of the texts of the HUD, nil on the road.")
+
 (defvar-local tadidy--crumb-shown nil "Non-nil when the echo area gives the full breadcrumb.")
 
 (defvar-local tadidy--crumb-boxes nil
@@ -2249,8 +2252,16 @@ In a place, the title is the breadcrumb: the date, then the places
                      (list (list (cond (tadidy--week (tadidy--week-help-line))
                                        (place (tadidy--place-help-line))
                                        (t (tadidy--help-line)))
-                                 0.5 -12 'center 10 (tadidy--color :cream dark))))
+                                 0.5 -12 'center 10
+                                 (if place
+                                     (tadidy--place-color (tadidy--place-look place) :hud dark)
+                                   (tadidy--color :cream dark)))))
                    (and (not tadidy--week) (not place) (tadidy--hud-signs top dark))))
+    ;; The texts of a place have the outline of its colors.
+    (let ((outline (and place (tadidy--place-color (tadidy--place-look place) :outline dark))))
+      (unless (eql outline tadidy--hud-outline)
+        (setq tadidy--hud-outline outline)
+        (rary-set-hud-style outline (if outline 3 0))))
     (if place
         (tadidy--crumbs-place (tadidy--crumbs-fit (tadidy--crumbs)) top)
       (setq tadidy--crumb-boxes nil)))
@@ -2471,6 +2482,7 @@ and show the start view.  The next day loads after the first frame."
   (rary-set-text-min-px 4)
   ;; No outline: the title is on the sky and the help line on the ground.
   (rary-set-hud-style nil 0)
+  (setq tadidy--hud-outline nil)
   (tadidy--life-forget)
   (setq tadidy--sky-shown nil)
   (tadidy--motes-clear)
@@ -8625,26 +8637,32 @@ place has :look cave, see `tadidy--place-look'.")
   '((sewer
      (light :rock #x2b3240 :wall #x4d5a6e :wall2 #x3c4759 :brick #x63728a :brick2 #x37414f
             :mortar #x343d4b :pillar #x414c5e :floor #x6b7484 :curb #x394150 :water #x2f5f74
-            :deep #x1b3442 :foam #x9fc4d4 :lamp #xf3c77a :drop #x9cc3d6 :shade #x0d1118 :hud #xece4d4)
+            :deep #x1b3442 :foam #x9fc4d4 :lamp #xf3c77a :drop #x9cc3d6 :shade #x0d1118 :hud #xece4d4
+            :outline #x0d1118)
      (dark :rock #x161b24 :wall #x2c3442 :wall2 #x222935 :brick #x3d4859 :brick2 #x1f2630
            :mortar #x1e252f :pillar #x262f3d :floor #x454d5b :curb #x20262f :water #x1d3d4c
-           :deep #x0f2029 :foam #x6f97a8 :lamp #xf3b847 :drop #x7fa6b8 :shade #x05070b :hud #xece4d4))
+           :deep #x0f2029 :foam #x6f97a8 :lamp #xf3b847 :drop #x7fa6b8 :shade #x05070b :hud #xece4d4
+           :outline #x05070b))
     (workshop
      (light :wall #xd9ac7a :wall2 #xc4915c :plank #x9c6a3e :beam #x6e4529 :post #x82552f
             :floor #xa8703f :floor2 #x7f5230 :window #xfff4d2 :frame #x5e3b22 :ray #xfff1c4
-            :wood #x8a5a38 :cream #xfff7ea :shade #x3a2414 :dust #xfff4d2 :hud #x3a3852)
+            :wood #x8a5a38 :cream #xfff7ea :shade #x3a2414 :dust #xfff4d2 :hud #xfff7ea
+            :outline #x3a2414)
      (dark :wall #x6e4a32 :wall2 #x553826 :plank #x3f2819 :beam #x2f1c10 :post #x3b2416
            :floor #x5a3a24 :floor2 #x3e2717 :window #xf6c76a :frame #x241509 :ray #xf3b847
-           :wood #x5c3a24 :cream #xece4d4 :shade #x0c0703 :dust #xf6d58f :hud #xece4d4))
+           :wood #x5c3a24 :cream #xece4d4 :shade #x0c0703 :dust #xf6d58f :hud #xece4d4
+           :outline #x120a05))
     (cave
      (light :rock #x2a1d45 :wall #x4b3470 :wall2 #x2e2148 :stone #x5d4688 :floor #x3d2c5e
             :floor2 #x221838 :crystal #x4fd1c5 :violet #xa78bfa :shade #x120b1f :fly #x8ff5e6
-            :hud #xece4d4)
+            :hud #xece4d4 :outline #x120b1f)
      (dark :rock #x170f28 :wall #x31224d :wall2 #x1c1430 :stone #x43316a :floor #x2a1f44
            :floor2 #x140e24 :crystal #x3cb8ad :violet #x8b6fe0 :shade #x07040d :fly #x6fe0d2
-           :hud #xece4d4)))
+           :hud #xece4d4 :outline #x07040d)))
   "Colors #xRRGGBB of the places, for each kind, in the light and the dark theme.
-The sewer is dark in the two themes: lamps light it.")
+The sewer is dark in the two themes: lamps light it.  :hud is the color
+of the texts of the HUD and :outline their outline: the top and the
+bottom of the view are dark in each place, so the texts are light.")
 
 (defconst tadidy--room-assets
   '((room-manhole 132 36 panel) (room-door 60 60 panel) (room-exit 45 85 panel)
@@ -8951,6 +8969,7 @@ start with PREFIX.  Each door has a sign above it."
          (a (- x0 1500))
          (b (+ x1 1500))
          (top (plist-get layout :ceiling))
+         (busy (tadidy--busy layout))
          (rand (tadidy--random 4241))
          (between (lambda (lo hi) (+ lo (* (- hi lo) (funcall rand)))))
          items nodes)
@@ -8990,7 +9009,8 @@ start with PREFIX.  Each door has a sign above it."
                (node (format "pipe%d" n) 'sewer-pipe (+ px 100) (+ top 170))
                (when (cl-oddp n)
                  (node (format "pipe%db" n) 'sewer-pipe (+ px 440) (+ top 230)))
-               (node (format "grate%d" n) 'sewer-grate (+ px 420) -50))
+               (when-let* ((gx (tadidy--free-x busy (+ px 420) 80)))
+                 (node (format "grate%d" n) 'sewer-grate gx -50)))
       ;; The quay with its stones, its edge and its curb, then the water
       ;; with streaks.
       (add 'rect (list a 0 b 26 0) (list (funcall c :floor) 1.0))
@@ -9026,17 +9046,14 @@ start with PREFIX.  Each door has a sign above it."
   "Return the decor of the workshop of LAYOUT in the theme DARK.
 See `tadidy--place-kinds'.  A room of warm wood: planks on the walls,
 beams and posts, a window with a ray of light and dust in it, a floor
-of planks.  The tower has its base, and its roof when all is done;
-the check boxes stand on the workbench.  The platforms and the
-ladders are of wood.  The beams are at the :ceiling of LAYOUT.  The
-node IDs start with PREFIX."
+of planks.  The beams are at the :ceiling of LAYOUT.  The node IDs
+start with PREFIX.  The tower, the workbench, the platforms and the
+ladders are in each decor: see `tadidy--structure'."
   (pcase-let* ((c (lambda (key) (tadidy--place-color 'workshop key dark)))
                (x0 (plist-get layout :x0))
                (x1 (plist-get layout :x1))
                (a (- x0 1500))
                (b (+ x1 1500))
-               (`(,tc ,ttop ,all) (plist-get layout :tower))
-               (bench (plist-get layout :bench))
                (wx (+ x0 300))
                ;; The heights of the room follow its ceiling.
                (dy (+ (plist-get layout :ceiling) 900))
@@ -9077,28 +9094,11 @@ node IDs start with PREFIX."
                do (add 'rect (list (+ x (* 80 (% row 2))) 3 (+ x (* 80 (% row 2)) 2) 22 0)
                        (list (funcall c :floor2) 0.6)))
       ;; Platforms of wood, as on the road, and the ladders.
-      (pcase-dolist (`(,x ,y ,w) (plist-get layout :platforms))
-        (unless (equal (list x y w) bench)
-          (add 'rect (list x y (+ x w) (+ y 15) 4) (list (funcall c :wood) 1.0))
-          (add 'rect (list (+ x 2) (+ y 1) (+ x w -2) (+ y 4) 1.5) (list (funcall c :cream) 0.35))
-          (add 'rect (list (+ x 1) (+ y 10) (+ x w -1) (+ y 15) 2.5) (list (funcall c :shade) 0.3))))
-      (pcase-dolist (`(,x ,ltop ,bottom) (plist-get layout :ladders))
-        (dolist (rx (list x (+ x 14)))
-          (add 'rect (list rx (+ ltop 10) (+ rx 4) bottom 2) (list (funcall c :wood) 1.0)))
-        (dolist (y (number-sequence (+ ltop 28) (- bottom 6) 22))
-          (add 'rect (list (+ x 1) y (+ x 17) (+ y 3.5) 1.5) (list (funcall c :wood) 1.0))))
       ;; A shade below the beams, and the walls at the ends.
       (add 'rect (list a (+ dy -900) b (+ dy -600) 0)
            (list 'linear 0 (+ dy -900) 0 (+ dy -600) (funcall c :shade) 0.35 (funcall c :shade) 0.0) 'front)
       (add 'rect (list a -1e6 (- x0 10) 1e6 0) (list (funcall c :wall2) 1.0) 'front)
-      (add 'rect (list (+ x1 10) -1e6 b 1e6 0) (list (funcall c :wall2) 1.0) 'front)
-      ;; The tower, and the workbench under the check boxes.
-      (node "base" 'tower-base (- tc 90) -48)
-      (when all
-        (node "roof" 'tower-roof (- tc 90) (- ttop 77)))
-      (when bench
-        (dotimes (i (/ (nth 2 bench) 120))
-          (node (format "bench%d" i) 'workbench (+ (nth 0 bench) (* i 120)) -80))))
+      (add 'rect (list (+ x1 10) -1e6 b 1e6 0) (list (funcall c :wall2) 1.0) 'front))
     (list :backdrop (list (list a -1e6 b (+ dy -900) (funcall c :beam) (funcall c :beam))
                           (list a (+ dy -900) b 0 (funcall c :wall) (funcall c :wall2))
                           (list a 0 b 1e6 (funcall c :floor) (funcall c :floor2)))
@@ -9118,6 +9118,7 @@ fireflies in place of the drops.  The node IDs start with PREFIX."
          (a (- x0 1500))
          (b (+ x1 1500))
          (top (plist-get layout :ceiling))
+         (busy (tadidy--busy layout))
          (rand (tadidy--random 6151))
          (between (lambda (lo hi) (+ lo (* (- hi lo) (funcall rand)))))
          items nodes)
@@ -9140,16 +9141,22 @@ fireflies in place of the drops.  The node IDs start with PREFIX."
                          (list (funcall c :wall2) 1.0))))
       (add 'rect (list a -1e6 b (+ top 2) 0) (list (funcall c :rock) 1.0))
       ;; Crystals with their halo and their light, every 500 units.
+      ;; A crystal on the ground and a rock keep away from the objects,
+      ;; the ladders and the platforms: see `tadidy--free-x'.
       (cl-loop for x from (* 500 (floor a 500)) to b by 500
                for n from 0
-               do (let ((cx (+ x (funcall between 80 420)))
-                        (high (cl-evenp n)))
-                    (add 'ellipse (list cx (if high (+ top 220) -40) 200 160)
-                         (list 'radial cx (if high (+ top 220) -40) 200 (funcall c :crystal) 0.25
-                               (funcall c :crystal) 0.0))
-                    (node (format "glow%d" n) 'cave-glow (- cx 60) (- (if high (+ top 220) -40) 60))
-                    (node (format "crystal%d" n) 'cave-crystal (- cx 24) (if high (+ top 193) -54))
-                    (node (format "rock%d" n) 'cave-rock (+ x (funcall between 0 60)) -50)))
+               do (let* ((high (cl-evenp n))
+                         (gx (+ x (funcall between 56 396)))
+                         (cx (if high (+ gx 24) (when-let* ((fx (tadidy--free-x busy gx 48))) (+ fx 24))))
+                         (rx (tadidy--free-x busy (+ x (funcall between 0 60)) 90)))
+                    (when cx
+                      (add 'ellipse (list cx (if high (+ top 220) -40) 200 160)
+                           (list 'radial cx (if high (+ top 220) -40) 200 (funcall c :crystal) 0.25
+                                 (funcall c :crystal) 0.0))
+                      (node (format "glow%d" n) 'cave-glow (- cx 60) (- (if high (+ top 220) -40) 60))
+                      (node (format "crystal%d" n) 'cave-crystal (- cx 24) (if high (+ top 193) -54)))
+                    (when rx
+                      (node (format "rock%d" n) 'cave-rock rx -50))))
       ;; A rocky ground, and its edge.
       (add 'path (append (list b 400 a 400)
                          (cl-loop for x from (* 40 (floor a 40)) to b by 40
@@ -9168,11 +9175,66 @@ fireflies in place of the drops.  The node IDs start with PREFIX."
           :nodes (nreverse nodes)
           :life (list 'firefly 18.0 -10.0 5.0 1.2 (list x0 (+ top 150) x1 -40) (funcall c :fly)))))
 
+(defun tadidy--structure (layout dark prefix)
+  "Return (ITEMS . NODES), the structure of LAYOUT in the theme DARK.
+ITEMS are decor items: the platforms and the ladders of wood, as on
+the road.  NODES are the base of the tower, its roof when all is done
+and the workbench under the check boxes.  Each decor of a place has
+them: a workshop in the cave keeps its tower.  The node IDs start with
+PREFIX."
+  (pcase-let ((c (lambda (key) (tadidy--place-color 'workshop key dark)))
+              (`(,tc ,ttop ,all) (plist-get layout :tower))
+              (bench (plist-get layout :bench))
+              (items nil)
+              (nodes nil))
+    (cl-flet ((add (coords fill) (push (list 'back 'rect coords fill 1.0 'over) items))
+              (node (name asset x y)
+                (when-let* ((n (tadidy--room-node (concat prefix "-" name) asset x y dark)))
+                  (push n nodes))))
+      (pcase-dolist (`(,x ,y ,w) (plist-get layout :platforms))
+        (unless (equal (list x y w) bench)
+          (add (list x y (+ x w) (+ y 15) 4) (list (funcall c :wood) 1.0))
+          (add (list (+ x 2) (+ y 1) (+ x w -2) (+ y 4) 1.5) (list (funcall c :cream) 0.35))
+          (add (list (+ x 1) (+ y 10) (+ x w -1) (+ y 15) 2.5) (list (funcall c :shade) 0.3))))
+      (pcase-dolist (`(,x ,ltop ,bottom) (plist-get layout :ladders))
+        (dolist (rx (list x (+ x 14)))
+          (add (list rx (+ ltop 10) (+ rx 4) bottom 2) (list (funcall c :wood) 1.0)))
+        (dolist (y (number-sequence (+ ltop 28) (- bottom 6) 22))
+          (add (list (+ x 1) y (+ x 17) (+ y 3.5) 1.5) (list (funcall c :wood) 1.0))))
+      (when tc
+        (node "base" 'tower-base (- tc 90) -48)
+        (when all
+          (node "roof" 'tower-roof (- tc 90) (- ttop 77))))
+      (when bench
+        (dotimes (i (/ (nth 2 bench) 120))
+          (node (format "bench%d" i) 'workbench (+ (nth 0 bench) (* i 120)) -80))))
+    (cons (nreverse items) (nreverse nodes))))
+
+(defun tadidy--busy (layout)
+  "Return the ranges (X0 . X1) of LAYOUT where no prop of the ground stands.
+They are the objects, the platforms, the ladders, the base of the
+tower and the workbench.  See `tadidy--free-x'."
+  (append (mapcar (lambda (it) (cons (plist-get it :x) (+ (plist-get it :x) (plist-get it :w))))
+                  (plist-get layout :items))
+          (mapcar (pcase-lambda (`(,x ,_ ,w)) (cons x (+ x w))) (plist-get layout :platforms))
+          (mapcar (lambda (l) (cons (car l) (+ (car l) tadidy-motion-ladder-width))) (plist-get layout :ladders))
+          (when-let* ((tc (car (plist-get layout :tower))))
+            (list (cons (- tc 90) (+ tc 90))))))
+
+(defun tadidy--free-x (busy x w)
+  "Return X, or an x at most 200 units to its right, for a prop W units wide.
+The prop keeps 40 units from each range of BUSY (see `tadidy--busy').
+Return nil without such an x: the prop does not show."
+  (cl-loop for nx from x to (+ x 200) by 20
+           unless (seq-some (lambda (r) (and (< (- (car r) 40) (+ nx w)) (< nx (+ (cdr r) 40)))) busy)
+           return nx))
+
 (defun tadidy--place-scene (place layout dark)
   "Return the scene of PLACE with LAYOUT in the theme DARK.
 The value is (:nodes NODES :backdrop RECTS :decor ITEMS :life LIFE).
-NODES are the nodes of the decor of the kind of PLACE, then a node
-for each item, with :data (:entry ITEM).  The ID of item N
+NODES are the nodes of the decor of the look of PLACE, the nodes of
+`tadidy--structure', then a node for each item, with :data (:entry
+ITEM).  The ID of item N
 of the layout is PREFIX followed by N, with PREFIX \"dK:p\" and K the
 day of the player: the sheet and the verbs give it the date of that
 day.  An item has no label: its title shows in its popover."
@@ -9189,10 +9251,11 @@ day.  An item has no label: its title shows in its popover."
                                                :image (tadidy-asset-file shown dark)
                                                :data (list :entry it))
                                          (tadidy--frame-keys shown dark id)))))
-    (list :nodes (append (plist-get decor :nodes) items)
-          :backdrop (plist-get decor :backdrop)
-          :decor (plist-get decor :decor)
-          :life (plist-get decor :life))))
+    (let ((structure (tadidy--structure layout dark prefix)))
+      (list :nodes (append (plist-get decor :nodes) (cdr structure) items)
+            :backdrop (plist-get decor :backdrop)
+            :decor (append (plist-get decor :decor) (car structure))
+            :life (plist-get decor :life)))))
 
 ;;;;;; Draw a place
 

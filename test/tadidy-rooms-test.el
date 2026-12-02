@@ -656,6 +656,58 @@ state file is in the copy.  There is no transition: see
     (should (equal "Jeudi 8 octobre › Souterrain › Cachette" (car (nth 0 rary--hud))))
     (should (tadidy-rooms-test--item "Note"))))
 
+;;;; Props of the decor and texts of the HUD
+
+(defun tadidy-rooms-test--props-clear ()
+  "Check that no prop of the ground of the current place meets an object.
+The props are the rocks, the grates and the crystals on the ground; the
+objects, the ladders, the platforms and the base of the tower keep 40
+units around them, see `tadidy--busy'."
+  (let ((busy (tadidy--busy tadidy--place-layout))
+        (props (seq-filter (lambda (n) (and (string-match-p "-\\(?:rock\\|grate\\|crystal\\)[0-9]" (rary-node-id n))
+                                            (> (+ (rary-node-y n) (rary-node-h n)) -100)))
+                           (rary-nodes))))
+    (dolist (n props)
+      (dolist (r busy)
+        (should-not (and (< (- (car r) 39) (+ (rary-node-x n) (rary-node-w n)))
+                         (< (rary-node-x n) (+ (cdr r) 39))))))
+    props))
+
+(ert-deftest tadidy-rooms-test-props ()
+  (tadidy-rooms-test--with-game
+    (make-directory tadidy-rooms-directory t)
+    (dolist (name '("a" "b" "c"))
+      (with-temp-file (expand-file-name (concat name ".org") tadidy-rooms-directory)
+        (insert "* x\n")))
+    (tadidy-rooms-test--stand "d0:manhole")
+    (tadidy-down)
+    (tadidy-rooms-test--props-clear)
+    ;; Light texts with a dark outline in each place, none on the road.
+    (should (= (tadidy--place-color 'sewer :hud (tadidy--dark-p)) (nth 5 (nth 0 rary--hud))))
+    (should (= (tadidy--place-color 'sewer :outline (tadidy--dark-p)) tadidy--hud-outline))
+    (tadidy-escape)
+    (should-not tadidy--hud-outline)
+    ;; The workshop in the cave keeps its tower, its ladders and its
+    ;; platforms; the rocks and the crystals stay out of them.
+    (tadidy-rooms-test--put "* TODO Migration DB" "TADIDY_SECRET" "t")
+    (let ((hatch (seq-find (lambda (id) (string-prefix-p "d0:hatch" id)) (hash-table-keys tadidy--nodes))))
+      (tadidy--secret-found hatch)
+      (tadidy--use hatch))
+    (should (eq 'cave (tadidy--place-look (car tadidy--places))))
+    (should (eq (and (tadidy-asset-file 'tower-base) t) (and (rary-node "d0:p-base") t)))
+    ;; Three platforms (corner 4) and the two rails (corner 2) of three ladders.
+    (let ((wood (lambda (corner)
+                  (seq-count (lambda (d) (and (eq 'rect (nth 1 d))
+                                              (equal (list (tadidy--place-color 'workshop :wood (tadidy--dark-p)) 1.0)
+                                                     (nth 3 d))
+                                              (= corner (nth 4 (nth 2 d)))))
+                             rary--decor))))
+      (should (= 3 (funcall wood 4)))
+      (should (= 6 (funcall wood 2))))
+    (tadidy-rooms-test--props-clear)
+    (should (= (tadidy--place-color 'cave :hud (tadidy--dark-p)) (nth 5 (nth 0 rary--hud))))
+    (should (= (tadidy--place-color 'cave :outline (tadidy--dark-p)) tadidy--hud-outline))))
+
 ;;;; Help
 
 (ert-deftest tadidy-rooms-test-help ()
