@@ -359,11 +359,11 @@
       (should (string-search "Taille 0,9. Dans Org : propriété TADIDY_SCALE (C-c C-x p)"
                              (tadidy-edit-test--messages)))
       ;; The menu panel: the chips of the size, the current size selected.
-      (tadidy--menu (list 'node (tadidy-test--node-of "Déjeuner") 'body) 0 0 nil)
+      (tadidy--menu (list 'node (tadidy-test--node-of "Déjeuner") 'body) 0 0)
       (should-not (plist-get (tadidy-test--item 'size) :value))
       (tadidy-test--press 'run 'size 1.4)
       (should (= 1.4 (funcall scale)))
-      (tadidy--menu (list 'node (tadidy-test--node-of "Déjeuner") 'body) 0 0 nil)
+      (tadidy--menu (list 'node (tadidy-test--node-of "Déjeuner") 'body) 0 0)
       (should (equal 1.4 (plist-get (tadidy-test--item 'size) :value)))
       ;; Normal: no property.
       (tadidy-test--press 'run 'size 1.0)

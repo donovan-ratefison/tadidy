@@ -360,22 +360,16 @@ The panel closes, then its callback gets BUTTON and the values."
   "Make the entry TITLE of the kind with the label KIND at the world point X, Y.
 This is the menu panel of the background, then the creation panel.
 VALUES (KEY VALUE ...) are more values of the creation panel."
-  (tadidy--menu nil x y nil)
+  (tadidy--menu nil x y)
   (tadidy-test--press 'run 'do 'add)
-  (apply #'tadidy-test--press 'create 'title title
-         'kind (plist-get (tadidy-test--option 'kind kind) :value) values))
+  (let ((key (seq-find (lambda (k) (tadidy-test--option k kind)) '(kind habit image))))
+    (apply #'tadidy-test--press 'create 'title title
+           key (plist-get (tadidy-test--option key kind) :value) values)))
 
 (defun tadidy-test--act (title action &rest values)
   "Run ACTION of the menu panel of the item TITLE, with VALUES (KEY VALUE ...)."
-  (tadidy--menu (list 'node (tadidy-test--node-of title) 'body) 0 0 nil)
+  (tadidy--menu (list 'node (tadidy-test--node-of title) 'body) 0 0)
   (apply #'tadidy-test--press 'run 'do action values))
-
-(defun tadidy-test--image-menu (title)
-  "Return the keymap of \"Changer l'image…\" of the menu panel of the item TITLE."
-  (let (map)
-    (cl-letf (((symbol-function 'popup-menu) (lambda (m &rest _) (setq map m))))
-      (tadidy-test--act title 'image))
-    map))
 
 (ert-deftest tadidy-test-game-needs-graphic ()
   (let ((tadidy--need-graphic t))
@@ -710,7 +704,7 @@ Call the function FN after each frame.  Use it in
       (rary-select nil)
       (rary-select (list "player"))
       (should (equal (list tadidy--at) (rary-selected-nodes)))
-      (tadidy--menu '(node "player" body) 0 0 nil)
+      (tadidy--menu '(node "player" body) 0 0)
       (should (equal tadidy--at (plist-get (rary-panel) :anchor)))
       (should (equal "Ouvrir" (car (tadidy-test--labels 'do))))
       (rary-hide-panel))))
@@ -728,7 +722,7 @@ Call the function FN after each frame.  Use it in
       ;; A click on a badge selects its entry, a right click gives its menu.
       (rary-select (list badge))
       (should (equal (list rapport) (rary-selected-nodes)))
-      (tadidy--menu (list 'node badge 'body) 0 0 nil)
+      (tadidy--menu (list 'node badge 'body) 0 0)
       (should (equal rapport (plist-get (rary-panel) :anchor)))
       (rary-hide-panel))))
 
@@ -760,7 +754,7 @@ Call the function FN after each frame.  Use it in
                             (list 'node (tadidy-test--node-of "Appeler Rado") 'body) 1.0 1.0)
         (should (equal "09:00 · Rado" (nth 2 shown))))
       ;; Right click on the popover: the menu of its entry.
-      (tadidy--menu (list 'popover lire nil) 0 0 nil)
+      (tadidy--menu (list 'popover lire nil) 0 0)
       (should (equal lire (plist-get (rary-panel) :anchor)))
       (rary-hide-panel)
       ;; Reschedule: the date panel, then org-schedule.
@@ -776,9 +770,12 @@ Call the function FN after each frame.  Use it in
       (let ((rado (tadidy-test--node-of "Appeler Rado")))
         (run-hook-with-args 'rary-popover-functions rado 'done)
         (should (string-match-p "^\\* DONE Appeler Rado" (funcall read))))
-      ;; Open: the entry shows in the editor of rary, with the focus.
+      ;; Open: the sheet of the entry.  Its button Org brut shows the
+      ;; entry in the editor of rary, with the focus.
       (let ((zoe (tadidy-test--node-of "MEETING with Zoé")))
         (run-hook-with-args 'rary-popover-functions zoe 'open)
+        (should (equal zoe (plist-get (rary-panel) :anchor)))
+        (tadidy-test--press 'raw)
         (let ((editor (window-buffer (selected-window))))
           (should (buffer-local-value 'rary-text-edit-mode editor))
           (should (string-prefix-p "* MEETING with Zoé"
@@ -790,22 +787,24 @@ Call the function FN after each frame.  Use it in
   (tadidy-test--with-game
     (let ((inhibit-message t)
           (rapport (tadidy-test--node-of "Rapport")))
-      (tadidy--menu (list 'node (tadidy-test--node-of "Lire RFC") 'body) 0 0 nil)
+      (tadidy--menu (list 'node (tadidy-test--node-of "Lire RFC") 'body) 0 0)
       (should (equal '("Ouvrir" "Fait" "Replanifier…" "Changer l'image…" "Supprimer" "Archiver")
                      (tadidy-test--labels 'do)))
       ;; No action selected: OK changes nothing.
       (should-not (plist-get (tadidy-test--item 'do) :value))
       ;; Rapport is done: the row "Fait" is off.
-      (tadidy--menu (list 'node rapport 'body) 0 0 nil)
+      (tadidy--menu (list 'node rapport 'body) 0 0)
       (should (equal '("Ouvrir" "Fait" "Replanifier…" "Retirer l'heure" "Changer l'image…" "Supprimer" "Archiver")
                      (tadidy-test--labels 'do)))
       (should (plist-get (tadidy-test--option 'do "Fait") :disabled))
       (should-not (plist-get (tadidy-test--option 'do "Ouvrir") :disabled))
-      ;; The background: centered, the first action selected.
-      (tadidy--menu nil 0 0 nil)
+      ;; A menu: no button, no footer.
+      (should-not (plist-get (rary-panel) :buttons))
+      (should-not (plist-get (rary-panel) :footer))
+      ;; The background: centered.
+      (tadidy--menu nil 0 0)
       (should (equal '("Ajouter ici (sans heure)" "Actualiser" "Aujourd'hui" "Aller à une date…")
                      (tadidy-test--labels 'do)))
-      (should (eq 'add (plist-get (tadidy-test--item 'do) :value)))
       (should-not (plist-get (rary-panel) :anchor))
       ;; Aller à une date…: the date panel.
       (tadidy-test--press 'run 'do 'tadidy-goto-date)
@@ -933,14 +932,21 @@ Call the function FN after each frame.  Use it in
       (tadidy-next)
       (run-hook-with-args 'rary-node-activate-functions "player")
       (should-not (tadidy-test--editors))
+      (should-not (rary-panel))
+      ;; RET on an entry: its sheet, next to it.
+      (rary-select (list zoe))
+      (rary-activate)
+      (should (equal zoe (plist-get (rary-panel) :anchor)))
+      (should (equal "MEETING with Zoé" (plist-get (rary-panel) :title)))
+      (rary-hide-panel)
       (cl-letf (((symbol-function 'rary-text-edit-entry)
                  (lambda (&rest a) (setq args a) (apply edit a)))
                 ((symbol-function 'tadidy--build)
                  (lambda () (cl-incf builds) (funcall build))))
-        ;; RET on an entry: the editor of rary on its heading, with the focus.
+        ;; e on an entry: the editor of rary on its heading, with the focus.
         ;; In batch, the floating frame is a window.
-        (rary-select (list zoe))
-        (rary-activate)
+        (should (eq 'tadidy-open-entry (key-binding "e")))
+        (tadidy-open-entry)
         (should (equal (list (plist-get (tadidy--item zoe) :marker) nil "MEETING with Zoé" zoe)
                        args))
         (let ((editor (window-buffer (selected-window))))
@@ -1067,7 +1073,7 @@ BOTTOM (default the ground).  EVENT is the last event of the drag."
       ;; Without time: a floating item, without "Retirer l'heure" in its menu.
       (should (plist-get (tadidy--item lire) :floating))
       (dolist (title '("Lire RFC" "Sport"))
-        (tadidy--menu (list 'node (tadidy-test--node-of title) 'body) 0 0 nil)
+        (tadidy--menu (list 'node (tadidy-test--node-of title) 'body) 0 0)
         (should-not (member "Retirer l'heure" (tadidy-test--labels 'do)))
         (rary-hide-panel))
       ;; The caption gives the time even in the sky.
@@ -1226,7 +1232,7 @@ Return the item ID."
       ;; "Retirer l'heure" of the menu does the same.
       (tadidy-test--drag "Sport" 1200)
       (should (string-match-p "SCHEDULED: <2026-10-01 [^ >]+ 20:00 \\.\\+1d>" (funcall read)))
-      (tadidy--menu (list 'node (tadidy-test--node-of "Sport") 'body) 0 0 nil)
+      (tadidy--menu (list 'node (tadidy-test--node-of "Sport") 'body) 0 0)
       (should-not (plist-get (tadidy-test--option 'do "Retirer l'heure") :disabled))
       (tadidy-test--press 'run 'do 'untime)
       (should (string-match-p "SCHEDULED: <2026-10-01 [^ >]+ \\.\\+1d>" (funcall read)))
@@ -1247,7 +1253,7 @@ Return the item ID."
       (tadidy-refresh)
       (let ((before (funcall read)))
         (should (= 480 (plist-get (tadidy--item (tadidy-test--node-of "Yoga")) :start)))
-        (tadidy--menu (list 'node (tadidy-test--node-of "Yoga") 'body) 0 0 nil)
+        (tadidy--menu (list 'node (tadidy-test--node-of "Yoga") 'body) 0 0)
         (should (plist-get (tadidy-test--option 'do "Retirer l'heure") :disabled))
         (should (plist-get (tadidy-test--option 'do "Replanifier…") :disabled))
         (rary-hide-panel)
@@ -1595,7 +1601,7 @@ Return the item ID."
 
 (ert-deftest tadidy-test-showcase ()
   (let* ((read (lambda (file) (with-temp-buffer (insert-file-contents file) (buffer-string))))
-         (demo (funcall read tadidy-showcase--demo))
+         (demo (funcall read tadidy--demo))
          (org-agenda-files nil)
          (org-log-done nil)
          (log-done org-log-done)
@@ -1615,9 +1621,14 @@ Return the item ID."
               (accept-process-output nil 0.01)))
           ;; Each step ran: an error stops the film before the end.
           (should (equal (mapcar #'car (tadidy-showcase--script)) (nreverse names)))
-          ;; The film gives back the values of the session.
+          ;; The film does not change the options of the session: the game
+          ;; reads the copy of the demo, and Org logs the close in its buffer.
           (should-not org-agenda-files)
           (should (eq log-done org-log-done))
+          (should (equal (list tadidy-showcase--file)
+                         (buffer-local-value 'tadidy--local-files (get-buffer tadidy--buffer))))
+          (should (eq 'time (buffer-local-value 'org-log-done (find-buffer-visiting tadidy-showcase--file))))
+          (should-not (buffer-local-value 'tadidy--tour (get-buffer tadidy--buffer)))
           (should (string-match-p "^\\* DONE Lire la RFC 9110"
                                   (funcall read tadidy-showcase--file)))
           ;; The last entry of the day after tomorrow: an accomplished day.
@@ -1633,7 +1644,7 @@ Return the item ID."
             (should (string-match-p "^\\* Réunion avec Zoé.*\n\\(?:.*\n\\)*?:TADIDY_MARK: star" text))
             (should (string-match-p "^\\* Déjeuner\n:PROPERTIES:\n\\(?:.*\n\\)*?:TADIDY_SCALE: 1.6" text))
             (should-not (string-search "* Dentiste" text)))
-          (should (equal demo (funcall read tadidy-showcase--demo))))
+          (should (equal demo (funcall read tadidy--demo))))
       (tadidy-showcase-stop)
       (when (get-buffer tadidy--buffer)
         (kill-buffer tadidy--buffer))

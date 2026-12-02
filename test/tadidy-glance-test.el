@@ -272,7 +272,7 @@ moves and returns the last event."
                        (mapcar (lambda (p) (take 3 p)) places))))))
   ;; The demo day at the zoom of the game: no two boxes meet.
   (let* ((dir (make-temp-file "tadidy-demo-" t))
-         (org-agenda-files (list (let ((default-directory dir)) (tadidy-showcase--copy))))
+         (org-agenda-files (list (let ((default-directory dir)) (tadidy--demo-copy))))
          (rary-animate nil)
          (tadidy--need-graphic nil))
     (unwind-protect

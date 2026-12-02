@@ -224,7 +224,9 @@ The press and the moves come from `tadidy-mouse-down', as for a mouse."
         (should (equal '("a" "d" "o" "x") (mapcar (lambda (b) (plist-get b :hint)) buttons))))
       (funcall rary-panel--callback 'drop (rary-panel-values))
       (should-not (string-search "Ancienne tâche" (funcall read)))
-      (should (equal "Archivé : Ancienne tâche" (tadidy-test--toast)))
+      ;; No toast on a panel: the echo area says it.
+      (should (string-search "Archivé : Ancienne tâche"
+                             (with-current-buffer (messages-buffer) (buffer-string))))
       (should (equal '("Échéance passée") (tadidy-test--labels 'late)))
       ;; Demain keeps the kind of the date: the DEADLINE moves.
       (funcall rary-panel--callback 'tomorrow (rary-panel-values))
@@ -292,7 +294,7 @@ The press and the moves come from `tadidy-mouse-down', as for a mouse."
       ;; Abandonner: the keyword of the file.
       (tadidy-test--press 'drop)
       (should (string-search "* ANNULÉ Migration DB" (funcall read)))
-      (should (equal "Abandonné : Migration DB" (tadidy-test--toast)))
+      (should (string-search "Abandonné : Migration DB" (with-current-buffer (messages-buffer) (buffer-string))))
       ;; Autre date…: the date panel, then the next card.  The SCHEDULED
       ;; and the DEADLINE of today move.
       (should (equal "Double" (plist-get (rary-panel) :title)))
@@ -324,7 +326,7 @@ The press and the moves come from `tadidy-mouse-down', as for a mouse."
       (tadidy-test--press 'drop)
       (should-not (string-search "Appeler Rado" (tadidy-test--read file)))
       (should (string-search "Appeler Rado" (tadidy-test--read (concat file "_archive"))))
-      (should (equal "Archivé : Appeler Rado" (tadidy-test--toast)))
+      (should (string-search "Archivé : Appeler Rado" (with-current-buffer (messages-buffer) (buffer-string))))
       (rary-hide-panel)
       (tadidy-undo)
       (should (string-search "* TODO Appeler Rado" (tadidy-test--read file))))))
