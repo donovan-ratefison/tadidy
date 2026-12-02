@@ -200,6 +200,57 @@
         (tadidy-test--press 'cancel)
         (should-not got)))))
 
+(ert-deftest tadidy-panel-test-date-calendar ()
+  (tadidy-test--with-game
+    (let ((inhibit-message t)
+          (got nil))
+      (cl-letf (((symbol-function 'calendar-current-date) (lambda (&rest _) '(12 2 2026))))
+        (tadidy--read-date "Aller à une date" '(10 8 2026) (lambda (date) (setq got date)))
+        ;; The calendar in French: the default date, today, and the days
+        ;; of the month with an open entry.
+        (let ((cal (tadidy-test--item 'day)))
+          (should (eq 'calendar (plist-get cal :type)))
+          (should (equal '(2026 10 8) (plist-get cal :value)))
+          (should (equal '(2026 10) (plist-get cal :month)))
+          (should (equal '(2026 12 2) (plist-get cal :today)))
+          (should (= 1 (plist-get cal :first-day)))
+          (should (equal '("L" "M" "M" "J" "V" "S" "D") (plist-get cal :day-names)))
+          (should (equal "Janvier" (car (plist-get cal :month-names))))
+          (should (member '(2026 10 8) (plist-get cal :marks)))
+          (should (member '(2026 10 9) (plist-get cal :marks)))
+          (should-not (member '(2026 10 20) (plist-get cal :marks))))
+        (should (eq 'day (plist-get (rary-panel) :focus)))
+        ;; A day of the calendar: the detail shows it.
+        (tadidy-test--set 'day '(2026 10 20))
+        (should (equal "Date : Mardi 20 octobre 2026" (plist-get (tadidy-test--item 'text) :detail)))
+        ;; A quick date: the calendar selects it and shows its month.
+        (tadidy-test--set 'pick 'tomorrow)
+        (should (equal '(2026 12 3) (plist-get (tadidy-test--item 'day) :value)))
+        (should (equal '(2026 12) (plist-get (tadidy-test--item 'day) :month)))
+        ;; A text: the calendar selects its date.
+        (tadidy-test--set 'text "2027-01-15")
+        (should (equal '(2027 1 15) (plist-get (tadidy-test--item 'day) :value)))
+        (should (equal '(2027 1) (plist-get (tadidy-test--item 'day) :month)))
+        ;; A bad text keeps the day of the calendar.
+        (tadidy-test--set 'text "xyz")
+        (should (equal '(2027 1 15) (plist-get (tadidy-test--item 'day) :value)))
+        ;; A new day clears the text and the quick date; RET chooses it.
+        (tadidy-test--set 'day '(2027 1 20))
+        (should (equal "" (plist-get (tadidy-test--item 'text) :value)))
+        (should-not (plist-get (tadidy-test--item 'pick) :value))
+        (should (equal "Date : Mercredi 20 janvier 2027" (plist-get (tadidy-test--item 'text) :detail)))
+        (tadidy-test--press 'ok)
+        (should (equal '(1 20 2027) got))
+        ;; A double click on a day chooses it at once.  The grid of
+        ;; October 2026 starts on Monday 28 September.
+        (tadidy--read-date "Aller à une date" '(10 8 2026) (lambda (date) (setq got date)))
+        (rary-panel--act (list "day" (cl-position 'day rary-panel--items
+                                                  :key (lambda (i) (plist-get i :key)))
+                               12)
+                         t)
+        (should-not (rary-panel))
+        (should (equal '(10 10 2026) got))))))
+
 (ert-deftest tadidy-panel-test-goto-keys ()
   (tadidy-test--with-game
     (let ((inhibit-message t))

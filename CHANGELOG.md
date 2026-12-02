@@ -5,8 +5,21 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-Tadidy needs rary at commit `327f705` or later (`:image` in panel
-tiles, panels, toasts and the HUD).
+Tadidy needs rary at commit `bb53e08` or later (the calendar item of
+panels and `rary-appearance-changed-hook`).
+
+### The calendar of the date panel
+
+- The date panel (`j` in the game, in the week view and in the month
+  view, « Replanifier » (Reschedule), « Changer la date… » (Change the
+  date) of the sheet, « Autre date… » (Other date) of the rituals)
+  shows a calendar of the month below the chips. It is in French and
+  starts on Monday. Today has a ring, and a dot marks each day with an
+  open entry. The read of these days uses the cache of the month view.
+- A chip, a day of the calendar and the field « Autre date » give the
+  same date: the calendar selects it and the line below the field
+  shows it. A double click on a day chooses it at once. `RET` chooses
+  the date that shows.
 
 ### The entry sheet
 

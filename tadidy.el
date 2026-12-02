@@ -4973,56 +4973,95 @@ that TEXT has no date."
             `((today "Aujourd'hui" ,today) (tomorrow "Demain" ,(1+ today))
               (monday "Lundi prochain" ,monday) (week "Dans une semaine" ,(+ today 7))))))
 
-(defun tadidy--date-spec (title date pick text &optional error)
+(defun tadidy--ymd (date)
+  "Return DATE (MONTH DAY YEAR) as (YEAR MONTH DAY), the dates of rary, or nil."
+  (and date (list (nth 2 date) (car date) (nth 1 date))))
+
+(defun tadidy--date-marks (date)
+  "Return the days (YEAR MONTH DAY) of the month of DATE with an open entry.
+DATE is (MONTH DAY YEAR).  The read uses the cache of the month view,
+see `tadidy-month-entries'."
+  ;; ponytail: the first read of a month costs about 30 ms a day for
+  ;; 400 headings (0.2 s for a month of a real agenda), then the cache
+  ;; answers.  Upgrade path: a deadline and a timer, as in
+  ;; `tadidy-month--build'.
+  (require 'tadidy-month)
+  (pcase-let* ((`(,month ,_ ,year) date)
+               (one (calendar-absolute-from-gregorian (list month 1 year))))
+    (cl-loop for (abs . entries) in (tadidy-month-entries
+                                     (number-sequence one (+ one (calendar-last-day-of-month month year) -1)))
+             when (seq-some (lambda (e) (not (plist-get e :done))) entries)
+             collect (tadidy--ymd (calendar-gregorian-from-absolute abs)))))
+
+(defun tadidy--date-spec (title date pick text &optional error day)
   "Return the spec of the date panel TITLE.
 DATE is the date that the panel gives now, PICK the key of the quick
-date or nil, TEXT the text of the field and ERROR its error or nil."
-  (list :title title
-        :width 440
-        :sections
-        `((:items ((:type chips :key pick :value ,pick
-                    :options ,(mapcar (pcase-lambda (`(,key ,label ,_)) (list :value key :label label))
-                                      (tadidy--date-picks)))
-                   (:type field :key text :label "Autre date" :value ,text
-                    :placeholder "+2d, ven, 2027-01-15" :submit t
-                    :detail ,(and date (concat "Date : " (tadidy--date-text date t)))
-                    :error ,error))))
-        :buttons '((:key back :label "Annuler")
-                   (:key ok :label "Choisir" :hint "RET" :primary t))
-        :focus (if (string-empty-p text) 'pick 'text)))
+date or nil, TEXT the text of the field and ERROR its error or nil.
+DAY is the selected day of the calendar, default DATE.  The calendar
+shows the month of DAY, and marks its days with an open entry."
+  ;; ponytail: the buttons of the month of the calendar call no
+  ;; callback, so the marks stay those of the month of DAY.  Upgrade
+  ;; path: a callback of rary for a new month.
+  (let ((day (or day date))
+        (today (calendar-current-date)))
+    (list :title title
+          :width 440
+          :sections
+          `((:items ((:type chips :key pick :value ,pick
+                      :options ,(mapcar (pcase-lambda (`(,key ,label ,_)) (list :value key :label label))
+                                        (tadidy--date-picks)))
+                     (:type calendar :key day :value ,(tadidy--ymd day)
+                      :month ,(take 2 (tadidy--ymd (or day today))) :today ,(tadidy--ymd today)
+                      :first-day 1 :day-names ("L" "M" "M" "J" "V" "S" "D")
+                      :month-names ,(mapcar #'capitalize tadidy--month-names)
+                      :marks ,(tadidy--date-marks (or day today)))
+                     (:type field :key text :label "Autre date" :value ,text
+                      :placeholder "+2d, ven, 2027-01-15" :submit t
+                      :detail ,(and date (concat "Date : " (tadidy--date-text date t)))
+                      :error ,error))))
+          :buttons '((:key back :label "Annuler")
+                     (:key ok :label "Choisir" :hint "RET" :primary t))
+          :focus (if (string-empty-p text) 'day 'text))))
 
 (defun tadidy--read-date (title default callback &optional cancel)
   "Show a panel TITLE that reads a date, then call CALLBACK with it.
 The date is (MONTH DAY YEAR).  The panel has quick dates (today,
-tomorrow, next Monday, in a week) and a field with the syntax of
-`org-read-date': \"+2d\", \"ven\", \"2027-01-15\".  During the typing,
-the detail of the field shows the date that it understands, or an
-error.  DEFAULT is the date when the user picks nothing.  CALLBACK
-runs in the current buffer.  A cancel calls CANCEL with no argument,
-when it is non-nil."
+tomorrow, next Monday, in a week), a calendar of the month and a
+field with the syntax of `org-read-date': \"+2d\", \"ven\",
+\"2027-01-15\".  A quick date, a day of the calendar or a text gives
+the date: the calendar selects it, and the detail of the field shows
+it, or an error.  A double click on a day chooses it at once.  DEFAULT
+is the date when the user picks nothing.  CALLBACK runs in the current
+buffer.  A cancel calls CANCEL with no argument, when it is non-nil."
   (let ((board (current-buffer))
-        (pick nil))
+        (pick nil)
+        (day default))
     (cl-labels
         ((date-of (key) (nth 2 (assq key (tadidy--date-picks))))
          ;; Return (PICK TEXT DATE ERROR) for the VALUES of the panel.  A
-         ;; new quick date clears the text; a text clears the quick date.
+         ;; new quick date or a new day clears the text; a text clears
+         ;; the quick date.
          (state (values)
            (let ((text (or (alist-get 'text values) ""))
-                 (new (alist-get 'pick values)))
+                 (new (alist-get 'pick values))
+                 (cal (pcase (alist-get 'day values) (`(,y ,m ,d) (list m d y)))))
              (cond ((and new (not (eq new pick)))
                     (list new "" (date-of new) nil))
+                   ((and cal (not (equal cal day)))
+                    (list nil "" cal nil))
                    ((not (string-empty-p (string-trim text)))
                     (let ((date (tadidy--parse-date text)))
                       (list nil text date
                             (and (not date) "Date inconnue : essayez +2d, ven ou 2027-01-15"))))
-                   (t (list new "" (if new (date-of new) default) nil)))))
+                   (t (list new "" (or cal day) nil)))))
          (answer (action values)
            (pcase-let ((`(,new ,text ,date ,error) (state values)))
-             (setq pick new)
+             (setq pick new
+                   day (or date day))
              (pcase action
-               ('change (rary-panel-update (tadidy--date-spec title date new text error)))
+               ('change (rary-panel-update (tadidy--date-spec title date new text error day)))
                ('ok (if error
-                        (rary-show-panel (tadidy--date-spec title nil new text error) #'answer)
+                        (rary-show-panel (tadidy--date-spec title nil new text error day) #'answer)
                       (when (buffer-live-p board)
                         (with-current-buffer board
                           (funcall callback date)))))

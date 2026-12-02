@@ -189,8 +189,8 @@ Tadidy demande trois choses :
 
 - Emacs 32 compilé avec le type d'image canvas ;
 - le paquet [rary](https://github.com/donovan-ratefison/rary) avec
-  `:image` dans les panneaux, les toasts et l'affichage fixe (commit
-  `327f705` ou plus récent), avec son module
+  l'item calendrier des panneaux et `rary-appearance-changed-hook`
+  (commit `bb53e08` ou plus récent), avec son module
   `rary-core` compilé ;
 - des fichiers dans `org-agenda-files`.
 
@@ -835,12 +835,19 @@ ouvrent un panneau sur le canevas :
 
 - quatre puces : Aujourd'hui, Demain, Lundi prochain et Dans une
   semaine ;
+- un calendrier du mois, en français, à partir du lundi. Aujourd'hui
+  a un anneau. Un point marque chaque jour avec une entrée ouverte. Un
+  clic choisit un jour, un double clic le valide tout de suite. Les
+  flèches déplacent le jour, `<prior>` et `<next>` d'un mois,
+  `<home>` revient à aujourd'hui ;
 - un champ « Autre date » avec la syntaxe de l'invite de
   `org-read-date` : `+2d`, `fri`, `2027-01-15`... Il accepte aussi les
   jours en français (`lun`, `ven`, `vendredi`), `demain` et
   `aujourd'hui`. Pendant la saisie, la ligne sous le champ donne la
   date comprise, ou une erreur en rouge.
 
+Une puce, un jour du calendrier et le champ donnent la même date : le
+calendrier la sélectionne, et la ligne sous le champ la montre.
 `RET` choisit la date. Sans choix, la date reste : le jour de la vue,
 ou le jour de l'entrée. Replanifier garde l'heure de l'entrée et passe
 par la commande Org de son type (`org-schedule`, `org-deadline`, ou
@@ -1341,6 +1348,10 @@ des captures de `make shots`.
 - Le suivi des touches demande un Emacs `pgtk`. Sans lui, une touche
   tenue est devinée par la répétition du clavier, et le saut a
   toujours sa hauteur maximale.
+- Dans le calendrier du panneau de date, les boutons `‹` et `›`
+  montrent un autre mois sans ses points : les points sont ceux du
+  mois du jour choisi. Choisir un jour de ce mois (ou utiliser
+  `<prior>` et `<next>`) les montre.
 - Sur un écran HiDPI (échelle 2), le jeu tourne à environ 15 images
   par seconde et le repos avec le focus coûte environ 40 % d'un cœur.
 - Quand une image d'animation dépasse 1/60 s (écran HiDPI, machine

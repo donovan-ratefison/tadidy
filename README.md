@@ -185,8 +185,8 @@ Tadidy needs three things:
 
 - Emacs 32 built with the canvas image type;
 - the package [rary](https://github.com/donovan-ratefison/rary) with
-  `:image` in panels, toasts and the HUD (commit `327f705` or
-  later), with its compiled module
+  the calendar item of panels and `rary-appearance-changed-hook`
+  (commit `bb53e08` or later), with its compiled module
   `rary-core`;
 - files in `org-agenda-files`.
 
@@ -832,12 +832,18 @@ is the undo of Org, as usual.
 
 - four chips: Aujourd'hui (Today), Demain (Tomorrow), Lundi prochain
   (Next Monday) and Dans une semaine (In a week);
+- a calendar of the month, in French, from Monday. Today has a ring.
+  A dot marks each day with an open entry. A click selects a day, a
+  double click chooses it at once. The arrows move the day,
+  `<prior>` and `<next>` move it by a month, `<home>` goes to today;
 - a text field « Autre date » (Other date) with the syntax of the
   prompt of `org-read-date`: `+2d`, `fri`, `2027-01-15`... It also
   takes the French day names (`lun`, `ven`, `vendredi`), `demain` and
   `aujourd'hui`. During the typing, the line below the field gives the
   date that Tadidy understands, or an error in red.
 
+A chip, a day of the calendar and the field give the same date: the
+calendar selects it, and the line below the field shows it.
 `RET` chooses the date. With no choice, the date stays: the day of the
 view, or the day of the entry. Replanifier (Reschedule) keeps the time
 of the entry and uses the Org command of its kind (`org-schedule`,
@@ -1336,6 +1342,10 @@ screenshots of `make shots`.
 - The key tracking needs a `pgtk` Emacs. With no key tracking, Tadidy
   guesses a held key from the keyboard repeat, and the jump always has
   its maximum height.
+- In the calendar of the date panel, the buttons `‹` and `›` show
+  another month without its dots: the dots are those of the month of
+  the selected day. Select a day of that month (or use `<prior>` and
+  `<next>`) to see them.
 - On a HiDPI screen (scale 2), the game runs at about 15 frames per
   second, and the rest with the focus uses about 40 % of a core.
 - When an animation frame takes more than 1/60 s (HiDPI screen, busy
