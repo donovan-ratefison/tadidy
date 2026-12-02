@@ -758,12 +758,13 @@ copie, gardez le fichier à sa place.
 L'image tient dans 120 x 80 unités et garde ses proportions. Faite,
 elle grandit comme les autres victoires.
 
-Sur une entrée, « Changer l'image… » du panneau de menu ouvre le menu
-des mêmes types. Le choix
-écrit ou remplace la propriété avec `org-entry-put` (dans Org :
+Sur une entrée, « Changer l'image… » du panneau de menu ouvre un
+panneau avec les mêmes groupes de types que le panneau de création, et
+le même interrupteur pour « Image personnelle… ». « Changer » écrit ou
+remplace la propriété avec `org-entry-put` (dans Org :
 `C-c C-x p`) : `:TADIDY_ASSET:` pour un type, `:TADIDY_IMAGE:` pour
-une image personnelle (l'autre propriété est retirée). « Image par
-défaut » retire les deux. Seul le jour de l'entrée se redessine.
+une image personnelle (l'autre propriété est retirée). Le bouton
+« Image par défaut » retire les deux. Seul le jour de l'entrée se redessine.
 
 Dans la vue semaine et dans la vue du mois, le bouton droit sur un
 jour donne « Ajouter ce jour-là… » : le même panneau de création, sans
@@ -778,15 +779,15 @@ première image.
 
 - Dans le panneau de création, « Image personnelle… » avec
   l'interrupteur actif copie le fichier dans la bibliothèque, et
-  `:TADIDY_IMAGE:` donne le chemin de la copie. Dans « Changer
-  l'image… », Tadidy demande « Garder cette image dans votre
-  bibliothèque ? ». Si la bibliothèque a déjà ce nom, la copie prend
-  `-2`, `-3`... Tadidy ne copie pas un fichier de la bibliothèque.
+  `:TADIDY_IMAGE:` donne le chemin de la copie. Le panneau « Changer
+  l'image » a le même interrupteur. Tadidy ne pose pas de question. Si
+  la bibliothèque a déjà ce nom, la copie prend `-2`, `-3`... Tadidy ne
+  copie pas un fichier de la bibliothèque.
 - Le panneau de création et « Changer l'image… » montrent les images
   de la bibliothèque par leur nom (sans extension), dans l'ordre
   alphabétique, avant « Image personnelle… ». Un choix utilise l'image
   tout de suite.
-- « Gérer mes images… », dans le menu « Changer l'image… », ou
+- Le bouton « Gérer mes images… » du panneau « Changer l'image », ou
   `M-x tadidy-images` : choisissez une image, puis « Renommer » ou
   « Retirer de la bibliothèque ».
   - Renommer : les entrées qui utilisent l'image reçoivent le nouveau
@@ -1188,8 +1189,8 @@ des captures de `make shots`.
   ce cas au début du feu d'artifice.
 - La première bascule vers la vue semaine lit les 7 jours dans Org :
   environ 50 ms. Les suivantes utilisent le cache.
-- Le menu « Changer l'image… » est un menu d'Emacs : il n'affiche pas
-  d'image. Les types du panneau de création sont aussi en texte.
+- Les types du panneau de création et du panneau « Changer l'image »
+  sont en texte : ils n'affichent pas d'image.
 - Tadidy copie une image personnelle (`:TADIDY_IMAGE:`) seulement dans
   la bibliothèque, si vous le choisissez. Si un fichier hors de la
   bibliothèque bouge, l'entrée reprend son image par défaut. L'image
