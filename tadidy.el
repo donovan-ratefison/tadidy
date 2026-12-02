@@ -6511,7 +6511,7 @@ RET or a click on a heading shows it in its Org buffer.  In Org,
     ("vers le ciel" nil "glisser : retirer les dates" "C-u \\<org-mode-map>\\[org-schedule]")
     ("Salles secrètes")
     (tadidy-down tadidy-escape "entrer (porte : ↑), sortir")
-    ("clic droit" nil "créer une salle" "TADIDY_ROOM")
+    ("clic droit" nil "créer une salle ; palais : objet, décor" "TADIDY_ROOM")
     (tadidy-capture tadidy-ritual "créer ; palais : promenade" "M-x org-insert-subheading")
     (tadidy-move-up tadidy-move-down "étage, objet : monter, descendre")
     (tadidy-refile nil "palais : objet vers une autre pièce")
