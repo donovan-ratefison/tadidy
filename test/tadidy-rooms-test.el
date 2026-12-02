@@ -338,11 +338,12 @@ is no transition: see `tadidy-rooms-test-transition'."
     ;; A sign above each door gives its door under the pointer.
     (when (tadidy-asset-file 'room-sign)
       (should (equal (tadidy-rooms-test--item "Beta") (tadidy--item-id "d0:p-sign2"))))
-    ;; A room is not open yet: a toast, and the player stays.
+    ;; The door of a district opens it; the exit goes back to the sewer.
     (let ((beta (tadidy-rooms-test--item "Beta")))
       (tadidy-rooms-test--stand beta)
       (tadidy-up))
-    (should (equal "Salle bientôt disponible" (tadidy-test--toast)))
+    (should (eq 'district (plist-get (car tadidy--places) :kind)))
+    (tadidy-leave)
     (should (= 1 (length tadidy--places)))
     ;; The door of the new room: the panel, then the file.
     (tadidy-rooms-test--stand (tadidy-rooms-test--item "Nouvelle salle…"))

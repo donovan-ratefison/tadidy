@@ -3546,8 +3546,8 @@ Show the target day and time above the sprite, \"sans heure\" for
 a habit above the pen, or \"À planifier\" in the sky (see
 `tadidy--in-sky-p'), and hide the popover.  When the drag started on
 the player, keep the item at its place, as an item that does not move
-\(see `tadidy--movable-p').  In a place, show the floor or the room
-of the target: see `tadidy--place-target'.  A drag of the
+\(see `tadidy--movable-p').  In a place, show the floor, the room or
+the state of the target: see `tadidy--place-target'.  A drag of the
 resize handle changes the size of its item: see
 `tadidy--resize-preview'.  OP and TYPE are the change."
   (when (and tadidy--dragging (eq op 'update) (eq type 'node))
@@ -3743,12 +3743,12 @@ size: see `tadidy--resize-end'.  An item that does not move (see
 (defun tadidy--movable-p (id)
   "Return non-nil when a drag moves the item ID.
 An item that is not an Org entry (a door, the manhole) stays.  In a
-place, a floor of the workshop and an object of the palace move: see
-`tadidy--place-drop'."
+place, a floor of the workshop, an object of the palace and a house of
+the district move: see `tadidy--place-drop'."
   (when-let* ((item (tadidy--item id)))
     (and (plist-get item :marker)
          (or (not tadidy--places) (plist-get item :floor)
-             (eq (plist-get (car tadidy--places) :kind) 'palace)))))
+             (memq (plist-get (car tadidy--places) :kind) '(palace district))))))
 
 (defun tadidy--drop-entry (id)
   "Reschedule the entry of item ID to the place of its node.
@@ -4917,12 +4917,14 @@ removes the two properties: the entry gets its default image."
 On a cloud, or out of the hours of the day, the entry has no time.
 In a workshop, make a subtask (see `tadidy--subtask-panel'); in the
 sewer, a room (see `tadidy--new-room-panel'); in the palace, an object
-\(see `tadidy--object-panel')."
+\(see `tadidy--object-panel'); in the district, a TODO entry (see
+`tadidy--house-panel')."
   (interactive)
   (pcase (plist-get (car tadidy--places) :kind)
     ('workshop (tadidy--subtask-panel))
     ('sewer (tadidy--new-room-panel))
     ('palace (tadidy--object-panel))
+    ('district (tadidy--house-panel))
     (_ (tadidy--create (tadidy--target (tadidy-motion-state-x tadidy--body)
                                        (tadidy-motion-state-y tadidy--body))))))
 
@@ -6010,8 +6012,8 @@ RET or a click on a heading shows it in its Org buffer.  In Org,
     ("Salles secrètes")
     (tadidy-down tadidy-up "entrer : plaque, atelier ; porte")
     (tadidy-escape tadidy-ritual "sortir ; palais : promenade")
-    (tadidy-capture nil "sous-tâche, objet, pièce" "M-x org-insert-subheading")
-    ("glisser" nil "étage, objet : placer" "\\<org-mode-map>\\[org-set-property]"))
+    (tadidy-capture nil "sous-tâche, objet, pièce, entrée" "M-x org-insert-subheading")
+    ("glisser" nil "étage, objet : placer ; maison : état" "\\<org-mode-map>\\[org-todo]"))
   "Rows of `tadidy-help': (COMMAND COMMAND2 TEXT ORG), or (TITLE).
 COMMAND and COMMAND2 give the keys in `tadidy-mode-map'.  COMMAND can
 be a string, the name of a gesture of the mouse; nil is \"souris\".
@@ -6522,20 +6524,24 @@ Return non-nil when a sparkle is in the view."
 
 (defun tadidy--life-step (dt)
   "Move the ambient life and the reaction for a step of DT seconds.
-In a place, the drops or the dust of `tadidy--motes-step' take the
-place of the birds and the butterflies.  Return the time to the next
+In a place, the drops, the dust or the leaves of `tadidy--motes-step'
+take the place of the birds and the butterflies; the district keeps
+the birds.  Return the time to the next
 step: `tadidy--life-fast' while something moves, `tadidy--life-slow'
 for the sparkles, else `tadidy-motion-idle-time'."
   (setq tadidy--life-time (+ tadidy--life-time dt))
   (let* ((rary-inhibit-change-hooks t)
          (rary-fx nil)
          (view (tadidy--view-box))
-         ;; A place has its own life in place of the birds and the butterflies.
-         (birds (if tadidy--places (tadidy--motes-step dt view) (tadidy--birds-step dt view)))
+         ;; A place has its own life in place of the butterflies, and
+         ;; only the district has birds.
+         (motes (and tadidy--places (tadidy--motes-step dt view)))
+         (birds (and (memq (plist-get (car tadidy--places) :kind) '(nil district))
+                     (tadidy--birds-step dt view)))
          (flies (and (not tadidy--places) (tadidy--flies-step view)))
          (react (tadidy--react-step dt))
          (sparkles (tadidy--sparkles-step view)))
-    (cond ((or birds flies react) tadidy--life-fast)
+    (cond ((or motes birds flies react) tadidy--life-fast)
           (sparkles tadidy--life-slow)
           (t tadidy-motion-idle-time))))
 
@@ -8591,7 +8597,8 @@ directory.  Tadidy makes the directory when it makes a room."
 (defconst tadidy--place-kinds
   '((sewer tadidy--sewer-layout tadidy--sewer-decor "Souterrain")
     (workshop tadidy--workshop-layout tadidy--workshop-decor nil)
-    (palace tadidy--palace-layout tadidy--palace-decor nil))
+    (palace tadidy--palace-layout tadidy--palace-decor nil)
+    (district tadidy--district-layout tadidy--district-decor nil))
   "The kinds of places: (KIND LAYOUT DECOR TITLE).
 LAYOUT is a function of the place that returns its layout: a plist
 \(:items ITEMS :platforms PLATFORMS :ladders LADDERS :x0 X0 :x1 X1 ...)
@@ -8600,8 +8607,8 @@ item without :marker is not an Org entry: a door or the exit.  DECOR
 is a function of the layout, the theme and the start of the node IDs
 that returns (:backdrop RECTS :decor ITEMS :nodes NODES :life LIFE),
 see `tadidy--place-scene'.  TITLE is the title of the
-place in the breadcrumb, nil for the title of its source.  The kinds
-`district' and `cave' have no row yet: they are not open.")
+place in the breadcrumb, nil for the title of its source.  The kind
+`cave' has no row yet: it is not open.")
 
 (defconst tadidy--place-palettes
   '((sewer
@@ -8624,7 +8631,14 @@ place in the breadcrumb, nil for the title of its source.  The kinds
             :frame #xcdbb98 :shade #x6b5a40 :lamp #xffd98a :dust #xf3c96a :hud #x3a3852)
      (dark :marble #x4b453a :marble2 #x3d382f :vein #x5d5646 :ceiling #x332f27 :floor #x4f483b
            :floor2 #x37312a :carpet #x6e2a26 :gold #xd9a53a :sky #x51657d :night #x161d38
-           :frame #x6b604c :shade #x0d0b08 :lamp #xf6c46a :dust #xf6d58f :hud #xece4d4)))
+           :frame #x6b604c :shade #x0d0b08 :lamp #xf6c46a :dust #xf6d58f :hud #xece4d4))
+    (district
+     (light :sky #x5f6fae :sky2 #xf6b98c :night #x1b2148 :night2 #x4a3d6b :sun #xffd27a
+            :far #xb48e98 :near #x96707e :window #xffe3a3 :walk #xd8cfc2 :curb #xa89d90
+            :road #x847b78 :cobble #x968c87 :lamp #xffd27a :leaf #xd9822b :hud #xfff7ea)
+     (dark :sky #x283058 :sky2 #xa8606a :night #x0c1028 :night2 #x2a2442 :sun #xf3b847
+           :far #x4b3d55 :near #x3c3046 :window #xf3c06a :walk #x6d665e :curb #x4f4943
+           :road #x3d3936 :cobble #x47423f :lamp #xf6c46a :leaf #xc06a2a :hud #xece4d4)))
   "Colors #xRRGGBB of the places, for each kind, in the light and the dark theme.
 The sewer is dark in the two themes: lamps light it.")
 
@@ -8635,7 +8649,10 @@ The sewer is dark in the two themes: lamps light it.")
     (tower-floor 180 72 task) (tower-floor-done 180 72 task-done) (tower-roof 180 77 nil)
     (workbench 120 80 nil) (badge-enter 18 18 nil) (sewer-drop 5 8 fx-sparkle)
     (dust-mote 7 7 fx-sparkle) (palace-column 90 306 nil) (palace-arch 204 216 nil)
-    (palace-frame 100 86 nil) (palace-pedestal 70 80 nil) (palace-lamp 132 120 nil))
+    (palace-frame 100 86 nil) (palace-pedestal 70 80 nil) (palace-lamp 132 120 nil)
+    (district-house-todo 132 132 task) (district-house-doing 132 132 task)
+    (district-house-wait 132 132 task) (district-house-done 132 132 task-done)
+    (district-street-lamp 44 150 nil) (district-leaf 10 8 fx-confetti-0))
   "Assets of the places: (ASSET W H FALLBACK).
 W and H are the size in world units, with the proportions of the
 viewBox of the SVG file: rary keeps the proportions of an image.
@@ -9390,7 +9407,9 @@ See `tadidy--leave'.  The title of the current place gives nil."
             ('sewer (format "%s entrer · %s nouvelle salle · "
                             (tadidy--key 'tadidy-up) (tadidy--key 'tadidy-capture)))
             ('palace (format "%s promenade · %s objet · glisser : placer · "
-                             (tadidy--key 'tadidy-ritual) (tadidy--key 'tadidy-capture))))
+                             (tadidy--key 'tadidy-ritual) (tadidy--key 'tadidy-capture)))
+            ('district (format "%s fait · %s entrée · glisser : changer l'état · "
+                               (tadidy--key 'tadidy-done) (tadidy--key 'tadidy-capture))))
           (format "%s ouvrir · %s sortir" (tadidy--key 'rary-activate) (tadidy--key 'tadidy-escape))))
 
 ;;;;;; Ambient life of the places
@@ -9513,10 +9532,12 @@ The undo step keeps the subtree of the workshop entry."
 (defun tadidy--place-drop (id)
   "Drop the item ID in a place.
 A floor moves to the floor under it, see `tadidy--reorder'.  An object
-of the palace gets its new place, see `tadidy--palace-drop'.  Another
-item goes back."
+of the palace gets its new place, see `tadidy--palace-drop'.  A house
+of the district gets the state of its block, see
+`tadidy--district-drop'.  Another item goes back."
   (pcase (plist-get (car tadidy--places) :kind)
     ('palace (tadidy--palace-drop id))
+    ('district (tadidy--district-drop id))
     (_ (if (plist-get (tadidy--item id) :floor)
            (tadidy--reorder id (tadidy--floor-target id))
          (tadidy--put-back id)))))
@@ -9528,10 +9549,11 @@ item goes back."
 
 (defun tadidy--place-target (id)
   "Return the text of the target of the drag of item ID in a place.
-It is the floor of the workshop or the room of the palace under the
-center of its node."
+It is the floor of the workshop, the room of the palace or the state
+of the district under the center of its node."
   (pcase (plist-get (car tadidy--places) :kind)
     ('palace (nth 3 (tadidy--palace-room-at (tadidy--node-cx id))))
+    ('district (tadidy--block-at (tadidy--node-cx id)))
     (_ (format "Étage %d" (1+ (tadidy--floor-target id))))))
 
 (defun tadidy--check-sheet (id)
@@ -9635,7 +9657,8 @@ The palace has Nouvelle pièce too, see `tadidy--room-panel'."
                                             ('workshop '((:value create :title "Nouvelle sous-tâche…")))
                                             ('sewer '((:value create :title "Nouvelle salle…")))
                                             ('palace '((:value create :title "Nouvel objet…")
-                                                       (:value room :title "Nouvelle pièce…"))))
+                                                       (:value room :title "Nouvelle pièce…")))
+                                            ('district '((:value create :title "Nouvelle entrée…"))))
                                         (:value leave :title "Sortir"
                                          :badge ,(tadidy--key 'tadidy-escape))))))))
      (lambda (values)
@@ -9972,6 +9995,184 @@ X and Y go in the properties TADIDY_X and TADIDY_Y.  One undo step."
                        (lambda (title)
                          (tadidy--append-heading (concat "* " title) (concat "Pièce créée : " title)))))
 
+;;;;;; Project district
+
+;; A file of the rooms with #+TADIDY_ROOM: district.  Each entry with a
+;; TODO keyword, at any level, is a house on a street.  The houses are
+;; in blocks, one block for each keyword of the file, in their order.
+
+(defun tadidy--district-read (buf)
+  "Return (WORDS DONE ENTRIES) of the project in the Org buffer BUF.
+WORDS are the TODO keywords of the file in their order, DONE the done
+keywords.  ENTRIES are the entries of `tadidy--entry-here' of the
+headings with a TODO keyword, at any level, in the order of the file."
+  (with-current-buffer buf
+    (org-with-wide-buffer
+     (goto-char (point-min))
+     (let (entries)
+       (while (re-search-forward org-outline-regexp-bol nil t)
+         (when-let* ((todo (org-get-todo-state)))
+           (push (tadidy--entry-here nil nil todo nil
+                                     (cond ((org-entry-get nil "SCHEDULED") 'scheduled)
+                                           ((org-entry-get nil "DEADLINE") 'deadline)
+                                           (t 'sky)))
+                 entries)))
+       (list org-todo-keywords-1 org-done-keywords (nreverse entries))))))
+
+(defun tadidy--house (word open done)
+  "Return the house asset of the TODO keyword WORD.
+OPEN are the open keywords of the file, DONE the done keywords.  A done
+keyword has a finished house; a keyword of waiting a house that
+sleeps; a keyword of work, or the second open keyword, a house in
+work; else a house to build."
+  (let ((up (upcase word)))
+    (cond ((member word done) 'district-house-done)
+          ((member up '("WAIT" "WAITING" "HOLD" "ATTENTE")) 'district-house-wait)
+          ((or (member up '("DOING" "NEXT" "STARTED" "EN-COURS")) (equal word (nth 1 open)))
+           'district-house-doing)
+          (t 'district-house-todo))))
+
+(defun tadidy--district-layout (place)
+  "Return the layout of the district of PLACE, or nil when its file is gone.
+The exit, then a block for each TODO keyword of the file, in their
+order: a sign with the keyword, then a house for each entry with this
+keyword.  A block without a house keeps the room of one house.  The
+layout also has :blocks ((WORD X0 X1) ...), :words and :done, the done
+keywords."
+  (when-let* ((buf (tadidy--room-buffer (plist-get place :source))))
+    (pcase-let* ((`(,words ,done ,entries) (tadidy--district-read buf))
+                 (open (seq-remove (lambda (w) (member w done)) words))
+                 (`(,hw . ,hh) (tadidy--room-size 'district-house-todo))
+                 (x 200)
+                 (items (list (tadidy--exit-item 40)))
+                 (blocks nil))
+      (dolist (word words)
+        (let ((houses (seq-filter (lambda (e) (equal word (plist-get e :todo))) entries))
+              (x0 x))
+          (push (tadidy--room-item 'room-sign x 0 :title word
+                                    :subtitle (format "%d entrée%s" (length houses) (if (cdr houses) "s" "")))
+                items)
+          (setq x (+ x 100))
+          (dolist (e houses)
+            (push (append e (list :asset (tadidy--house word open done) :x x :y (- hh) :w hw :h hh
+                                  :subtitle word :place t))
+                  items)
+            (setq x (+ x hw 30)))
+          (setq x (max x (+ x0 100 hw 30)))
+          (push (list word x0 x) blocks)
+          (setq x (+ x 60))))
+      (list :items (nreverse items) :platforms nil :ladders nil :x0 0 :x1 (+ x 140)
+            :blocks (nreverse blocks) :words words :done done))))
+
+(defun tadidy--block-at (x)
+  "Return the TODO keyword of the block of the district at X.
+The space before a block goes with it.  Out of the blocks, the last one."
+  (let ((blocks (plist-get tadidy--place-layout :blocks)))
+    (car (or (seq-find (lambda (b) (< x (nth 2 b))) blocks) (car (last blocks))))))
+
+(defun tadidy--district-drop (id)
+  "Drop the house of item ID in the district.
+It gets the state of the block under it: see `tadidy--set-state'.
+In its own block, the house goes back."
+  (let ((word (tadidy--block-at (tadidy--node-cx id))))
+    (if (or (not word) (equal word (plist-get (tadidy--item id) :todo)))
+        (tadidy--put-back id)
+      (tadidy--set-state id word))))
+
+(defun tadidy--set-state (id word)
+  "Give the entry of item ID the TODO keyword WORD with `org-todo'.
+One undo step.  A done keyword celebrates, as `tadidy--done'."
+  (let* ((item (tadidy--item id))
+         (node (rary-node id))
+         (x (+ (rary-node-x node) (/ (rary-node-w node) 2.0)))
+         (y (+ (rary-node-y node) (* 0.3 (rary-node-h node)))))
+    (tadidy--change id (lambda () (org-todo word)) (format "%s : %s" word (plist-get item :title)))
+    (when (member word (plist-get tadidy--place-layout :done))
+      (tadidy--celebrate x y)
+      (tadidy--hop)
+      (tadidy--sound))
+    (message "Dans Org : %s" (substitute-command-keys "\\<org-mode-map>\\[org-todo]"))))
+
+(defun tadidy--house-panel ()
+  "Show the panel of a new TODO entry of the district, at the end of its file."
+  (tadidy--title-panel "Nouvelle entrée" "Écrire le compte rendu"
+                       "\\<org-mode-map>\\[org-insert-todo-heading]"
+                       (lambda (title)
+                         (tadidy--append-heading
+                          (format "* %s %s" (or (car (plist-get tadidy--place-layout :words)) "TODO") title)
+                          (concat "Entrée créée : " title)))))
+
+(defun tadidy--district-decor (layout dark prefix)
+  "Return the decor of the district of LAYOUT in the theme DARK.
+See `tadidy--place-kinds'.  A street at the end of the day: the sky of
+the evening (dark blue at night) with a low sun or the moon, two rows
+of facades with a parallax and their windows (lit at night), the
+sidewalk, the curb and the cobbles, and street lamps with their light
+at night.  Leaves fly; birds cross the sky.  The node IDs start with
+PREFIX."
+  (let* ((c (lambda (key) (tadidy--place-color 'district key dark)))
+         (night (tadidy--night-p (cdr (tadidy--now))))
+         (x0 (plist-get layout :x0))
+         (x1 (plist-get layout :x1))
+         (a (- x0 1500))
+         (b (+ x1 1500))
+         (rand (tadidy--random 5153))
+         (between (lambda (lo hi) (+ lo (* (- hi lo) (funcall rand)))))
+         items nodes)
+    (cl-flet ((add (kind coords fill &optional (parallax 1.0) (layer 'back))
+                (push (list layer kind coords fill parallax 'over) items))
+              (node (name asset x y &rest more)
+                (when-let* ((n (apply #'tadidy--room-node (concat prefix "-" name) asset x y dark more)))
+                  (push n nodes))))
+      ;; The sun low in the sky, or the moon and stars.
+      (if night
+          (progn
+            (add 'ellipse (list (+ x0 500) -560 26 26) (list (funcall c :sun) 0.9) 0.1)
+            (dotimes (_ 40)
+              (add 'ellipse (list (funcall between a b) (funcall between -900 -380) 1.5 1.5)
+                   (list (funcall c :window) 0.7) 0.1)))
+        (add 'ellipse (list (+ x0 500) -330 220 220)
+             (list 'radial (+ x0 500) -330 220 (funcall c :sun) 0.5 (funcall c :sun) 0.0) 0.1)
+        (add 'ellipse (list (+ x0 500) -330 46 46) (list (funcall c :sun) 1.0) 0.1))
+      ;; Two rows of facades: far, then near, with their windows.
+      (pcase-dolist (`(,key ,parallax ,lo ,hi) '((:far 0.4 220 420) (:near 0.7 140 300)))
+        (let ((x (* parallax a)))
+          (while (< x (* parallax b))
+            (let ((w (funcall between 110 210))
+                  (h (funcall between lo hi)))
+              (add 'rect (list x (- h) (+ x w) 0 0) (list (funcall c key) 1.0) parallax)
+              (cl-loop for wy from (+ (- h) 30) below -50 by 56
+                       do (cl-loop for wx from (+ x 18) below (+ x w -30) by 44
+                                   when (< (funcall rand) (if night 0.55 0.35))
+                                   do (add 'rect (list wx wy (+ wx 18) (+ wy 26) 2)
+                                           (list (funcall c :window) (if night 0.9 0.3)) parallax)))
+              (setq x (+ x w (funcall between 0 30)))))))
+      ;; The sidewalk, the curb and the cobbles.
+      (add 'rect (list a 0 b 14 0) (list (funcall c :walk) 1.0))
+      (add 'rect (list a 14 b 22 0) (list (funcall c :curb) 1.0))
+      (cl-loop for y from 30 below 200 by 22
+               for row from 0
+               do (cl-loop for x from (+ a (* 18 (% row 2))) below b by 36
+                           do (add 'rect (list x y (+ x 32) (+ y 18) 6) (list (funcall c :cobble) 0.8))))
+      ;; Street lamps, with their light at night.
+      (cl-loop for px from (* 420 (floor a 420)) to b by 420
+               for n from 0
+               do (node (format "lamp%d" n) 'district-street-lamp (- px 22) -150)
+               (when night
+                 (add 'ellipse (list px -128 170 170)
+                      (list 'radial px -128 170 (funcall c :lamp) 0.4 (funcall c :lamp) 0.0))
+                 (add 'ellipse (list px 6 150 18)
+                      (list 'radial px 6 150 (funcall c :lamp) 0.4 (funcall c :lamp) 0.0))))
+      ;; The walls at the ends.
+      (add 'rect (list a -1e6 (- x0 10) 1e6 0) (list (funcall c :near) 1.0) 1.0 'front)
+      (add 'rect (list (+ x1 10) -1e6 b 1e6 0) (list (funcall c :near) 1.0) 1.0 'front))
+    (list :backdrop (list (list a -1e6 b -900 (funcall c (if night :night :sky)) (funcall c (if night :night :sky)))
+                          (list a -900 b 0 (funcall c (if night :night :sky)) (funcall c (if night :night2 :sky2)))
+                          (list a 0 b 1e6 (funcall c :road) (funcall c :road)))
+          :decor (nreverse items)
+          :nodes (nreverse nodes)
+          :life (list 'district-leaf -40.0 30.0 7.0 1.2 (list x0 -520 x1 -300) (funcall c :leaf)))))
+
 ;;;;; Mode
 
 (define-derived-mode tadidy-mode rary-mode "Tadidy"
@@ -10124,6 +10325,9 @@ Rooms (see `tadidy--places'): a place is a view of Org under the road.
   of level 1, and an object for each heading of level 2.  Drag an
   object to move it: its place goes in the properties TADIDY_X and
   TADIDY_Y.  \\[tadidy-ritual] is the walk of memory, \\[tadidy-capture] makes an object.
+- A project district (#+TADIDY_ROOM: district) has a house for each
+  entry with a TODO keyword, in a block for each keyword.  Drag a
+  house to another block to change its state.
 - \\[tadidy-escape], or \\[tadidy-up] on the exit, goes back to the place of before, at
   the same place.  The title is a breadcrumb: a click on a title goes
   back to that place.  With `rary-run-transition', an iris closes on

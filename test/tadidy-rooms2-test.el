@@ -1,12 +1,14 @@
-;;; tadidy-rooms2-test.el --- Tests of the memory palace  -*- lexical-binding: t; -*-
+;;; tadidy-rooms2-test.el --- Tests of the memory palace and the project district  -*- lexical-binding: t; -*-
 
 ;; SPDX-License-Identifier: GPL-3.0-or-later
 
 ;;; Commentary:
 
-;; ERT tests of the memory palace: its rooms and objects, the place of
-;; an object, the drag in a room and to another room, the walk of
-;; memory, the creation, and the ways in.  Run with "make test", after test/tadidy-test.el,
+;; ERT tests of two kinds of rooms: the memory palace (its rooms and
+;; objects, the place of an object, the drag in a room and to another
+;; room, the walk of memory, the creation) and the project district
+;; (the blocks of the TODO keywords, the houses, the drag that changes
+;; the state).  Run with "make test", after test/tadidy-test.el,
 ;; test/tadidy-life-test.el and test/tadidy-rooms-test.el: the tests
 ;; use their macros.
 
@@ -32,6 +34,19 @@ Sous le pot de fleurs.
 * Grenier
 "
   "The palace of the tests: three rooms, the last one without object.")
+
+(defconst tadidy-rooms2-test--district
+  "#+TITLE: Atlas
+#+TADIDY_ROOM: district
+#+TODO: TODO NEXT WAIT | DONE CANCELLED
+* TODO Maquette
+* NEXT Schéma
+** WAIT Retour client
+* DONE Cahier des charges
+* Notes
+* TODO Recette
+"
+  "The district of the tests: five keywords, five houses, a heading without keyword.")
 
 (defmacro tadidy-rooms2-test--with-room (name text &rest body)
   "Run BODY in the game of the fixture, with the room file NAME of TEXT.
@@ -222,31 +237,107 @@ See `tadidy-rooms-test--with-game'.  The variable `room' is the file."
       (when (tadidy-asset-file 'palace-frame)
         (should (equal id (tadidy--item-id (replace-regexp-in-string "p\\([0-9]+\\)\\'" "p-frame\\1" id))))))))
 
+;;;; Project district
+
+(ert-deftest tadidy-rooms2-test-district-read ()
+  (tadidy-rooms2-test--with-room "atlas.org" tadidy-rooms2-test--district
+    (tadidy-rooms2-test--enter room 'district)
+    (should (equal "Jeudi 8 octobre › Atlas" (car (nth 0 rary--hud))))
+    ;; A block for each keyword, in the order of the file, with its sign.
+    (should (equal '("TODO" "NEXT" "WAIT" "DONE" "CANCELLED")
+                   (mapcar #'car (plist-get tadidy--place-layout :blocks))))
+    (should (tadidy-rooms-test--item "CANCELLED"))
+    ;; The houses: the entries with a keyword at any level, an image for each state.
+    (let ((houses (seq-filter (lambda (it) (plist-get it :marker)) (plist-get tadidy--place-layout :items))))
+      (should (equal '(("Maquette" district-house-todo) ("Recette" district-house-todo)
+                       ("Schéma" district-house-doing) ("Retour client" district-house-wait)
+                       ("Cahier des charges" district-house-done))
+                     (mapcar (lambda (it) (list (plist-get it :title) (plist-get it :asset))) houses))))
+    (should-not (tadidy-rooms-test--item "Notes"))
+    ;; The second open keyword is in work, whatever its name.
+    (should (eq 'district-house-doing (tadidy--house "B" '("A" "B" "C") '("D"))))
+    (should (eq 'district-house-todo (tadidy--house "C" '("A" "B" "C") '("D"))))
+    (should (eq 'district-house-wait (tadidy--house "ATTENTE" '("A" "ATTENTE") nil)))
+    (should (eq 'district-house-doing (tadidy--house "EN-COURS" '("A" "B" "EN-COURS") nil)))))
+
+(ert-deftest tadidy-rooms2-test-district-verbs ()
+  (tadidy-rooms2-test--with-room "atlas.org" tadidy-rooms2-test--district
+    (tadidy-rooms2-test--enter room 'district)
+    (let* ((blocks (plist-get tadidy--place-layout :blocks))
+           (middle (lambda (word) (let ((b (assoc word blocks))) (/ (+ (nth 1 b) (nth 2 b)) 2.0)))))
+      ;; A drag to another block changes the state with org-todo.
+      (let ((id (tadidy-rooms-test--item "Maquette")))
+        (should (tadidy--movable-p id))
+        (tadidy-rooms2-test--drag id (funcall middle "WAIT") 0))
+      (should (string-search "* WAIT Maquette" (tadidy-rooms2-test--text room)))
+      (should (equal "WAIT : Maquette" (tadidy-test--toast)))
+      (should (eq 'district-house-wait (plist-get (tadidy--item (tadidy-rooms-test--item "Maquette")) :asset)))
+      ;; A drop in its own block changes nothing.
+      (tadidy-rooms2-test--drag (tadidy-rooms-test--item "Maquette") (funcall middle "WAIT") 0)
+      (should (equal "WAIT : Maquette" (tadidy-test--toast)))
+      (tadidy-undo)
+      (should (equal tadidy-rooms2-test--district (tadidy-rooms2-test--text room)))
+      ;; To a done keyword: the party of a done entry.
+      (let ((parties 0))
+        (cl-letf (((symbol-function 'tadidy--celebrate) (lambda (&rest _) (cl-incf parties))))
+          (tadidy-rooms2-test--drag (tadidy-rooms-test--item "Recette") (funcall middle "CANCELLED") 0))
+        (should (= 1 parties)))
+      (should (string-search "* CANCELLED Recette" (tadidy-rooms2-test--text room)))
+      (tadidy-undo))
+    ;; t marks done.
+    (setq tadidy--at (tadidy-rooms-test--item "Schéma"))
+    (tadidy-done)
+    (should (string-search "* DONE Schéma" (tadidy-rooms2-test--text room)))
+    (should (eq 'district-house-done (plist-get (tadidy--item (tadidy-rooms-test--item "Schéma")) :asset)))
+    (tadidy-undo)
+    (should (equal tadidy-rooms2-test--district (tadidy-rooms2-test--text room)))
+    ;; RET opens the sheet.
+    (tadidy--activate (tadidy-rooms-test--item "Retour client"))
+    (should (equal "Retour client" (plist-get (rary-panel) :title)))
+    (rary-hide-panel)
+    ;; c makes a TODO entry at the end of the file.
+    (tadidy-capture)
+    (should (equal "Nouvelle entrée" (plist-get (rary-panel) :title)))
+    (tadidy-test--press 'create 'title "Livraison")
+    (should (equal (concat tadidy-rooms2-test--district "* TODO Livraison\n") (tadidy-rooms2-test--text room)))
+    (should (tadidy-rooms-test--item "Livraison"))
+    (tadidy-undo)
+    (should (equal tadidy-rooms2-test--district (tadidy-rooms2-test--text room)))))
+
 ;;;; Ways in
 
 (ert-deftest tadidy-rooms2-test-ways-in ()
-  (tadidy-rooms2-test--with-room "memoire.org" "* Entrée\n"
-    ;; A file of the rooms without a kind is a palace: its door opens it.
+  (tadidy-rooms2-test--with-room "atlas.org" tadidy-rooms2-test--district
+    ;; A file of the rooms without a kind is a palace.
+    (with-temp-file (expand-file-name "memoire.org" tadidy-rooms-directory)
+      (insert "* Entrée\n"))
+    ;; The doors of the sewer open the district and the palace.
     (tadidy-rooms-test--stand "d0:manhole")
     (tadidy-down)
+    (tadidy-rooms-test--stand (tadidy-rooms-test--item "Atlas"))
+    (tadidy-up)
+    (should (eq 'district (plist-get (car tadidy--places) :kind)))
+    (should (equal "Jeudi 8 octobre › Souterrain › Atlas" (car (nth 0 rary--hud))))
+    (tadidy-leave)
     (tadidy-rooms-test--stand (tadidy-rooms-test--item "memoire"))
     (tadidy-up)
     (should (eq 'palace (plist-get (car tadidy--places) :kind)))
-    (should (equal "Jeudi 8 octobre › Souterrain › memoire" (car (nth 0 rary--hud))))
     (should (tadidy-rooms2-test--room "Entrée"))
     (tadidy--to-road)
     ;; An entry with TADIDY_ROOM opens its room, with no toast.
     (with-current-buffer (find-buffer-visiting file)
       (goto-char (point-min))
       (search-forward "* TODO Appeler Rado")
-      (org-entry-put nil "TADIDY_ROOM" "memoire.org")
+      (org-entry-put nil "TADIDY_ROOM" "atlas.org")
       (save-buffer))
     (tadidy--build t)
     (tadidy-rooms-test--stand (tadidy-rooms-test--item "Appeler Rado"))
     (tadidy-up)
-    (should (equal '(palace) (mapcar (lambda (p) (plist-get p :kind)) tadidy--places)))
+    (should (equal '(district) (mapcar (lambda (p) (plist-get p :kind)) tadidy--places)))
     (should (equal "Jeudi 8 octobre › Appeler Rado" (car (nth 0 rary--hud))))
-    (should-not (equal "Salle bientôt disponible" (tadidy-test--toast)))))
+    (should-not (equal "Salle bientôt disponible" (tadidy-test--toast)))
+    ;; The help line of the district.
+    (should (string-search "glisser : changer l'état" (tadidy--place-help-line)))))
 
 (provide 'tadidy-rooms2-test)
 ;;; tadidy-rooms2-test.el ends here

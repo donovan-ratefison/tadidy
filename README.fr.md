@@ -663,7 +663,7 @@ annulation que sur la route.
 |---|---|---|
 | La plaque d'égout de chaque jour, au sol après l'enclos des habitudes | `↓` | Le souterrain |
 | Une entrée avec des sous-titres ou des cases à cocher | `↓` près d'elle | Son atelier |
-| Une entrée avec la propriété `TADIDY_ROOM` (une porte à côté) | `↑` près d'elle | Sa salle : un palais de mémoire (un quartier de projet : un toast pour l'instant) |
+| Une entrée avec la propriété `TADIDY_ROOM` (une porte à côté) | `↑` près d'elle | Sa salle : un palais de mémoire ou un quartier de projet |
 | Une porte du souterrain | `↑` | Sa salle |
 | La sortie d'une salle | `↑` | Le lieu d'avant |
 | Partout dans une salle | `Échap` | Le lieu d'avant |
@@ -767,6 +767,34 @@ lumière.
 | `t`, `Suppr`, `C-/` | Fait, supprimer, annuler, comme sur la route | `org-todo`, `org-cut-subtree` |
 
 Sautez sur un socle pour vous approcher de son objet.
+
+### Le quartier de projet
+
+Une salle de sorte `district` (`#+TADIDY_ROOM: district`) : une rue
+pavée en fin de journée. Deux rangées de façades bougent moins vite
+que la rue (parallaxe). Le ciel du soir a un soleil bas ; la nuit, il
+est bleu sombre avec la lune et des étoiles, les fenêtres sont
+allumées et les réverbères éclairent le trottoir. Des feuilles volent
+et des oiseaux traversent le ciel.
+
+- Chaque entrée avec un mot TODO, à tout niveau, avec ou sans date,
+  est une maison. Un titre sans mot TODO n'est pas dans le quartier.
+- Les maisons sont groupées en pâtés : un pâté pour chaque mot du
+  fichier (`#+TODO:`, sinon `org-todo-keywords`), dans leur ordre. Un
+  panneau au début de chaque pâté donne le mot sous le pointeur. Un
+  pâté sans maison garde sa place.
+- Le dessin d'une maison donne son état : une maison à construire pour
+  un état ouvert, une maison en travaux pour DOING, NEXT, STARTED,
+  EN-COURS ou le deuxième état ouvert, une maison qui dort pour WAIT,
+  WAITING, HOLD ou ATTENTE, et une maison finie pour un état fini.
+
+| Touche ou geste | Action | Commande Org |
+|---|---|---|
+| Glisser une maison vers un autre pâté | Lui donner le mot de ce pâté, avec la fête d'une entrée faite pour un état fini | `org-todo` |
+| `t` | Fait | `org-todo` |
+| `RET` | La fiche de l'entrée | |
+| `c` | Nouvelle entrée TODO à la fin du fichier | `org-insert-todo-heading` |
+| `Suppr`, `C-/` | Supprimer, annuler | `org-cut-subtree` |
 
 ### Mise à jour et limites
 
@@ -1507,10 +1535,10 @@ des captures de `make shots`.
 - Le panneau de recherche est au centre du canvas, sur un voile : les
   objets trouvés se voient à travers le voile.
 - Une propriété `TADIDY_ROOM` dont le fichier n'existe pas ouvre le
-  souterrain, avec un toast. Le quartier de projet et la grotte
-  s'ouvrent dans une version suivante : leur porte montre un toast.
-- Le palais lit l'heure quand il se dessine : l'aspect de nuit vient
-  au prochain dessin de la salle.
+  souterrain, avec un toast. La grotte s'ouvre dans une version
+  suivante.
+- Le palais et le quartier lisent l'heure quand ils se dessinent :
+  l'aspect de nuit vient au prochain dessin de la salle.
 - Un objet du palais se pose sur le sol ou sur un socle. Une valeur de
   `TADIDY_Y` entre les deux le laisse en l'air, hors de portée du
   personnage.

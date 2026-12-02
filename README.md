@@ -662,7 +662,7 @@ on the road.
 |---|---|---|
 | The manhole of each day, on the ground after the habit pen | `↓` | The sewer |
 | An entry with subheadings or check boxes | `↓` near it | Its workshop |
-| An entry with the property `TADIDY_ROOM` (a door beside it) | `↑` near it | Its room: a memory palace (a project district: a toast for now) |
+| An entry with the property `TADIDY_ROOM` (a door beside it) | `↑` near it | Its room: a memory palace or a project district |
 | A door of the sewer | `↑` | Its room |
 | The exit of a room | `↑` | Back to the place of before |
 | Anywhere in a room | `Échap` (Escape) | Back to the place of before |
@@ -763,6 +763,33 @@ light. Golden dust floats in the light.
 | `t`, `Suppr`, `C-/` | Done, delete, undo, as on the road | `org-todo`, `org-cut-subtree` |
 
 Jump on a pedestal to get near its object.
+
+### The project district
+
+A room of kind `district` (`#+TADIDY_ROOM: district`): a cobbled street
+at the end of the day. Two rows of facades move slower than the street
+(parallax). The sky of the evening has a low sun; at night, it is dark
+blue with the moon and stars, the windows are lit and the street lamps
+light the sidewalk. Leaves fly, and birds cross the sky.
+
+- Each entry with a TODO keyword, at any level, with a date or not, is
+  a house. A heading without a keyword is not in the district.
+- The houses stand in blocks: one block for each keyword of the file
+  (`#+TODO:`, else `org-todo-keywords`), in their order. A sign at the
+  start of each block gives the keyword under the pointer. A block
+  without houses keeps its place.
+- The drawing of a house gives its state: a house to build for an open
+  keyword, a house in work for DOING, NEXT, STARTED, EN-COURS or the
+  second open keyword, a house that sleeps for WAIT, WAITING, HOLD or
+  ATTENTE, and a finished house for a done keyword.
+
+| Key or gesture | Action | Org command |
+|---|---|---|
+| Drag a house to another block | Give it the keyword of that block, with the party of a done entry for a done keyword | `org-todo` |
+| `t` | Done | `org-todo` |
+| `RET` | The sheet of the entry | |
+| `c` | New TODO entry at the end of the file | `org-insert-todo-heading` |
+| `Suppr`, `C-/` | Delete, undo | `org-cut-subtree` |
 
 ### Live update and limits
 
@@ -1496,10 +1523,9 @@ screenshots of `make shots`.
 - The search panel is at the center of the canvas, on a scrim: the
   objects found show through the scrim.
 - A property `TADIDY_ROOM` whose file does not exist opens the sewer,
-  with a toast. The project district and the cave open in a later
-  version: their door shows a toast.
-- The palace reads the hour when it draws: the night look comes at the
-  next drawing of the room.
+  with a toast. The cave opens in a later version.
+- The palace and the district read the hour when they draw: the night
+  look comes at the next drawing of the room.
 - An object of the palace stands on the floor or on a pedestal. A
   value of `TADIDY_Y` between the two leaves it in the air, out of
   reach of the character.

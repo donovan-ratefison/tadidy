@@ -22,8 +22,7 @@ tiles, panels, toasts and the HUD).
   each Org file of the new option `tadidy-rooms-directory`, and the
   door « Nouvelle salle… » (New room): a panel with a name and a kind
   (memory palace or project district) makes the file with `#+TITLE:`
-  and `#+TADIDY_ROOM:`. The door of a palace opens it; the district
-  opens in a later version.
+  and `#+TADIDY_ROOM:`. Its door opens the room.
 - An entry with subheadings or check boxes shows a small sign under the
   pointer. `↓` near it, or « Entrer » (Enter) in its bubble, its
   popover or its menu, opens its workshop: warm wood, a window with a
@@ -51,7 +50,18 @@ tiles, panels, toasts and the HUD).
   pièce… » (New room) in the menu of the background makes a heading of
   level 1. Marble, columns, tall windows, chandeliers with a warm light
   at night, a carpet, a floor of soft checks, and golden dust.
-- A room file of the palace is watched as the agenda files: a change draws the room again.
+- The project district (`#+TADIDY_ROOM: district`): each entry with a
+  TODO keyword, at any level, is a house on a street. The houses stand
+  in one block for each keyword of the file, with a sign. Four
+  drawings give the state: to build, in work (DOING, NEXT, STARTED,
+  EN-COURS or the second open keyword), waiting (WAIT, WAITING, HOLD,
+  ATTENTE) and finished. A drag to another block changes the state
+  with `org-todo`, with undo and the party of a done entry. `t` marks
+  done, `RET` opens the sheet, `c` makes a TODO entry at the end of
+  the file. A cobbled street at the end of the day, facades with a
+  parallax, street lamps lit at night, flying leaves and birds.
+- A room file of the palace or of the district is watched as the
+  agenda files: a change draws the room again.
 - `Échap` (Escape), or `↑` on the exit, goes back to the place of
   before, with the character and the camera at their exact place. In
   a room, the title is a breadcrumb; a click on a title goes back to
