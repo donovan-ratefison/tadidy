@@ -8,6 +8,37 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Tadidy needs rary at commit `cd96e05` or later (the calendar item of
 panels with its action `month`, and `rary-appearance-changed-hook`).
 
+### Org keys in Tadidy
+
+- The keys of Org work in the game and in the month view, with the
+  keys of Tadidy: `t` and `C-c C-t` mark the entry as done. Tadidy
+  reads the keys of the Org commands when the board starts, from
+  `org-mode-map`, `org-agenda-mode-map` and `global-map`: a key that
+  the user gives to an Org command works too. The table
+  `tadidy--org-commands` (and `tadidy-month--org-commands`) gives the
+  command of Tadidy of each Org command. See « Org keys in Tadidy » in
+  the README.
+- When Tadidy already uses a key for another command (for example `r`,
+  the ritual), the Org key stays out. A key of rary that Tadidy refuses
+  (for example `C-c C-o`) is free.
+- New commands for the Org keys: `tadidy-reschedule` (`C-c C-s`),
+  `tadidy-deadline` (`C-c C-d`, the date panel « Échéance »),
+  `tadidy-sheet`, `tadidy-tags` and `tadidy-priority` (the sheet, with
+  the focus on its item), `tadidy-open-link` (`C-c C-o`),
+  `tadidy-ctrl-c-ctrl-c` (`C-c C-c`: the check box of a workshop, else
+  the sheet), `tadidy-move-up` and `tadidy-move-down` (`M-↑`, `M-↓`:
+  a floor of a workshop, an object of a palace) and `tadidy-refile`
+  (`C-c C-w`: an object of a palace to another room).
+- The message of a verb tells when its Org key works here too: « Fait.
+  Dans Org : C-c C-t (marche aussi ici) ». An Org key gives « C-c C-t :
+  comme dans Org ». The tooltips of the toolbar and of the bubble
+  follow the same rule.
+- The key panel (`?`) gives on each line the Org key that works here
+  too, and the Org keys in conflict on a dim line « Org seulement ».
+  New lines: reschedule, deadline, archive, open the link, move, move
+  to another room, check box, read Org again. The panel fits a canvas
+  of 1600 x 1000 with no scroll.
+
 ### The film of the secret rooms
 
 - `make showcase-hidden-room` plays a film of about 75 seconds,

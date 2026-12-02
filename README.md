@@ -62,6 +62,7 @@ in parentheses the first time.
 - [First start](#first-start)
 - [Quick start](#quick-start)
 - [Keys and mouse](#keys-and-mouse)
+- [Org keys in Tadidy](#org-keys-in-tadidy)
 - [Endless road](#endless-road)
 - [How to read the scene](#how-to-read-the-scene)
 - [Read the day at a glance](#read-the-day-at-a-glance)
@@ -312,7 +313,7 @@ again) of the key panel (`?`) shows it again. The film of
 | `M` | « Grand ménage » (Big sweep): all the late tasks to today or to tomorrow, in one undo step |
 | `/` | Search an entry in all the agenda files, by title or tag. See [Read the day at a glance](#read-the-day-at-a-glance) |
 | `v` | Show or hide the titles of all the objects. On a `pgtk` Emacs, hold `Alt` to show them |
-| `?` | Key panel on the canvas, with the Org key of each command |
+| `?` | Key panel on the canvas, with the Org key of each command. See [Org keys in Tadidy](#org-keys-in-tadidy) |
 | `menu` or `S-F10` | Menu panel of the current entry, or of the day |
 | `h` | Full help of the mode |
 | `q` | Close the window |
@@ -379,8 +380,9 @@ Mouse:
   Replanifier (Reschedule: you choose the date in the date panel, the
   time stays), Ouvrir (Open: the sheet) and Supprimer (Delete). The tooltip of
   each button gives its key and the Org key, for example « Supprimer
-  (Suppr) · Dans Org : C-c C-x C-w » (Delete (Suppr), in Org:
-  C-c C-x C-w).
+  (Suppr) · Dans Org : C-c C-x C-w (marche aussi ici) » (Delete
+  (Suppr), in Org: C-c C-x C-w, works here too). See
+  [Org keys in Tadidy](#org-keys-in-tadidy).
 - Pointer on an entry, or selected entry: a round handle shows at the
   top right of the object. Drag it to change the size of the object.
   See [Size and marks](#size-and-marks).
@@ -399,6 +401,58 @@ Mouse:
   date). See [Add with a right click](#add-with-a-right-click).
 - The keys of the game do not move the character while a panel
   shows. `Échap` (Escape) or a click out of the panel closes it.
+
+## Org keys in Tadidy
+
+The keys of Org work in Tadidy too. Use `t` or `C-c C-t`: the two
+mark the entry as done. Thus you learn Org while you play.
+
+Tadidy reads the keys of the Org commands when the game or the month
+view starts: from `org-mode-map`, from `org-agenda-mode-map` (for the
+commands `org-agenda-…`) and from `global-map`. Thus a key that you
+give to an Org command in your configuration works too. Each key runs
+the command of Tadidy of the table below.
+
+| Org command | Org key (Org 9.8) | In Tadidy |
+|---|---|---|
+| `org-todo`, `org-agenda-todo` | `C-c C-t`, `t` | Mark as done |
+| `org-schedule`, `org-agenda-schedule` | `C-c C-s` | Date panel « Replanifier » (Reschedule) |
+| `org-deadline`, `org-agenda-deadline` | `C-c C-d` | Date panel « Échéance » (Deadline): `DEADLINE` |
+| `org-archive-subtree-default`, `org-archive-subtree`, `org-agenda-archive` | `C-c C-x C-a`, `C-c $`, `C-c C-x C-s`, `$` | Archive |
+| `org-cut-special`, `org-cut-subtree`, `org-agenda-kill` | `C-c C-x C-w`, `C-k` | Delete |
+| `org-set-tags-command`, `org-agenda-set-tags` | `C-c C-q`, `:` | Sheet, focus on Étiquettes (Tags) |
+| `org-priority`, `org-agenda-priority` | `C-c ,`, `,` | Sheet, focus on Priorité (Priority) |
+| `org-set-property` | `C-c C-x p` | Sheet |
+| `org-edit-special` | `C-c '` | Org brut (raw Org) |
+| `org-open-at-point` | `C-c C-o` | Open the first link of the entry. With no link: a message |
+| `org-ctrl-c-ctrl-c` | `C-c C-c` | Workshop: toggle the check box. Elsewhere: the sheet |
+| `org-insert-heading`, `org-insert-heading-respect-content`, `org-capture` | `C-RET`, your key of `org-capture` | Creation panel |
+| `org-move-subtree-up`, `org-metaup` | `M-↑` | Workshop: the floor goes up. Palace: the object goes before the previous object |
+| `org-move-subtree-down`, `org-metadown` | `M-↓` | Workshop: the floor goes down. Palace: the object goes after the next object |
+| `org-refile`, `org-agenda-refile` | `C-c C-w` | Palace: move the object to another room (menu panel). Elsewhere: a message |
+| `org-agenda-later`, `org-agenda-earlier` | `f`, `b` | Next day, previous day (week view: week; month view: month) |
+| `org-agenda-goto-today`, `org-agenda-goto-date` | `.`, `j` | Today, go to a date |
+| `org-agenda-week-view`, `org-agenda-month-view` | `w` | Week view, month view |
+| `org-agenda-redo`, `org-agenda-redo-all` | `r`, `g` | Read Org again. `r` is free in the month view only |
+
+Rule of the conflicts: when Tadidy already uses a key for another
+command, the Org key does not work in Tadidy. For example, `r` is the
+ritual of the game, and `r` reads the agenda again in Org. A key of
+rary that Tadidy refuses (an edit of the board, for example
+`C-c C-o`) is not a conflict: the Org key takes it.
+
+What Tadidy shows:
+
+- The message of a verb gives the Org key, and tells when it works
+  here too: « Fait. Dans Org : C-c C-t (marche aussi ici) » (Done. In
+  Org: C-c C-t, works here too).
+- An Org key gives a short message: « C-c C-t : comme dans Org »
+  (C-c C-t: as in Org).
+- The key panel (`?`) gives on each line the key of Tadidy and the Org
+  key that works here too. An Org key in conflict is on a dim line
+  « Org seulement » (Org only) below its group.
+- The tooltips of the toolbar and of the bubble follow the same rule.
+- While a panel shows, the Org keys do nothing, as the other keys.
 
 ## Endless road
 
@@ -1195,8 +1249,8 @@ has the button « Annuler » (Undo), see [Toasts and undo](#toasts-and-undo).
    of the entry draws again. The object becomes smaller and fades out
    in 0.25 s, in a little dust.
 3. The message gives the key: « Supprimé (C-y dans Org pour le
-   remettre). Dans Org : C-c C-x C-w » (Deleted (C-y in Org to put it
-   back). In Org: C-c C-x C-w).
+   remettre). Dans Org : C-c C-x C-w (marche aussi ici) » (Deleted
+   (C-y in Org to put it back). In Org: C-c C-x C-w, works here too).
 
 To get a question first: `(setq tadidy-confirm-delete t)`. A panel then
 asks « Supprimer « Titre » ? » (Delete "Title"?). For a habit or a
@@ -1205,7 +1259,8 @@ repeated entry, it tells that all the repetition goes.
 « Archiver » (Archive, menu panel) moves the entry to the archive
 file with `org-archive-subtree-default`, with no question, with the
 same animation. The toast has « Annuler » (Undo). The message says
-« Archivé. Dans Org : C-c C-x C-a » (Archived. In Org: C-c C-x C-a).
+« Archivé. Dans Org : C-c C-x C-a (marche aussi ici) » (Archived. In
+Org: C-c C-x C-a, works here too).
 
 ## Size and marks
 

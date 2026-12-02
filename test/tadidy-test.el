@@ -827,9 +827,10 @@ Call the function FN after each frame.  Use it in
                        rary-edit-edge-label rary-layout rary-duplicate rary-copy rary-cut
                        rary-paste rary-redo rary-nudge))
       (should (eq 'tadidy-refuse-edit (command-remapping command nil (list tadidy-mode-map)))))
-    ;; The keys of rary-text change nodes: refused too.
+    ;; The keys of rary-text change nodes: refused too.  C-c C-o opens
+    ;; the link of the entry, as in Org: see tadidy-chords-test.el.
     (dolist (key '("C-w" "M-w" "C-y" "n" "S-<left>"
-                   "o" "C-c C-f" "C-c C-o" "C-c C-j"))
+                   "o" "C-c C-f" "C-c C-j"))
       (should (eq 'tadidy-refuse-edit (key-binding (kbd key) nil nil (point-min)))))
     ;; The undo keys undo the last verb in Org.
     (should (eq 'tadidy-undo (command-remapping 'rary-undo nil (list tadidy-mode-map))))

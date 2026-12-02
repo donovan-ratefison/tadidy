@@ -63,6 +63,7 @@ dessine la scène, en construit une.
 - [Premier lancement](#premier-lancement)
 - [Démarrage rapide](#démarrage-rapide)
 - [Touches et souris](#touches-et-souris)
+- [Touches Org dans Tadidy](#touches-org-dans-tadidy)
 - [Route sans fin](#route-sans-fin)
 - [Lecture de la scène](#lecture-de-la-scène)
 - [Lire le jour d'un coup d'œil](#lire-le-jour-dun-coup-dœil)
@@ -315,7 +316,7 @@ visite » du panneau des touches (`?`) la relance. Le film de
 | `M` | « Grand ménage » : toutes les tâches en retard à aujourd'hui ou à demain, en une seule étape d'annulation |
 | `/` | Chercher une entrée dans tous les fichiers d'agenda, par titre ou étiquette. Voir [Lire le jour d'un coup d'œil](#lire-le-jour-dun-coup-dœil) |
 | `v` | Montrer ou cacher le titre de tous les objets. Sur un Emacs `pgtk`, tenir `Alt` les montre |
-| `?` | Panneau des touches sur le canevas, avec la touche Org de chaque commande |
+| `?` | Panneau des touches sur le canevas, avec la touche Org de chaque commande. Voir [Touches Org dans Tadidy](#touches-org-dans-tadidy) |
 | `menu` ou `S-F10` | Panneau de menu de l'entrée courante, ou du jour |
 | `h` | Aide complète du mode |
 | `q` | Fermer la fenêtre |
@@ -385,7 +386,8 @@ Souris :
   Replanifier (la date se choisit dans le panneau de date, l'heure
   reste), Ouvrir (la fiche) et Supprimer. L'infobulle de chaque bouton donne sa
   touche et la touche Org, par exemple « Supprimer (Suppr) · Dans
-  Org : C-c C-x C-w ».
+  Org : C-c C-x C-w (marche aussi ici) ». Voir
+  [Touches Org dans Tadidy](#touches-org-dans-tadidy).
 - Pointeur sur une entrée, ou entrée choisie : une poignée ronde
   apparaît en haut à droite de l'objet. La glisser change la taille de
   l'objet. Voir [Taille et marques](#taille-et-marques).
@@ -402,6 +404,60 @@ Souris :
   clic droit](#ajouter-avec-le-clic-droit).
 - Les touches du jeu ne font pas bouger le personnage pendant qu'un
   panneau est ouvert. `Échap` ou un clic hors du panneau le ferme.
+
+## Touches Org dans Tadidy
+
+Les touches d'Org marchent aussi dans Tadidy. `t` et `C-c C-t`
+marquent tous les deux l'entrée comme faite. Vous apprenez Org en
+jouant.
+
+Tadidy lit les touches des commandes Org au lancement du jeu ou de la
+vue du mois : dans `org-mode-map`, dans `org-agenda-mode-map` (pour les
+commandes `org-agenda-…`) et dans `global-map`. Une touche que vous
+donnez à une commande Org dans votre configuration marche donc aussi.
+Chaque touche lance la commande de Tadidy de la table.
+
+| Commande Org | Touche Org (Org 9.8) | Dans Tadidy |
+|---|---|---|
+| `org-todo`, `org-agenda-todo` | `C-c C-t`, `t` | Marquer fait |
+| `org-schedule`, `org-agenda-schedule` | `C-c C-s` | Panneau de date « Replanifier » |
+| `org-deadline`, `org-agenda-deadline` | `C-c C-d` | Panneau de date « Échéance » : `DEADLINE` |
+| `org-archive-subtree-default`, `org-archive-subtree`, `org-agenda-archive` | `C-c C-x C-a`, `C-c $`, `C-c C-x C-s`, `$` | Archiver |
+| `org-cut-special`, `org-cut-subtree`, `org-agenda-kill` | `C-c C-x C-w`, `C-k` | Supprimer |
+| `org-set-tags-command`, `org-agenda-set-tags` | `C-c C-q`, `:` | Fiche, sur Étiquettes |
+| `org-priority`, `org-agenda-priority` | `C-c ,`, `,` | Fiche, sur Priorité |
+| `org-set-property` | `C-c C-x p` | Fiche |
+| `org-edit-special` | `C-c '` | Org brut |
+| `org-open-at-point` | `C-c C-o` | Ouvrir le premier lien de l'entrée. Sans lien : un message |
+| `org-ctrl-c-ctrl-c` | `C-c C-c` | Atelier : cocher ou décocher la case. Ailleurs : la fiche |
+| `org-insert-heading`, `org-insert-heading-respect-content`, `org-capture` | `C-RET`, votre touche d'`org-capture` | Panneau de création |
+| `org-move-subtree-up`, `org-metaup` | `M-↑` | Atelier : l'étage monte. Palais : l'objet passe avant l'objet précédent |
+| `org-move-subtree-down`, `org-metadown` | `M-↓` | Atelier : l'étage descend. Palais : l'objet passe après l'objet suivant |
+| `org-refile`, `org-agenda-refile` | `C-c C-w` | Palais : déplacer l'objet dans une autre pièce (panneau de choix). Ailleurs : un message |
+| `org-agenda-later`, `org-agenda-earlier` | `f`, `b` | Jour suivant, précédent (vue semaine : semaine ; vue du mois : mois) |
+| `org-agenda-goto-today`, `org-agenda-goto-date` | `.`, `j` | Aujourd'hui, aller à une date |
+| `org-agenda-week-view`, `org-agenda-month-view` | `w` | Vue semaine, vue du mois |
+| `org-agenda-redo`, `org-agenda-redo-all` | `r`, `g` | Relire Org. `r` est libre dans la vue du mois seulement |
+
+Règle des conflits : quand Tadidy utilise déjà une touche pour une
+autre commande, la touche Org ne marche pas dans Tadidy. Par exemple,
+`r` est le rituel du jeu, et `r` relit l'agenda dans Org. Une touche de
+rary que Tadidy refuse (une modification du tableau, par exemple
+`C-c C-o`) n'est pas un conflit : la touche Org la prend.
+
+Ce que Tadidy montre :
+
+- Le message d'un verbe donne la touche Org, et dit si elle marche
+  aussi ici : « Fait. Dans Org : C-c C-t (marche aussi ici) ».
+- Une touche Org donne un message court : « C-c C-t : comme dans
+  Org ».
+- Le panneau des touches (`?`) donne sur chaque ligne la touche de
+  Tadidy et la touche Org qui marche aussi ici. Une touche Org en
+  conflit est sur une ligne grisée « Org seulement » sous son groupe.
+- Les infobulles de la barre d'outils et de la bulle suivent la même
+  règle.
+- Quand un panneau est ouvert, les touches Org sont sans effet, comme
+  les autres touches.
 
 ## Route sans fin
 
@@ -1204,7 +1260,7 @@ question : le toast « Supprimé : Titre » a le bouton « Annuler », voir
    de l'entrée se redessine. L'objet rétrécit et s'efface en 0,25 s,
    dans un peu de poussière.
 3. Le message donne la touche : « Supprimé (C-y dans Org pour le
-   remettre). Dans Org : C-c C-x C-w ».
+   remettre). Dans Org : C-c C-x C-w (marche aussi ici) ».
 
 Pour avoir une question avant : `(setq tadidy-confirm-delete t)`. Un
 panneau demande alors « Supprimer « Titre » ? ». Pour une habitude ou
@@ -1213,7 +1269,7 @@ une entrée répétée, il dit que toute la répétition part.
 « Archiver » (panneau de menu) range l'entrée dans le fichier d'archive
 avec `org-archive-subtree-default`, sans question, avec la même
 animation. Le toast a « Annuler ». Le message dit « Archivé. Dans
-Org : C-c C-x C-a ».
+Org : C-c C-x C-a (marche aussi ici) ».
 
 ## Taille et marques
 

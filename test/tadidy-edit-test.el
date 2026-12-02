@@ -586,10 +586,10 @@
         (should (= 1 (length calls)))
         (should (eq t tadidy--popover-tips))
         (should (equal lire (rary-popover)))
-        (should (equal '((done "Fait (t) · Dans Org : C-c C-t")
-                         (reschedule "Replanifier · Dans Org : C-c C-s")
+        (should (equal '((done "Fait (t) · Dans Org : C-c C-t (marche aussi ici)")
+                         (reschedule "Replanifier · Dans Org : C-c C-s (marche aussi ici)")
                          (open "Ouvrir (RET)")
-                         (delete "Supprimer (Suppr) · Dans Org : C-c C-x C-w"))
+                         (delete "Supprimer (Suppr) · Dans Org : C-c C-x C-w (marche aussi ici)"))
                        (mapcar (lambda (b) (list (nth 0 b) (nth 2 b))) (nth 4 (car calls)))))
         (dolist (b (nth 4 (car calls)))
           (should (file-exists-p (nth 1 b))))
@@ -599,7 +599,8 @@
           (keymap-set tadidy-mode-map "t" nil)
           (cl-letf (((symbol-function 'rary-show-popover) (lambda (&rest args) (push args calls) t)))
             (tadidy--popover lire))
-          (should (equal "Fait (<f6>) · Dans Org : C-c C-t" (nth 2 (car (nth 4 (car calls))))))))
+          (should (equal "Fait (<f6>) · Dans Org : C-c C-t (marche aussi ici)"
+                         (nth 2 (car (nth 4 (car calls))))))))
       ;; An older rary signals an error for a button with a tip: the
       ;; buttons (KEY . ICON).
       (let ((tadidy--popover-tips 'unknown))

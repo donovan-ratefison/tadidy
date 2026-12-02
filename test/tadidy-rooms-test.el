@@ -807,7 +807,9 @@ units around them, see `tadidy--busy'."
 (ert-deftest tadidy-rooms-test-help ()
   (tadidy-rooms-test--with-game
     (let ((rows (cdr (seq-drop-while (lambda (r) (not (equal r '("Salles secrètes")))) tadidy--help-rows))))
-      (should (equal '(tadidy-down tadidy-capture "glisser" "passage secret") (mapcar #'car rows)))
+      (should (equal '(tadidy-down tadidy-capture tadidy-move-up tadidy-refile tadidy-ctrl-c-ctrl-c
+                       "glisser" "passage secret")
+                     (mapcar #'car rows)))
       ;; The key of Org is the 4th element.
       (should (nth 3 (car (last rows)))))
     (should (equal "Échap" (tadidy--key 'tadidy-escape)))))

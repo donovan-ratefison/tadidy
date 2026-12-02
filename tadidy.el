@@ -1786,6 +1786,123 @@ Then the selection hook does not record a click.")
 ;; The delete keys of rary delete the entry in Org.
 (keymap-set tadidy-mode-map "<remap> <rary-delete-selection>" #'tadidy-delete)
 
+;;;;; Org keys
+
+(defconst tadidy--org-commands
+  '((tadidy-done org-todo org-agenda-todo)
+    (tadidy-reschedule org-schedule org-agenda-schedule)
+    (tadidy-deadline org-deadline org-agenda-deadline)
+    (tadidy-archive org-archive-subtree-default org-archive-subtree org-agenda-archive)
+    (tadidy-delete org-cut-special org-cut-subtree org-agenda-kill)
+    (tadidy-tags org-set-tags-command org-agenda-set-tags)
+    (tadidy-priority org-priority org-agenda-priority)
+    (tadidy-sheet org-set-property)
+    (tadidy-open-entry org-edit-special)
+    (tadidy-open-link org-open-at-point org-agenda-open-link)
+    (tadidy-ctrl-c-ctrl-c org-ctrl-c-ctrl-c)
+    (tadidy-capture org-insert-heading org-insert-heading-respect-content org-capture)
+    (tadidy-move-up org-move-subtree-up org-metaup)
+    (tadidy-move-down org-move-subtree-down org-metadown)
+    (tadidy-refile org-refile org-agenda-refile)
+    (tadidy-next-day org-agenda-later)
+    (tadidy-previous-day org-agenda-earlier)
+    (tadidy-today org-agenda-goto-today)
+    (tadidy-goto-date org-agenda-goto-date)
+    (tadidy-week org-agenda-week-view)
+    (tadidy-month-open-from-road org-agenda-month-view)
+    (tadidy-refresh org-agenda-redo org-agenda-redo-all))
+  "The Org commands of the commands of the game: (COMMAND ORG...).
+The keys of the Org commands ORG run COMMAND in the game, see
+`tadidy--org-keys-set'.")
+
+(defconst tadidy--org-free '(tadidy-refuse-edit rary-select-toward)
+  "Commands of the boards whose keys an Org key can take.
+Tadidy refuses the edit commands of rary, and does not use the
+selection of rary toward a side.  See `tadidy--org-keys-set'.")
+
+(defvar-local tadidy--org-keys nil
+  "The Org keys of the board: a list of (KEY COMMAND ORG SET).
+KEY is a key vector of the Org command ORG, COMMAND the command of
+Tadidy for it.  SET is t when KEY works in the board, `same' when KEY
+is already a key of COMMAND, nil when a key of Tadidy takes it.  See
+`tadidy--org-keys-set'.")
+
+(defun tadidy--org-keys-set (table map)
+  "Give the current board the keys of the Org commands of TABLE, over MAP.
+TABLE is as `tadidy--org-commands'.  The keys come from
+`org-mode-map' (from `org-agenda-mode-map' for an org-agenda- command)
+and from `global-map', read now: a key that the user gives to an Org
+command works too.  A key that MAP binds to another command is a
+conflict and stays out, except the commands of `tadidy--org-free' and
+the commands that MAP remaps to `tadidy-refuse-edit'.  The other keys
+run `tadidy-org-key' in a keymap over MAP, the local map of the board.
+Set `tadidy--org-keys'.  The major modes of the boards call it."
+  (let ((layer (make-sparse-keymap))
+        (keys nil))
+    (pcase-dolist (`(,command . ,orgs) table)
+      (dolist (org orgs)
+        (dolist (key (where-is-internal org (list (if (string-prefix-p "org-agenda-" (symbol-name org))
+                                                      org-agenda-mode-map
+                                                    org-mode-map)
+                                                  global-map)))
+          (unless (or (assoc key keys)
+                      (memq (aref key 0) '(menu-bar tool-bar remap))
+                      (mouse-event-p (aref key 0)))
+            ;; A number: a prefix of KEY is not a prefix key in MAP.
+            (let* ((old (let ((b (lookup-key map key)))
+                          (if (numberp b) (lookup-key map (seq-take key b)) b)))
+                   (set (cond ((eq old command) 'same)
+                              ((or (null old) (memq old tadidy--org-free)
+                                   (and (symbolp old)
+                                        (eq (command-remapping old nil (list map)) 'tadidy-refuse-edit)))
+                               t))))
+              (when (eq set t)
+                (define-key layer key #'tadidy-org-key))
+              (push (list key command org set) keys))))))
+    (setq tadidy--org-keys (nreverse keys))
+    (use-local-map (make-composed-keymap layer map))))
+
+(defun tadidy-org-key ()
+  "Run the command of Tadidy for the Org key that called it.
+Then tell in the echo area that the key works as in Org.  See
+`tadidy--org-keys-set'."
+  (interactive)
+  (let* ((key (this-single-command-keys))
+         (command (nth 1 (assoc key tadidy--org-keys)))
+         (run (and command (or (command-remapping command) command))))
+    (when run
+      (setq this-command run)
+      (call-interactively run)
+      (unless (eq run 'tadidy-week-ignore)
+        (message "%s : comme dans Org" (key-description key))))))
+
+(defun tadidy--org-key-set-p (text)
+  "Return non-nil when TEXT starts with an Org key that works in this board.
+A key that is already a key of Tadidy does not count.  See
+`tadidy--org-keys'."
+  (seq-some (pcase-lambda (`(,key ,_ ,_ ,set))
+              (and (eq set t) (string-match-p (concat "\\`" (regexp-quote (key-description key)) "\\(?: \\|\\'\\)")
+                                       text)))
+            tadidy--org-keys))
+
+(defun tadidy--org-hint (spec)
+  "Return the Org key of SPEC, a string for `substitute-command-keys'.
+When the key works in this board too, add \" (marche aussi ici)\"."
+  (let ((text (tadidy--keys spec)))
+    (if (tadidy--org-key-set-p text) (concat text " (marche aussi ici)") text)))
+
+(defun tadidy--org-keys-of (commands)
+  "Return (SET . CONFLICTS), the Org keys of COMMANDS as text.
+SET are the keys that work in this board, CONFLICTS the keys that a
+key of Tadidy takes.  The keys of `org-mode-map' come first."
+  (let (set conflicts)
+    (pcase-dolist (`(,key ,command ,_ ,ok)
+                   (seq-sort-by (lambda (k) (if (string-prefix-p "org-agenda-" (symbol-name (nth 2 k))) 1 0))
+                                #'< tadidy--org-keys))
+      (when (memq command commands)
+        (push (key-description key) (if ok set conflicts))))
+    (cons (nreverse set) (nreverse conflicts))))
+
 (defun tadidy--dark-p ()
   "Return non-nil when the scene has the dark look.
 In a board of rary, it is the look of the board (see `rary-dark-p'):
@@ -4241,8 +4358,8 @@ short sound.  A check box of a workshop toggles with
       (tadidy--sound))
     (tadidy--tour-step 'done)
     (message "%s. Dans Org : %s" (if check "Case" "Fait")
-             (substitute-command-keys (if check "\\<org-mode-map>\\[org-toggle-checkbox]"
-                                        "\\<org-mode-map>\\[org-todo]")))))
+             (tadidy--org-hint (if check "\\<org-mode-map>\\[org-toggle-checkbox]"
+                                 "\\<org-mode-map>\\[org-todo]")))))
 
 (defun tadidy--reschedule (id)
   "Read a date in the date panel and move the entry of item ID to it.
@@ -4344,7 +4461,7 @@ A check box of a workshop loses its item of the list.  See
     ;; org-cut-subtree has no key: C-c C-x C-w is org-cut-special.
     (message "Supprimé (%s dans Org pour le remettre). Dans Org : %s"
              (substitute-command-keys "\\<org-mode-map>\\[org-yank]")
-             (substitute-command-keys "\\<org-mode-map>\\[org-cut-special]"))))
+             (tadidy--org-hint "\\<org-mode-map>\\[org-cut-special]"))))
 
 (defun tadidy--archive (id)
   "Archive the entry of item ID with `org-archive-subtree-default'.
@@ -4356,7 +4473,7 @@ archive commands have no undo."
   (tadidy--vanish id)
   (tadidy--change id #'tadidy--archive-here (concat "Archivé : " (plist-get (tadidy--item id) :title)))
   (message "Archivé. Dans Org : %s"
-           (substitute-command-keys "\\<org-mode-map>\\[org-archive-subtree-default]")))
+           (tadidy--org-hint "\\<org-mode-map>\\[org-archive-subtree-default]")))
 
 (defun tadidy--archive-here ()
   "Archive the entry at point with `org-archive-subtree-default'.
@@ -4416,6 +4533,72 @@ changed the archive, or archived another entry with the same title."
   "Archive the entry of the current item, see `tadidy--archive'."
   (interactive)
   (tadidy--archive (tadidy--selected-or-error)))
+
+(defun tadidy-reschedule ()
+  "Move the entry of the current item to another date, see `tadidy--reschedule'."
+  (interactive)
+  (tadidy--reschedule (tadidy--selected-or-error)))
+
+(defun tadidy-deadline ()
+  "Read a date in the date panel and make it the DEADLINE of the current entry.
+The Org command is `org-deadline'.  One undo step."
+  (interactive)
+  (let* ((id (tadidy--selected-or-error))
+         (title (plist-get (tadidy--item id) :title))
+         (marker (plist-get (tadidy--item id) :marker)))
+    (tadidy--read-date
+     (format "Échéance de « %s »" title)
+     (tadidy--k-date (tadidy--id-day id))
+     (lambda (date)
+       (if (not (equal marker (plist-get (tadidy--item id) :marker)))
+           (tadidy--toast "L'entrée a changé : rien n'est changé")
+         (tadidy--change id (lambda () (org-deadline nil (tadidy--org-date date nil)))
+                         (format "Échéance au %s : %s" (tadidy--short-date date) title))
+         (message "Échéance au %s. Dans Org : %s" (tadidy--short-date date)
+                  (tadidy--org-hint "\\<org-mode-map>\\[org-deadline]")))))))
+
+(defun tadidy-sheet (&optional focus)
+  "Open the sheet of the current entry, with the focus on the item FOCUS.
+A check box of a workshop has its own sheet.  See `tadidy--sheet'."
+  (interactive)
+  (let ((id (tadidy--selected-or-error)))
+    (if (plist-get (tadidy--item id) :check)
+        (tadidy--check-sheet id)
+      (tadidy--sheet id focus))))
+
+(defun tadidy-tags ()
+  "Open the sheet of the current entry on its tags, as `org-set-tags-command'."
+  (interactive)
+  (tadidy-sheet 'tags))
+
+(defun tadidy-priority ()
+  "Open the sheet of the current entry on its priority, as `org-priority'."
+  (interactive)
+  (tadidy-sheet 'priority))
+
+(defun tadidy-open-link ()
+  "Open the first link of the current entry with `org-open-at-point'.
+The link is in the heading or in the body before the next heading."
+  (interactive)
+  (let ((marker (plist-get (tadidy--item (tadidy--selected-or-error)) :marker)))
+    (if (org-with-point-at marker
+          (let ((end (save-excursion (outline-next-heading) (point))))
+            (when (re-search-forward org-link-any-re end t)
+              (goto-char (match-beginning 0))
+              (org-open-at-point)
+              t)))
+        (message "Lien ouvert. Dans Org : %s" (tadidy--org-hint "\\<org-mode-map>\\[org-open-at-point]"))
+      (tadidy--toast "Cette entrée n'a pas de lien"))))
+
+(defun tadidy-ctrl-c-ctrl-c ()
+  "Act on the current entry as `org-ctrl-c-ctrl-c'.
+A check box of a workshop toggles, see `tadidy--done'.  Another entry
+shows its sheet."
+  (interactive)
+  (let ((id (tadidy--selected-or-error)))
+    (if (plist-get (tadidy--item id) :check)
+        (tadidy--done id)
+      (tadidy-sheet))))
 
 (defun tadidy--org-date (date start &optional end)
   "Return DATE (MONTH DAY YEAR) with the time START to END as text.
@@ -4526,7 +4709,7 @@ a habit without SCHEDULED signal a `user-error'."
                                (org-add-planning-info 'closed (org-time-string-to-time closed))))))
                     label)
     (message "%s. Dans Org : %s" label
-             (substitute-command-keys (format "\\<org-mode-map>\\[%s]" command)))))
+             (tadidy--org-hint (format "\\<org-mode-map>\\[%s]" command)))))
 
 (defun tadidy--capture-target ()
   "Return the capture target of the new entries.  See `tadidy-capture-target'.
@@ -4641,7 +4824,7 @@ reads, a panel asks for one first: see `tadidy--choose-target'."
 			(when label
                           (tadidy--toast label t))))
                     (when label
-                      (message "Créée. Dans Org : %s" (substitute-command-keys "\\[org-capture]"))))))))
+                      (message "Créée. Dans Org : %s" (tadidy--org-hint "\\[org-capture]"))))))))
            (org-capture-templates-contexts nil))
       (org-capture nil "tadidy"))))
 
@@ -4974,7 +5157,7 @@ is the error of the title or nil."
                                         '((:value none :label "Sans heure")))))))))
         :buttons '((:key back :label "Annuler")
                    (:key create :label "Créer" :hint "RET" :primary t))
-        :footer (concat "Dans Org : " (tadidy--keys "\\[org-capture]"))
+        :footer (concat "Dans Org : " (tadidy--org-hint "\\[org-capture]"))
         :focus 'title))
 
 (defun tadidy--add-panel (minutes &optional date)
@@ -5986,10 +6169,10 @@ The value has no faces and keeps the straight quotes of French text."
 
 (defun tadidy--tip (label command org)
   "Return the tip of a button: LABEL, the key of COMMAND, and the Org key ORG.
-COMMAND and ORG can be nil."
+COMMAND and ORG can be nil.  See `tadidy--org-hint' for ORG."
   (concat label
           (when-let* ((key (and command (tadidy--key command)))) (format " (%s)" key))
-          (and org (concat " · Dans Org : " (tadidy--keys org)))))
+          (and org (concat " · Dans Org : " (tadidy--org-hint org)))))
 
 (defun tadidy--toolbar-make ()
   "Set `tadidy--toolbar-static' from `tadidy--toolbar-buttons' and the theme."
@@ -6135,11 +6318,15 @@ RET or a click on a heading shows it in its Org buffer.  In Org,
     (tadidy-up tadidy-down "monter, descendre")
     (tadidy-next tadidy-previous "objet suivant, précédent")
     ("Agir sur l'entrée")
-    (rary-activate nil "ouvrir la fiche" "\\<org-mode-map>\\[org-priority] \\[org-set-tags-command]")
-    (tadidy-open-entry nil "ouvrir en Org brut" "\\<org-agenda-mode-map>\\[org-agenda-switch-to]")
-    (tadidy-done nil "marquer fait" "\\<org-mode-map>\\[org-todo]")
-    (tadidy-capture nil "nouvelle entrée" "\\[org-capture]")
-    (tadidy-delete nil "supprimer" "\\<org-mode-map>\\[org-cut-special]")
+    (rary-activate nil "ouvrir la fiche" (tadidy-priority tadidy-tags))
+    (tadidy-open-entry nil "ouvrir en Org brut")
+    (tadidy-done nil "marquer fait")
+    (tadidy-reschedule nil "replanifier")
+    (tadidy-deadline nil "échéance")
+    (tadidy-capture nil "nouvelle entrée")
+    (tadidy-delete nil "supprimer")
+    (tadidy-archive nil "archiver")
+    (tadidy-open-link nil "ouvrir le lien")
     (tadidy-undo nil "annuler la dernière action" "\\<org-mode-map>\\[undo]")
     (tadidy-smaller tadidy-larger "plus petit, plus grand" "\\<org-mode-map>\\[org-set-property]")
     (tadidy-mark nil "marque suivante" "\\<org-mode-map>\\[org-set-property]")
@@ -6149,14 +6336,12 @@ RET or a click on a heading shows it in its Org buffer.  In Org,
     ("clic droit" nil "menu de l'entrée ou du jour")
     ("fiche" nil "Gérer mes images… (M-x tadidy-images)")
     ("Voir")
-    (tadidy-previous-day tadidy-next-day "jour précédent, suivant"
-                         "\\<org-agenda-mode-map>\\[org-agenda-earlier] \\[org-agenda-later]")
-    (tadidy-today tadidy-goto-date "aujourd'hui, aller à une date"
-                  "\\<org-agenda-mode-map>\\[org-agenda-goto-today] \\[org-agenda-goto-date]")
+    (tadidy-previous-day tadidy-next-day "jour précédent, suivant")
+    (tadidy-today tadidy-goto-date "aujourd'hui, aller à une date")
     (tadidy-zoom-in tadidy-zoom-out "zoom (molette : au pointeur)")
     (tadidy-zoom-reset quit-window "zoom de départ, quitter")
-    (tadidy-week tadidy-month-open-from-road "semaine, mois"
-                 "\\<org-agenda-mode-map>\\[org-agenda-week-view]")
+    (tadidy-week tadidy-month-open-from-road "semaine, mois")
+    (tadidy-refresh nil "relire Org")
     (tadidy-agenda tadidy-outline "agenda du jour, plan des fichiers" "\\[org-agenda] a")
     ("anneau, bande rouge" nil "survol du jour, conflit d'horaires")
     (tadidy-search tadidy-names "chercher, noms (Alt tenu : les montrer)")
@@ -6168,50 +6353,77 @@ RET or a click on a heading shows it in its Org buffer.  In Org,
     ("Salles secrètes")
     (tadidy-down tadidy-escape "entrer (porte : ↑), sortir")
     (tadidy-capture tadidy-ritual "créer ; palais : promenade" "M-x org-insert-subheading")
+    (tadidy-move-up tadidy-move-down "étage, objet : monter, descendre")
+    (tadidy-refile nil "palais : objet vers une autre pièce")
+    (tadidy-ctrl-c-ctrl-c nil "atelier : cocher la case")
     ("glisser" nil "étage, objet : placer ; maison : état" "\\<org-mode-map>\\[org-todo]")
     ("passage secret" nil "s'en approcher le révèle" "TADIDY_SECRET"))
   "Rows of `tadidy-help': (COMMAND COMMAND2 TEXT ORG), or (TITLE).
 COMMAND and COMMAND2 give the keys in `tadidy-mode-map'.  COMMAND can
 be a string, the name of a gesture of the mouse; nil is \"souris\".
-ORG is a string for `substitute-command-keys': the key in Org.  Keep
-TEXT and ORG short: the row is one line of the help panel.  The panel
-fits a canvas of 1600 x 1000 with no scroll: 19 lines in each column.")
+ORG is a string for `substitute-command-keys': the key in Org.  ORG
+nil, or a list of commands, gives the Org keys of `tadidy--org-keys'
+for COMMAND and COMMAND2, or for these commands.  Keep TEXT and ORG
+short: the row is one line of the help panel.  The panel fits a canvas
+of 1600 x 1000 with no scroll.")
+
+(defun tadidy--help-row (row map)
+  "Return (KEYS TEXT CONFLICTS) for the help ROW, with the keys of MAP.
+ROW is as in `tadidy--help-rows'.  KEYS is the text of the key cap.
+TEXT ends with the Org keys that work in the board too.  CONFLICTS is
+the text of the Org keys that a key of Tadidy takes, or nil."
+  (pcase-let* ((`(,a ,b ,text ,org) row)
+               (own (delq nil (list (cond ((stringp a) a) ((null a) "souris") (t (tadidy--key a map)))
+                                    (and b (tadidy--key b map)))))
+               (`(,set . ,conflicts) (and (not (stringp org))
+                                          (tadidy--org-keys-of (or org (list a b)))))
+               ;; Without a key of Tadidy, the first Org key of each command.
+               (cap (or own (delq nil (mapcar (lambda (c) (car (car (tadidy--org-keys-of (list c)))))
+                                              (list a b)))))
+               ;; ponytail: two Org keys at most, for one line of 440 pixels.
+               (shown (seq-take (or (seq-difference set cap) set) 2)))
+    (list (string-join (or cap '("M-x")) " ")
+          (concat text (cond ((stringp org) (concat " · Org : " (tadidy--keys org)))
+                             ((not own) (and cap " · Org"))
+                             (shown (concat " · Org : " (string-join shown ", ")))))
+          (and conflicts (format "%s (%s)" (string-join conflicts ", ") text)))))
 
 (defun tadidy--help-panel (title rows map &optional buttons callback)
   "Show the help panel TITLE: the ROWS with the keys of MAP, in two columns.
 ROWS are as in `tadidy--help-rows'.  Each group of rows is a section
 with one keys item: a row shows its keys in a key cap, its text, and
-the key of the same command in Org after \"·\".  A group goes in the
-column with the fewer rows.  BUTTONS are more buttons before the
-button Fermer, and CALLBACK gets the action and the values of the
-panel, as in `rary-show-panel'."
-  (let ((sections nil)
+the Org keys that work here too after \"·\", see `tadidy--help-row'.
+The Org keys that a key of Tadidy takes are in a dim line \"Org
+seulement\" under the group.  A group goes in the column with the
+fewer lines.  BUTTONS are more buttons before the button Fermer, and
+CALLBACK gets the action and the values of the panel, as in
+`rary-show-panel'."
+  (let ((groups nil)
         (counts (list 0 0)))
     (dolist (row rows)
       (if (null (cdr row))
-          (push (list :label (car row) :items (list (list :type 'keys :rows nil))) sections)
-        (pcase-let ((`(,a ,b ,text ,org) row))
-          (let ((item (car (plist-get (car sections) :items))))
-            (plist-put item :rows
-                       (append (plist-get item :rows)
-                               (list (cons (string-join
-                                            (delq nil (list (cond ((stringp a) a)
-                                                                  (a (tadidy--key a map))
-                                                                  (t "souris"))
-                                                            (and b (tadidy--key b map))))
-                                            " ")
-                                           (concat text (and org (concat " · Org : " (tadidy--keys org))))))))))))
-    (setq sections (nreverse sections))
-    (dolist (sec sections)
-      (let* ((n (length (plist-get (car (plist-get sec :items)) :rows)))
-             (column (if (<= (car counts) (cadr counts)) 1 2)))
-        (setf (nth (1- column) counts) (+ (nth (1- column) counts) n 1))
-        (plist-put sec :column column)))
-    (rary-show-panel (list :title title
-                           :columns '(440 440)
-                           :sections sections
-                           :buttons (append buttons '((:key close :label "Fermer" :hint "RET" :primary t))))
-                     (or callback #'ignore))))
+          (push (list (car row) nil nil) groups)
+        (pcase-let ((`(,keys ,text ,conflict) (tadidy--help-row row map)))
+          (push (cons keys text) (nth 1 (car groups)))
+          (when conflict
+            (push conflict (nth 2 (car groups)))))))
+    (rary-show-panel
+     (list :title title
+           :columns '(440 440)
+           :sections
+           (mapcar (pcase-lambda (`(,label ,keys ,conflicts))
+                     (let ((column (if (<= (car counts) (cadr counts)) 1 2)))
+                       (cl-incf (nth (1- column) counts) (+ (length keys) (if conflicts 2 1)))
+                       (list :label label :column column
+                             :items `((:type keys :rows ,(reverse keys))
+                                      ,@(and conflicts
+                                             `((:type text :face dim
+                                                :text ,(concat "Org seulement : "
+                                                               (string-join (reverse conflicts) " · ")))))))))
+                   (reverse groups))
+           :footer "Les touches Org marchent aussi ici"
+           :buttons (append buttons '((:key close :label "Fermer" :hint "RET" :primary t))))
+     (or callback #'ignore))))
 
 (defun tadidy-help ()
   "Show the panel of the keys of the game, in two columns.
@@ -7515,7 +7727,7 @@ else show why in the echo area."
                      (tadidy--undo-push label region before)
                      (tadidy--toast label t)
                      (message "Replanifié au %s. Dans Org : %s" (tadidy--short-date date)
-                              (substitute-command-keys
+                              (tadidy--org-hint
                                (format "\\<org-mode-map>\\[%s]"
                                        (tadidy--org-command (plist-get entry :kind)))))
                      t)
@@ -8708,6 +8920,17 @@ game."
   "<remap> <tadidy-larger>" #'tadidy-week-ignore
   "<remap> <tadidy-mark>" #'tadidy-week-ignore
   "<remap> <tadidy-open-entry>" #'tadidy-week-ignore
+  "<remap> <tadidy-archive>" #'tadidy-week-ignore
+  "<remap> <tadidy-reschedule>" #'tadidy-week-ignore
+  "<remap> <tadidy-deadline>" #'tadidy-week-ignore
+  "<remap> <tadidy-sheet>" #'tadidy-week-ignore
+  "<remap> <tadidy-tags>" #'tadidy-week-ignore
+  "<remap> <tadidy-priority>" #'tadidy-week-ignore
+  "<remap> <tadidy-open-link>" #'tadidy-week-ignore
+  "<remap> <tadidy-ctrl-c-ctrl-c>" #'tadidy-week-ignore
+  "<remap> <tadidy-move-up>" #'tadidy-week-ignore
+  "<remap> <tadidy-move-down>" #'tadidy-week-ignore
+  "<remap> <tadidy-refile>" #'tadidy-week-ignore
   "RET" #'tadidy-week-open-day
   "<down-mouse-1>" #'tadidy-week-mouse
   "<mouse-1>" #'ignore
@@ -10279,7 +10502,79 @@ The undo step keeps the subtree of the workshop entry."
                            (goto-char marker)
                            (if (> steps 0) (org-move-subtree-down steps) (org-move-subtree-up (- steps))))
                          (format "Sous-tâche déplacée : %s" (plist-get item :title)))
-      (message "Dans Org : %s" (tadidy--keys "\\<org-mode-map>\\[org-metaup] \\[org-metadown]")))))
+      (message "Dans Org : %s" (tadidy--org-hint "\\<org-mode-map>\\[org-metaup] \\[org-metadown]")))))
+
+(defun tadidy--move (up)
+  "Move the current floor of a workshop or object of a palace, UP non-nil up.
+A floor goes one floor up or down, see `tadidy--reorder'.  An object
+goes before the object before it, or after the object after it, with
+`org-move-subtree-up' or `org-move-subtree-down': the walk of memory
+follows the order of the file.  Elsewhere, only tell it."
+  (let* ((id (tadidy--selected-or-error))
+         (item (tadidy--item id)))
+    (cond ((plist-get item :floor)
+           (let ((target (+ (plist-get item :index) (if up 1 -1))))
+             (if (< -1 target (seq-count (lambda (it) (plist-get it :floor))
+                                         (plist-get tadidy--place-layout :items)))
+                 (tadidy--reorder id target)
+               (user-error (if up "Cet étage est en haut" "Cet étage est en bas")))))
+          ((plist-get item :object)
+           (unless (org-with-point-at (plist-get item :marker)
+                     (if up (org-get-previous-sibling) (org-get-next-sibling)))
+             (user-error (if up "Cet objet est le premier de sa pièce" "Cet objet est le dernier de sa pièce")))
+           (tadidy--change id (if up #'org-move-subtree-up #'org-move-subtree-down)
+                           (concat "Objet déplacé : " (plist-get item :title)) t)
+           (message "Dans Org : %s" (tadidy--org-hint (if up "\\<org-mode-map>\\[org-metaup]"
+                                                       "\\<org-mode-map>\\[org-metadown]"))))
+          (t (user-error "Seuls un étage d'atelier et un objet de palais se déplacent ainsi")))))
+
+(defun tadidy-move-up ()
+  "Move the current floor up, or the current object before the previous one.
+See `tadidy--move'."
+  (interactive)
+  (tadidy--move t))
+
+(defun tadidy-move-down ()
+  "Move the current floor down, or the current object after the next one.
+See `tadidy--move'."
+  (interactive)
+  (tadidy--move nil))
+
+(defun tadidy-refile ()
+  "Move the current object of a palace to another room, as `org-refile'.
+A menu panel gives the other rooms.  The object loses its place in its
+room (TADIDY_X and TADIDY_Y): it stands on the next free pedestal of
+the new room.  See `tadidy--refile'."
+  (interactive)
+  (let* ((id (tadidy--selected-or-error))
+         (item (tadidy--item id))
+         (board (current-buffer))
+         (here (tadidy--palace-room-at (+ (plist-get item :x) (/ (plist-get item :w) 2.0))))
+         (rooms (and (plist-get item :object) (remove here (plist-get tadidy--place-layout :rooms)))))
+    (cond ((not (plist-get item :object))
+           (user-error "Seul un objet de palais change de pièce ici"))
+          ((not rooms) (user-error "Le palais n'a pas d'autre pièce"))
+          (t (tadidy--show-menu
+              (list :title (format "Déplacer « %s »" (plist-get item :title))
+                    :subtitle "Vers la pièce"
+                    :anchor id
+                    :width 340
+                    :sections `((:items ((:type choice :key do :radio nil :value nil
+                                          :rows ,(seq-map-indexed (lambda (r i) (list :value i :title (nth 3 r)))
+                                                                  rooms))))))
+              (lambda (values)
+                (when-let* ((i (alist-get 'do values))
+                            (room (nth i rooms))
+                            ((buffer-live-p board)))
+                  (with-current-buffer board
+                    (when (equal (plist-get item :marker) (plist-get (tadidy--item id) :marker))
+                      (tadidy--change id (lambda ()
+                                           (org-entry-delete nil "TADIDY_X")
+                                           (org-entry-delete nil "TADIDY_Y")
+                                           (tadidy--refile (nth 2 room)))
+                                      (format "Objet déplacé dans « %s » : %s" (nth 3 room) (plist-get item :title))
+                                      t)
+                      (message "Dans Org : %s" (tadidy--org-hint "\\<org-mode-map>\\[org-refile]")))))))))))
 
 (defun tadidy--floor-target (id)
   "Return the index of the floor at the center of the node ID, in the floors."
@@ -10863,7 +11158,7 @@ One undo step.  A done keyword celebrates, as `tadidy--done'."
       (tadidy--celebrate x y)
       (tadidy--hop)
       (tadidy--sound))
-    (message "Dans Org : %s" (substitute-command-keys "\\<org-mode-map>\\[org-todo]"))))
+    (message "Dans Org : %s" (tadidy--org-hint "\\<org-mode-map>\\[org-todo]"))))
 
 (defun tadidy--house-panel ()
   "Show the panel of a new TODO entry of the district, at the end of its file."
@@ -11038,6 +11333,9 @@ Keys:
 - \\[tadidy-names] shows or hides the titles of all the items.  On a pgtk Emacs,
   the titles also show while Alt is held down.
 - While a panel shows, its keys work and the player does not move.
+- The keys of the Org commands work too, as \`C-c C-t' for \[tadidy-done],
+  except the keys that Tadidy takes: see `tadidy--org-commands' and
+  `tadidy--org-keys-set'.
 
 Toolbar: at the top right, a button for each command.  The tip of a
 button gives its key and the Org command that it teaches.  The ring
@@ -11168,6 +11466,7 @@ The edit commands of rary do nothing here.
   (setq-local rary-theme-function #'tadidy--theme)
   (rary-refresh-theme)
   (tadidy--appearance-follow)
+  (tadidy--org-keys-set tadidy--org-commands tadidy-mode-map)
   (setq tadidy--nodes (make-hash-table :test #'equal)
         tadidy--greeted (make-hash-table :test #'equal))
   ;; Without the global functions of rary-text: its node editor and its

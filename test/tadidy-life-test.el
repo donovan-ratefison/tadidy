@@ -338,17 +338,11 @@ as a real click: `rary-hit' gives the button."
       ;; A group goes in the column with the fewer rows.
       (should (equal '(1 2 1 1 2)
                      (mapcar (lambda (sec) (plist-get sec :column)) (plist-get (rary-panel) :sections))))
-      ;; 19 lines at most in a column (a title and its rows): no scroll at 1600 x 1000.
-      (dolist (column '(1 2))
-        (should (<= (apply #'+ (mapcar (lambda (sec)
-                                         (if (eql column (plist-get sec :column))
-                                             (1+ (length (plist-get (car (plist-get sec :items)) :rows)))
-                                           0))
-                                       (plist-get (rary-panel) :sections)))
-                    19)))
+      ;; No scroll at 1600 x 1000: see `tadidy-chords-test-help'.
       (should (equal '(440 440) (plist-get (rary-panel) :columns)))
-      ;; One keys item for each group, the key of Org on the line of its action.
-      (should (cl-every (lambda (i) (eq 'keys (plist-get i :type))) (tadidy-test--items)))
+      ;; One keys item for each group, the key of Org on the line of its
+      ;; action.  A dim text gives the Org keys that Tadidy takes.
+      (should (cl-every (lambda (i) (memq (plist-get i :type) '(keys text))) (tadidy-test--items)))
       (should (member '("t" . "marquer fait · Org : C-c C-t")
                       (apply #'append (mapcar (lambda (i) (plist-get i :rows)) (tadidy-test--items)))))
       (should (member '("clic droit" . "menu de l'entrée ou du jour")

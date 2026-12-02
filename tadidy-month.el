@@ -754,18 +754,25 @@ two.  A click runs an action at once: see `tadidy--show-menu'."
     (tadidy-month-previous tadidy-month-next "jour chargé précédent, suivant")
     ("Ouvrir")
     (tadidy-month-open nil "ouvrir le jour" "\\<org-agenda-mode-map>\\[org-agenda-day-view]")
-    (tadidy-month-week nil "semaine du jour" "\\<org-agenda-mode-map>\\[org-agenda-week-view]")
+    (tadidy-month-week nil "semaine du jour")
     ("clic" nil "ouvrir le jour")
     ("clic droit" nil "menu du jour")
     ("Voir")
-    (tadidy-month-previous-month tadidy-month-next-month "mois précédent, suivant"
-                                 "\\<org-agenda-mode-map>\\[org-agenda-earlier] \\[org-agenda-later]")
-    (tadidy-month-this-month tadidy-month-goto-date "mois courant, aller à un mois"
-                             "\\<org-agenda-mode-map>\\[org-agenda-goto-today] \\[org-agenda-goto-date]")
+    (tadidy-month-previous-month tadidy-month-next-month "mois précédent, suivant")
+    (tadidy-month-this-month tadidy-month-goto-date "mois courant, aller à un mois")
     (tadidy-month-refresh nil "relire le mois")
     (tadidy-undo nil "annuler la dernière action" "\\<org-mode-map>\\[undo]")
     (quit-window nil "quitter"))
   "Rows of `tadidy-month-help', as in `tadidy--help-rows'.")
+
+(defconst tadidy-month--org-commands
+  '((tadidy-month-next-month org-agenda-later)
+    (tadidy-month-previous-month org-agenda-earlier)
+    (tadidy-month-this-month org-agenda-goto-today)
+    (tadidy-month-goto-date org-agenda-goto-date)
+    (tadidy-month-week org-agenda-week-view)
+    (tadidy-month-refresh org-agenda-redo org-agenda-redo-all))
+  "The Org commands of the commands of the month, as in `tadidy--org-commands'.")
 
 (defun tadidy-month-help ()
   "Show the panel of the keys of the month, in two columns.
@@ -849,6 +856,7 @@ time.
   (setq-local rary-theme-function #'tadidy--theme)
   (rary-refresh-theme)
   (tadidy--appearance-follow)
+  (tadidy--org-keys-set tadidy-month--org-commands tadidy-month-mode-map)
   ;; Without the global functions of rary-text.
   (setq-local rary-node-activate-functions (list #'tadidy-month--activate))
   (setq-local rary-context-menu-functions nil)
