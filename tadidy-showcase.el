@@ -35,10 +35,6 @@
 
 (require 'tadidy)
 
-(defconst tadidy-showcase--demo
-  (expand-file-name "demo/demo.org" (file-name-directory (macroexp-file-name)))
-  "The demo agenda.  The film reads it and never changes it.")
-
 (defvar tadidy-showcase-step-functions nil
   "Functions to call at the end of each step of the film.
 Each function gets the step name, a string.  The film calls them
@@ -51,22 +47,6 @@ when the player stands still and the echo area shows the step text.
 (defvar tadidy-showcase--file nil "Copy of the demo agenda that the film uses.")
 (defvar tadidy-showcase--steps nil "Steps of the film that did not run yet.")
 (defvar tadidy-showcase--timer nil "Timer of the film, or nil when no film plays.")
-(defvar tadidy-showcase--saved nil
-  "(AGENDA-FILES LOG-DONE): the values of the session before the film, or nil.
-`tadidy-showcase-stop' gives them back.")
-
-(defun tadidy-showcase--copy ()
-  "Copy the demo agenda to a new temporary directory and return the copy.
-Replace each token @JN@ with the date of today plus N days, as YYYY-MM-DD."
-  (let ((file (expand-file-name "demo.org" (make-temp-file "tadidy-showcase-" t)))
-        (today (org-today)))
-    (with-temp-file file
-      (insert-file-contents tadidy-showcase--demo)
-      (while (re-search-forward "@J\\(-?[0-9]+\\)@" nil t)
-        (pcase-let ((`(,month ,day ,year) (calendar-gregorian-from-absolute
-                                           (+ today (string-to-number (match-string 1))))))
-          (replace-match (format "%04d-%02d-%02d" year month day) t t))))
-    file))
 
 (defun tadidy-showcase--id (title)
   "Return the node ID of the item with TITLE."
@@ -427,15 +407,9 @@ next step after PAUSE."
     (tadidy-showcase-stop)))
 
 (defun tadidy-showcase-stop ()
-  "Stop the film.  The game stays open and the keys work.
-Give back the values of `org-agenda-files' and `org-log-done' of the
-session before the film."
+  "Stop the film.  The game stays open on the demo and the keys work."
   (interactive)
   (remove-hook 'pre-command-hook #'tadidy-showcase--input)
-  (when tadidy-showcase--saved
-    (setq org-agenda-files (car tadidy-showcase--saved)
-          org-log-done (cadr tadidy-showcase--saved)
-          tadidy-showcase--saved nil))
   (dolist (timer (list tadidy-showcase--timer tadidy-showcase--drag-timer))
     (when (timerp timer)
       (cancel-timer timer)))
@@ -454,19 +428,21 @@ session before the film."
 ;;;###autoload
 (defun tadidy-showcase ()
   "Play a film of about 65 seconds that shows Tadidy on a demo agenda.
-Copy demo/demo.org to a temporary directory, set `org-agenda-files'
-to the copy and open `tadidy'.  The film changes the copy only.  Any
-key or mouse press stops the film.  At its end or its stop, the film
-gives back the values of the session, see `tadidy-showcase-stop'."
+Copy demo/demo.org to a temporary directory and open `tadidy' on the
+copy, with `tadidy--with-files'.  The film changes the copy only: the
+options of the session (`org-agenda-files', `org-log-done') do not
+change, and the guided tour does not show.  Any key or mouse press
+stops the film."
   (interactive)
   (tadidy-showcase-stop)
-  (setq tadidy-showcase--file (tadidy-showcase--copy))
+  (setq tadidy-showcase--file (tadidy--demo-copy))
   ;; Org notes the time of a close: the bubble of a done entry shows it.
-  (setq tadidy-showcase--saved (list org-agenda-files org-log-done)
-        org-agenda-files (list tadidy-showcase--file)
-        org-log-done 'time)
+  (with-current-buffer (find-file-noselect tadidy-showcase--file)
+    (setq-local org-log-done 'time))
+  (tadidy--with-files (list tadidy-showcase--file))
   (delete-other-windows)
-  (tadidy)
+  (let ((tadidy-tour-done t))
+    (tadidy))
   (setq tadidy-showcase--steps (tadidy-showcase--script))
   (add-hook 'pre-command-hook #'tadidy-showcase--input)
   (tadidy-showcase--later 0 #'tadidy-showcase--run))

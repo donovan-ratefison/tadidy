@@ -362,8 +362,9 @@ This is the menu panel of the background, then the creation panel.
 VALUES (KEY VALUE ...) are more values of the creation panel."
   (tadidy--menu nil x y nil)
   (tadidy-test--press 'run 'do 'add)
-  (apply #'tadidy-test--press 'create 'title title
-         'kind (plist-get (tadidy-test--option 'kind kind) :value) values))
+  (let ((key (seq-find (lambda (k) (tadidy-test--option k kind)) '(kind habit image))))
+    (apply #'tadidy-test--press 'create 'title title
+           key (plist-get (tadidy-test--option key kind) :value) values)))
 
 (defun tadidy-test--act (title action &rest values)
   "Run ACTION of the menu panel of the item TITLE, with VALUES (KEY VALUE ...)."
@@ -801,11 +802,13 @@ Call the function FN after each frame.  Use it in
                      (tadidy-test--labels 'do)))
       (should (plist-get (tadidy-test--option 'do "Fait") :disabled))
       (should-not (plist-get (tadidy-test--option 'do "Ouvrir") :disabled))
-      ;; The background: centered, the first action selected.
+      ;; A menu: no button, no footer.
+      (should-not (plist-get (rary-panel) :buttons))
+      (should-not (plist-get (rary-panel) :footer))
+      ;; The background: centered.
       (tadidy--menu nil 0 0 nil)
       (should (equal '("Ajouter ici (sans heure)" "Actualiser" "Aujourd'hui" "Aller à une date…")
                      (tadidy-test--labels 'do)))
-      (should (eq 'add (plist-get (tadidy-test--item 'do) :value)))
       (should-not (plist-get (rary-panel) :anchor))
       ;; Aller à une date…: the date panel.
       (tadidy-test--press 'run 'do 'tadidy-goto-date)
@@ -1595,7 +1598,7 @@ Return the item ID."
 
 (ert-deftest tadidy-test-showcase ()
   (let* ((read (lambda (file) (with-temp-buffer (insert-file-contents file) (buffer-string))))
-         (demo (funcall read tadidy-showcase--demo))
+         (demo (funcall read tadidy--demo))
          (org-agenda-files nil)
          (org-log-done nil)
          (log-done org-log-done)
@@ -1615,9 +1618,14 @@ Return the item ID."
               (accept-process-output nil 0.01)))
           ;; Each step ran: an error stops the film before the end.
           (should (equal (mapcar #'car (tadidy-showcase--script)) (nreverse names)))
-          ;; The film gives back the values of the session.
+          ;; The film does not change the options of the session: the game
+          ;; reads the copy of the demo, and Org logs the close in its buffer.
           (should-not org-agenda-files)
           (should (eq log-done org-log-done))
+          (should (equal (list tadidy-showcase--file)
+                         (buffer-local-value 'tadidy--local-files (get-buffer tadidy--buffer))))
+          (should (eq 'time (buffer-local-value 'org-log-done (find-buffer-visiting tadidy-showcase--file))))
+          (should-not (buffer-local-value 'tadidy--tour (get-buffer tadidy--buffer)))
           (should (string-match-p "^\\* DONE Lire la RFC 9110"
                                   (funcall read tadidy-showcase--file)))
           ;; The last entry of the day after tomorrow: an accomplished day.
@@ -1633,7 +1641,7 @@ Return the item ID."
             (should (string-match-p "^\\* Réunion avec Zoé.*\n\\(?:.*\n\\)*?:TADIDY_MARK: star" text))
             (should (string-match-p "^\\* Déjeuner\n:PROPERTIES:\n\\(?:.*\n\\)*?:TADIDY_SCALE: 1.6" text))
             (should-not (string-search "* Dentiste" text)))
-          (should (equal demo (funcall read tadidy-showcase--demo))))
+          (should (equal demo (funcall read tadidy--demo))))
       (tadidy-showcase-stop)
       (when (get-buffer tadidy--buffer)
         (kill-buffer tadidy--buffer))

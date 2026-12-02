@@ -333,14 +333,18 @@ as a real click: `rary-hit' gives the button."
       (tadidy-help)
       (should (eq board (current-buffer)))
       (should (= 1 (length (window-list))))
-      (should (equal '(380 380) (plist-get (rary-panel) :columns)))
       (should (equal '("Se déplacer" "Agir sur l'entrée" "Voir")
                      (mapcar (lambda (sec) (plist-get sec :label)) (plist-get (rary-panel) :sections))))
+      ;; A group goes in the column with the fewer rows.
       (should (equal '(1 2 1)
                      (mapcar (lambda (sec) (plist-get sec :column)) (plist-get (rary-panel) :sections))))
-      (let ((items (tadidy-test--items)))
-        (should (member '(:type keys :rows (("t" . "marquer fait"))) items))
-        (should (member '(:type text :face dim :text "Dans Org : C-c C-t") items)))
+      (should (equal '(440 440) (plist-get (rary-panel) :columns)))
+      ;; One keys item for each group, the key of Org on the line of its action.
+      (should (cl-every (lambda (i) (eq 'keys (plist-get i :type))) (tadidy-test--items)))
+      (should (member '("t" . "marquer fait · Org : C-c C-t")
+                      (apply #'append (mapcar (lambda (i) (plist-get i :rows)) (tadidy-test--items)))))
+      (should (member '("clic droit" . "menu de l'entrée ou du jour")
+                      (apply #'append (mapcar (lambda (i) (plist-get i :rows)) (tadidy-test--items)))))
       (rary-hide-panel))))
 
 (ert-deftest tadidy-life-test-review ()

@@ -59,6 +59,7 @@ in parentheses the first time.
 - [What you can do](#what-you-can-do)
 - [See it without an install](#see-it-without-an-install)
 - [Install](#install)
+- [First start](#first-start)
 - [Quick start](#quick-start)
 - [Keys and mouse](#keys-and-mouse)
 - [Endless road](#endless-road)
@@ -220,6 +221,36 @@ makes the game stutter. Compile them again after each update:
 needs a graphic frame. In a terminal, use the Org agenda (`C-c a` when
 the key is bound).
 
+## First start
+
+Tadidy reads the files of `org-agenda-files`. A file that does not
+exist does not stop the read: Tadidy leaves it out, with no question
+from Org, and a toast names it one time in the session
+(« Fichier introuvable : NOM », File not found: NAME).
+
+With no file to read, a welcome panel opens:
+
+- « Choisir mes fichiers Org » (Choose my Org files) reads a file in
+  the minibuffer and saves it in `org-agenda-files` with
+  `customize-save-variable`.
+- « Essayer avec la démo » (Try with the demo) opens a copy of
+  `demo/demo.org` in a temporary directory. Your settings do not
+  change, and the verbs write in the copy.
+
+When a new entry would go to a file that Tadidy does not read (for
+example `org-default-notes-file` out of the agenda files), a panel
+gives the files that Tadidy reads. Your choice goes in
+`tadidy-capture-target`, saved for the next sessions. No new entry
+goes out of sight.
+
+At the first start, a guided tour shows in four toasts: walk with the
+arrows, open an entry (`RET`), mark it as done (`t`), drag an entry.
+Each step ends when you do its gesture. `Échap` (Escape) or the button
+« Passer » (Skip) of the toast ends the tour for good
+(`tadidy-tour-done`). The button « Revoir la visite » (See the tour
+again) of the key panel (`?`) shows it again. The film of
+`make showcase` and the tests show no tour.
+
 ## Quick start
 
 1. `M-x tadidy`. The road shows the day from 07:00 to 20:00.
@@ -333,8 +364,9 @@ Mouse:
   Replanifier… (Reschedule), Retirer l'heure (Remove the time, for an
   entry with a time), Changer l'image… (Change the image), Supprimer
   (Delete) and Archiver (Archive). Below them, the chips Taille (Size)
-  and Marquer (Mark). Select an action and press `RET` (or double
-  click it): the action runs, and a new size or mark applies too.
+  and Marquer (Mark). As in a menu, a click on an action, a size or a
+  mark runs it at once and closes the panel. With the keyboard, the
+  arrows select and `RET` runs.
   At other places, a centered panel: Ajouter ici (Add here), Actualiser
   (Refresh), Aujourd'hui (Today) and Aller à une date… (Go to a
   date). See [Add with a right click](#add-with-a-right-click).
@@ -494,7 +526,7 @@ key that you change shows.
 | Plus | New entry (`c`, `org-capture`) |
 | Eye | Review of the day (`r`) |
 | Progress | A ring and « 6/11 »: the done entries of the day. It follows each verb. A click starts the review of the day |
-| `?` | Key panel on the canvas, in two columns |
+| `?` | Key panel on the canvas, in two columns. The Org key is at the end of each line |
 
 In the week view, the previous day and next day buttons change the
 week, as their keys do.
@@ -676,8 +708,10 @@ The creation panel has:
 
 - the field « Titre » (Title). `RET` in the field adds the entry. An
   empty title shows an error, and nothing is added;
-- the chips of the type: the types below, the images of your library
-  and « Image personnelle… » (Your own image);
+- the chips of the kind, in three groups: « Type » (the types below),
+  « Habitude » (Habit) and « Mes images » (My images: the images of
+  your library, by their file name, and « Image personnelle… », Your
+  own image). One choice for all the groups;
 - the chips of the time: the time of the point, 30 minutes later, one
   hour later, or « Sans heure » (No time). In the week view and the
   month view, the entry has no time.
@@ -960,6 +994,18 @@ of a drag or of an automatic walk. The character and the selected
 entry stay in place. The watch stops when you close the buffer
 `*tadidy*`.
 
+Tadidy also watches the files on the disk (`file-notify-add-watch`),
+for a change out of Emacs: a sync tool, another editor. 0.5 s after
+the last change of a file:
+
+- a buffer of the file with no changes gets the file again
+  (`revert-buffer`, with no question), and the days draw again;
+- a buffer of the file with changes keeps them: a toast says « NOM
+  modifié hors d'Emacs » (NAME changed out of Emacs);
+- with no buffer, Tadidy reads the file again.
+
+A save of Tadidy or of Emacs is not a change out of Emacs.
+
 The month view follows the changes too, while a window shows it: it
 reads the month again after the same idle time.
 
@@ -1025,13 +1071,14 @@ SVG or PNG formats. For the dark theme, `NAME-dark.svg` replaces
 | `tadidy-font` | `"Noto Sans 10"` | Font of the labels and the popover |
 | `tadidy-sound` | nil | A short sound when an entry becomes done |
 | `tadidy-confirm-delete` | nil | Ask in a panel before Tadidy deletes an entry. With nil, the toast has « Annuler » (Undo) |
+| `tadidy-tour-done` | nil | t after the guided tour of the first start. Tadidy sets and saves it |
 | `tadidy-tag-assets` | see the code | Tag to image |
 | `tadidy-habit-assets` | see the code | Words of a habit to image |
 | `tadidy-word-assets` | see the code | Words of a title to image |
 | `tadidy-routine-zone` | 340 | Width of the habit pen, in world units |
 | `tadidy-asset-directories` | none | Directories of your own images |
 | `tadidy-image-library` | `~/.emacs.d/tadidy/images/` | Library of your images for the menus, see [Image library](#image-library) |
-| `tadidy-capture-target` | nil | Target of the new entries, in the format of `org-capture-templates`. With nil: `org-default-notes-file` when it is an agenda file, else the first agenda file |
+| `tadidy-capture-target` | nil | Target of the new entries, in the format of `org-capture-templates`. With nil: `org-default-notes-file` when it is an agenda file, else the first agenda file. When the file is not an agenda file, a panel asks for one and saves it here |
 | `tadidy-month-free-hours` | 8 | Work hours of a day, for the weather of the load |
 | `tadidy-key-hold` | 0.12 | With no key tracking: seconds that a key stays held after a repeat |
 | `tadidy-key-repeat-delay` | 0.45 | With no key tracking: repeat delay of the keyboard in seconds, when `xset` does not answer |
