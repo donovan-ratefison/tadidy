@@ -84,7 +84,8 @@ is no transition: see `tadidy-rooms-test-transition'."
         (should it)
         (should (equal '(:kind sewer) (plist-get it :down)))
         (should-not (plist-get it :marker))
-        (should (= 0 (+ (plist-get it :y) (plist-get it :h))))))
+        (should (= 0 (+ (plist-get it :y) (plist-get it :h))))
+        (should (= 132 (plist-get it :w)))))
     (let ((sport (tadidy--item (tadidy-rooms-test--item "Sport")))
           (manhole (tadidy--item "d0:manhole")))
       (should (> (plist-get manhole :x) (+ (plist-get sport :x) (plist-get sport :w) 20))))
@@ -473,6 +474,51 @@ is no transition: see `tadidy-rooms-test-transition'."
           ;; The manhole is closed again.
           (should (equal (plist-get (gethash "d0:manhole" tadidy--nodes) :image)
                          (rary-node-image (rary-node "d0:manhole")))))))))
+
+;;;; Framing and breadcrumb
+
+(ert-deftest tadidy-rooms-test-framing ()
+  ;; A place fills the view: the view stays in its bounds, and a place
+  ;; is as wide as the view (the sewer 1.5 times) at least.
+  (should (= 0 (tadidy--place-bound -300 1600 0 2400)))
+  (should (= 800 (tadidy--place-bound 1500 1600 0 2400)))
+  (should (= 500 (tadidy--place-bound 500 1600 0 2400)))
+  (should (= -200 (tadidy--place-bound 100 1600 0 1200)))
+  (tadidy-rooms-test--with-game
+    (tadidy-rooms-test--stand "d0:manhole")
+    (tadidy-down)
+    (let* ((layout tadidy--place-layout)
+           (doors (seq-filter (lambda (it) (plist-get it :up)) (plist-get layout :items))))
+      (should (= tadidy--ceiling (plist-get layout :ceiling)))
+      (should (>= (plist-get layout :x1) (* 1.5 (tadidy--place-view-width tadidy--ceiling))))
+      (should (= 0 (mod (plist-get layout :x1) 600)))
+      ;; The doors at the centers of the arches, from the second one.
+      (should (equal '(900.0) (mapcar (lambda (it) (+ (plist-get it :x) (/ (plist-get it :w) 2.0))) doors)))
+      ;; Lamps, pipes and grates in each arch.
+      (dolist (name '("lamp" "pipe" "grate"))
+        (should (<= 3 (seq-count (lambda (n) (string-prefix-p (concat "d0:p-" name) (rary-node-id n)))
+                                 (rary-nodes)))))
+      ;; The camera: in the bounds, below the ceiling.
+      (when-let* ((view (tadidy--camera-target (or (tadidy--game-zoom) 1.0))))
+        (should (<= 0 (nth 0 view)))
+        (should (<= (plist-get layout :ceiling) (nth 1 view)))))
+    (tadidy-escape)
+    (tadidy-rooms-test--enter-workshop)
+    (should (>= (plist-get tadidy--place-layout :x1) (tadidy--place-view-width tadidy--ceiling)))
+    (should (<= (plist-get tadidy--place-layout :ceiling) tadidy--ceiling))))
+
+(ert-deftest tadidy-rooms-test-crumbs-cut ()
+  (let ((crumbs '("Mercredi 2 décembre" "Souterrain" "Préparer le déménagement")))
+    ;; It fits: no change.
+    (should (equal crumbs (tadidy--crumbs-cut crumbs 100)))
+    ;; The middle first, then the end of the last title.
+    (should (equal '("Mercredi 2 décembre" "…" "Préparer le déménagement")
+                   (tadidy--crumbs-cut crumbs 50)))
+    (should (equal '("Mercredi 2 décembre" "…" "Préparer le…")
+                   (tadidy--crumbs-cut crumbs 38)))
+    (should (<= (length (string-join (tadidy--crumbs-cut crumbs 38) " › ")) 38))
+    ;; The date stays: too short, the value is longer than MAX.
+    (should (> (length (string-join (tadidy--crumbs-cut crumbs 20) " › ")) 20))))
 
 ;;;; Help
 

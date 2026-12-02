@@ -684,13 +684,21 @@ changes at once.
 
 In a room, the title at the top is a breadcrumb, for example
 « Jeudi 8 octobre › Migration DB › Bascule ». A click on a title goes
-back to that place.
+back to that place. When the title would meet the toolbar, the titles
+of the middle become « … », then the last title is cut. The full
+title shows in the echo area under the pointer.
 
 ### The sewer
 
-A vault of blue-gray bricks on pillars, a walkway of stone above
-running water, lamps with their light, pipes and grates, and drops
-that fall from the vault. The sewer is dark in the two themes.
+A corridor at least 1.5 times as wide as the view: a vault of
+blue-gray bricks with regular arches on pillars, a lamp on each
+pillar, pipes and grates in each arch, a quay of stone above running
+water, and drops that fall from the vault. The doors stand at the
+center of the arches. The sewer is dark in the two themes.
+
+A room fills the canvas: the ground and the vault fill the height of
+the window, and the camera follows the character without going out
+of the room.
 
 - Each Org file of `tadidy-rooms-directory` has a door, with a sign
   above it. Its name (`#+TITLE`, else the file name) shows under the

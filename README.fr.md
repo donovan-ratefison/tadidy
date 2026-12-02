@@ -686,14 +686,22 @@ de suite.
 
 Dans une salle, le titre en haut est un fil d'Ariane, par exemple
 « Jeudi 8 octobre › Migration DB › Bascule ». Un clic sur un titre
-remonte jusqu'à ce lieu.
+remonte jusqu'à ce lieu. Quand le titre toucherait la barre d'outils,
+les titres du milieu deviennent « … », puis le dernier est coupé. Le
+titre complet s'affiche dans la zone d'écho sous le pointeur.
 
 ### Le souterrain
 
-Une voûte de briques bleu-gris sur des piliers, un passage de pierre
-au-dessus de l'eau qui coule, des lampes et leur lumière, des tuyaux,
-des grilles, et des gouttes qui tombent de la voûte. Le souterrain
-est sombre dans les deux thèmes.
+Un couloir au moins 1,5 fois plus large que la vue : une voûte de
+briques bleu-gris aux arches régulières sur des piliers, une lampe sur
+chaque pilier, des canalisations et des grilles dans chaque arche, un
+quai de pierre au-dessus de l'eau qui coule, et des gouttes qui
+tombent de la voûte. Les portes sont au centre des arches. Le
+souterrain est sombre dans les deux thèmes.
+
+Une salle remplit le canevas : le sol et la voûte remplissent la
+hauteur de la fenêtre, et la caméra suit le personnage sans sortir de
+la salle.
 
 - Chaque fichier Org de `tadidy-rooms-directory` a une porte, avec une
   enseigne au-dessus. Son nom (`#+TITLE`, sinon le nom du fichier)

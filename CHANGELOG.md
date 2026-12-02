@@ -47,6 +47,16 @@ tiles, panels, toasts and the HUD).
   character during the scene.
 - A change of the Org file draws the room again. When its source goes
   away, Tadidy goes back to the place below, with a toast.
+- A room fills the canvas: the ground and the vault fill the height of
+  the window, the room is as wide as the view at least (the sewer 1.5
+  times), and the camera stays in the room. The sewer is a corridor
+  with regular arches, a lamp on each pillar, pipes and grates in each
+  arch, a quay and water; the doors stand at the center of the arches.
+- The manhole is twice as large. Its popover gives « Souterrain » and
+  the button « Entrer ».
+- When the breadcrumb would meet the toolbar, its middle titles become
+  « … », then the last title is cut. The full title shows under the
+  pointer.
 - The help panel has the group « Salles secrètes ». It keeps 19 lines in
   each column: some rows of « Voir » are now one row for two keys.
 

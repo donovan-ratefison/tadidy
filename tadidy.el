@@ -1635,6 +1635,8 @@ See `tadidy--pass' and `tadidy--passing-p'.")
 
 (defvar-local tadidy--next-mote 1.0 "Time of the life when the next mote comes.")
 
+(defvar-local tadidy--crumb-shown nil "Non-nil when the echo area gives the full breadcrumb.")
+
 (defvar-local tadidy--crumb-boxes nil
   "((Y0 Y1) (X0 X1 DEPTH)...): the boxes in canvas pixels of the breadcrumb.
 See `tadidy--crumbs-place'.")
@@ -2224,7 +2226,7 @@ In a place, the title is the breadcrumb: the date, then the places
   (let* ((dark (tadidy--dark-p))
          (place (car tadidy--places))
          (title (cond (tadidy--week (tadidy--week-title))
-                      (place (string-join (tadidy--crumbs) " › "))
+                      (place (string-join (tadidy--crumbs-fit (tadidy--crumbs)) " › "))
                       (t (tadidy--date-text (tadidy--seen-date)))))
          (top (tadidy--hud-top title)))
     (rary-set-hud (append
@@ -2240,7 +2242,7 @@ In a place, the title is the breadcrumb: the date, then the places
                                  0.5 -12 'center 10 (tadidy--color :cream dark))))
                    (and (not tadidy--week) (not place) (tadidy--hud-signs top dark))))
     (if place
-        (tadidy--crumbs-place top)
+        (tadidy--crumbs-place (tadidy--crumbs-fit (tadidy--crumbs)) top)
       (setq tadidy--crumb-boxes nil)))
   (tadidy--sky-show))
 
@@ -2306,6 +2308,14 @@ pixels, a separator 11, a character of TITLE 12."
          (bar (+ 16 (apply #'+ (mapcar (lambda (b) (if (plist-get b :key) 38 11))
                                        (cadr (rary-toolbar)))))))
     (if (and win (> (+ (/ w 2) (* 6 (length title)) 12) (- w bar))) 64 20)))
+
+(defun tadidy--toolbar-px ()
+  "Return the estimated width in pixels of the toolbar and its margin.
+A button takes 38 pixels, a separator 11.  rary adds its button of the
+appearance after a separator when `rary-appearance-button' is non-nil.
+The breadcrumb of a place uses it: see `tadidy--crumbs-fit'."
+  (+ 16 (apply #'+ (mapcar (lambda (b) (if (plist-get b :key) 38 11)) (cadr (rary-toolbar))))
+     (if (bound-and-true-p rary-appearance-button) 49 0)))
 
 (defun tadidy--seen-now ()
   "Return (K . NIGHT) for the point at the center of the view.
@@ -2576,10 +2586,13 @@ ZOOM defaults to the zoom of the view."
   "Return the zoom of the game, or nil without a window.
 The hours from the start of a day to `tadidy-view-end' fill the width
 of the window, with a margin of 60 units on the left and half an hour
-on the right."
+on the right.  In a place, the ground and the ceiling of the place
+fill the window: see `tadidy--place-zoom'."
   (when-let* ((win (get-buffer-window nil t)))
-    (/ (window-body-width win t)
-       (float (+ 60 (tadidy-time-x (+ (* 60 tadidy-view-end) 30)))))))
+    (if tadidy--place-layout
+        (tadidy--place-zoom (plist-get tadidy--place-layout :ceiling))
+      (/ (window-body-width win t)
+         (float (+ 60 (tadidy-time-x (+ (* 60 tadidy-view-end) 30))))))))
 
 (defun tadidy--start-view-of (k)
   "Return the start view (X Y ZOOM) of day K, or nil without a window.
@@ -2684,12 +2697,15 @@ One more step out from the lowest zoom shows the week view.")
 (defun tadidy--zoom-to (factor &optional px py seconds)
   "Zoom the game to FACTOR times the start zoom, in SECONDS.
 SECONDS defaults to `tadidy--zoom-time'.  FACTOR stays in
-`tadidy--zoom-range'.  With the canvas pixel PX, PY, the world point
-under it stays under it.  Else the camera goes to the player, as it
-follows it: see `tadidy--camera-target'.  The camera keeps this zoom."
+`tadidy--zoom-range', and 1 at least in a place.  With the canvas
+pixel PX, PY, the world point under it stays under it.  Else the
+camera goes to the player, as it follows it: see
+`tadidy--camera-target'.  The camera keeps this zoom."
   (when-let* ((base (tadidy--game-zoom)))
+    ;; A place fills the canvas: no zoom out of its start zoom.
     (setq tadidy--zoom base
-          tadidy--zoom-factor (min (cdr tadidy--zoom-range) (max (car tadidy--zoom-range) factor)))
+          tadidy--zoom-factor (min (cdr tadidy--zoom-range)
+                                   (max (if tadidy--places 1.0 (car tadidy--zoom-range)) factor)))
     (let ((zoom (* base tadidy--zoom-factor)))
       ;; The look ahead is a part of the width of the view: it follows the zoom.
       (unless px
@@ -2722,13 +2738,25 @@ DT nil, or a distance less than 0.5, gives TO."
   "Return the view (X Y ZOOM) of the player at ZOOM, or nil without a window.
 The player is `tadidy--look' units behind the center of the view.
 The ground stays at 80% of the height, but the head of the player
-stays in the low half."
+stays in the low half.  In a place, the view stays in the place: from
+:x0 to :x1, below its :ceiling (see `tadidy--place-bound')."
   (when-let* ((size (tadidy--window-size zoom)))
-    (pcase-let ((`(,w . ,h) size)
-                (head (- (tadidy-motion-state-y tadidy--body) (cdr (tadidy--player-size)))))
-      (list (- (+ (tadidy-motion-state-x tadidy--body) tadidy--look) (* 0.5 w))
-            (min (- (* 0.8 h)) (- head (* 0.5 h)))
-            zoom))))
+    (pcase-let* ((`(,w . ,h) size)
+                 (head (- (tadidy-motion-state-y tadidy--body) (cdr (tadidy--player-size))))
+                 (x (- (+ (tadidy-motion-state-x tadidy--body) tadidy--look) (* 0.5 w)))
+                 (y (min (- (* 0.8 h)) (- head (* 0.5 h)))))
+      (if-let* ((layout tadidy--place-layout))
+          (list (tadidy--place-bound x w (plist-get layout :x0) (plist-get layout :x1))
+                (tadidy--place-bound y h (plist-get layout :ceiling) (plist-get layout :bottom))
+                zoom)
+        (list x y zoom)))))
+
+(defun tadidy--place-bound (v size lo hi)
+  "Return the start V of a view of SIZE moved into LO to HI.
+A view larger than LO to HI is centered on it."
+  (if (> size (- hi lo))
+      (- (/ (+ lo hi) 2.0) (/ size 2.0))
+    (max lo (min (- hi size) v))))
 
 (defun tadidy--camera (&optional dt)
   "Move the view to the player after a step of DT seconds.  Keep the zoom.
@@ -8565,8 +8593,10 @@ directory.  Tadidy makes the directory when it makes a room."
     (workshop tadidy--workshop-layout tadidy--workshop-decor nil))
   "The kinds of places: (KIND LAYOUT DECOR TITLE).
 LAYOUT is a function of the place that returns its layout: a plist
-\(:items ITEMS :platforms PLATFORMS :ladders LADDERS :x0 X0 :x1 X1 ...)
-as `tadidy-layout', or nil when the source of the place is gone.  An
+\(:items ITEMS :platforms PLATFORMS :ladders LADDERS :x0 X0 :x1 X1
+:ceiling Y0 :bottom Y1 ...) as `tadidy-layout', or nil when the source
+of the place is gone.  The view stays from X0 to X1 and from Y0 to Y1,
+see `tadidy--camera-target'.  An
 item without :marker is not an Org entry: a door or the exit.  DECOR
 is a function of the layout, the theme and the start of the node IDs
 that returns (:backdrop RECTS :decor ITEMS :nodes NODES :life LIFE),
@@ -8593,7 +8623,7 @@ place in the breadcrumb, nil for the title of its source.  The kinds
 The sewer is dark in the two themes: lamps light it.")
 
 (defconst tadidy--room-assets
-  '((room-manhole 66 18 panel) (room-door 60 60 panel) (room-exit 45 85 panel)
+  '((room-manhole 132 36 panel) (room-door 60 60 panel) (room-exit 45 85 panel)
     (sewer-door 72 90 panel) (sewer-lamp 30 35 nil) (sewer-pipe 60 87 nil)
     (sewer-grate 80 21 nil) (room-sign 64 40 nil) (tower-base 180 48 nil)
     (tower-floor 180 72 task) (tower-floor-done 180 72 task-done) (tower-roof 180 77 nil)
@@ -8613,8 +8643,26 @@ floor and BASE the height of its base, in world units.")
 (defconst tadidy--pass-time 0.3
   "Time in seconds of the player that goes into a place or comes out of it.")
 
-(defconst tadidy--crumb-char 8.5
-  "Estimated width in pixels of one character of the title of the HUD.")
+(defconst tadidy--crumb-char 11.0
+  "Estimated width in pixels of one character of the title of the HUD.
+The title is in bold, 15 points.")
+
+(defconst tadidy--ceiling -760
+  "Y of the ceiling of a place: the view shows the place from the ground to it.")
+
+(defun tadidy--place-zoom (ceiling)
+  "Return the zoom where the ground and CEILING are 80% of the window.
+CEILING is a y above the ground.  Return nil without a window."
+  (when-let* ((win (get-buffer-window nil t)))
+    (/ (* 0.8 (window-body-height win t)) (float (- ceiling)))))
+
+(defun tadidy--place-view-width (ceiling)
+  "Return the width in world units of the view of a place with CEILING.
+See `tadidy--place-zoom'.  Without a window, the window is 16 by 10."
+  (if-let* ((win (get-buffer-window nil t))
+            ((> (window-body-height win t) 0)))
+      (/ (window-body-width win t) (tadidy--place-zoom ceiling))
+    (/ (* 1.6 (- ceiling)) 0.8)))
 
 (defconst tadidy--checkbox-re
   "^[ \t]*\\(?:[-+*]\\|[0-9]+[.)]\\)[ \t]+\\[\\([ X-]\\)\\][ \t]*\\(.*\\)$"
@@ -8728,20 +8776,26 @@ the body of the entry: plists with :marker (the start of the line),
 
 (defun tadidy--sewer-layout (_place)
   "Return the layout of the sewer: the exit, a door for each room, and a new door.
-The rooms are the Org files of `tadidy-rooms-directory'.  The last
-door makes a new room: see `tadidy--new-room-panel'."
-  (let ((x 240)
-        (items (list (tadidy--exit-item 40))))
+The sewer is a corridor of arches of 600 units, 1.5 times as wide as
+the view at least.  The doors stand at the center of the arches, from
+the second arch.  The rooms are the Org files of
+`tadidy-rooms-directory'.  The last door makes a new room: see
+`tadidy--new-room-panel'."
+  (let* ((x 900)
+         (w (car (tadidy--room-size 'sewer-door)))
+         (items (list (tadidy--exit-item 40))))
     (dolist (file (tadidy--room-files))
       (pcase-let ((`(,title ,kind) (tadidy--room-info file)))
-        (push (tadidy--room-item 'sewer-door x 0 :title title :subtitle "Salle"
+        (push (tadidy--room-item 'sewer-door (- x (/ w 2)) 0 :title title :subtitle "Salle"
                                   :up (list :kind (or kind 'palace) :source file :title title))
               items)
-        (setq x (+ x 240))))
-    (push (tadidy--room-item 'sewer-door x 0 :title "Nouvelle salle…" :subtitle "Créer une salle"
+        (setq x (+ x 600))))
+    (push (tadidy--room-item 'sewer-door (- x (/ w 2)) 0 :title "Nouvelle salle…" :subtitle "Créer une salle"
                               :up 'new-room)
           items)
-    (list :items (nreverse items) :platforms nil :ladders nil :x0 0 :x1 (+ x 300))))
+    (list :items (nreverse items) :platforms nil :ladders nil :x0 0
+          :x1 (* 600 (ceiling (max (+ x 600) (* 1.5 (tadidy--place-view-width tadidy--ceiling))) 600))
+          :ceiling tadidy--ceiling :bottom 320)))
 
 (defun tadidy--workshop-layout (place)
   "Return the layout of the workshop of PLACE, or nil when its entry is gone.
@@ -8751,7 +8805,9 @@ subheading, from the bottom to the top in the order of the file,
 a ladder goes up to it.  The check boxes of the body are small objects
 on the workbench, at the right: its top is a platform.  The layout
 also has :tower (CENTER TOP DONE), the center x of the tower, the y
-of its top and non-nil when all is done, and :bench (X Y W)."
+of its top and non-nil when all is done, and :bench (X Y W).  The
+workshop is as wide as the view at least; its :ceiling is above the
+tower."
   (when-let* ((parts (tadidy--workshop-read (plist-get place :source) (plist-get place :title))))
     (pcase-let* ((floors (car parts))
                  (checks (cdr parts))
@@ -8762,7 +8818,8 @@ of its top and non-nil when all is done, and :bench (X Y W)."
                  (bw (* 120 (max 2 (ceiling (+ 60 (* 60 (length checks))) 120.0))))
                  (items (list (tadidy--exit-item 40)))
                  (platforms nil)
-                 (ladders nil))
+                 (ladders nil)
+                 (ceiling nil))
       (cl-loop for f in floors
                for i from 0
                for yb = (- (+ base (* i fh)))
@@ -8781,11 +8838,13 @@ of its top and non-nil when all is done, and :bench (X Y W)."
                         items))
       (when checks
         (push (list bx -72 bw) platforms))
+      (setq ceiling (min tadidy--ceiling (- (+ base (* (length floors) fh)) 260)))
       (list :items (reverse items)
             :platforms (nreverse platforms)
             :ladders (nreverse ladders)
             :x0 0
-            :x1 (if checks (+ bx bw 220) (+ left tw 320))
+            :x1 (max (if checks (+ bx bw 220) (+ left tw 320)) (tadidy--place-view-width ceiling))
+            :ceiling ceiling :bottom 300
             :tower (list tc (- (+ base (* (length floors) fh)))
                          (and floors (cl-every (lambda (it) (plist-get it :done)) (append floors checks))
                               t))
@@ -8799,17 +8858,18 @@ of its top and non-nil when all is done, and :bench (X Y W)."
 
 (defun tadidy--sewer-decor (layout dark prefix)
   "Return the decor of the sewer of LAYOUT in the theme DARK.
-See `tadidy--place-kinds'.  A vault of blue-gray bricks on pillars, a
-walkway of stone above the water that runs, lamps with their light,
-pipes and grates on the walls, a shade below the vault, and drops
-that fall.  The node IDs start with PREFIX.  Each door has a sign
-above it."
+See `tadidy--place-kinds'.  A corridor of blue-gray bricks: a pillar
+every 600 units with a lamp and its light, an arch of the vault
+between two pillars, a pipe and a grate in each arch, a quay of stone
+above the water that runs, a shade below the vault, and drops that
+fall.  The vault starts at the :ceiling of LAYOUT.  The node IDs
+start with PREFIX.  Each door has a sign above it."
   (let* ((c (lambda (key) (tadidy--place-color 'sewer key dark)))
          (x0 (plist-get layout :x0))
          (x1 (plist-get layout :x1))
          (a (- x0 1500))
          (b (+ x1 1500))
-         (top -900)
+         (top (plist-get layout :ceiling))
          (rand (tadidy--random 4241))
          (between (lambda (lo hi) (+ lo (* (- hi lo) (funcall rand)))))
          items nodes)
@@ -8827,29 +8887,35 @@ above it."
                         do (add 'rect (list (+ x 2) (+ y 3) (+ x 88) (+ y 33) 3)
                                 (list (funcall c (if (< (funcall rand) 0.5) :brick :brick2)) 0.75))))
       ;; Pillars and the arches of the vault between them, with a lamp
-      ;; and its light on each pillar.
+      ;; and its light on each pillar, a pipe and a grate in each arch.
+      ;; A door stands at the center of an arch, between them.
       (cl-loop for px from (* 600 (floor a 600)) to b by 600
                for n from 0
+               for ly = (+ top 300)
                do (add 'rect (list (- px 30) top (+ px 30) 0 0) (list (funcall c :pillar) 1.0))
                (add 'rect (list (- px 30) top (- px 24) 0 0) (list (funcall c :brick) 0.5))
                (add 'path (append (list (+ px 30) (- top 300) (+ px 570) (- top 300))
                                   (mapcan (lambda (i)
                                             (let ((u (/ i 16.0)))
                                               (list (- (+ px 570) (* 540 u))
-                                                    (+ top 70 (* -110 (sin (* float-pi u)))))))
+                                                    (+ top 150 (* -130 (sin (* float-pi u)))))))
                                           (number-sequence 0 16)))
                     (list (funcall c :wall2) 1.0))
-               (add 'ellipse (list px -540 260 260)
-                    (list 'radial px -540 260 (funcall c :lamp) 0.3 (funcall c :lamp) 0.0))
+               (add 'ellipse (list px ly 240 240)
+                    (list 'radial px ly 240 (funcall c :lamp) 0.3 (funcall c :lamp) 0.0))
                (add 'ellipse (list px 6 220 22)
                     (list 'radial px 6 220 (funcall c :lamp) 0.35 (funcall c :lamp) 0.0))
-               (node (format "lamp%d" n) 'sewer-lamp (- px 15) -575)
+               (node (format "lamp%d" n) 'sewer-lamp (- px 15) (- ly 17))
+               (node (format "pipe%d" n) 'sewer-pipe (+ px 100) (+ top 170))
                (when (cl-oddp n)
-                 (node (format "pipe%d" n) 'sewer-pipe (+ px 160) -760)
-                 (node (format "grate%d" n) 'sewer-grate (+ px 260) -60)))
-      ;; The walkway, its edge and its curb, then the water with streaks.
+                 (node (format "pipe%db" n) 'sewer-pipe (+ px 440) (+ top 230)))
+               (node (format "grate%d" n) 'sewer-grate (+ px 420) -50))
+      ;; The quay with its stones, its edge and its curb, then the water
+      ;; with streaks.
       (add 'rect (list a 0 b 26 0) (list (funcall c :floor) 1.0))
       (add 'rect (list a 0 b 3 0) (list (funcall c :foam) 0.3))
+      (cl-loop for x from (* 80 (floor a 80)) to b by 80
+               do (add 'rect (list x 3 (+ x 2) 26 0) (list (funcall c :curb) 0.6)))
       (add 'rect (list a 26 b 34 0) (list (funcall c :curb) 1.0))
       (add 'rect (list a 34 b 300 0) (list 'linear 0 34 0 300 (funcall c :water) 1.0 (funcall c :deep) 1.0))
       (dotimes (_ (round (- b a) 160))
@@ -8881,7 +8947,8 @@ See `tadidy--place-kinds'.  A room of warm wood: planks on the walls,
 beams and posts, a window with a ray of light and dust in it, a floor
 of planks.  The tower has its base, and its roof when all is done;
 the check boxes stand on the workbench.  The platforms and the
-ladders are of wood.  The node IDs start with PREFIX."
+ladders are of wood.  The beams are at the :ceiling of LAYOUT.  The
+node IDs start with PREFIX."
   (pcase-let* ((c (lambda (key) (tadidy--place-color 'workshop key dark)))
                (x0 (plist-get layout :x0))
                (x1 (plist-get layout :x1))
@@ -8890,6 +8957,8 @@ ladders are of wood.  The node IDs start with PREFIX."
                (`(,tc ,ttop ,all) (plist-get layout :tower))
                (bench (plist-get layout :bench))
                (wx (+ x0 300))
+               ;; The heights of the room follow its ceiling.
+               (dy (+ (plist-get layout :ceiling) 900))
                (rand (tadidy--random 7907))
                (items nil) (nodes nil))
     (cl-flet ((add (kind coords fill &optional (layer 'back))
@@ -8899,25 +8968,25 @@ ladders are of wood.  The node IDs start with PREFIX."
                   (push n nodes))))
       ;; Planks on the walls, with a few knots.
       (cl-loop for x from a below b by 64
-               do (add 'rect (list x -860 (+ x 3) 0 0) (list (funcall c :plank) 0.35))
+               do (add 'rect (list x (+ dy -860) (+ x 3) 0 0) (list (funcall c :plank) 0.35))
                (when (< (funcall rand) 0.25)
-                 (add 'ellipse (list (+ x 30) (+ -800 (* 700 (funcall rand))) 6 4)
+                 (add 'ellipse (list (+ x 30) (+ (+ dy -800) (* 700 (funcall rand))) 6 4)
                       (list (funcall c :plank) 0.5))))
       ;; Beams, posts and braces.
-      (add 'rect (list a -900 b -860 0) (list (funcall c :beam) 1.0))
+      (add 'rect (list a (+ dy -900) b (+ dy -860) 0) (list (funcall c :beam) 1.0))
       (cl-loop for px from (* 700 (floor a 700)) to b by 700
-               do (add 'rect (list (- px 18) -860 (+ px 18) 0 0) (list (funcall c :post) 1.0))
-               (add 'path (list (+ px 18) -860 (+ px 130) -860 (+ px 18) -748) (list (funcall c :beam) 1.0))
-               (add 'path (list (- px 18) -860 (- px 130) -860 (- px 18) -748) (list (funcall c :beam) 1.0)))
+               do (add 'rect (list (- px 18) (+ dy -860) (+ px 18) 0 0) (list (funcall c :post) 1.0))
+               (add 'path (list (+ px 18) (+ dy -860) (+ px 130) (+ dy -860) (+ px 18) (+ dy -748)) (list (funcall c :beam) 1.0))
+               (add 'path (list (- px 18) (+ dy -860) (- px 130) (+ dy -860) (- px 18) (+ dy -748)) (list (funcall c :beam) 1.0)))
       ;; The window, its ray of light down to the floor.
-      (add 'path (list (- wx 90) -510 (+ wx 90) -510 (+ wx 610) 0 (+ wx 250) 0)
-           (list 'linear wx -510 (+ wx 330) 0 (funcall c :ray) 0.4 (funcall c :ray) 0.04))
-      (add 'rect (list (- wx 100) -760 (+ wx 100) -500 6) (list (funcall c :frame) 1.0))
-      (add 'rect (list (- wx 90) -750 (+ wx 90) -510 3) (list (funcall c :window) 1.0))
-      (add 'rect (list (- wx 3) -750 (+ wx 3) -510 0) (list (funcall c :frame) 1.0))
-      (add 'rect (list (- wx 90) -633 (+ wx 90) -627 0) (list (funcall c :frame) 1.0))
-      (add 'ellipse (list wx -630 260 200)
-           (list 'radial wx -630 260 (funcall c :window) 0.35 (funcall c :window) 0.0))
+      (add 'path (list (- wx 90) (+ dy -510) (+ wx 90) (+ dy -510) (+ wx 610) 0 (+ wx 250) 0)
+           (list 'linear wx (+ dy -510) (+ wx 330) 0 (funcall c :ray) 0.4 (funcall c :ray) 0.04))
+      (add 'rect (list (- wx 100) (+ dy -760) (+ wx 100) (+ dy -500) 6) (list (funcall c :frame) 1.0))
+      (add 'rect (list (- wx 90) (+ dy -750) (+ wx 90) (+ dy -510) 3) (list (funcall c :window) 1.0))
+      (add 'rect (list (- wx 3) (+ dy -750) (+ wx 3) (+ dy -510) 0) (list (funcall c :frame) 1.0))
+      (add 'rect (list (- wx 90) (+ dy -633) (+ wx 90) (+ dy -627) 0) (list (funcall c :frame) 1.0))
+      (add 'ellipse (list wx (+ dy -630) 260 200)
+           (list 'radial wx (+ dy -630) 260 (funcall c :window) 0.35 (funcall c :window) 0.0))
       ;; The floor of planks.
       (add 'rect (list a 0 b 3 0) (list (funcall c :cream) 0.3))
       (dolist (y '(22 48))
@@ -8938,8 +9007,8 @@ ladders are of wood.  The node IDs start with PREFIX."
         (dolist (y (number-sequence (+ ltop 28) (- bottom 6) 22))
           (add 'rect (list (+ x 1) y (+ x 17) (+ y 3.5) 1.5) (list (funcall c :wood) 1.0))))
       ;; A shade below the beams, and the walls at the ends.
-      (add 'rect (list a -900 b -600 0)
-           (list 'linear 0 -900 0 -600 (funcall c :shade) 0.35 (funcall c :shade) 0.0) 'front)
+      (add 'rect (list a (+ dy -900) b (+ dy -600) 0)
+           (list 'linear 0 (+ dy -900) 0 (+ dy -600) (funcall c :shade) 0.35 (funcall c :shade) 0.0) 'front)
       (add 'rect (list a -1e6 (- x0 10) 1e6 0) (list (funcall c :wall2) 1.0) 'front)
       (add 'rect (list (+ x1 10) -1e6 b 1e6 0) (list (funcall c :wall2) 1.0) 'front)
       ;; The tower, and the workbench under the check boxes.
@@ -8949,12 +9018,12 @@ ladders are of wood.  The node IDs start with PREFIX."
       (when bench
         (dotimes (i (/ (nth 2 bench) 120))
           (node (format "bench%d" i) 'workbench (+ (nth 0 bench) (* i 120)) -80))))
-    (list :backdrop (list (list a -1e6 b -900 (funcall c :beam) (funcall c :beam))
-                          (list a -900 b 0 (funcall c :wall) (funcall c :wall2))
+    (list :backdrop (list (list a -1e6 b (+ dy -900) (funcall c :beam) (funcall c :beam))
+                          (list a (+ dy -900) b 0 (funcall c :wall) (funcall c :wall2))
                           (list a 0 b 1e6 (funcall c :floor) (funcall c :floor2)))
           :decor (nreverse items)
           :nodes (nreverse nodes)
-          :life (list 'dust-mote 14.0 -8.0 4.0 2.5 (list wx -480 (+ wx 420) -40) (funcall c :dust)))))
+          :life (list 'dust-mote 14.0 -8.0 4.0 2.5 (list wx (+ dy -480) (+ wx 420) -40) (funcall c :dust)))))
 
 (defun tadidy--place-scene (place layout dark)
   "Return the scene of PLACE with LAYOUT in the theme DARK.
@@ -9044,7 +9113,8 @@ place.  Then the current item and the selection stay on their entries."
     (cond (keep)
           (back (tadidy--set-back-view back))
           ((tadidy--game-zoom)
-           (apply #'tadidy--set-view (tadidy--camera-target (* (tadidy--game-zoom) tadidy--zoom-factor)))))
+           (apply #'tadidy--set-view (tadidy--camera-target (* (tadidy--game-zoom)
+                                                               (max 1.0 tadidy--zoom-factor))))))
     (tadidy--set-hud)
     (tadidy--life-wake)))
 
@@ -9306,14 +9376,55 @@ changes the place at once, with no transition."
   (cons (tadidy--date-text (tadidy--seen-date))
         (mapcar (lambda (p) (plist-get p :title)) (reverse tadidy--places))))
 
-(defun tadidy--crumbs-place (top)
-  "Set `tadidy--crumb-boxes' for the breadcrumb of the HUD at TOP pixels.
+(defun tadidy--crumbs-cut (crumbs max)
+  "Return CRUMBS with MAX characters at most, \" › \" between them included.
+First the titles of the middle become \"…\", from the second one,
+then the last title ends with \"…\".  The first title (the date)
+stays.  The value can be longer than MAX: then the date and the last
+title do not fit."
+  (let* ((cut (copy-sequence crumbs))
+         (size (lambda () (length (string-join cut " › "))))
+         (i 1))
+    (while (and (> (funcall size) max) (< i (1- (length cut))))
+      (setf (nth i cut) "…")
+      (cl-incf i))
+    (let ((room (- max (- (funcall size) (length (car (last cut)))))))
+      (when (and (> (funcall size) max) (cdr cut) (>= room 4))
+        (setcar (last cut) (truncate-string-to-width (car (last cut)) room nil nil "…"))))
+    cut))
+
+(defun tadidy--crumbs-fit (crumbs)
+  "Return CRUMBS, cut so that the centered title does not meet the toolbar.
+See `tadidy--crumbs-cut' and `tadidy--toolbar-px'.  When the cut
+titles do not fit, return CRUMBS: the title goes below the toolbar,
+see `tadidy--hud-top'.  The full title shows under the pointer, see
+`tadidy--crumb-hover'."
+  (if-let* ((win (get-buffer-window nil t))
+            (max (floor (- (window-body-width win t) (* 2 (tadidy--toolbar-px)) 24) tadidy--crumb-char))
+            (cut (tadidy--crumbs-cut crumbs max))
+            ((<= (length (string-join cut " › ")) max)))
+      cut
+    crumbs))
+
+(defun tadidy--crumb-hover (px py)
+  "Give the full breadcrumb in the echo area while the pointer is on the title.
+PX, PY is the canvas pixel of the pointer.  This is in
+`rary-pointer-move-functions'.  See `tadidy--crumbs-place'."
+  (let ((on (pcase (and tadidy--places tadidy--crumb-boxes)
+              (`((,y0 ,y1) . ,boxes)
+               (and (<= y0 py y1) (<= (car (car boxes)) px (cadr (car (last boxes)))))))))
+    (unless (eq on tadidy--crumb-shown)
+      (setq tadidy--crumb-shown on)
+      (when on
+        (message "%s" (string-join (tadidy--crumbs) " › "))))))
+
+(defun tadidy--crumbs-place (crumbs top)
+  "Set `tadidy--crumb-boxes' for the breadcrumb CRUMBS of the HUD at TOP pixels.
 The breadcrumb is centered, with \" › \" between the titles."
   ;; ponytail: the widths are estimates of `tadidy--crumb-char' pixels
   ;; per character; a click near a separator can take the next title.
   ;; Measure the text when rary gives the size of a HUD text.
-  (let* ((crumbs (tadidy--crumbs))
-         (win (get-buffer-window nil t))
+  (let* ((win (get-buffer-window nil t))
          (w (if win (window-body-width win t) 0))
          (x (- (/ w 2.0) (/ (* tadidy--crumb-char (length (string-join crumbs " › "))) 2)))
          (depth -1)
@@ -9793,6 +9904,7 @@ The edit commands of rary do nothing here.
   (add-hook 'rary-change-functions #'tadidy--moved nil t)
   (add-hook 'rary-view-changed-hook #'tadidy--view-moved nil t)
   (add-hook 'rary-pointer-move-functions #'tadidy--weather-hover nil t)
+  (add-hook 'rary-pointer-move-functions #'tadidy--crumb-hover nil t)
   (add-hook 'window-size-change-functions #'tadidy--resized nil t)
   ;; A drop gives the time of the pointer: no snap to the other nodes.
   (setq-local rary-snap nil)
