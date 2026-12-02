@@ -829,11 +829,14 @@ workshop too: `↓` near its floor.
 ### The memory palace
 
 A room of kind `palace` (`#+TADIDY_ROOM: palace`, or a file of
-`tadidy-rooms-directory` with no kind). Halls of cream marble with
-veins, columns, tall windows, chandeliers that move, a red carpet and
-a floor of soft checks. By day, the windows show the sky and a ray of
-light. At night, they are dark blue and the chandeliers give a warm
-light. Golden dust floats in the light.
+`tadidy-rooms-directory` with no kind). Each room has its decor (see
+[Decor of the rooms of the palace](#decor-of-the-rooms-of-the-palace)).
+The default decor is a hall of marble with veins, columns, tall
+windows, chandeliers that move, a red carpet and a floor of soft
+checks. By day, the windows show the sky and a ray of light. At night,
+they are dark blue and the chandeliers give a warm light. Golden dust
+floats in the light. The marble changes its tint from one room to the
+next: cream, jade, powder pink, slate blue, then cream again.
 
 - Each heading of level 1 is a room. The rooms stand side by side, in
   the order of the file, with an arch between two rooms. A room
@@ -862,6 +865,46 @@ light. Golden dust floats in the light.
 | `t`, `Suppr`, `C-/` | Done, delete, undo, as on the road | `org-todo`, `org-cut-subtree` |
 
 Jump on a pedestal to get near its object.
+
+### Decor of the rooms of the palace
+
+The decor of a room is a property of the heading of level 1 of the
+room. To read the palace writes nothing.
+
+| Property | Value | Decor |
+|---|---|---|
+| `TADIDY_DECOR` | `marbre`, `jade`, `rose`, `ardoise` | A hall of marble of this tint (cream, jade, powder pink, slate blue) |
+| `TADIDY_DECOR` | `bibliotheque` | Dark wood, shelves full of books, a reading lamp with its warm light, a floor of planks |
+| `TADIDY_DECOR` | `jardin` | The sky of the day or of the night, far hills, trees, hedges, grass and flowers. The sign is on a post |
+| `TADIDY_DECOR` | `grotte` | The rock, the stalactites, the crystals and the rocks of the cave |
+| `TADIDY_DECOR` | `image` | The image of `TADIDY_BACKGROUND` on the wall, from the ceiling to the wainscot |
+| `TADIDY_BACKGROUND` | An image file: PNG, JPEG or SVG | The image of the decor `image`. A relative path starts from the directory of the file of the room |
+
+- Without `TADIDY_DECOR`, or with an unknown value, the room has the
+  marble of its rank. With `image`, an image that is missing or that
+  cannot be read also gives this marble, with no error.
+- The image covers the wall and keeps its proportions: ImageMagick (or
+  GraphicsMagick) crops it at its center. Tadidy keeps the crop in
+  `tadidy/backgrounds/` of `user-emacs-directory`, and makes it again
+  only when the image or the size of the wall changes.
+- An arch in a wall of cream marble is between two rooms.
+- The texts at the top and at the bottom of the screen have an
+  outline: you can read them on a light decor and on a dark decor.
+
+To change the decor with no writing in Org: right click on the
+background of the palace, « Décor de cette pièce… » (Decor of this
+room: the room under the pointer), or right click on the sign of a
+room, « Décor de la pièce… ». The panel « Décor de la pièce » (Decor
+of the room) shows a thumbnail for each decor, « Image personnelle… »
+(Your own image), the images of your library and « Par défaut »
+(Default).
+
+| Gesture | Action | Org command |
+|---|---|---|
+| A thumbnail, then « Appliquer » (Apply, `RET`) | Writes `TADIDY_DECOR` (and `TADIDY_BACKGROUND` for an image) in one undo step, with the toast « Décor changé : ROOM » | `org-set-property` |
+| « Image personnelle… », then « Appliquer » | Asks for the file (SVG or PNG) after the panel. The switch « Garder l'image dans ma bibliothèque » (Keep the image in my library) keeps a copy | `org-set-property` |
+| « Par défaut », then « Appliquer » | Removes the two properties: the room gets the marble of its rank again | `org-delete-property` |
+| « Annuler » (Cancel, `Escape`) | Changes nothing | |
 
 ### The project district
 
@@ -1620,6 +1663,13 @@ screenshots of `make shots`.
 - The sky of tasks takes its height from the window when it shows: in
   a very low and wide window, it comes down near the platforms of
   level 3.
+- The image of a room of the palace (`TADIDY_BACKGROUND`) covers the
+  wall only with ImageMagick or GraphicsMagick: rary draws no bitmap
+  image in an SVG file. Without this program, the image shows whole,
+  at the bottom center of the wall. Each width of a room keeps its
+  crop in `tadidy/backgrounds/`: Tadidy does not delete the old crops.
+  « Image personnelle… » of the panel reads an SVG or a PNG file; write
+  a JPEG photo in `TADIDY_BACKGROUND`.
 - The key tracking needs a `pgtk` Emacs. With no key tracking, Tadidy
   guesses a held key from the keyboard repeat, and the jump always has
   its maximum height.

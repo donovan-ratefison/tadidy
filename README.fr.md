@@ -836,12 +836,15 @@ son atelier : `↓` près de son étage.
 ### Le palais de mémoire
 
 Une salle de sorte `palace` (`#+TADIDY_ROOM: palace`, ou un fichier de
-`tadidy-rooms-directory` sans sorte). Des salles de marbre crème
-veiné, des colonnes, de grandes fenêtres, des lustres qui bougent, un
-tapis rouge et un sol en damier doux. Le jour, les fenêtres montrent
-le ciel et un rayon de lumière. La nuit, elles sont bleu sombre et les
-lustres donnent une lumière chaude. Une poussière dorée flotte dans la
-lumière.
+`tadidy-rooms-directory` sans sorte). Chaque pièce a son décor (voir
+[Décor des pièces du palais](#décor-des-pièces-du-palais)). Par
+défaut, c'est une salle de marbre veiné : des colonnes, de grandes
+fenêtres, des lustres qui bougent, un tapis rouge et un sol en damier
+doux. Le jour, les fenêtres montrent le ciel et un rayon de lumière.
+La nuit, elles sont bleu sombre et les lustres donnent une lumière
+chaude. Une poussière dorée flotte dans la lumière. Le marbre change
+de teinte d'une pièce à l'autre : crème, jade, rose poudré, bleu
+ardoise, puis de nouveau crème.
 
 - Chaque titre de niveau 1 est une pièce. Les pièces sont côte à côte,
   dans l'ordre du fichier, avec une arche entre deux pièces. Une pièce
@@ -870,6 +873,46 @@ lumière.
 | `t`, `Suppr`, `C-/` | Fait, supprimer, annuler, comme sur la route | `org-todo`, `org-cut-subtree` |
 
 Sautez sur un socle pour vous approcher de son objet.
+
+### Décor des pièces du palais
+
+Le décor d'une pièce est une propriété du titre de niveau 1 de la
+pièce. Lire le palais n'écrit rien.
+
+| Propriété | Valeur | Décor |
+|---|---|---|
+| `TADIDY_DECOR` | `marbre`, `jade`, `rose`, `ardoise` | Une salle de marbre de cette teinte |
+| `TADIDY_DECOR` | `bibliotheque` | Des boiseries sombres, des étagères pleines de livres, une lampe de lecture et sa lueur chaude, un plancher |
+| `TADIDY_DECOR` | `jardin` | Le ciel du jour ou de la nuit, des collines au loin, des arbres, des haies, de l'herbe et des fleurs. L'enseigne est sur un poteau |
+| `TADIDY_DECOR` | `grotte` | La roche, les stalactites, les cristaux et les rochers de la grotte |
+| `TADIDY_DECOR` | `image` | L'image de `TADIDY_BACKGROUND` sur le mur, du plafond aux lambris |
+| `TADIDY_BACKGROUND` | Un fichier image : PNG, JPEG ou SVG | L'image du décor `image`. Un chemin relatif part du dossier du fichier de la salle |
+
+- Sans `TADIDY_DECOR`, ou avec une valeur inconnue, la pièce a le
+  marbre de son rang. Avec `image`, une image absente ou illisible
+  donne aussi ce marbre, sans erreur.
+- L'image couvre le mur et garde ses proportions : ImageMagick (ou
+  GraphicsMagick) la recadre au centre. Tadidy garde le recadrage dans
+  `tadidy/backgrounds/` de `user-emacs-directory` et ne le refait que
+  si l'image ou la taille du mur change.
+- Deux pièces voisines sont séparées par une arche, dans un mur de
+  marbre crème.
+- Les textes du haut et du bas de l'écran ont un contour : ils
+  restent lisibles sur un décor clair comme sur un décor sombre.
+
+Pour changer le décor sans écrire dans Org : clic droit sur le fond du
+palais, « Décor de cette pièce… » (la pièce sous le pointeur), ou clic
+droit sur l'enseigne d'une pièce, « Décor de la pièce… ». Le panneau
+« Décor de la pièce » montre une vignette pour chaque décor,
+« Image personnelle… », les images de votre bibliothèque et « Par
+défaut ».
+
+| Geste | Action | Commande Org |
+|---|---|---|
+| Une vignette, puis « Appliquer » (`RET`) | Écrit `TADIDY_DECOR` (et `TADIDY_BACKGROUND` pour une image) en une étape d'annulation, avec le toast « Décor changé : PIÈCE » | `org-set-property` |
+| « Image personnelle… », puis « Appliquer » | Demande le fichier (SVG ou PNG) après le panneau. L'interrupteur « Garder l'image dans ma bibliothèque » en garde une copie | `org-set-property` |
+| « Par défaut », puis « Appliquer » | Retire les deux propriétés : la pièce reprend le marbre de son rang | `org-delete-property` |
+| « Annuler » (`Échap`) | Ne change rien | |
 
 ### Le quartier de projet
 
@@ -1634,6 +1677,13 @@ des captures de `make shots`.
 - Le ciel des tâches prend sa hauteur dans la fenêtre au moment où il
   s'affiche : dans une fenêtre très basse et large, il descend près des
   plateformes de niveau 3.
+- L'image de fond d'une pièce du palais (`TADIDY_BACKGROUND`) couvre
+  le mur seulement avec ImageMagick ou GraphicsMagick : rary ne dessine
+  pas d'image bitmap dans un SVG. Sans ce programme, l'image se montre
+  entière, en bas au centre du mur. Chaque largeur de pièce garde son
+  recadrage dans `tadidy/backgrounds/` : Tadidy n'efface pas les
+  anciens. « Image personnelle… » du panneau lit un SVG ou un PNG ;
+  écrivez une photo JPEG dans `TADIDY_BACKGROUND`.
 - Le suivi des touches demande un Emacs `pgtk`. Sans lui, une touche
   tenue est devinée par la répétition du clavier, et le saut a
   toujours sa hauteur maximale.
