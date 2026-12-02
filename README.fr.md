@@ -739,6 +739,28 @@ un rayon de lumière et de la poussière dedans.
 Un sous-titre qui a lui-même des sous-titres ou des cases ouvre aussi
 son atelier : `↓` près de son étage.
 
+### Passages secrets et grotte
+
+- Une entrée avec la propriété `TADIDY_SECRET: t` et avec
+  `TADIDY_ROOM` ou des sous-titres n'a ni porte ni signe. Son entrée
+  est une trappe à sa droite, invisible de loin. Quand le personnage
+  passe à moins de 120 unités, une brève lueur et quelques étincelles
+  la révèlent, avec le toast « Passage secret trouvé ». `↓` sur la
+  trappe y entre.
+- Un fichier de salle avec `#+TADIDY_SECRET: t` a, dans le souterrain,
+  une fissure dans le mur à la place d'une porte, révélée de la même
+  façon. `↑` devant elle y entre.
+- Un passage trouvé reste visible : Tadidy le note dans la liste
+  `:found` de son fichier d'état (`tadidy/state.eld` dans
+  `user-emacs-directory`).
+- Une salle secrète s'ouvre dans la grotte : roche violette et
+  turquoise, stalactites, cristaux animés avec leurs halos, rochers,
+  et lucioles à la place des gouttes. Un atelier garde sa tour. Un
+  fichier de salle montre ses entrées de niveau 1 alignées, en objets
+  Org (`t`, `RET`, `Suppr`, annulation) ; les mises en page du palais
+  de mémoire et du quartier de projet viennent dans une version
+  suivante.
+
 ### Mise à jour et limites
 
 Une modification du fichier Org (dans son tampon, un enregistrement,
@@ -1490,6 +1512,13 @@ des captures de `make shots`.
   suivant.
 - L'eau du souterrain ne bouge pas : seules les gouttes et la
   poussière sont animées.
+- La fissure d'une salle secrète montre l'image d'une porte du
+  souterrain tant que l'image `sewer-crack` n'existe pas. Les lucioles
+  de la grotte prennent l'image d'étincelle tant que l'image `firefly`
+  n'existe pas.
+- Un fichier de salle secrète n'est pas surveillé sur le disque : une
+  modification hors d'Emacs s'affiche à la prochaine modification dans
+  Emacs, ou avec `g`.
 - Seul GNU/Linux a été testé. Les tests de fenêtre tournent sous Xvfb.
 
 ## Licence

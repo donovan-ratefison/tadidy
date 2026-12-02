@@ -736,6 +736,26 @@ dust in it.
 A subheading with its own subheadings or check boxes opens its
 workshop too: `↓` near its floor.
 
+### Secret ways and the cave
+
+- An entry with the property `TADIDY_SECRET: t` and with
+  `TADIDY_ROOM` or subheadings has no door and no sign. Its way in is a
+  hatch on its right, invisible from far away. When the character
+  comes at less than 120 units, a short glow and a few sparkles reveal
+  it, with the toast « Passage secret trouvé » (secret passage found).
+  `↓` on the hatch enters.
+- A room file with `#+TADIDY_SECRET: t` has a crack in the wall of the
+  sewer in place of a door, revealed in the same way. `↑` in front of
+  it enters.
+- A found way stays visible: Tadidy keeps it in the list `:found` of
+  its state file (`tadidy/state.eld` in `user-emacs-directory`).
+- A secret room opens in the cave: violet and turquoise rock,
+  stalactites, crystals that move with their halos, rocks, and
+  fireflies in place of the drops. A workshop keeps its tower. A room
+  file shows its entries of level 1 in a row, as Org objects (`t`,
+  `RET`, `Suppr`, undo); the layouts of the memory palace and of the
+  project district come in a later version.
+
 ### Live update and limits
 
 A change of the Org file (in its buffer, a save, or a change out of
@@ -1478,6 +1498,11 @@ screenshots of `make shots`.
   the next title.
 - The water of the sewer does not move: only the drops and the dust
   are animated.
+- The crack of a secret room shows the image of a door of the sewer
+  until the image `sewer-crack` exists. The fireflies of the cave use
+  the sparkle image until the image `firefly` exists.
+- A secret room file is not watched on the disk: a change out of Emacs
+  shows at the next change in Emacs, or with `g`.
 - Only GNU/Linux was tested. The window tests run under Xvfb.
 
 ## License

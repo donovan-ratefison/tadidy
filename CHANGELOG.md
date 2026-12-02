@@ -57,6 +57,16 @@ tiles, panels, toasts and the HUD).
 - When the breadcrumb would meet the toolbar, its middle titles become
   « … », then the last title is cut. The full title shows under the
   pointer.
+- Secret ways: an entry with `TADIDY_SECRET: t` (and `TADIDY_ROOM` or
+  subheadings) has a hidden hatch `room-hatch`; a room file with
+  `#+TADIDY_SECRET: t` has a hidden crack in the wall of the sewer. At
+  less than 120 units, a glow `cave-glow` and sparkles reveal it, with
+  the toast « Passage secret trouvé ». A found way stays visible: the
+  list `:found` of `tadidy/state.eld`.
+- A secret room opens in the cave: violet and turquoise rock,
+  stalactites, crystals `cave-crystal` that move, halos `cave-glow`,
+  rocks `cave-rock`, fireflies. A room file shows its entries of level
+  1 in a row, as Org objects, until the layouts of its kind exist.
 - The help panel has the group « Salles secrètes ». It keeps 19 lines in
   each column: some rows of « Voir » are now one row for two keys.
 
