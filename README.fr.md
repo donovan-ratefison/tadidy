@@ -69,6 +69,7 @@ dessine la scène, en construit une.
 - [Barre d'outils](#barre-doutils)
 - [Vue semaine](#vue-semaine)
 - [Vue du mois](#vue-du-mois)
+- [Fiche d'entrée](#fiche-dentrée)
 - [Éditeur d'entrée](#éditeur-dentrée)
 - [Toasts et annulation](#toasts-et-annulation)
 - [Panneau de date](#panneau-de-date)
@@ -180,8 +181,10 @@ ces fichiers compilés à la fin.
 Tadidy demande trois choses :
 
 - Emacs 32 compilé avec le type d'image canvas ;
-- le paquet [rary](https://github.com/donovan-ratefison/rary), au
-  commit `56bfd42` ou plus récent, avec son module `rary-core` compilé ;
+- le paquet [rary](https://github.com/donovan-ratefison/rary) avec
+  `:image` dans les tuiles de panneau (commit `ed8696b` de la branche
+  feat/panel-image-tile, à fusionner dans main), avec son module
+  `rary-core` compilé ;
 - des fichiers dans `org-agenda-files`.
 
 ### 1. Emacs 32 avec canvas et rary
@@ -230,8 +233,8 @@ demande un cadre graphique. Dans un terminal, utilisez l'agenda Org
 1. `M-x tadidy`. La route montre la journée de 7 h à 20 h.
 2. Tenez `→` pour courir, appuyez sur `SPC` pour sauter. `TAB` mène le
    personnage à l'entrée suivante.
-3. `RET` ouvre l'entrée dans l'éditeur flottant. `t` la marque comme
-   faite.
+3. `RET` ouvre la fiche de l'entrée : titre, heure, lieu, dessin...
+   `t` la marque comme faite.
 4. Bouton droit sur le sol : « Ajouter ici ». Tapez le titre,
    choisissez un type, appuyez sur `RET`.
 5. `+` et `-` zooment, `w` montre la semaine, `m` le mois, `?` toutes
@@ -246,7 +249,8 @@ demande un cadre graphique. Dans un terminal, utilisez l'agenda Org
 | `↑` ou `C-p` | Monter à l'échelle. Sans échelle : sauter |
 | `↓` ou `C-n` | Descendre l'échelle, ou traverser la plateforme ou le nuage vers le bas |
 | `TAB`, `S-TAB` | Aller à l'entrée suivante ou précédente |
-| `RET` | Ouvrir l'entrée courante dans l'éditeur flottant |
+| `RET` | Ouvrir la fiche de l'entrée courante. Voir [Fiche d'entrée](#fiche-dentrée) |
+| `e` | Ouvrir l'entrée courante dans l'éditeur flottant (Org brut) |
 | `t` | Marquer l'entrée comme faite (`org-todo`) |
 | `c` | Créer une entrée à l'heure du personnage (`org-capture`). Sur un nuage : sans heure |
 | `Suppr` ou `DEL` | Supprimer l'entrée courante (`org-cut-subtree`). Voir [Supprimer et archiver](#supprimer-et-archiver) |
@@ -285,8 +289,7 @@ texte et le bord des images restent nets pendant les déplacements.
 Souris :
 
 - Clic sur une entrée : le personnage va jusqu'à elle.
-- Double clic sur une entrée : l'entrée s'ouvre dans l'éditeur
-  flottant.
+- Double clic sur une entrée : la fiche de l'entrée s'ouvre.
 - Glisser une entrée puis la relâcher : l'entrée est replanifiée.
   Pendant le glisser, le jour et l'heure visés s'affichent au-dessus de
   l'objet, par exemple « mar. 1 décembre · 12:00 ».
@@ -330,7 +333,7 @@ Souris :
 - Pointeur sur une entrée : une bulle donne le titre complet, l'heure,
   le lieu ou la personne, et quatre boutons : Fait (`org-todo`),
   Replanifier (la date se choisit dans le panneau de date, l'heure
-  reste), Ouvrir et Supprimer. L'infobulle de chaque bouton donne sa
+  reste), Ouvrir (la fiche) et Supprimer. L'infobulle de chaque bouton donne sa
   touche et la touche Org, par exemple « Supprimer (Suppr) · Dans
   Org : C-c C-x C-w ».
 - Pointeur sur une entrée, ou entrée choisie : une poignée ronde
@@ -338,9 +341,9 @@ Souris :
   l'objet. Voir [Taille et marques](#taille-et-marques).
 - Clic sur un badge : comme un clic sur son entrée.
 - Bouton droit sur une entrée, un badge ou la bulle : le panneau de
-  menu de l'entrée, à côté d'elle. Les actions sont Ouvrir, Fait,
-  Replanifier…, Retirer l'heure (pour une entrée avec une heure),
-  Changer l'image…, Supprimer et Archiver. Dessous, les puces Taille
+  menu de l'entrée, à côté d'elle. Les actions sont Ouvrir (la fiche),
+  Fait, Replanifier…, Retirer l'heure (pour une entrée avec une heure),
+  Changer l'image… (la fiche, sur ses dessins), Supprimer et Archiver. Dessous, les puces Taille
   et Marquer. Choisissez une action et appuyez sur `RET` (ou double
   clic dessus) : l'action se lance, et une nouvelle taille ou marque
   s'applique aussi. Ailleurs, un panneau centré : Ajouter ici,
@@ -610,10 +613,46 @@ lu en mémoire tant que le fichier ne change pas. Quand la lecture
 dépasse 0,15 s, les tuiles s'affichent vides, puis se remplissent par
 lots.
 
+## Fiche d'entrée
+
+`RET`, le double clic sur une entrée, et « Ouvrir » de la bulle et du
+panneau de menu ouvrent la fiche de l'entrée : un panneau à côté de
+l'objet. Le titre du panneau est le titre de l'entrée. Dans la vue
+semaine et dans la vue du mois, `RET` ouvre toujours le jour.
+
+| Section | Ce qu'elle change dans Org |
+|---|---|
+| Titre | Le texte du titre, avec `org-edit-headline`. Le mot-clé `TODO`, la priorité et les étiquettes restent. Un titre vide montre une erreur. |
+| Quand | La date et l'heure, en texte. Le champ « Heure » prend `HH:MM` (ou `9h30`). Un champ vide veut dire sans heure. « Changer la date… » ouvre le [panneau de date](#panneau-de-date), puis la fiche revient avec vos valeurs. Tadidy utilise la commande Org du type de l'entrée : `org-schedule`, `org-deadline`, ou l'horodatage simple d'un rendez-vous. |
+| Durée | 15 min, 30 min, 1 h, 2 h ou Aucune, et la durée actuelle si elle est autre. La durée donne la fin de la plage, par exemple `<2026-10-08 jeu. 14:30-15:00>`. Sans heure, la durée est sans effet. |
+| Lieu | La propriété `LOCATION`. Un champ vide la retire. |
+| Priorité | A, B, C ou Aucune, avec `org-priority`. |
+| Étiquettes | Les étiquettes, séparées par des espaces, avec `org-set-tags`. `TAB` complète avec les étiquettes de vos fichiers d'agenda. Une étiquette avec un caractère interdit montre une erreur. |
+| Dessin | Des tuiles en couleur : le dessin actuel, les dessins des types du panneau de création, jusqu'à 16 images de votre bibliothèque, et « Par défaut ». Le bouton « Gérer mes images… » ouvre la [bibliothèque d'images](#bibliothèque-dimages). À sa fermeture, la fiche revient. |
+| Taille | Petit, Normal, Grand, Très grand : la propriété `TADIDY_SCALE`. |
+| Marque | Étoile, Important, Cœur, Urgent ou Aucune : la propriété `TADIDY_MARK`. |
+
+Les boutons :
+
+- « Enregistrer » (`RET`) écrit tous les changements dans Org en une
+  fois. Il y a une seule étape d'annulation et un seul toast :
+  « Fiche enregistrée : Titre », avec « Annuler ». Sans changement,
+  Tadidy n'écrit rien.
+- « Fait », pour une entrée ouverte, écrit les changements et marque
+  l'entrée comme faite, dans la même étape d'annulation.
+- « Org brut » ouvre l'entrée dans l'éditeur flottant. Voir
+  [Éditeur d'entrée](#éditeur-dentrée).
+- « Annuler » (`Échap`) ferme la fiche. Rien ne change.
+
+Une valeur fausse (titre vide, heure ou étiquette invalide) montre une
+erreur sous son champ, et Tadidy n'écrit rien. Une entrée à expression
+(sexp) et une habitude sans `SCHEDULED` n'ont ni champ « Heure » ni
+« Durée » : la fiche dit pourquoi.
+
 ## Éditeur d'entrée
 
-`RET`, le double clic, le bouton Ouvrir de la bulle et le menu
-ouvrent l'entrée Org dans l'éditeur de rary. C'est un tampon indirect
+`e` et le bouton « Org brut » de la fiche ouvrent l'entrée Org dans
+l'éditeur de rary. C'est un tampon indirect
 restreint au sous-arbre : vous modifiez le vrai fichier.
 
 - Par défaut, l'éditeur est une fenêtre flottante au-dessus de
@@ -638,7 +677,8 @@ exemple « Fait. Dans Org : C-c C-t ».
 Le toast d'un verbe qui écrit dans Org a le bouton « Annuler ». Le
 bouton et `C-/` (ou `C-_`, ou `C-x u`) annulent le dernier verbe :
 fait, replanifier, glisser, retirer l'heure, taille, marque, image,
-supprimer, archiver et créer.
+fiche, supprimer, archiver, créer, et retirer une image de la
+bibliothèque.
 
 - Avant chaque verbe, Tadidy garde le texte du titre et de son
   sous-arbre. L'annulation remet ce texte à sa place, sauve le fichier
@@ -727,12 +767,13 @@ copie, gardez le fichier à sa place.
 L'image tient dans 120 x 80 unités et garde ses proportions. Faite,
 elle grandit comme les autres victoires.
 
-Sur une entrée, « Changer l'image… » du panneau de menu ouvre le menu
-des mêmes types. Le choix
-écrit ou remplace la propriété avec `org-entry-put` (dans Org :
-`C-c C-x p`) : `:TADIDY_ASSET:` pour un type, `:TADIDY_IMAGE:` pour
-une image personnelle (l'autre propriété est retirée). « Image par
-défaut » retire les deux. Seul le jour de l'entrée se redessine.
+Sur une entrée, « Changer l'image… » du panneau de menu ouvre la
+[fiche](#fiche-dentrée) de l'entrée, sur sa section « Dessin ».
+« Enregistrer » écrit ou remplace la propriété avec `org-entry-put`
+(dans Org : `C-c C-x p`) : `:TADIDY_ASSET:` pour un type,
+`:TADIDY_IMAGE:` pour une image de votre bibliothèque (l'autre
+propriété est retirée). « Par défaut » retire les deux. Seul le jour
+de l'entrée se redessine.
 
 Dans la vue semaine et dans la vue du mois, le bouton droit sur un
 jour donne « Ajouter ce jour-là… » : le même panneau de création, sans
@@ -747,22 +788,30 @@ première image.
 
 - Dans le panneau de création, « Image personnelle… » avec
   l'interrupteur actif copie le fichier dans la bibliothèque, et
-  `:TADIDY_IMAGE:` donne le chemin de la copie. Dans « Changer
-  l'image… », Tadidy demande « Garder cette image dans votre
-  bibliothèque ? ». Si la bibliothèque a déjà ce nom, la copie prend
-  `-2`, `-3`... Tadidy ne copie pas un fichier de la bibliothèque.
-- Le panneau de création et « Changer l'image… » montrent les images
-  de la bibliothèque par leur nom (sans extension), dans l'ordre
-  alphabétique, avant « Image personnelle… ». Un choix utilise l'image
-  tout de suite.
-- « Gérer mes images… », dans le menu « Changer l'image… », ou
-  `M-x tadidy-images` : choisissez une image, puis « Renommer » ou
-  « Retirer de la bibliothèque ».
-  - Renommer : les entrées qui utilisent l'image reçoivent le nouveau
-    chemin dans `:TADIDY_IMAGE:`.
-  - Retirer : la question donne le nombre d'entrées de vos fichiers
-    d'agenda qui utilisent l'image. Après le retrait, ces entrées
-    montrent leur image par défaut. Leur propriété reste.
+  `:TADIDY_IMAGE:` donne le chemin de la copie. Si la bibliothèque a
+  déjà ce nom, la copie prend `-2`, `-3`... Tadidy ne copie pas un
+  fichier de la bibliothèque.
+- Le panneau de création montre les images de la bibliothèque par leur
+  nom (sans extension), dans l'ordre alphabétique, avant « Image
+  personnelle… ». La section « Dessin » de la fiche les montre en
+  tuiles de couleur. Un choix utilise l'image tout de suite.
+- « Gérer mes images… », dans la fiche, ou `M-x tadidy-images` ouvre
+  le panneau de la bibliothèque :
+  - le champ « Chercher » filtre les images par nom, et `↑`, `↓`
+    choisissent dans la liste ;
+  - chaque ligne montre une vignette de l'image en couleur et le nombre
+    d'entrées de vos fichiers d'agenda qui l'utilisent, par exemple
+    « 3 entrées l'utilisent » ;
+  - « Ajouter… » lit un fichier SVG ou PNG dans le minibuffer et le
+    copie dans la bibliothèque ;
+  - « Renommer » donne à l'image choisie le nom du champ « Nom ». Un nom
+    vide ou un nom de la bibliothèque montre une erreur. Les entrées qui
+    utilisent l'image reçoivent le nouveau chemin dans `:TADIDY_IMAGE:` ;
+  - « Retirer » retire l'image choisie de la bibliothèque. Si des
+    entrées l'utilisent, le panneau demande d'abord, avec « Garder » et
+    « Retirer quand même ». Ces entrées montrent alors leur image par
+    défaut, et leur propriété reste. Le toast a « Annuler » : il remet
+    le fichier.
 - Tadidy n'écrit que dans la bibliothèque et dans la propriété
   `:TADIDY_IMAGE:` de vos fichiers Org.
 
@@ -1142,14 +1191,20 @@ des captures de `make shots`.
   ce cas au début du feu d'artifice.
 - La première bascule vers la vue semaine lit les 7 jours dans Org :
   environ 50 ms. Les suivantes utilisent le cache.
-- Le menu « Changer l'image… » est un menu d'Emacs : il n'affiche pas
-  d'image. Les types du panneau de création sont aussi en texte.
+- Les types du panneau de création sont en texte : les dessins ne se
+  voient que dans la fiche. La fiche montre 16 images de la
+  bibliothèque au plus : `M-x tadidy-images` les montre toutes.
+- Dans le champ « Étiquettes » de la fiche, `TAB` complète tout le
+  texte avec une étiquette connue : il ne complète pas la deuxième
+  étiquette.
+- Une image retirée attend « Annuler » dans un fichier temporaire. Le
+  système efface ce fichier plus tard.
 - Tadidy copie une image personnelle (`:TADIDY_IMAGE:`) seulement dans
   la bibliothèque, si vous le choisissez. Si un fichier hors de la
   bibliothèque bouge, l'entrée reprend son image par défaut. L'image
   reste fixe, sans animation.
-- `M-x tadidy-images` lit tous les titres des fichiers d'agenda pour
-  compter les entrées d'une image. Il compare les chemins : un lien
+- `M-x tadidy-images` lit tous les titres des fichiers d'agenda une
+  fois par image, pour compter les entrées de l'image. Il compare les chemins : un lien
   vers le même fichier ne compte pas.
 - La taille fixe des textes à l'écran (étiquettes de 12 points, heures
   de 10 points à tout zoom) demande une version de rary qui la

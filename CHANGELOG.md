@@ -5,7 +5,39 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-Tadidy needs rary at commit `56bfd42` or later (panels and toasts).
+Tadidy needs rary with `:image` in panel tiles (commit `ed8696b` on
+the branch feat/panel-image-tile, to merge in main).
+
+### The entry sheet
+
+- `RET`, the double click on an entry, and « Ouvrir » (Open) of the
+  popover and of the menu panel open the sheet of the entry: a panel
+  next to the object. It has the title, the date and the time (a field
+  `HH:MM` and « Changer la date… »), the duration, the place
+  (`LOCATION`), the priority, the tags (with completion), the drawing
+  (tiles in color), the size and the mark.
+- « Enregistrer » (Save) writes all the changes in Org at once, with
+  `org-edit-headline`, `org-priority`, `org-set-tags`, `org-entry-put`
+  and the time commands of Tadidy. There is one undo step and one
+  toast « Fiche enregistrée : Titre ». With no change, Tadidy writes
+  nothing. A bad value shows an error below its field.
+- « Fait » (Done) in the sheet writes the changes and marks the entry
+  as done, in the same undo step.
+- `e` and the button « Org brut » (Raw Org) of the sheet open the
+  floating editor of rary. The sheet replaces the editor as the
+  default way to open an entry.
+- « Changer l'image… » (Change the image) of the menu panel opens the
+  sheet on its drawings, in place of an Emacs menu. « Image
+  personnelle… » for an entry that exists is gone: add the image to
+  the library first.
+- `M-x tadidy-images` and « Gérer mes images… » (Manage my images) open
+  a panel: a search field, the list of the images with a thumbnail and
+  the number of entries that use them, and the buttons « Ajouter… »
+  (Add), « Renommer » (Rename) and « Retirer » (Remove). The rename
+  field shows its errors. A removal of a used image asks in the
+  panel. The toast of a removal has « Annuler » (Undo): it puts the
+  file back. The panel asks no question in the minibuffer.
+- In the week view and in the month view, `RET` still opens the day.
 
 ### Fixed
 

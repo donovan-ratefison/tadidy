@@ -1582,6 +1582,7 @@ Then the selection hook does not record a click.")
   "TAB" #'tadidy-next
   "<backtab>" #'tadidy-previous
   "t" #'tadidy-done
+  "e" #'tadidy-open-entry
   "c" #'tadidy-capture
   "g" #'tadidy-refresh
   "f" #'tadidy-next-day
@@ -2953,11 +2954,11 @@ of its entry: see `tadidy--band-drag'.  The player does not move."
       (tadidy--go tadidy--click))))
 
 (defun tadidy--activate (id)
-  "Open the entry of item ID in the editor of rary.
+  "Open the sheet of the entry of item ID, see `tadidy--sheet'.
 This is the only function of `rary-node-activate-functions' in the
 game buffer: the node editor of rary-text does not open."
   (when (tadidy--item id)
-    (tadidy--show id)))
+    (tadidy--sheet id)))
 
 (defun tadidy-mouse-open (event)
   "Act on the double click EVENT.
@@ -3048,7 +3049,7 @@ This is in `rary-popover-functions'."
     (pcase key
       ('done (tadidy--done id))
       ('reschedule (tadidy--reschedule id))
-      ('open (tadidy--show id))
+      ('open (tadidy--sheet id))
       ('delete (tadidy--delete id)))))
 
 (defun tadidy--put-back (id)
@@ -3198,16 +3199,25 @@ or the same size, puts the item and the handle back."
                  (tadidy--place-handle))
         (tadidy--set-scale id scale)))))
 
-(defun tadidy--set-scale (id scale)
-  "Give the entry of item ID the size factor SCALE, with `org-entry-put'.
-SCALE goes in the property TADIDY_SCALE, rounded and clamped by
-`tadidy--clamp-scale'.  SCALE nil or 1 removes the property.  Then
-the day draws again."
+(defun tadidy--put-property (name value)
+  "Give the Org entry at point the property NAME with VALUE, a string.
+VALUE nil or \"\" removes the property."
+  (if (member value '(nil ""))
+      (org-entry-delete nil name)
+    (org-entry-put nil name value)))
+
+(defun tadidy--put-scale (scale)
+  "Give the Org entry at point the size factor SCALE in TADIDY_SCALE.
+SCALE is rounded and clamped by `tadidy--clamp-scale'.  SCALE nil or 1
+removes the property."
   (let ((scale (if scale (tadidy--clamp-scale scale) 1.0)))
-    (tadidy--change id (lambda ()
-                         (if (= scale 1.0)
-                             (org-entry-delete nil "TADIDY_SCALE")
-                           (org-entry-put nil "TADIDY_SCALE" (format "%g" scale))))
+    (tadidy--put-property "TADIDY_SCALE" (and (/= scale 1.0) (format "%g" scale)))))
+
+(defun tadidy--set-scale (id scale)
+  "Give the entry of item ID the size factor SCALE, see `tadidy--put-scale'.
+Then the day draws again."
+  (let ((scale (if scale (tadidy--clamp-scale scale) 1.0)))
+    (tadidy--change id (lambda () (tadidy--put-scale scale))
                     (format "Taille %s" (tadidy--decimal scale)))
     (message "Taille %s. Dans Org : propriété TADIDY_SCALE (%s)" (tadidy--decimal scale)
              (substitute-command-keys "\\<org-mode-map>\\[org-set-property]"))))
@@ -3234,10 +3244,7 @@ the day draws again."
 MARK is a symbol of `tadidy--marks', or nil to remove the property
 TADIDY_MARK.  Then the day draws again."
   (let ((label (if mark (concat "Marque " (nth 1 (assq mark tadidy--marks))) "Marque retirée")))
-    (tadidy--change id (lambda ()
-                         (if mark
-                             (org-entry-put nil "TADIDY_MARK" (symbol-name mark))
-                           (org-entry-delete nil "TADIDY_MARK")))
+    (tadidy--change id (lambda () (tadidy--put-property "TADIDY_MARK" (and mark (symbol-name mark))))
                     label)
     (message "%s. Dans Org : propriété TADIDY_MARK (%s)" label
              (substitute-command-keys "\\<org-mode-map>\\[org-set-property]"))))
@@ -3313,28 +3320,28 @@ view, the selected day).  See `tadidy--menu'."
                    (hit (rary-hit px py))
                    (w (rary-pixel-to-world px py)))
         (unless (memq (car hit) '(toolbar actions panel toast))
-          (tadidy--menu hit (car w) (cdr w) event)))
+          (tadidy--menu hit (car w) (cdr w))))
     (let ((id (or (tadidy--selected) (and tadidy--at (tadidy--item tadidy--at) tadidy--at))))
-      (cond ((and id (not tadidy--week)) (tadidy--menu (list 'node id 'body) 0 0 nil))
-            (tadidy--week (tadidy--menu nil (* (+ tadidy--week-day 0.5) (tadidy--day-width)) 0 nil))
+      (cond ((and id (not tadidy--week)) (tadidy--menu (list 'node id 'body) 0 0))
+            (tadidy--week (tadidy--menu nil (* (+ tadidy--week-day 0.5) (tadidy--day-width)) 0))
             (t (tadidy--menu nil (tadidy-motion-state-x tadidy--body)
-                             (tadidy-motion-state-y tadidy--body) nil))))))
+                             (tadidy-motion-state-y tadidy--body)))))))
 
 (defconst tadidy--sizes
   '((0.7 "Petit") (1.0 "Normal") (1.4 "Grand") (2.0 "Très grand"))
   "Sizes of the menu panel of an item: (SCALE LABEL).")
 
-(defun tadidy--menu (hit x y event)
+(defun tadidy--menu (hit x y)
   "Show the menu panel of HIT at the world point X, Y.
 HIT is a value of `rary-hit'.  On an item (its node or its popover),
-the panel is next to the item: the actions Ouvrir, Fait, Replanifier…,
-Retirer l'heure (for an entry with a time), Changer l'image…,
-Supprimer and Archiver, and the chips Taille and Marquer.  Else the
-panel is centered: Ajouter ici with the time of the point (see
+the panel is next to the item: the actions Ouvrir (the sheet),
+Fait, Replanifier…, Retirer l'heure (for an entry with a time),
+Changer l'image… (the sheet, on its section Dessin), Supprimer and
+Archiver, and the chips Taille and Marquer.  Else the panel is
+centered: Ajouter ici with the time of the point (see
 `tadidy--target'), or \"Ajouter ce jour-là…\" in the week view, then
 Actualiser, Aujourd'hui and Aller à une date….  RET or a double click
-runs the selected action; a new size or mark applies too.  EVENT is
-the mouse event or nil: \"Changer l'image…\" shows its menu there."
+runs the selected action; a new size or mark applies too."
   (let* ((board (current-buffer))
          (id (and (memq (car hit) '(node popover)) (tadidy--item-id (cadr hit))))
          (item (and id (tadidy--item id))))
@@ -3385,19 +3392,11 @@ the mouse event or nil: \"Changer l'image…\" shows its menu there."
                      (tadidy--set-mark id (and (not (eq new-mark 'none)) new-mark)))
                    (when (funcall same)
                      (pcase (alist-get 'do values)
-                       ('open (tadidy--show id))
+                       ('open (tadidy--sheet id))
                        ('done (tadidy--done id))
                        ('reschedule (tadidy--reschedule id))
                        ('untime (tadidy--retime id nil))
-                       ('image (popup-menu
-                                (tadidy--kind-menu
-                                 (lambda (kind) (tadidy--set-image id kind))
-                                 `((sep-default menu-item "--")
-                                   (default menu-item "Image par défaut"
-                                            ,(lambda () (interactive) (tadidy--set-image id nil))
-                                            :enable ,(and (or (plist-get item :image) (plist-get item :asset-name))
-                                                          t))))
-                                event))
+                       ('image (tadidy--sheet id 'drawing))
                        ('delete (tadidy--delete id))
                        ('archive (tadidy--archive id))))))))))
       (let* ((k (floor x (tadidy--day-width)))
@@ -3461,7 +3460,8 @@ kills the local hooks."
 (add-hook 'rary-text-edit-functions #'tadidy--editor-on)
 
 (defun tadidy-open-entry ()
-  "Open the Org entry of the selected item in the editor of rary.
+  "Open the Org entry of the selected item in the editor of rary: Org brut.
+\\<tadidy-mode-map>\\[rary-activate] opens the sheet of the entry, see `tadidy--sheet'.
 Return the editor buffer."
   (interactive)
   (tadidy--show (tadidy--selected-or-error)))
@@ -3497,16 +3497,21 @@ toast with the button Annuler.  FN can set `tadidy--undo-extra'."
       (tadidy--build)
       (tadidy--toast label undo))))
 
-(defun tadidy--done (id)
+(defun tadidy--done (id &optional fn)
   "Mark the entry of item ID as done with `org-todo'.
-Then celebrate: a burst of confetti from the item, a hop of the
-player and, when `tadidy-sound' is non-nil, a short sound."
+FN, when non-nil, runs first at the entry, in the same undo step: the
+sheet gives its changes.  Then celebrate: a burst of confetti from
+the item, a hop of the player and, when `tadidy-sound' is non-nil, a
+short sound."
   (let* ((item (tadidy--item id))
          (x (+ (plist-get item :x) (/ (plist-get item :w) 2.0)))
          (y (+ (plist-get item :y) (* 0.3 (plist-get item :h)))))
     ;; The burst says it: no second burst when the player passes it.
     (puthash (cons (tadidy--k-abs (tadidy--id-day id)) (plist-get item :title)) t tadidy--greeted)
-    (tadidy--change id (lambda () (org-todo 'done)) (concat "Fait : " (plist-get item :title)))
+    (tadidy--change id (lambda ()
+                         (when fn (funcall fn))
+                         (org-todo 'done))
+                    (concat "Fait : " (plist-get item :title)))
     (tadidy--celebrate x y)
     (tadidy--hop)
     (tadidy--sound))
@@ -3901,10 +3906,10 @@ it, see `tadidy-undo'."
 
 (defcustom tadidy-image-library (locate-user-emacs-file "tadidy/images/")
   "Directory of the images of the user, for quick access.
-The menus \"Ajouter ici\" and \"Changer l'image…\" list its SVG and
-PNG images.  After \"Image personnelle…\", Tadidy asks to keep a copy
-of the image here.  `tadidy-images' renames or removes an image.
-Tadidy makes the directory when it keeps the first image."
+The creation panel and the section Dessin of the sheet list its SVG
+and PNG images.  \"Image personnelle…\" of the creation panel can keep
+a copy of the image here.  `tadidy-images' adds, renames or removes an
+image.  Tadidy makes the directory when it keeps the first image."
   :type 'directory)
 
 (defconst tadidy--image-regexp "\\.\\(?:svg\\|png\\)\\'"
@@ -3932,16 +3937,6 @@ The order is the order of the names without extension."
   "Return non-nil when the image FILE is in `tadidy-image-library'."
   (and (file-directory-p tadidy-image-library)
        (file-equal-p (file-name-directory file) tadidy-image-library)))
-
-(defun tadidy--keep-image (file)
-  "Ask to keep a copy of the image FILE in `tadidy-image-library'.
-Return the copy, else FILE: for the answer no, and for a FILE that is
-in the library.  See `tadidy--copy-image'.  The creation panel has a
-switch in place of the question."
-  (if (or (tadidy--in-library-p file)
-          (not (y-or-n-p "Garder cette image dans votre bibliothèque ? ")))
-      file
-    (tadidy--copy-image file)))
 
 (defun tadidy--copy-image (file)
   "Copy the image FILE to `tadidy-image-library' and return the copy.
@@ -3981,53 +3976,169 @@ image library, they must go."
     (clrhash tadidy-month--cache))
   (tadidy--redraw t))
 
-(defun tadidy-images ()
-  "Rename an image of `tadidy-image-library', or remove it from the library.
-Read the image, then the action.  Before a removal, tell how many
-entries of the agenda files use the image: they get their default
-image back.  A rename gives these entries the new name in their
-property TADIDY_IMAGE."
+(defun tadidy--users-text (n)
+  "Return the text of the image library for N entries that use an image."
+  (pcase n
+    (0 "Aucune entrée ne l'utilise")
+    (1 "1 entrée l'utilise")
+    (_ (format "%d entrées l'utilisent" n))))
+
+(defun tadidy--use-counts (files)
+  "Return the alist (FILE . N): N entries of the agenda files use the image FILE.
+See `tadidy--image-users'."
+  ;; ponytail: one read of the agenda files for each image.
+  (mapcar (lambda (file)
+            (let ((users (tadidy--image-users file)))
+              (dolist (m users)
+                (set-marker m nil))
+              (cons file (length users))))
+          files))
+
+(defun tadidy--rename-image (file name)
+  "Give the image FILE of the library the NAME, without extension.
+The entries of the agenda files that use FILE get the new name in
+their property TADIDY_IMAGE.  Return the new file name.  An empty
+NAME, a NAME with a slash and a name of the library signal a
+`user-error'."
+  (let* ((name (string-trim name))
+         (target (expand-file-name (concat name (file-name-extension file t)) tadidy-image-library)))
+    (cond ((string-empty-p name) (user-error "Écrivez un nom"))
+          ((string-search "/" name) (user-error "Écrivez un nom sans /"))
+          ((file-exists-p target)
+           (user-error "La bibliothèque a déjà « %s »" (file-name-nondirectory target))))
+    (let* ((users (tadidy--image-users file))
+           (clean (seq-uniq (seq-remove #'buffer-modified-p (mapcar #'marker-buffer users)))))
+      (rename-file file target)
+      (dolist (m users)
+        (org-with-point-at m
+          (org-entry-put nil "TADIDY_IMAGE" (abbreviate-file-name target)))
+        (set-marker m nil))
+      (dolist (buf clean)
+        (with-current-buffer buf
+          (save-buffer)))
+      (tadidy--images-changed)
+      (tadidy--toast (format "Image renommée en « %s »" (file-name-nondirectory target)))
+      (message "Image renommée en « %s ». Dans Org : propriété TADIDY_IMAGE (%s)"
+               (file-name-nondirectory target)
+               (substitute-command-keys "\\<org-mode-map>\\[org-set-property]"))
+      target)))
+
+(defun tadidy--remove-image (file)
+  "Remove the image FILE from the library, with an undo step.
+The file goes to a temporary file: the button Annuler of the toast and
+`tadidy-undo' put it back.  The entries that use FILE keep their
+property TADIDY_IMAGE: they show their default image until the undo."
+  (let* ((name (file-name-nondirectory file))
+         (label (format "Image « %s » retirée" name))
+         ;; ponytail: the temporary file stays until the system cleans it.
+         (keep (make-temp-file "tadidy-image-" nil (file-name-extension file t)))
+         (tadidy--undo-extra
+          (lambda ()
+            (if (file-exists-p file)
+                (format "La bibliothèque a de nouveau « %s » : rien n'est annulé" name)
+              (make-directory (file-name-directory file) t)
+              (rename-file keep file)
+              (tadidy--images-changed)
+              nil))))
+    (rename-file file keep t)
+    (tadidy--undo-push label nil nil)
+    (tadidy--images-changed)
+    (tadidy--toast label t)))
+
+(defun tadidy-images (&optional back)
+  "Show the panel of the image library `tadidy-image-library'.
+The field Chercher filters the images by name.  The list shows each
+image with a thumbnail and the count of the entries of the agenda
+files that use it.  The buttons:
+- Ajouter… reads an SVG or PNG file and copies it to the library;
+- Renommer gives the selected image the name of the field Nom.  The
+  entries that use it get the new name in their property
+  TADIDY_IMAGE.  See `tadidy--rename-image';
+- Retirer removes the selected image from the library.  When entries
+  use it, the panel asks first: they get their default image.  The
+  toast has the button Annuler, which puts the file back.  See
+  `tadidy--remove-image'.
+BACK, when non-nil, is a function that runs at the close of the
+panel: the sheet of an entry shows again."
   (interactive)
-  (let* ((files (or (tadidy--library-images)
-                    (user-error "Bibliothèque vide : « Image personnelle… » propose d'y garder une image")))
-         (name (completing-read "Image : " (mapcar #'file-name-nondirectory files) nil t))
-         (file (or (seq-find (lambda (f) (equal (file-name-nondirectory f) name)) files)
-                   (user-error "Choisissez une image de la bibliothèque")))
-         (action (completing-read (format "« %s » : " name)
-                                  '("Retirer de la bibliothèque" "Renommer") nil t))
-         (users (tadidy--image-users file)))
-    (pcase action
-      ("Retirer de la bibliothèque"
-       (when (y-or-n-p
-              (format "Retirer « %s » de la bibliothèque ? %s " name
-                      (pcase (length users)
-                        (0 "Aucune entrée de vos fichiers d'agenda ne l'utilise.")
-                        (1 "1 entrée de vos fichiers d'agenda l'utilise encore : elle reprendra son image par défaut.")
-                        (n (format "%d entrées de vos fichiers d'agenda l'utilisent encore : elles reprendront leur image par défaut." n)))))
-         (delete-file file t)
-         (tadidy--images-changed)
-         (tadidy--toast (format "Image « %s » retirée de la bibliothèque" name))))
-      ("Renommer"
-       (let* ((new (string-trim (read-string "Nouveau nom : " (file-name-base file))))
-              (target (expand-file-name (concat new (file-name-extension file t))
-                                        tadidy-image-library))
-              (clean (seq-uniq (seq-remove #'buffer-modified-p (mapcar #'marker-buffer users)))))
-         (when (or (string-empty-p new) (string-search "/" new))
-           (user-error "Nom invalide : %s" new))
-         (when (file-exists-p target)
-           (user-error "La bibliothèque a déjà « %s »" (file-name-nondirectory target)))
-         (rename-file file target)
-         (dolist (m users)
-           (org-with-point-at m
-             (org-entry-put nil "TADIDY_IMAGE" (abbreviate-file-name target))))
-         (dolist (buf clean)
-           (with-current-buffer buf
-             (save-buffer)))
-         (tadidy--images-changed)
-         (tadidy--toast (format "Image renommée en « %s »" (file-name-nondirectory target)))
-         (message "Image renommée en « %s ». Dans Org : propriété TADIDY_IMAGE (%s)"
-                  (file-name-nondirectory target)
-                  (substitute-command-keys "\\<org-mode-map>\\[org-set-property]")))))))
+  (unless (derived-mode-p 'rary-mode)
+    (user-error "Ouvrez d'abord Tadidy : M-x tadidy"))
+  (let ((counts (tadidy--use-counts (tadidy--library-images)))
+        (search "") (pick nil) (named 'none) (name "") (error nil) (confirm nil))
+    (cl-labels
+        ((spec ()
+           (let ((rows (mapcar (pcase-lambda (`(,file . ,n))
+                                 (list :value file :title (file-name-nondirectory file)
+                                       :detail (tadidy--users-text n) :image file))
+                               (seq-filter (lambda (c)
+                                             (string-search (downcase (string-trim search))
+                                                            (downcase (file-name-nondirectory (car c)))))
+                                           counts))))
+             (unless (member pick (mapcar (lambda (r) (plist-get r :value)) rows))
+               (setq pick (plist-get (car rows) :value)))
+             ;; A new selected image gives its name to the field Nom.
+             (unless (equal named pick)
+               (setq named pick name (if pick (file-name-base pick) "") error nil))
+             (list :title "Mes images"
+                   :subtitle (abbreviate-file-name tadidy-image-library)
+                   :width 480
+                   :sections
+                   `((:items ((:type field :key search :label "Chercher" :value ,search
+                               :placeholder "Nom de l'image" :list pick)
+                              ,(if rows
+                                   `(:type choice :key pick :value ,pick :rows ,rows)
+                                 `(:type text :face dim
+                                   :text ,(if counts "Aucune image ne correspond"
+                                            "Aucune image : « Ajouter… » en copie une dans la bibliothèque")))))
+                     ,(if confirm
+                          `(:label ,(format "Retirer « %s » ?" (file-name-nondirectory confirm))
+                            :items ((:type text
+                                     :text ,(format "%s. Sans elle, ces entrées reprennent leur image par défaut. Annuler (C-/) remet l'image."
+                                                    (tadidy--users-text (alist-get confirm counts nil nil #'equal))))
+                                    (:type buttons :buttons ((:key keep :label "Garder")
+                                                             (:key remove-now :label "Retirer quand même")))))
+                        `(:label "Image choisie"
+                          :items ((:type field :key name :label "Nom" :value ,name :error ,error
+                                   :placeholder "Nouveau nom, sans extension")
+                                  (:type buttons :buttons ((:key add :label "Ajouter…")
+                                                           (:key rename :label "Renommer" :disabled ,(not pick))
+                                                           (:key remove :label "Retirer" :disabled ,(not pick))))))))
+                   :buttons '((:key close :label "Fermer" :hint "RET" :primary t))
+                   :focus 'search)))
+         (refresh ()
+           (setq counts (tadidy--use-counts (tadidy--library-images)))
+           (rary-panel-update (spec)))
+         (answer (action values)
+           (setq search (alist-get 'search values search)
+                 pick (alist-get 'pick values pick)
+                 name (alist-get 'name values name))
+           (pcase action
+             ('change (rary-panel-update (spec)))
+             ('add (condition-case err
+                       (let ((copy (tadidy--copy-image (tadidy--read-image))))
+                         (setq pick copy search "")
+                         (tadidy--toast (format "Image « %s » ajoutée" (file-name-nondirectory copy)))
+                         (refresh))
+                     (user-error (tadidy--toast (error-message-string err)))))
+             ('rename (when pick
+                        (condition-case err
+                            (progn (setq pick (tadidy--rename-image pick name))
+                                   (refresh))
+                          (user-error (setq error (error-message-string err))
+                                      (rary-panel-update (spec))))))
+             ('remove (when pick
+                        (if (zerop (alist-get pick counts 0 nil #'equal))
+                            (progn (tadidy--remove-image pick)
+                                   (refresh))
+                          (setq confirm pick)
+                          (rary-panel-update (spec)))))
+             ('remove-now (tadidy--remove-image confirm)
+                          (setq confirm nil)
+                          (refresh))
+             ('keep (setq confirm nil)
+                    (rary-panel-update (spec)))
+             ((or 'close 'cancel) (when back (funcall back))))))
+      (rary-show-panel (spec) #'answer))))
 
 (defun tadidy--add-kinds ()
   "Return the kinds of the creation panel, as options of a chips item.
@@ -4110,53 +4221,15 @@ a switch keeps a copy in `tadidy-image-library'.  Then
                                          date (tadidy--kind-spec kind) title)))))))))
       (rary-show-panel (spec nil) #'answer))))
 
-(defun tadidy--kind-menu (fn &optional extra)
-  "Return the keymap of the kinds of entry.  A choice calls FN with the kind.
-The kind is an element of `tadidy--kinds' or `tadidy--habit-kinds',
-\(image FILE) for an image of `tadidy-image-library', or `image'
-\(\"Image personnelle…\": read a file).  \"Gérer mes images…\" runs
-`tadidy-images'.  EXTRA is a list of menu items to add at the end, as
-\(KEY . ITEM)."
-  (let ((map (make-sparse-keymap))
-        (habits (make-sparse-keymap))
-        (item (lambda (map kind)
-                (define-key-after map (vector (intern (car kind)))
-                  `(menu-item ,(car kind) ,(lambda () (interactive) (funcall fn kind)))))))
-    (dolist (kind tadidy--kinds)
-      (funcall item map kind))
-    (dolist (kind tadidy--habit-kinds)
-      (funcall item habits kind))
-    (define-key-after map [habit] `(menu-item "Habitude" ,habits))
-    (define-key-after map [sep-image] '(menu-item "--"))
-    (let ((images (tadidy--library-images)))
-      (dolist (file images)
-        (define-key-after map (vector (intern (concat "image:" file)))
-          `(menu-item ,(file-name-base file)
-                      ,(lambda () (interactive) (funcall fn (list 'image file))))))
-      (define-key-after map [image]
-        `(menu-item "Image personnelle…" ,(lambda () (interactive) (funcall fn 'image))))
-      (define-key-after map [images]
-        `(menu-item "Gérer mes images…" tadidy-images :enable ,(and images t))))
-    (pcase-dolist (`(,key . ,it) extra)
-      (define-key-after map (vector key) it))
-    map))
-
-(defun tadidy--set-image (id kind)
-  "Give the entry of item ID the image of KIND, with `org-entry-put'.
-KIND is as in `tadidy--kind-menu'.  An asset goes in TADIDY_ASSET,
-an image file of the user in TADIDY_IMAGE; the other property goes
-away.  KIND nil removes the two properties.  Then the day draws again."
-  (let ((file (pcase kind
-                ('image (abbreviate-file-name (tadidy--keep-image (tadidy--read-image))))
-                (`(image ,file) (abbreviate-file-name file)))))
-    (tadidy--change id (lambda ()
-                         (org-entry-delete nil (if file "TADIDY_ASSET" "TADIDY_IMAGE"))
-                         (cond (file (org-entry-put nil "TADIDY_IMAGE" file))
-                               (kind (org-entry-put nil "TADIDY_ASSET" (symbol-name (nth 1 kind))))
-                               (t (org-entry-delete nil "TADIDY_ASSET"))))
-                    "Image changée")
-    (message "Image changée. Dans Org : %s"
-             (substitute-command-keys "\\<org-mode-map>\\[org-set-property]"))))
+(defun tadidy--put-image (kind)
+  "Give the Org entry at point the image of KIND.
+KIND is an element of `tadidy--kinds' or `tadidy--habit-kinds': its
+asset goes in TADIDY_ASSET.  KIND (image FILE) is an image file of the
+user: it goes in TADIDY_IMAGE.  The other property goes away.  KIND nil
+removes the two properties: the entry gets its default image."
+  (let ((file (pcase kind (`(image ,file) (abbreviate-file-name file)))))
+    (tadidy--put-property "TADIDY_IMAGE" file)
+    (tadidy--put-property "TADIDY_ASSET" (and kind (not file) (symbol-name (nth 1 kind))))))
 
 (defun tadidy-capture ()
   "Make a TODO entry at the time of the player with `org-capture'.
@@ -4255,7 +4328,8 @@ This is the repeated timer `tadidy--toast-timer'."
 A step is a plist:
 - :label, the text of the toast of the verb;
 - :start and :end, markers around the subtree of the entry in its Org
-  buffer;
+  buffer, or nil for a step out of Org (a removed image): then :extra
+  does all the undo;
 - :before, the text of the subtree before the verb (\"\" for a new entry);
 - :after, the text between :start and :end after the verb (\"\" for a
   deleted or archived entry);
@@ -4284,15 +4358,17 @@ end of the subtree after a verb that adds text."
 
 (defun tadidy--undo-push (label region before)
   "Add the undo step LABEL for REGION (START . END), with the text BEFORE.
-The text of REGION now is the text :after of the step.  Keep
+The text of REGION now is the text :after of the step.  REGION nil
+makes a step out of Org: `tadidy--undo-extra' does all the undo.  Keep
 `tadidy--undo-limit' steps at most."
   (push (list :label label :start (car region) :end (cdr region) :before before
-              :after (tadidy--region-text region) :extra tadidy--undo-extra)
+              :after (and region (tadidy--region-text region)) :extra tadidy--undo-extra)
         tadidy--undo-steps)
   (when-let* ((old (nthcdr (1- tadidy--undo-limit) tadidy--undo-steps)))
     (dolist (step (cdr old))
-      (set-marker (plist-get step :start) nil)
-      (set-marker (plist-get step :end) nil))
+      (when (plist-get step :start)
+        (set-marker (plist-get step :start) nil)
+        (set-marker (plist-get step :end) nil)))
     (setcdr old nil)))
 
 (defun tadidy--undo-step (step)
@@ -4302,7 +4378,8 @@ text that tells why nothing changes: the buffer is closed, the text
 changed since the verb, or the :extra function refuses."
   (let ((start (plist-get step :start))
         (end (plist-get step :end)))
-    (cond ((not (buffer-live-p (marker-buffer start)))
+    (cond ((not start) (funcall (plist-get step :extra)))
+          ((not (buffer-live-p (marker-buffer start)))
            "Le fichier de l'entrée est fermé : rien n'est annulé")
           ((not (equal (plist-get step :after) (tadidy--region-text (cons start end))))
            "L'entrée a changé depuis : rien n'est annulé")
@@ -4324,13 +4401,14 @@ changed since the verb, or the :extra function refuses."
 (defun tadidy-undo ()
   "Undo the last verb of Tadidy that wrote in Org.
 The verbs are done, reschedule, drag, remove the time, size, mark,
-image, delete, archive and create.  Each one keeps the text of its
-subtree before the change (see `tadidy--undo-steps'): the undo puts
-it back, saves the file and draws the boards again.  An archive also
-loses its copy in the archive file.  When the entry changed since the
-verb, nothing changes and a toast tells why.  Without a step, the toast
-says \"Rien à annuler\".  The button Annuler of a toast runs this
-command too."
+image, sheet, delete, archive and create.  Each one keeps the text of
+its subtree before the change (see `tadidy--undo-steps'): the undo
+puts it back, saves the file and draws the boards again.  An archive
+also loses its copy in the archive file.  The removal of an image of
+the library gets its file back, see `tadidy--remove-image'.  When the
+entry changed since the verb, nothing changes and a toast tells why.
+Without a step, the toast says \"Rien à annuler\".  The button Annuler
+of a toast runs this command too."
   (interactive)
   (let ((step (pop tadidy--undo-steps)))
     (tadidy--toast
@@ -4401,14 +4479,15 @@ date or nil, TEXT the text of the field and ERROR its error or nil."
                    (:key ok :label "Choisir" :hint "RET" :primary t))
         :focus (if (string-empty-p text) 'pick 'text)))
 
-(defun tadidy--read-date (title default callback)
+(defun tadidy--read-date (title default callback &optional cancel)
   "Show a panel TITLE that reads a date, then call CALLBACK with it.
 The date is (MONTH DAY YEAR).  The panel has quick dates (today,
 tomorrow, next Monday, in a week) and a field with the syntax of
 `org-read-date': \"+2d\", \"ven\", \"2027-01-15\".  During the typing,
 the detail of the field shows the date that it understands, or an
 error.  DEFAULT is the date when the user picks nothing.  CALLBACK
-runs in the current buffer; a cancel calls nothing."
+runs in the current buffer.  A cancel calls CANCEL with no argument,
+when it is non-nil."
   (let ((board (current-buffer))
         (pick nil))
     (cl-labels
@@ -4434,8 +4513,265 @@ runs in the current buffer; a cancel calls nothing."
                         (rary-show-panel (tadidy--date-spec title nil new text error) #'answer)
                       (when (buffer-live-p board)
                         (with-current-buffer board
-                          (funcall callback date)))))))))
+                          (funcall callback date)))))
+               ((or 'back 'cancel)
+                (when (and cancel (buffer-live-p board))
+                  (with-current-buffer board
+                    (funcall cancel))))))))
       (rary-show-panel (tadidy--date-spec title default nil "") #'answer))))
+
+;;;;; Entry sheet
+
+(defconst tadidy--durations '(15 30 60 120)
+  "Durations of the chips Durée of the sheet, in minutes.")
+
+(defun tadidy--parse-hhmm (text)
+  "Return the time of TEXT in minutes after midnight, nil, or `bad'.
+TEXT is \"HH:MM\" or \"HHhMM\", for example \"9:30\" or \"14h05\".  An
+empty TEXT gives nil: no time.  Another TEXT gives `bad'."
+  (let ((text (string-trim (or text ""))))
+    (cond ((string-empty-p text) nil)
+          ((string-match "\\`\\([01]?[0-9]\\|2[0-3]\\)[:h]\\([0-5][0-9]\\)\\'" text)
+           (+ (* 60 (string-to-number (match-string 1 text))) (string-to-number (match-string 2 text))))
+          (t 'bad))))
+
+(defun tadidy--marker-id (marker)
+  "Return the ID of an item of the entry at MARKER, or nil."
+  (seq-find (lambda (id) (equal marker (plist-get (tadidy--item id) :marker)))
+            (hash-table-keys tadidy--nodes)))
+
+(defun tadidy--sheet-values (item day)
+  "Return the values of the sheet of ITEM on day index DAY, as an alist.
+The keys are the keys of the items of the sheet, and `date'.  The
+title, the place, the priority and the tags come from Org."
+  (let ((start (plist-get item :start))
+        (end (plist-get item :end))
+        ;; The Org buffer does not have the buffer-local values of the board.
+        (date (tadidy--k-date day)))
+    (org-with-point-at (plist-get item :marker)
+      `((title . ,(substring-no-properties (org-get-heading t t t t)))
+        (date . ,date)
+        (time . ,(if start (tadidy--hhmm start) ""))
+        (duration . ,(if (and start end) (- end start) 'none))
+        (location . ,(or (org-entry-get nil "LOCATION") ""))
+        (priority . ,(or (org-element-property :priority (org-element-at-point)) 'none))
+        (tags . ,(substring-no-properties (string-join (org-get-tags nil t) " ")))
+        (drawing . current)
+        (size . ,(car (assoc (or (plist-get item :scale) 1.0) tadidy--sizes)))
+        (mark . ,(or (plist-get item :mark) 'none))))))
+
+(defun tadidy--sheet-errors (values)
+  "Return the errors of the sheet VALUES, an alist (KEY . TEXT), or nil."
+  (let ((bad-tag (seq-find (lambda (tag) (not (string-match-p (concat "\\`" org-tag-re "\\'") tag)))
+                           (split-string (alist-get 'tags values "")))))
+    (delq nil
+          (list (and (string-blank-p (alist-get 'title values "")) '(title . "Écrivez un titre"))
+                (and (eq (tadidy--parse-hhmm (alist-get 'time values)) 'bad)
+                     '(time . "Écrivez l'heure en HH:MM, par exemple 09:30, ou rien pour sans heure"))
+                (and bad-tag
+                     (cons 'tags (format "Étiquette invalide : %s. Lettres, chiffres, _ @ # %% seulement"
+                                         bad-tag)))))))
+
+(defun tadidy--sheet-writes (item old new)
+  "Return a function that writes the changes of the sheet of ITEM in Org.
+OLD and NEW are values of the sheet, see `tadidy--sheet-values'.  The
+function runs at the heading of the entry, in its Org buffer.  Return
+nil when nothing changed."
+  (let* ((changed (lambda (key) (not (equal (alist-get key old) (alist-get key new)))))
+         (start (tadidy--parse-hhmm (alist-get 'time new)))
+         (duration (alist-get 'duration new))
+         ;; An Org timestamp has no time range over midnight.
+         (end (and start (numberp duration) (min (+ start duration) (1- (* 24 60)))))
+         (date (and (funcall changed 'date) (alist-get 'date new)))
+         (kind (plist-get item :kind))
+         (writes nil))
+    ;; The time first: a date range refuses it before any other change.
+    (when (or date (funcall changed 'time) (and start (funcall changed 'duration)))
+      (push (lambda () (tadidy--write-time kind start end date)) writes))
+    (pcase-dolist (`(,key . ,fn)
+                   `((title . org-edit-headline)
+                     (priority . ,(lambda (p) (org-priority (if (eq p 'none) 'remove p))))
+                     (tags . ,(lambda (tags) (org-set-tags (split-string tags))))
+                     (location . ,(lambda (place) (tadidy--put-property "LOCATION" place)))
+                     (drawing . ,(lambda (kind) (tadidy--put-image (and (not (eq kind 'default)) kind))))
+                     (size . tadidy--put-scale)
+                     (mark . ,(lambda (mark)
+                                (tadidy--put-property "TADIDY_MARK" (and (not (eq mark 'none))
+                                                                         (symbol-name mark)))))))
+      (when (funcall changed key)
+        (let ((value (alist-get key new)))
+          (push (lambda () (funcall fn value)) writes))))
+    (when writes
+      (setq writes (nreverse writes))
+      (lambda ()
+        (dolist (write writes)
+          (save-excursion (funcall write)))))))
+
+(defun tadidy--sheet-drawings (item)
+  "Return the tiles of the section Dessin of the sheet of ITEM.
+The tiles are the drawing of now, the drawings of the kinds of the
+creation panel, the images of `tadidy-image-library' (16 at most) and
+the default drawing of the entry."
+  (let ((file (lambda (asset) (tadidy-asset-file asset (tadidy--dark-p)))))
+    (seq-filter
+     (lambda (o) (plist-get o :image))
+     (append
+      (list (list :value 'current :label "Actuel" :image (funcall file (tadidy-asset-for item))))
+      (mapcar (lambda (k) (list :value k :label (car k) :image (funcall file (nth 1 k))))
+              (append tadidy--kinds tadidy--habit-kinds))
+      ;; ponytail: 16 images of the library at most; tadidy-images shows all.
+      (mapcar (lambda (f) (list :value (list 'image f) :label (file-name-base f) :image f))
+              (seq-take (tadidy--library-images) 16))
+      (list (list :value 'default :label "Par défaut"
+                  :image (funcall file (tadidy-asset-for (append '(:image nil :asset-name nil) item)))))))))
+
+(defun tadidy--sheet-save (id old new &optional done)
+  "Write the changes of the sheet of item ID from OLD to NEW, in one undo step.
+The toast says \"Fiche enregistrée : TITLE\".  Without a change,
+nothing is written.  DONE non-nil also marks the entry as done, in
+the same step: see `tadidy--done'.  A refusal of Org (a date range)
+shows in a toast."
+  (let* ((new `((title . ,(string-trim (alist-get 'title new)))
+                (tags . ,(string-join (split-string (alist-get 'tags new)) " "))
+                (location . ,(string-trim (alist-get 'location new)))
+                ,@new))
+         (write (tadidy--sheet-writes (tadidy--item id) old new)))
+    (condition-case err
+        (cond (done (tadidy--done id write))
+              (write (tadidy--change id write (concat "Fiche enregistrée : " (alist-get 'title new)))))
+      (user-error (tadidy--toast (error-message-string err))))))
+
+(defun tadidy--sheet (id &optional focus values)
+  "Show the sheet of the entry of item ID: a panel next to the item.
+The sections are Titre, Quand (the date, the field Heure and the
+button \"Changer la date…\"), Durée, Lieu (the property LOCATION),
+Priorité, Étiquettes, Dessin (tiles of the drawings), Taille and
+Marque.  An entry that Tadidy cannot move (see `tadidy--refusal') has
+no field Heure and no Durée.  The buttons:
+- Fait (for an open entry) writes the changes and marks it as done;
+- Org brut opens the entry in the editor of rary, see `tadidy--show';
+- Annuler (\\`<escape>') closes the sheet;
+- Enregistrer (\\`RET') writes all the changes in one undo step, see
+  `tadidy--sheet-save'.
+A bad value (an empty title, a bad time or tag) shows an error under
+its field, and nothing is written.  FOCUS is the key of the item with
+the focus first, for example `drawing'.  VALUES are the values to
+show, else the values of Org: see `tadidy--sheet-values'.  The date
+panel and the image library replace the sheet for a moment: at their
+close, the sheet shows again with the values of the user."
+  (let* ((board (current-buffer))
+         (item (tadidy--item id))
+         (marker (plist-get item :marker))
+         (old (tadidy--sheet-values item (tadidy--id-day id)))
+         (values (copy-alist (or values old)))
+         (refusal (tadidy--refusal item))
+         (drawings (tadidy--sheet-drawings item))
+         (tags (mapcar (lambda (tag) (substring-no-properties (car tag)))
+                       (org-global-tags-completion-table)))
+         (span (and (plist-get item :start) (plist-get item :end)
+                    (- (plist-get item :end) (plist-get item :start)))))
+    (cl-labels
+        ((value (key) (alist-get key values))
+         (spec (&optional errors focus)
+           (let ((start (tadidy--parse-hhmm (value 'time)))
+                 (drawing (value 'drawing)))
+             (list
+              :title (plist-get item :title)
+              :subtitle (buffer-name (marker-buffer marker))
+              :anchor id
+              :width 560
+              :sections
+              `((:label "Titre"
+                 :items ((:type field :key title :value ,(value 'title) :submit t
+                          :error ,(alist-get 'title errors))))
+                (:label "Quand"
+                 :items ((:type text
+                          :text ,(concat (tadidy--date-text (value 'date))
+                                         (cond ((not (numberp start)) " · sans heure")
+                                               ((numberp (value 'duration))
+                                                (format " · %s-%s" (tadidy--hhmm start)
+                                                        (tadidy--hhmm (min (+ start (value 'duration)) 1439))))
+                                               (t (concat " · " (tadidy--hhmm start))))))
+                         ,@(if refusal
+                               `((:type text :face dim :text ,refusal))
+                             `((:type field :key time :label "Heure" :value ,(value 'time)
+                                :placeholder "HH:MM, vide : sans heure" :submit t
+                                :error ,(alist-get 'time errors))
+                               (:type buttons :buttons ((:key date :label "Changer la date…")))))))
+                ,@(unless refusal
+                    `((:label "Durée"
+                       :items ((:type chips :key duration :value ,(value 'duration)
+                                :options ,(append
+                                           (mapcar (lambda (m) (list :value m :label (tadidy--duration-text m)))
+                                                   (sort (seq-uniq (if span (cons span tadidy--durations)
+                                                                     tadidy--durations))
+                                                         #'<))
+                                           '((:value none :label "Aucune"))))))))
+                (:label "Lieu"
+                 :items ((:type field :key location :value ,(value 'location) :submit t
+                          :placeholder "Salle B, 12 rue du Port")))
+                (:label "Priorité"
+                 :items ((:type chips :key priority :value ,(value 'priority)
+                          :options ((:value ?A :label "A") (:value ?B :label "B") (:value ?C :label "C")
+                                    (:value none :label "Aucune")))))
+                ;; ponytail: TAB completes the full text with one tag, not
+                ;; the last word; a rary field has no completion by word.
+                (:label "Étiquettes"
+                 :items ((:type field :key tags :value ,(value 'tags) :submit t :completions ,tags
+                          :placeholder "travail appel" :detail "Séparées par des espaces"
+                          :error ,(alist-get 'tags errors))))
+                (:label "Dessin"
+                 :items ((:type chips :key drawing
+                          :value ,(if (member drawing (mapcar (lambda (o) (plist-get o :value)) drawings))
+                                      drawing
+                                    'current)
+                          :options ,drawings)
+                         (:type buttons :buttons ((:key images :label "Gérer mes images…")))))
+                (:label "Taille"
+                 :items ((:type chips :key size :value ,(value 'size)
+                          :options ,(mapcar (pcase-lambda (`(,v ,label)) (list :value v :label label))
+                                            tadidy--sizes))))
+                (:label "Marque"
+                 :items ((:type chips :key mark :value ,(value 'mark)
+                          :options ,(append (mapcar (pcase-lambda (`(,v ,label ,color))
+                                                      (list :value v :label label
+                                                            :color (format "#%06x" color)))
+                                                    tadidy--marks)
+                                            '((:value none :label "Aucune")))))))
+              :buttons `(,@(unless (plist-get item :done) '((:key done :label "Fait")))
+                         (:key raw :label "Org brut")
+                         (:key back :label "Annuler" :hint "Échap")
+                         (:key save :label "Enregistrer" :hint "RET" :primary t))
+              :focus focus)))
+         ;; Call FN with the ID of the entry now in the board: the
+         ;; scene can change under the panel.
+         (again (fn)
+           (when (buffer-live-p board)
+             (with-current-buffer board
+               (if-let* ((now (if (equal marker (plist-get (tadidy--item id) :marker))
+                                  id
+                                (tadidy--marker-id marker))))
+                   (funcall fn now)
+                 (tadidy--toast "L'entrée n'est plus dans la vue : rien ne change")))))
+         (reopen (focus)
+           (again (lambda (now) (tadidy--sheet now focus values))))
+         (answer (action new)
+           (dolist (v new)
+             (setf (alist-get (car v) values) (cdr v)))
+           (pcase action
+             ('change (rary-panel-update (spec)))
+             ('date (tadidy--read-date (format "Date de « %s »" (plist-get item :title)) (value 'date)
+                                       (lambda (date)
+                                         (setf (alist-get 'date values) date)
+                                         (reopen (and (not refusal) 'time)))
+                                       (lambda () (reopen (and (not refusal) 'time)))))
+             ('images (tadidy-images (lambda () (reopen 'drawing))))
+             ('raw (again #'tadidy--show))
+             ((or 'save 'done)
+              (if-let* ((errors (tadidy--sheet-errors values)))
+                  (rary-show-panel (spec errors (caar errors)) #'answer)
+                (again (lambda (now) (tadidy--sheet-save now old values (eq action 'done)))))))))
+      (rary-show-panel (spec nil focus) #'answer))))
 
 ;;;;; Celebration
 
@@ -4829,7 +5165,9 @@ RET or a click on a heading shows it in its Org buffer.  In Org,
     (tadidy-up tadidy-down "monter, descendre")
     (tadidy-next tadidy-previous "objet suivant, précédent")
     ("Agir sur l'entrée")
-    (rary-activate nil "ouvrir l'entrée" "\\<org-agenda-mode-map>\\[org-agenda-switch-to]")
+    (rary-activate nil "ouvrir la fiche de l'entrée"
+                   "\\<org-mode-map>\\[org-schedule] \\[org-priority] \\[org-set-tags-command]")
+    (tadidy-open-entry nil "ouvrir l'entrée en Org brut" "\\<org-agenda-mode-map>\\[org-agenda-switch-to]")
     (tadidy-done nil "marquer fait" "\\<org-mode-map>\\[org-todo]")
     (tadidy-capture nil "nouvelle entrée" "\\[org-capture]")
     (tadidy-delete nil "supprimer ; Annuler du toast la remet" "\\<org-mode-map>\\[org-cut-special]")
@@ -4844,7 +5182,7 @@ RET or a click on a heading shows it in its Org buffer.  In Org,
     (nil nil "vues semaine et mois : glisser une image sur un autre jour, même heure"
          "\\<org-mode-map>\\[org-schedule]")
     (nil nil "clic droit : ajouter ici, image, taille, marque, retirer l'heure" "\\[org-capture]")
-    (nil nil "clic droit, Gérer mes images… (M-x tadidy-images) : renommer, retirer une image")
+    (nil nil "fiche, Gérer mes images… (M-x tadidy-images) : ajouter, renommer, retirer une image")
     ("Voir")
     (tadidy-previous-day tadidy-next-day "jour précédent, suivant"
                          "\\<org-agenda-mode-map>\\[org-agenda-earlier] \\[org-agenda-later]")
@@ -6637,6 +6975,7 @@ game."
   "<remap> <tadidy-smaller>" #'tadidy-week-ignore
   "<remap> <tadidy-larger>" #'tadidy-week-ignore
   "<remap> <tadidy-mark>" #'tadidy-week-ignore
+  "<remap> <tadidy-open-entry>" #'tadidy-week-ignore
   "RET" #'tadidy-week-open-day
   "<down-mouse-1>" #'tadidy-week-mouse
   "<mouse-1>" #'ignore
@@ -6688,11 +7027,15 @@ Keys:
 - \\[tadidy-next] and \\[tadidy-previous] move the player to the next and the previous entry.
   That entry stays the current item until a key moves the player.
 - The entry near the player is the selected item.
-- \\[rary-activate] opens the entry of the selected item in the editor of rary:
-  a floating frame over the sprite.  In the editor, \\`C-c C-d' moves it
-  to the right, to the bottom, then back to the floating frame.  The
-  header line has the buttons Save, Cancel and Move.  A press out of
-  the floating frame saves and closes it.
+- \\[rary-activate] opens the sheet of the entry of the selected item: a panel
+  next to the sprite with its title, date and time, duration, place,
+  priority, tags, drawing, size and mark.  Enregistrer writes all the
+  changes in Org in one undo step.  See `tadidy--sheet'.
+- \\[tadidy-open-entry] (or the button Org brut of the sheet) opens the entry in the
+  editor of rary: a floating frame over the sprite.  In the editor,
+  \\`C-c C-d' moves it to the right, to the bottom, then back to the
+  floating frame.  The header line has the buttons Save, Cancel and
+  Move.  A press out of the floating frame saves and closes it.
 - \\[tadidy-done] marks the entry as done, as `org-todo'.
 - \\[tadidy-delete] deletes the entry with `org-cut-subtree'.  The text goes to
   the kill ring.  See `tadidy-confirm-delete' for a question first.
@@ -6767,7 +7110,7 @@ World:
 
 Mouse:
 - Click an item: the player goes to it.  Double click an item to open
-  its entry.
+  its sheet.
 - Drag an item and release it to reschedule its entry: the x of the
   sprite gives the day and the time, at any height (the ground, a
   platform, the sky).  An entry without time gets one; the duration
@@ -6780,18 +7123,19 @@ Mouse:
 - Double click the ground to show the creation panel at that time, the
   sky or a cloud for an entry without time: see `tadidy--add-panel'.
 - Point at an item to see its popover: the full title, the time, the
-  place, and the buttons done, reschedule, open and delete.
+  place, and the buttons done, reschedule, open (the sheet) and delete.
 - The right button (and \\`<menu>') shows the menu panel of the item or of
   the day: see `tadidy-context-menu'.  On the background, \"Ajouter
   ici\" shows the creation panel at the time of the point: the title,
   the kind (task, appointment, call, habit, image of the user...) and
   the time, then `org-capture' makes the entry.  On an item, the
-  actions are open, done, reschedule, remove the time, change the
-  image (TADIDY_ASSET or TADIDY_IMAGE), delete (`org-cut-subtree') and
-  archive (`org-archive-subtree-default'); the chips \"Taille\" and
-  \"Marquer\" set TADIDY_SCALE and TADIDY_MARK.  The images of
-  `tadidy-image-library' are in the creation panel and in the menu of
-  the images, see `tadidy-images'.
+  actions are open (the sheet), done, reschedule, remove the time,
+  change the image (the sheet, on its drawings: TADIDY_ASSET or
+  TADIDY_IMAGE), delete (`org-cut-subtree') and archive
+  (`org-archive-subtree-default'); the chips \"Taille\" and \"Marquer\"
+  set TADIDY_SCALE and TADIDY_MARK.  The images of
+  `tadidy-image-library' are in the creation panel and in the sheet;
+  `tadidy-images' shows the panel of the library.
   In the week view, \"Ajouter ce jour-là…\" shows the creation panel
   without time.
 - Point at an item or select it: a handle shows at its top right

@@ -304,7 +304,7 @@ film waits PAUSE seconds."
                   (tadidy-showcase--id "Migration base de données"))))
     ("infobulle" 1.5 "Pointeur sur un bouton de la bulle : l'infobulle donne la touche du jeu et la touche Org."
      ,(lambda () (tadidy-showcase--button-tip 'delete)))
-    ("entree-ouverte" 1.5 "RET : l'entrée Org s'ouvre dans l'éditeur flottant, au-dessus de l'objet."
+    ("entree-ouverte" 1.5 "e : l'entrée Org s'ouvre dans l'éditeur flottant, au-dessus de l'objet."
      ,(lambda ()
         (tadidy-showcase--hover nil)
         (setq tadidy-showcase--editor (tadidy-open-entry))))

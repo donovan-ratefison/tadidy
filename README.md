@@ -68,6 +68,7 @@ in parentheses the first time.
 - [Toolbar](#toolbar)
 - [Week view](#week-view)
 - [Month view](#month-view)
+- [Entry sheet](#entry-sheet)
 - [Entry editor](#entry-editor)
 - [Toasts and undo](#toasts-and-undo)
 - [Date panel](#date-panel)
@@ -176,8 +177,10 @@ these compiled files at the end.
 Tadidy needs three things:
 
 - Emacs 32 built with the canvas image type;
-- the package [rary](https://github.com/donovan-ratefison/rary) at
-  commit `56bfd42` or later, with its compiled module `rary-core`;
+- the package [rary](https://github.com/donovan-ratefison/rary) with
+  `:image` in panel tiles (commit `ed8696b` on the branch
+  feat/panel-image-tile, to merge in main), with its compiled module
+  `rary-core`;
 - files in `org-agenda-files`.
 
 ### 1. Emacs 32 with canvas and rary
@@ -225,7 +228,8 @@ the key is bound).
 1. `M-x tadidy`. The road shows the day from 07:00 to 20:00.
 2. Hold `→` to run, press `SPC` to jump. `TAB` takes the character to
    the next entry.
-3. `RET` opens the entry in the floating editor. `t` marks it as done.
+3. `RET` opens the sheet of the entry: title, time, place, drawing...
+   `t` marks it as done.
 4. Right click on the ground: « Ajouter ici » (Add here). Type the
    title, choose a type, press `RET`.
 5. `+` and `-` zoom, `w` shows the week, `m` the month, `?` all the
@@ -240,7 +244,8 @@ the key is bound).
 | `↑` or `C-p` | Climb the ladder. With no ladder: jump |
 | `↓` or `C-n` | Go down the ladder, or drop through the platform or the cloud |
 | `TAB`, `S-TAB` | Go to the next or the previous entry |
-| `RET` | Open the current entry in the floating editor |
+| `RET` | Open the sheet of the current entry. See [Entry sheet](#entry-sheet) |
+| `e` | Open the current entry in the floating editor (Org brut, raw Org) |
 | `t` | Mark the entry as done (`org-todo`) |
 | `c` | Add an entry at the time of the character (`org-capture`). On a cloud: with no time |
 | `Suppr` or `DEL` | Delete the current entry (`org-cut-subtree`). See [Delete and archive](#delete-and-archive) |
@@ -279,7 +284,7 @@ text and the edges of the images stay sharp during the moves.
 Mouse:
 
 - Click on an entry: the character goes to it.
-- Double click on an entry: the entry opens in the floating editor.
+- Double click on an entry: the sheet of the entry opens.
 - Drag an entry, then release it: the entry is rescheduled. During the
   drag, the target day and time show above the object, for example
   « mar. 1 décembre · 12:00 ». You can grab the
@@ -320,7 +325,7 @@ Mouse:
 - Pointer on an entry: a popover gives the full title, the time, the
   place or the person, and four buttons: Fait (Done, `org-todo`),
   Replanifier (Reschedule: you choose the date in the date panel, the
-  time stays), Ouvrir (Open) and Supprimer (Delete). The tooltip of
+  time stays), Ouvrir (Open: the sheet) and Supprimer (Delete). The tooltip of
   each button gives its key and the Org key, for example « Supprimer
   (Suppr) · Dans Org : C-c C-x C-w » (Delete (Suppr), in Org:
   C-c C-x C-w).
@@ -329,9 +334,10 @@ Mouse:
   See [Size and marks](#size-and-marks).
 - Click on a badge: the same as a click on its entry.
 - Right click on an entry, a badge or the popover: the menu panel of
-  the entry, next to it. The actions are Ouvrir (Open), Fait (Done),
+  the entry, next to it. The actions are Ouvrir (Open: the sheet), Fait (Done),
   Replanifier… (Reschedule), Retirer l'heure (Remove the time, for an
-  entry with a time), Changer l'image… (Change the image), Supprimer
+  entry with a time), Changer l'image… (Change the image: the sheet,
+  on its drawings), Supprimer
   (Delete) and Archiver (Archive). Below them, the chips Taille (Size)
   and Marquer (Mark). Select an action and press `RET` (or double
   click it): the action runs, and a new size or mark applies too.
@@ -599,11 +605,47 @@ for each day for a file of 400 headings). Tadidy keeps each day that
 it read in memory while the file does not change. When the read takes
 more than 0.15 s, the tiles show empty, then fill in batches.
 
+## Entry sheet
+
+`RET`, the double click on an entry, and « Ouvrir » (Open) of the
+popover and of the menu panel open the sheet of the entry: a panel
+next to the object. The title of the panel is the title of the entry.
+In the week view and in the month view, `RET` still opens the day.
+
+| Section | What it changes in Org |
+|---|---|
+| Titre (Title) | The text of the heading, with `org-edit-headline`. The keyword `TODO`, the priority and the tags stay. An empty title shows an error. |
+| Quand (When) | The date and the time, as text. The field « Heure » (Time) takes `HH:MM` (or `9h30`). An empty field means no time. « Changer la date… » (Change the date) opens the [date panel](#date-panel), then the sheet comes back with your values. Tadidy uses the Org command of the kind of the entry: `org-schedule`, `org-deadline`, or the plain timestamp of a meeting. |
+| Durée (Duration) | 15 min, 30 min, 1 h, 2 h or Aucune (None), and the duration of now when it is another value. The duration gives the end of the time range, for example `<2026-10-08 jeu. 14:30-15:00>`. With no time, the duration has no effect. |
+| Lieu (Place) | The property `LOCATION`. An empty field removes it. |
+| Priorité (Priority) | A, B, C or Aucune (None), with `org-priority`. |
+| Étiquettes (Tags) | The tags, separated by spaces, with `org-set-tags`. `TAB` completes with the tags of your agenda files. A tag with a bad character shows an error. |
+| Dessin (Drawing) | Tiles in color: the drawing of now, the drawings of the types of the creation panel, up to 16 images of your library, and « Par défaut » (Default). The button « Gérer mes images… » (Manage my images) opens the [image library](#image-library). At its close, the sheet comes back. |
+| Taille (Size) | Petit, Normal, Grand, Très grand: the property `TADIDY_SCALE`. |
+| Marque (Mark) | Étoile, Important, Cœur, Urgent or Aucune: the property `TADIDY_MARK`. |
+
+The buttons:
+
+- « Enregistrer » (Save, `RET`) writes all the changes in Org at
+  once. There is one undo step and one toast: « Fiche enregistrée :
+  Titre » (Sheet saved: Title), with « Annuler » (Undo). With no
+  change, Tadidy writes nothing.
+- « Fait » (Done), for an open entry, writes the changes and marks the
+  entry as done, in the same undo step.
+- « Org brut » (Raw Org) opens the entry in the floating editor. See
+  [Entry editor](#entry-editor).
+- « Annuler » (Cancel, `Échap`) closes the sheet. Nothing changes.
+
+A bad value (an empty title, a bad time, a bad tag) shows an error
+below its field, and Tadidy writes nothing. A sexp entry and a habit
+with no `SCHEDULED` have no field « Heure » (Time) and no « Durée »
+(Duration): the sheet tells why.
+
 ## Entry editor
 
-`RET`, the double click, the Ouvrir (Open) button of the popover and
-the menu open the Org entry in the rary editor. It is an indirect
-buffer narrowed to the subtree: you edit the real file.
+`e` and the button « Org brut » (Raw Org) of the sheet open the Org
+entry in the rary editor. It is an indirect buffer narrowed to the
+subtree: you edit the real file.
 
 - By default, the editor is a floating window above the object
   (`rary-text-edit-display`).
@@ -628,7 +670,7 @@ Org: C-c C-t).
 The toast of a verb that writes in Org has the button « Annuler »
 (Undo). The button and `C-/` (or `C-_`, or `C-x u`) undo the last
 verb: done, reschedule, drag, remove the time, size, mark, image,
-delete, archive and add.
+sheet, delete, archive, add, and remove an image from the library.
 
 - Before each verb, Tadidy keeps the text of the heading and its
   subtree. The undo puts this text back at its place, saves the file
@@ -718,11 +760,12 @@ the file at its place. The image fits in 120 x 80 units and keeps its proportion
 When it is done, it grows as the other wins do.
 
 On an entry, « Changer l'image… » (Change the image) in the menu
-panel opens the menu of the same types. The choice writes or replaces the property with
-`org-entry-put` (in Org: `C-c C-x p`): `:TADIDY_ASSET:` for a type,
-`:TADIDY_IMAGE:` for your own image (Tadidy removes the other
-property). « Image par défaut » (Default image) removes the two. Only
-the day of the entry draws again.
+panel opens the [sheet](#entry-sheet) of the entry, on its section
+« Dessin » (Drawing). « Enregistrer » (Save) writes or replaces the
+property with `org-entry-put` (in Org: `C-c C-x p`): `:TADIDY_ASSET:`
+for a type, `:TADIDY_IMAGE:` for an image of your library (Tadidy
+removes the other property). « Par défaut » (Default) removes the two.
+Only the day of the entry draws again.
 
 In the week view and in the month view, a right click on a day gives
 « Ajouter ce jour-là… » (Add on this day): the same creation panel,
@@ -737,24 +780,31 @@ image.
 
 - In the creation panel, « Image personnelle… » (Your own image) with
   the switch on copies the file into the library, and `:TADIDY_IMAGE:`
-  gives the path of the copy. In « Changer l'image… » (Change the
-  image), Tadidy asks « Garder cette image dans votre bibliothèque ? »
-  (Keep this image in your library?). When the library has a file with
-  the same name, the copy gets `-2`, `-3`... Tadidy does not copy a
-  file of the library.
-- The creation panel and « Changer l'image… » (Change the image) show
-  the images of the library by their name (with no extension), in
-  alphabetical order, before « Image personnelle… ». A choice uses the
-  image at once.
-- « Gérer mes images… » (Manage my images), in the menu « Changer
-  l'image… », or
-  `M-x tadidy-images`: choose an image, then « Renommer » (Rename) or
-  « Retirer de la bibliothèque » (Remove from the library).
-  - Rename: the entries that use the image get the new path in
-    `:TADIDY_IMAGE:`.
-  - Remove: the question gives the number of entries of your agenda
-    files that use the image. After the removal, these entries show
-    their default image. Their property stays.
+  gives the path of the copy. When the library has a file with the
+  same name, the copy gets `-2`, `-3`... Tadidy does not copy a file
+  of the library.
+- The creation panel shows the images of the library by their name
+  (with no extension), in alphabetical order, before « Image
+  personnelle… ». The section « Dessin » (Drawing) of the sheet shows
+  them as tiles in color. A choice uses the image at once.
+- « Gérer mes images… » (Manage my images), in the sheet, or
+  `M-x tadidy-images` opens the panel of the library:
+  - the field « Chercher » (Search) filters the images by name, and
+    `↑`, `↓` choose in the list;
+  - each row shows a thumbnail of the image in color and the number of
+    entries of your agenda files that use it, for example « 3 entrées
+    l'utilisent » (3 entries use it);
+  - « Ajouter… » (Add) reads an SVG or PNG file in the minibuffer and
+    copies it into the library;
+  - « Renommer » (Rename) gives the selected image the name of the
+    field « Nom » (Name). An empty name or a name of the library shows
+    an error. The entries that use the image get the new path in
+    `:TADIDY_IMAGE:`;
+  - « Retirer » (Remove) removes the selected image from the library.
+    When entries use it, the panel asks first, with « Garder » (Keep)
+    and « Retirer quand même » (Remove all the same). These entries
+    then show their default image, and their property stays. The toast
+    has « Annuler » (Undo): it puts the file back.
 - Tadidy writes only in the library and in the property
   `:TADIDY_IMAGE:` of your Org files.
 
@@ -1132,13 +1182,18 @@ screenshots of `make shots`.
   at the start of the fireworks.
 - The first change to the week view reads the 7 days from Org: about
   50 ms. The next changes use the cache.
-- The menu « Changer l'image… » (Change the image) is an Emacs menu:
-  it shows no images. The types of the creation panel are text too.
+- The types of the creation panel are text: the drawings show only in
+  the sheet. The sheet shows 16 images of the library at most:
+  `M-x tadidy-images` shows all of them.
+- In the field « Étiquettes » (Tags) of the sheet, `TAB` completes the
+  full text with one known tag: it does not complete the second tag.
+- A removed image waits in a temporary file for « Annuler » (Undo).
+  The system deletes this file later.
 - Tadidy copies your own image (`:TADIDY_IMAGE:`) only into the
   library, when you choose it. When a file out of the library moves, the
   entry gets its default image back. Your image has no animation.
-- `M-x tadidy-images` reads all the headings of the agenda files to
-  count the entries of an image. It compares the paths: a link to the
+- `M-x tadidy-images` reads all the headings of the agenda files once
+  for each image, to count the entries of the image. It compares the paths: a link to the
   same file does not count.
 - The fixed size of the texts on the screen (labels of 12 points,
   hours of 10 points at all zooms) needs a rary version that has it.
