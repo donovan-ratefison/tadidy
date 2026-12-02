@@ -698,8 +698,10 @@ title shows in the echo area under the pointer.
 
 A corridor at least 1.5 times as wide as the view: a vault of
 blue-gray bricks with regular arches on pillars, a lamp on each
-pillar, pipes and grates in each arch, a quay of stone above running
-water, and drops that fall from the vault. The doors stand at the
+pillar, pipes low on the wall that pour on the quay and grates in the
+quay in each arch, a quay of stone above running water, and drops that
+fall from the vault. Nothing floats: each prop stands on the ground,
+hangs on a wall with a visible support, or hangs from the ceiling. The doors stand at the
 center of the arches. The sewer is dark in the two themes.
 
 A room fills the canvas: the ground and the vault fill the height of
@@ -725,8 +727,9 @@ dust in it.
   subtask has a lit floor. When all is done, the tower gets its roof.
   A ladder and a platform go to each floor: climb with `↑`.
 - The check boxes `- [ ]` of the body of the entry are small objects
-  on the workbench, at the right. Jump on the workbench to get near
-  them.
+  on the top of the workbench, at the right, two on each workbench in
+  a row: a new workbench comes for each two boxes. Jump on the
+  workbench to get near them.
 - Each floor and each check box is a full object: popover, bubble,
   `t`, `RET`, `Suppr` (Delete), undo.
 
@@ -753,7 +756,8 @@ light. Golden dust floats in the light.
 
 - Each heading of level 1 is a room. The rooms stand side by side, in
   the order of the file, with an arch between two rooms. A room
-  without objects shows, empty. The sign on its wall gives its title
+  without objects shows, empty. The sign on its wall, above the
+  windows, gives its title
   under the pointer.
 - Each heading of level 2 is an object of its room. Its drawing follows
   the rules of the road (`TADIDY_IMAGE`, `TADIDY_ASSET`, the tags, the
@@ -789,8 +793,8 @@ light the sidewalk. Leaves fly, and birds cross the sky.
 - Each entry with a TODO keyword, at any level, with a date or not, is
   a house. A heading without a keyword is not in the district.
 - The houses stand in blocks: one block for each keyword of the file
-  (`#+TODO:`, else `org-todo-keywords`), in their order. A sign at the
-  start of each block gives the keyword under the pointer. A block
+  (`#+TODO:`, else `org-todo-keywords`), in their order. A sign on a
+  post at the start of each block gives the keyword under the pointer. A block
   without houses keeps its place.
 - The drawing of a house gives its state: a house to build for an open
   keyword, a house in work for DOING, NEXT, STARTED, EN-COURS or the
@@ -819,7 +823,7 @@ light the sidewalk. Leaves fly, and birds cross the sky.
 - A found way stays visible: Tadidy keeps it in the list `:found` of
   its state file (`tadidy/state.eld` in `user-emacs-directory`).
 - A secret room opens in the cave: violet and turquoise rock,
-  stalactites, crystals that move with their halos, rocks, and
+  stalactites, crystals on the ground that move with their halos, rocks, and
   fireflies in place of the drops. A workshop keeps its tower. A room
   file keeps the layout of its kind: the memory palace (with its
   objects on the ground, no pedestals) or the project district.

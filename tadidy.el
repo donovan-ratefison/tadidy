@@ -8800,11 +8800,11 @@ a decor only: a secret place has :look cave, see `tadidy--place-look'.")
     (district
      (light :sky #x5f6fae :sky2 #xf6b98c :night #x1b2148 :night2 #x4a3d6b :sun #xffd27a
             :far #xb48e98 :near #x96707e :window #xffe3a3 :walk #xd8cfc2 :curb #xa89d90
-            :road #x847b78 :cobble #x968c87 :lamp #xffd27a :leaf #xd9822b :hud #xfff7ea
+            :road #x847b78 :cobble #x968c87 :lamp #xffd27a :leaf #xd9822b :hud #xfff7ea :iron #x77738a
             :outline #x3a4270)
      (dark :sky #x283058 :sky2 #xa8606a :night #x0c1028 :night2 #x2a2442 :sun #xf3b847
            :far #x4b3d55 :near #x3c3046 :window #xf3c06a :walk #x6d665e :curb #x4f4943
-           :road #x3d3936 :cobble #x47423f :lamp #xf6c46a :leaf #xc06a2a :hud #xece4d4
+           :road #x3d3936 :cobble #x47423f :lamp #xf6c46a :leaf #xc06a2a :hud #xece4d4 :iron #x45425a
            :outline #x1b2148))
     (cave
      (light :rock #x2a1d45 :wall #x4b3470 :wall2 #x2e2148 :stone #x5d4688 :floor #x3d2c5e
@@ -9030,7 +9030,7 @@ tower."
                  (left (- tc (/ tw 2)))
                  (bx (+ left tw 200))
                  ;; The workbench: images of 120 units, two boxes on each.
-                 (bw (* 120 (max 2 (ceiling (+ 60 (* 60 (length checks))) 120.0))))
+                 (bw (* 120 (ceiling (length checks) 2.0)))
                  (items (list (tadidy--exit-item 40)))
                  (platforms nil)
                  (ladders nil)
@@ -9044,15 +9044,17 @@ tower."
                         items)
                (push (list (- left 70) yb (+ tw 140)) platforms)
                (push (list (- left 66) yb (if (= i 0) 0 (+ yb fh))) ladders))
-      ;; A check box is a small task on the workbench.
+      ;; A check box is a small task on the top of a workbench, at
+      ;; y -45 (see `workbench.svg'): two on each, in a row.
       (cl-loop for c in checks
                for j from 0
                do (push (append c (list :asset (if (plist-get c :done) 'task-done 'task)
-                                        :x (+ bx 46 (* j 60)) :y -104 :w 28 :h 32 :check t :place t
+                                        :x (+ bx (* 120 (/ j 2)) (if (cl-evenp j) 22 70)) :y -77 :w 28 :h 32
+                                        :check t :place t
                                         :subtitle (if (plist-get c :done) "Case cochée" "Case à cocher")))
                         items))
       (when checks
-        (push (list bx -72 bw) platforms))
+        (push (list bx -45 bw) platforms))
       (setq ceiling (min tadidy--ceiling (- (+ base (* (length floors) fh)) 260)))
       (list :items (reverse items)
             :platforms (nreverse platforms)
@@ -9063,7 +9065,7 @@ tower."
             :tower (list tc (- (+ base (* (length floors) fh)))
                          (and floors (cl-every (lambda (it) (plist-get it :done)) (append floors checks))
                               t))
-            :bench (and checks (list bx -72 bw))))))
+            :bench (and checks (list bx -45 bw))))))
 
 (defun tadidy--file-layout (place)
   "Return the layout of the room file of PLACE: its entries in a row, or nil.
@@ -9120,9 +9122,9 @@ See `tadidy--place-kinds' and `tadidy--place-read'."
   "Return the decor of the sewer of LAYOUT in the theme DARK.
 See `tadidy--place-kinds'.  A corridor of blue-gray bricks: a pillar
 every 600 units with a lamp and its light, an arch of the vault
-between two pillars, a pipe and a grate in each arch, a quay of stone
-above the water that runs, a shade below the vault, and drops that
-fall.  The vault starts at the :ceiling of LAYOUT.  The node IDs
+between two pillars, a pipe and a grate on the quay in each arch, a
+quay of stone above the water that runs, a shade below the vault, and
+drops that fall.  The vault starts at the :ceiling of LAYOUT.  The node IDs
 start with PREFIX.  Each door has a sign above it."
   (let* ((c (lambda (key) (tadidy--place-color 'sewer key dark)))
          (x0 (plist-get layout :x0))
@@ -9149,7 +9151,9 @@ start with PREFIX.  Each door has a sign above it."
                                 (list (funcall c (if (< (funcall rand) 0.5) :brick :brick2)) 0.75))))
       ;; Pillars and the arches of the vault between them, with a lamp
       ;; and its light on each pillar, a pipe and a grate in each arch.
-      ;; A door stands at the center of an arch, between them.
+      ;; A door stands at the center of an arch, between them.  A pipe
+      ;; comes out of the wall low: its water falls on the quay.  The
+      ;; grates lie on the quay.
       (cl-loop for px from (* 600 (floor a 600)) to b by 600
                for n from 0
                for ly = (+ top 300)
@@ -9167,11 +9171,11 @@ start with PREFIX.  Each door has a sign above it."
                (add 'ellipse (list px 6 220 22)
                     (list 'radial px 6 220 (funcall c :lamp) 0.35 (funcall c :lamp) 0.0))
                (node (format "lamp%d" n) 'sewer-lamp (- px 15) (- ly 17))
-               (node (format "pipe%d" n) 'sewer-pipe (+ px 100) (+ top 170))
+               (node (format "pipe%d" n) 'sewer-pipe (+ px 100) -87)
                (when (cl-oddp n)
-                 (node (format "pipe%db" n) 'sewer-pipe (+ px 440) (+ top 230)))
-               (when-let* ((gx (tadidy--free-x busy (+ px 420) 80)))
-                 (node (format "grate%d" n) 'sewer-grate gx -50)))
+                 (node (format "pipe%db" n) 'sewer-pipe (+ px 480) -87))
+               (when-let* ((gx (tadidy--free-x busy (+ px 380) 80)))
+                 (node (format "grate%d" n) 'sewer-grate gx -21)))
       ;; The quay with its stones, its edge and its curb, then the water
       ;; with streaks.
       (add 'rect (list a 0 b 26 0) (list (funcall c :floor) 1.0))
@@ -9270,9 +9274,10 @@ ladders are in each decor: see `tadidy--structure'."
 (defun tadidy--cave-decor (layout dark prefix)
   "Return the decor of the cave of LAYOUT in the theme DARK.
 See `tadidy--place-kinds'.  A cave of violet rock: stalactites below
-the :ceiling, a rocky ground, crystals `cave-crystal' that move with
-their halos `cave-glow' and a turquoise light, rocks `cave-rock', and
-fireflies in place of the drops.  The node IDs start with PREFIX."
+the :ceiling, a rocky ground, crystals `cave-crystal' on the ground
+that move with their halos `cave-glow' and a turquoise light, rocks
+`cave-rock', and fireflies in place of the drops.  The node IDs start
+with PREFIX."
   (let* ((c (lambda (key) (tadidy--place-color 'cave key dark)))
          (x0 (plist-get layout :x0))
          (x1 (plist-get layout :x1))
@@ -9301,21 +9306,19 @@ fireflies in place of the drops.  The node IDs start with PREFIX."
                     (add 'path (list (- x w) top (+ x w) top (+ x (funcall between -10 10)) (+ top h))
                          (list (funcall c :wall2) 1.0))))
       (add 'rect (list a -1e6 b (+ top 2) 0) (list (funcall c :rock) 1.0))
-      ;; Crystals with their halo and their light, every 500 units.
-      ;; A crystal on the ground and a rock keep away from the objects,
+      ;; Crystals on the ground with their halo and their light, every
+      ;; 500 units.  A crystal and a rock keep away from the objects,
       ;; the ladders and the platforms: see `tadidy--free-x'.
       (cl-loop for x from (* 500 (floor a 500)) to b by 500
                for n from 0
-               do (let* ((high (cl-evenp n))
-                         (gx (+ x (funcall between 56 396)))
-                         (cx (if high (+ gx 24) (when-let* ((fx (tadidy--free-x busy gx 48))) (+ fx 24))))
+               do (let* ((cx (when-let* ((fx (tadidy--free-x busy (+ x (funcall between 56 396)) 48)))
+                               (+ fx 24)))
                          (rx (tadidy--free-x busy (+ x (funcall between 0 60)) 90)))
                     (when cx
-                      (add 'ellipse (list cx (if high (+ top 220) -40) 200 160)
-                           (list 'radial cx (if high (+ top 220) -40) 200 (funcall c :crystal) 0.25
-                                 (funcall c :crystal) 0.0))
-                      (node (format "glow%d" n) 'cave-glow (- cx 60) (- (if high (+ top 220) -40) 60))
-                      (node (format "crystal%d" n) 'cave-crystal (- cx 24) (if high (+ top 193) -54)))
+                      (add 'ellipse (list cx -40 200 160)
+                           (list 'radial cx -40 200 (funcall c :crystal) 0.25 (funcall c :crystal) 0.0))
+                      (node (format "glow%d" n) 'cave-glow (- cx 60) -100)
+                      (node (format "crystal%d" n) 'cave-crystal (- cx 24) -54))
                     (when rx
                       (node (format "rock%d" n) 'cave-rock rx -50))))
       ;; A rocky ground, and its edge.
@@ -10312,7 +10315,8 @@ has :rooms ((X0 X1 MARKER TITLE) ...)."
                (taken (lambda (cx) (seq-some (lambda (o) (< (abs (- (car (plist-get o :at)) cx)) 60)) free)))
                (i 0)
                (right 0))
-          (push (tadidy--room-item 'room-sign (+ x 40) -250 :title (plist-get room :title)
+          ;; The sign hangs on the wall, above the frieze of the windows.
+          (push (tadidy--room-item 'room-sign (+ x 40) -500 :title (plist-get room :title)
                                     :subtitle (format "Pièce · %d objet%s" (length objects)
                                                       (if (cdr objects) "s" "")))
                 items)
@@ -10406,7 +10410,8 @@ floats in the light.  The node IDs start with PREFIX."
                     (list 'radial wx (+ top 100) 260 (funcall c :lamp) (if night 0.45 0.18) (funcall c :lamp) 0.0))
                (when night
                  (add 'ellipse (list wx 0 240 26) (list 'radial wx 0 240 (funcall c :lamp) 0.35 (funcall c :lamp) 0.0)))
-               (node (format "lamp%d" n) 'palace-lamp (- wx 66) (+ top 4))
+               ;; The top of the chain (y 4 of 100 in its image) is on the ceiling.
+               (node (format "lamp%d" n) 'palace-lamp (- wx 66) (- top 5))
                (unless (seq-some (lambda (ax) (< (abs (- ax px)) (+ half 50))) arches)
                  (node (format "col%d" n) 'palace-column (- px 45) -306)))
       ;; The floor of soft checks, and the carpet of each room.
@@ -10596,7 +10601,8 @@ district is as wide as the view at least.  The layout also has
       (dolist (word words)
         (let ((houses (seq-filter (lambda (e) (equal word (plist-get e :todo))) entries))
               (x0 x))
-          (push (tadidy--room-item 'room-sign x 0 :title word
+          ;; The sign stands on a post: see `tadidy--district-decor'.
+          (push (tadidy--room-item 'room-sign x -60 :title word
                                     :subtitle (format "%d entrée%s" (length houses) (if (cdr houses) "s" "")))
                 items)
           (setq x (+ x 100))
@@ -10656,9 +10662,9 @@ One undo step.  A done keyword celebrates, as `tadidy--done'."
 See `tadidy--place-kinds'.  A street at the end of the day: the sky of
 the evening (dark blue at night) with a low sun or the moon, two rows
 of facades with a parallax and their windows (lit at night), the
-sidewalk, the curb and the cobbles, and street lamps with their light
-at night.  Leaves fly; birds cross the sky.  The node IDs start with
-PREFIX."
+sidewalk, the curb and the cobbles, a post under the sign of each
+block, and street lamps with their light at night.  Leaves fly; birds
+cross the sky.  The node IDs start with PREFIX."
   (let* ((c (lambda (key) (tadidy--place-color 'district key dark)))
          (night (tadidy--night-p (cdr (tadidy--now))))
          (x0 (plist-get layout :x0))
@@ -10712,6 +10718,12 @@ PREFIX."
                       (list 'radial px -128 170 (funcall c :lamp) 0.4 (funcall c :lamp) 0.0))
                  (add 'ellipse (list px 6 150 18)
                       (list 'radial px 6 150 (funcall c :lamp) 0.4 (funcall c :lamp) 0.0))))
+      ;; The post of the sign of each block.
+      (dolist (it (plist-get layout :items))
+        (when (eq 'room-sign (plist-get it :asset))
+          (let ((px (+ (plist-get it :x) (/ (plist-get it :w) 2.0))))
+            (add 'rect (list (- px 3) (- (+ (plist-get it :y) (plist-get it :h)) 4) (+ px 3) 0 1)
+                 (list (funcall c :iron) 1.0)))))
       ;; The walls at the ends.
       (add 'rect (list a -1e6 (- x0 10) 1e6 0) (list (funcall c :near) 1.0) 1.0 'front)
       (add 'rect (list (+ x1 10) -1e6 b 1e6 0) (list (funcall c :near) 1.0) 1.0 'front))

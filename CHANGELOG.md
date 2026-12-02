@@ -37,6 +37,18 @@ panels with its action `month`, and `rary-appearance-changed-hook`).
   appearance. In the appearance `auto`, a new Emacs theme
   (`load-theme`) changes the look of the game too.
 
+### Fixed: rooms, nothing floats
+
+- Each prop of a place stands on the ground, hangs on a wall with a
+  visible support, or hangs from the ceiling. The pipes of the sewer
+  come out of the wall low and pour on the quay; the grates lie in the
+  quay. The check boxes of the workshop stand on the top of the
+  workbench, two on each, with a new workbench for each two boxes.
+  The crystals of the cave stand on the ground. The sign of a hall of
+  the palace hangs above the windows, and the sign of a block of the
+  district stands on a post. A test checks the bottom of each prop on
+  the ground of each place.
+
 ### Rooms
 
 - A room is a view of Org under the road, never a separate base. The

@@ -700,9 +700,11 @@ titre complet s'affiche dans la zone d'écho sous le pointeur.
 
 Un couloir au moins 1,5 fois plus large que la vue : une voûte de
 briques bleu-gris aux arches régulières sur des piliers, une lampe sur
-chaque pilier, des canalisations et des grilles dans chaque arche, un
-quai de pierre au-dessus de l'eau qui coule, et des gouttes qui
-tombent de la voûte. Les portes sont au centre des arches. Le
+chaque pilier, dans chaque arche des canalisations basses qui coulent
+sur le quai et des grilles dans le quai, un quai de pierre au-dessus
+de l'eau qui coule, et des gouttes qui tombent de la voûte. Rien ne
+flotte : chaque accessoire est posé au sol, fixé au mur avec un
+support visible ou suspendu au plafond. Les portes sont au centre des arches. Le
 souterrain est sombre dans les deux thèmes.
 
 Une salle remplit le canevas : le sol et la voûte remplissent la
@@ -728,8 +730,9 @@ un rayon de lumière et de la poussière dedans.
   toit. Une échelle et une plateforme mènent à chaque étage : montez
   avec `↑`.
 - Les cases à cocher `- [ ]` du corps de l'entrée sont de petits
-  objets sur l'établi, à droite. Sautez sur l'établi pour vous en
-  approcher.
+  objets posés sur le plateau de l'établi, à droite, deux par établi,
+  rangées : un établi de plus vient pour chaque paire de cases. Sautez
+  sur l'établi pour vous en approcher.
 - Chaque étage et chaque case est un objet complet : popover, bulle,
   `t`, `RET`, `Suppr`, annulation.
 
@@ -757,7 +760,8 @@ lumière.
 
 - Chaque titre de niveau 1 est une pièce. Les pièces sont côte à côte,
   dans l'ordre du fichier, avec une arche entre deux pièces. Une pièce
-  sans objet reste visible, vide. L'enseigne sur son mur donne son
+  sans objet reste visible, vide. L'enseigne sur son mur, au-dessus
+  des fenêtres, donne son
   titre sous le pointeur.
 - Chaque titre de niveau 2 est un objet de sa pièce. Son dessin suit
   les règles de la route (`TADIDY_IMAGE`, `TADIDY_ASSET`, les
@@ -795,7 +799,7 @@ et des oiseaux traversent le ciel.
   est une maison. Un titre sans mot TODO n'est pas dans le quartier.
 - Les maisons sont groupées en pâtés : un pâté pour chaque mot du
   fichier (`#+TODO:`, sinon `org-todo-keywords`), dans leur ordre. Un
-  panneau au début de chaque pâté donne le mot sous le pointeur. Un
+  panneau sur un poteau au début de chaque pâté donne le mot sous le pointeur. Un
   pâté sans maison garde sa place.
 - Le dessin d'une maison donne son état : une maison à construire pour
   un état ouvert, une maison en travaux pour DOING, NEXT, STARTED,
@@ -825,7 +829,7 @@ et des oiseaux traversent le ciel.
   `:found` de son fichier d'état (`tadidy/state.eld` dans
   `user-emacs-directory`).
 - Une salle secrète s'ouvre dans la grotte : roche violette et
-  turquoise, stalactites, cristaux animés avec leurs halos, rochers,
+  turquoise, stalactites, cristaux animés posés au sol avec leurs halos, rochers,
   et lucioles à la place des gouttes. Un atelier garde sa tour. Un
   fichier de salle garde la mise en page de sa sorte : le palais de
   mémoire (ses objets au sol, sans socle) ou le quartier de projet.
