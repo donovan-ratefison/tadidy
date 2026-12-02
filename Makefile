@@ -32,7 +32,7 @@ test:
 	  -l test/tadidy-life-test.el -l test/tadidy-add-test.el -l test/tadidy-juice-test.el \
 	  -l test/tadidy-edit-test.el -l test/tadidy-glance-test.el -l test/tadidy-panel-test.el -l test/tadidy-sheet-test.el \
 	  -l test/tadidy-rituals-test.el -l test/tadidy-rooms-test.el -l test/tadidy-rooms2-test.el \
-	  -l test/tadidy-palace-objects-test.el -l test/tadidy-create-test.el \
+	  -l test/tadidy-palace-objects-test.el -l test/tadidy-create-test.el -l test/tadidy-palace-decor-test.el \
 	  -l test/tadidy-showcase-test.el -l test/tadidy-chords-test.el \
 	  -f ert-run-tests-batch-and-exit
 

@@ -763,9 +763,10 @@ units around them, see `tadidy--busy'."
 ;;;; Finish: texts of the HUD, titles of the rooms, cut of the breadcrumb
 
 (ert-deftest tadidy-rooms-test-hud-colors ()
-  ;; A light top (the light palace): dark texts, no outline, as the road.
-  ;; Elsewhere: light texts with a thin outline in a dark tone of the place.
-  (should-not (tadidy--place-color 'palace :outline nil))
+  ;; The light palace: dark texts with a light outline, for its light
+  ;; and its dark rooms.  Elsewhere: light texts with a thin outline in
+  ;; a dark tone of the place.
+  (should (= #xfff7ea (tadidy--place-color 'palace :outline nil)))
   (should (= #x3a3852 (tadidy--place-color 'palace :hud nil)))
   (dolist (kind '(sewer workshop district cave))
     (dolist (dark '(nil t))

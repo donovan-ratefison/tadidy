@@ -4225,11 +4225,15 @@ not an Org entry, see `tadidy--place-item-menu' and
 The actions are Entrer (or Sortir), then for an Org entry Ouvrir,
 Fait (Cocher for a check box) and Supprimer.  An object of the palace
 also has \"Modifier l'objet…\" (see `tadidy--object-panel') and the
-chips Taille."
+chips Taille.  The sign of a room of the palace has \"Décor de la
+pièce…\": see `tadidy--decor-panel'."
   (let* ((board (current-buffer))
          (marker (plist-get item :marker))
          (object (plist-get item :object))
-         (scale (or (plist-get item :scale) 1.0)))
+         (scale (or (plist-get item :scale) 1.0))
+         (room (and (eq (plist-get item :asset) 'room-sign)
+                    (eq 'palace (tadidy--place-look (car tadidy--places)))
+                    (tadidy--palace-room-at (+ (plist-get item :x) (/ (plist-get item :w) 2.0))))))
     (tadidy--show-menu
      (list :title (plist-get item :title)
            :subtitle (plist-get item :subtitle)
@@ -4249,7 +4253,8 @@ chips Taille."
                                                                   (t "Cocher"))
                                         :badge ,(tadidy--key 'tadidy-done)
                                         :disabled ,(and (plist-get item :done) (not (plist-get item :check)) t))
-                                       (:value delete :title "Supprimer" :badge ,(tadidy--key 'tadidy-delete))))))))
+                                       (:value delete :title "Supprimer" :badge ,(tadidy--key 'tadidy-delete))))
+                              ,@(and room '((:value decor :title "Décor de la pièce…")))))))
              ,@(and object
                     `((:label "Taille"
                        :items ((:type chips :key size :value ,(car (assoc scale tadidy--sizes))
@@ -4268,7 +4273,8 @@ chips Taille."
                  ('open (tadidy--activate id))
                  ('edit (tadidy--object-panel nil nil id))
                  ('done (tadidy--done id))
-                 ('delete (tadidy--delete id)))))))))))
+                 ('delete (tadidy--delete id))
+                 ('decor (tadidy--decor-panel room)))))))))))
 
 ;;;;; Verbs
 
@@ -9170,11 +9176,18 @@ a decor only: a secret place has :look cave, see `tadidy--place-look'.")
      (light :marble #xf6efe3 :marble2 #xe9dfcd :vein #xd8c9ae :ceiling #xe2d5bd :floor #xf1e8d8
             :floor2 #xd9c8a8 :carpet #xa8443c :gold #xe2b04a :sky #xd7ecf6 :night #x27335e
             :frame #xcdbb98 :shade #x6b5a40 :lamp #xffd98a :dust #xf3c96a :hud #x3a3852
-            :outline nil)
+            :outline #xfff7ea)
      (dark :marble #x4b453a :marble2 #x3d382f :vein #x5d5646 :ceiling #x332f27 :floor #x4f483b
            :floor2 #x37312a :carpet #x6e2a26 :gold #xd9a53a :sky #x51657d :night #x161d38
            :frame #x6b604c :shade #x0d0b08 :lamp #xf6c46a :dust #xf6d58f :hud #xece4d4
            :outline #x332f27))
+    (palace-library
+     (light :ceiling #x3f2a1c :frame #x4a3222 :gold #xc9a050 :shade #x1a100a :wood #x6b4a32
+            :wood2 #x563a26 :back #x2e1f15 :shelf #x3f2a1c :book #x9a5548 :brass #xb8913e
+            :lamp #xffd98a :floor #x7a5638 :floor2 #x5e412a)
+     (dark :ceiling #x24170e :frame #x2c1d12 :gold #xb08a3a :shade #x0a0604 :wood #x3e2a1c
+           :wood2 #x2f1f14 :back #x1a110b :shelf #x24170e :book #x6e3e36 :brass #x9a7834
+           :lamp #xf6c46a :floor #x4a3322 :floor2 #x36251a))
     (district
      (light :sky #x5f6fae :sky2 #xf6b98c :night #x1b2148 :night2 #x4a3d6b :sun #xffd27a
             :far #xb48e98 :near #x96707e :window #xffe3a3 :walk #xd8cfc2 :curb #xa89d90
@@ -9194,8 +9207,10 @@ a decor only: a secret place has :look cave, see `tadidy--place-look'.")
   "Colors #xRRGGBB of the places, for each kind, in the light and the dark theme.
 The sewer is dark in the two themes: lamps light it.  :hud is the color
 of the texts of the HUD and :outline their thin outline, a dark tone
-of the place.  A place with a light top (the light palace) has dark
-texts and no outline, as the road.")
+of the place.  The light palace has dark texts with a light outline:
+its rooms can be light or dark, see `tadidy--palace-decor'.
+`palace-library' is the decor `bibliotheque' of a room of the
+palace.")
 
 (defconst tadidy--room-assets
   '((room-manhole 132 36 panel) (room-door 60 60 panel) (room-exit 45 85 panel)
@@ -11050,9 +11065,14 @@ workshop at once: a secret way is found at once."
 X, Y is the world point of the menu, or nil.  The palace has Nouvelle
 pièce too, see `tadidy--room-panel'.  Its Nouvel objet… makes the
 object at X, Y, else at the place of the player: see
-`tadidy--object-panel'."
-  (let ((board (current-buffer))
-        (kind (plist-get (car tadidy--places) :kind)))
+`tadidy--object-panel'.  Its \"Décor de cette pièce…\" is for the
+room at X, else the room of the player: see `tadidy--decor-panel'.  A
+secret palace has the decor of the cave: no decor of the room."
+  (let* ((board (current-buffer))
+         (place (car tadidy--places))
+         (kind (plist-get place :kind))
+         (room (and (eq kind 'palace) (not (plist-get place :look))
+                    (tadidy--palace-room-at (or x (tadidy-motion-state-x tadidy--body))))))
     (tadidy--show-menu
      (list :title (plist-get (car tadidy--places) :title)
            :width 340
@@ -11060,8 +11080,9 @@ object at X, Y, else at the place of the player: see
                                  :rows (,@(pcase kind
                                             ('workshop '((:value create :title "Nouvelle sous-tâche…")))
                                             ('sewer '((:value create :title "Nouvelle salle…")))
-                                            ('palace '((:value create :title "Nouvel objet…")
-                                                       (:value room :title "Nouvelle pièce…")))
+                                            ('palace `((:value create :title "Nouvel objet…")
+                                                       (:value room :title "Nouvelle pièce…")
+                                                       ,@(and room '((:value decor :title "Décor de cette pièce…")))))
                                             ('district '((:value create :title "Nouvelle entrée…"))))
                                         (:value leave :title "Sortir"
                                          :badge ,(tadidy--key 'tadidy-escape))))))))
@@ -11071,6 +11092,7 @@ object at X, Y, else at the place of the player: see
            (pcase (alist-get 'do values)
              ('create (if (eq kind 'palace) (tadidy--object-panel x y) (tadidy-capture)))
              ('room (tadidy--room-panel))
+             ('decor (tadidy--decor-panel room))
              ('leave (tadidy-leave)))))))))
 
 ;;;;;; Files of the rooms
@@ -11128,6 +11150,36 @@ See `tadidy--palace-hold'.")
 (defconst tadidy--palace-tour-speed 600
   "Speed in world units per second of the camera in the walk of memory.")
 
+(defconst tadidy--palace-decors
+  '((marbre "Marbre") (jade "Jade") (rose "Rose poudré") (ardoise "Ardoise")
+    (bibliotheque "Bibliothèque") (jardin "Jardin") (grotte "Grotte") (image "Image"))
+  "The decors of a room of the palace: (DECOR LABEL).
+DECOR is a value of the property TADIDY_DECOR of the heading of the
+room.  The first four are marble: see `tadidy--palace-tints'.  The
+decor `image' shows the image file of the property TADIDY_BACKGROUND
+on the wall.  See `tadidy--palace-decor'.")
+
+(defconst tadidy--palace-tints '((marbre . 0) (jade . 120) (rose . -45) (ardoise . 180))
+  "The marble decors of the palace: (DECOR . DEGREES).
+DEGREES turns the hue of the marble colors of the palette `palace':
+see `tadidy--palace-color'.  A room without decor has the marble of
+its rank, in this order: see `tadidy--palace-room-decor'.")
+
+(defun tadidy--palace-room-decor (decor background rank)
+  "Return (DECOR FILE), the decor of a room of the palace.
+DECOR and BACKGROUND are the values of the properties TADIDY_DECOR and
+TADIDY_BACKGROUND, strings or nil.  FILE is the absolute name of the
+image of the decor `image', else nil.  A missing or unknown DECOR,
+or `image' without a readable file, gives the marble of RANK, the
+rank of the room from 0: the tints of `tadidy--palace-tints' in turn."
+  (let ((decor (and decor (car (assq (intern-soft (downcase (string-trim decor)))
+                                     tadidy--palace-decors))))
+        (file (and background (expand-file-name (string-trim background)))))
+    (cond ((and (eq decor 'image) file (file-readable-p file) (not (file-directory-p file)))
+           (list 'image file))
+          ((and decor (not (eq decor 'image))) (list decor nil))
+          (t (list (car (nth (mod rank (length tadidy--palace-tints)) tadidy--palace-tints)) nil)))))
+
 (defun tadidy--first-line ()
   "Return the first line of text of the body of the heading at point, or nil.
 The planning line, the properties and the drawers do not count."
@@ -11140,10 +11192,12 @@ The planning line, the properties and the drawers do not count."
 
 (defun tadidy--palace-rooms (buf)
   "Return the rooms of the palace in the Org buffer BUF, in the order of the file.
-A room is a plist (:marker MARKER :title TITLE :objects OBJECTS).  An
-object is an entry of `tadidy--entry-here' with :at (X . Y), from its
-properties TADIDY_X and TADIDY_Y, or nil without them, and :subtitle,
-the first line of its body.  Y is 0 or less."
+A room is a plist (:marker MARKER :title TITLE :objects OBJECTS
+:decor DECOR :background FILE), with DECOR and FILE of
+`tadidy--palace-room-decor'.  An object is an entry of
+`tadidy--entry-here' with :at (X . Y), from its properties TADIDY_X
+and TADIDY_Y, or nil without them, and :subtitle, the first line of
+its body.  Y is 0 or less."
   (with-current-buffer buf
     (org-with-wide-buffer
      (goto-char (point-min))
@@ -11151,10 +11205,13 @@ the first line of its body.  Y is 0 or less."
        (while (re-search-forward "^\\(\\*\\*?\\) " nil t)
          (goto-char (match-beginning 0))
          (if (= 1 (length (match-string 1)))
-             (push (list :marker (point-marker)
-                         :title (substring-no-properties (org-link-display-format (org-get-heading t t t t)))
-                         :objects nil)
-                   rooms)
+             (pcase-let ((`(,decor ,file) (tadidy--palace-room-decor (org-entry-get nil "TADIDY_DECOR")
+                                                                     (org-entry-get nil "TADIDY_BACKGROUND")
+                                                                     (length rooms))))
+               (push (list :marker (point-marker)
+                           :title (substring-no-properties (org-link-display-format (org-get-heading t t t t)))
+                           :objects nil :decor decor :background file)
+                     rooms))
            (when rooms
              (let ((x (org-entry-get nil "TADIDY_X"))
                    (y (org-entry-get nil "TADIDY_Y")))
@@ -11193,7 +11250,8 @@ without :at stands on the next free pedestal of its room.  Nothing is
 written in Org.  A secret palace (see `tadidy--place-look') has no
 pedestals and no hangers: its objects stand on the ground.  The
 palace is as wide as the view at least.  The layout also has :rooms
-\((X0 X1 MARKER TITLE) ...)."
+\((X0 X1 MARKER TITLE DECOR BACKGROUND) ...), with the :decor and the
+:background of `tadidy--palace-rooms'."
   (when-let* ((buf (tadidy--room-buffer (plist-get place :source))))
     (let* ((secret (plist-get place :look))
            (top (if secret 0 (- (cdr (tadidy--room-size 'palace-pedestal)))))
@@ -11242,29 +11300,94 @@ palace is as wide as the view at least.  The layout also has :rooms
             (dolist (p pedestals)
               (push p platforms))
             (let ((x1 (+ x (max (+ (funcall slot (1- n)) 150) (+ right 100)))))
-              (push (list x x1 (plist-get room :marker) (plist-get room :title)) rooms)
+              (push (list x x1 (plist-get room :marker) (plist-get room :title)
+                          (plist-get room :decor) (plist-get room :background))
+                    rooms)
               (setq x (+ x1 arch))))))
       (list :items (nreverse items) :platforms (nreverse platforms) :ladders nil
             :x0 0 :x1 (max (if rooms (- x arch -100) 700) (tadidy--place-view-width tadidy--ceiling))
             :ceiling tadidy--ceiling :bottom 320 :rooms (nreverse rooms)))))
 
 (defun tadidy--palace-room-at (x)
-  "Return the room (X0 X1 MARKER TITLE) of the palace at X, or nil without a room.
-The half of an arch goes with each room beside it.  Out of the rooms,
-the nearest room."
+  "Return the room (X0 X1 MARKER TITLE DECOR BACKGROUND) of the palace at X.
+See `tadidy--palace-layout'.  The half of an arch goes with each room
+beside it.  Out of the rooms, the nearest room.  Without a room,
+return nil."
   (let ((rooms (plist-get tadidy--place-layout :rooms))
         (half (/ (car (tadidy--room-size 'palace-arch)) 2)))
     (or (seq-find (lambda (r) (< x (+ (nth 1 r) half))) rooms)
         (car (last rooms)))))
 
+(defun tadidy--palace-color (decor key dark)
+  "Return the color KEY of the marble DECOR of the palace in the theme DARK.
+DECOR is a key of `tadidy--palace-tints'.  The colors of the marble,
+of the ceiling, of the floor and of the frames turn their hue.  The
+other keys are the colors of the palette `palace'."
+  (let ((color (tadidy--place-color 'palace key dark))
+        (degrees (alist-get decor tadidy--palace-tints 0)))
+    (if (and (/= degrees 0) (memq key '(:marble :marble2 :vein :ceiling :floor :floor2 :frame)))
+        (tadidy--hue color degrees)
+      color)))
+
+(defun tadidy--wall-image (file w h)
+  "Return an image file that covers a wall of W by H units with the image FILE.
+rary keeps the proportions of an image and draws no raster image in
+an SVG file.  So ImageMagick (or GraphicsMagick) crops FILE at its
+center to the proportions of W by H, at two pixels for each unit.
+The crop goes in \"tadidy/backgrounds/\" of `user-emacs-directory',
+with a name from the name of FILE, its time of change, its size, W
+and H: a crop that exists is not made again.  Without the program,
+or when it fails, return FILE: rary shows it whole, at the bottom
+center of the wall.  Return nil when FILE cannot be read."
+  (when (and (file-readable-p file) (not (file-directory-p file)))
+    (let* ((w (round w))
+           (h (round h))
+           (attrs (file-attributes file))
+           (dir (expand-file-name "tadidy/backgrounds/" user-emacs-directory))
+           (out (expand-file-name
+                 (format "%s.%s"
+                         (sha1 (format "%s %S %d %d %d" file (file-attribute-modification-time attrs)
+                                       (file-attribute-size attrs) w h))
+                         (if (string-match-p "\\.jpe?g\\'" (downcase file)) "jpg" "png"))
+                 dir))
+           (magick (or (executable-find "magick") (executable-find "convert")))
+           (size (format "%dx%d" (* 2 w) (* 2 h))))
+      (cond ((file-exists-p out) out)
+            ((not magick) file)
+            (t (make-directory dir t)
+               (if (and (eql 0 (call-process magick nil nil nil (expand-file-name file) "-auto-orient"
+                                             "-resize" (concat size "^") "-gravity" "center"
+                                             "-extent" size out))
+                        (file-exists-p out))
+                   out
+                 file))))))
+
 (defun tadidy--palace-decor (layout dark prefix)
   "Return the decor of the palace of LAYOUT in the theme DARK.
-See `tadidy--place-kinds'.  Halls of cream marble with veins, columns,
-tall windows with the sky of the day or of the night, chandeliers
-with their warm light (stronger at night), an arch between two
-rooms, a carpet, and a floor of soft checks.  Each room has its
-pedestals.  An image of the user has a frame behind it.  Golden dust
-floats in the light.  The node IDs start with PREFIX."
+See `tadidy--place-kinds'.  Each room has its decor (see
+`tadidy--palace-decors') from the middle of the arch at its left to
+the middle of the arch at its right.  The first and the last room go
+to the walls at the ends.  A palace without rooms is of cream marble.
+- Marble: a hall of marble with veins, columns, tall windows with the
+  sky of the day or of the night, chandeliers with their warm light
+  (stronger at night), a carpet and a floor of soft checks.  The
+  colors come from `tadidy--palace-color'.
+- `bibliotheque': dark wood, bookcases full of books of varied
+  heights and colors, a reading lamp with its warm light, and a floor
+  of planks.
+- `jardin': the sky of the day or of the night, far hills, trees,
+  hedges, grass and flowers.  The sign of the room is on a post.
+- `grotte': the rock, the stalactites, the crystals and the rocks of
+  the cave, as in `tadidy--cave-decor'.
+- `image': the wall shows the image of the room (see
+  `tadidy--wall-image') from the ceiling to the wainscot, above a
+  plain floor: the tops of the pedestals stay in sight.  Without the
+  image, the room has the marble of its rank.
+Each room has its three rectangles in :backdrop, from the left to the
+right.  The rooms of marble, of the library and of the image have a
+ceiling with a cornice.  Each arch is in a wall of cream marble.  Each
+room has its pedestals.  An image of the user has a frame behind it.
+Golden dust floats in the light.  The node IDs start with PREFIX."
   (let* ((c (lambda (key) (tadidy--place-color 'palace key dark)))
          (night (tadidy--night-p (cdr (tadidy--now))))
          (x0 (plist-get layout :x0))
@@ -11273,69 +11396,262 @@ floats in the light.  The node IDs start with PREFIX."
          (b (+ x1 1500))
          (top (plist-get layout :ceiling))
          (half (/ (car (tadidy--room-size 'palace-arch)) 2))
-         (arches (mapcar (lambda (r) (+ (nth 1 r) half)) (butlast (plist-get layout :rooms))))
-         (rand (tadidy--random 2861))
-         items nodes)
-    (cl-flet ((add (kind coords fill &optional (layer 'back))
-                (push (list layer kind coords fill 1.0 'over) items))
-              (node (name asset x y &rest more)
-                (when-let* ((n (apply #'tadidy--room-node (concat prefix "-" name) asset x y dark more)))
-                  (push n nodes))))
-      ;; Veins in the marble.
-      (dotimes (_ (round (- b a) 260))
-        (let ((x (+ a (* (- b a) (funcall rand))))
-              (y (+ top 60 (* 420 (funcall rand)))))
-          (add 'path (list x y (+ x 90) (+ y 50) (+ x 92) (+ y 53) (+ x 2) (+ y 3)) (list (funcall c :vein) 0.6))))
-      ;; The ceiling, its cornice and a frieze above the windows.
-      (add 'rect (list a (- top 40) b top 0) (list (funcall c :frame) 1.0))
-      (add 'rect (list a top b (+ top 6) 0) (list (funcall c :gold) 0.8))
-      (add 'rect (list a -486 b -470 0) (list (funcall c :marble2) 1.0))
-      (add 'rect (list a -489 b -486 0) (list (funcall c :gold) 0.7))
-      ;; The wainscot.
-      (add 'rect (list a -110 b 0 0) (list (funcall c :marble2) 1.0))
-      (add 'rect (list a -114 b -110 0) (list (funcall c :gold) 0.7))
-      ;; Columns every 400 units, a window and a chandelier between two.
-      (cl-loop for px from (* 400 (floor a 400)) to b by 400
-               for n from 0
-               for wx = (+ px 200)
-               do
-               (add 'ellipse (list wx -380 66 66) (list (funcall c :frame) 1.0))
-               (add 'rect (list (- wx 66) -380 (+ wx 66) -64 0) (list (funcall c :frame) 1.0))
-               (add 'ellipse (list wx -380 58 58) (list (funcall c (if night :night :sky)) 1.0))
-               (add 'rect (list (- wx 58) -380 (+ wx 58) -72 0)
-                    (list 'linear 0 -438 0 -72 (funcall c (if night :night :sky)) 1.0
-                          (funcall c (if night :night :marble)) (if night 1.0 0.6)))
-               (add 'rect (list (- wx 2) -438 (+ wx 2) -72 0) (list (funcall c :frame) 1.0))
-               (add 'rect (list (- wx 58) -232 (+ wx 58) -228 0) (list (funcall c :frame) 1.0))
-               (unless night
-                 (add 'path (list (- wx 58) -340 (+ wx 58) -340 (+ wx 360) 0 (+ wx 60) 0)
-                      (list 'linear wx -200 (+ wx 180) 0 (funcall c :sky) 0.35 (funcall c :sky) 0.0)))
-               (add 'ellipse (list wx (+ top 100) 260 200)
-                    (list 'radial wx (+ top 100) 260 (funcall c :lamp) (if night 0.45 0.18) (funcall c :lamp) 0.0))
-               (when night
-                 (add 'ellipse (list wx 0 240 26) (list 'radial wx 0 240 (funcall c :lamp) 0.35 (funcall c :lamp) 0.0)))
-               ;; The top of the chain (y 4 of 100 in its image) is on the ceiling.
-               (node (format "lamp%d" n) 'palace-lamp (- wx 66) (- top 5))
-               (unless (seq-some (lambda (ax) (< (abs (- ax px)) (+ half 50))) arches)
-                 (node (format "col%d" n) 'palace-column (- px 45) -306)))
-      ;; The floor of soft checks, and the carpet of each room.
-      (add 'rect (list a 0 b 3 0) (list (funcall c :gold) 0.5))
-      (cl-loop for x from (* 60 (floor a 60)) below b by 60
-               for i from 0
-               do (add 'rect (list x (if (cl-evenp i) 3 33) (+ x 60) (if (cl-evenp i) 33 63) 0)
-                       (list (funcall c :floor2) 0.7)))
-      (pcase-dolist (`(,rx0 ,rx1 . ,_) (plist-get layout :rooms))
-        (add 'rect (list (+ rx0 30) -3 (- rx1 30) 4 2) (list (funcall c :carpet) 1.0))
-        (add 'rect (list (+ rx0 30) -3 (- rx1 30) -1 0) (list (funcall c :gold) 0.8)))
-      ;; The shade below the ceiling, and the walls at the ends.
-      (add 'rect (list a top b (+ top 220) 0)
-           (list 'linear 0 top 0 (+ top 220) (funcall c :shade) 0.25 (funcall c :shade) 0.0) 'front)
+         (rooms (plist-get layout :rooms))
+         (arches (mapcar (lambda (r) (+ (nth 1 r) half)) (butlast rooms)))
+         (busy (tadidy--busy layout))
+         ;; The objects and the signs: no tree stands behind them.
+         (things (tadidy--busy (list :items (plist-get layout :items))))
+         backdrop items nodes)
+    (cl-flet* ((add (kind coords fill &optional (layer 'back))
+                 (push (list layer kind coords fill 1.0 'over) items))
+               (node (name asset x y &rest more)
+                 (when-let* ((n (apply #'tadidy--room-node (concat prefix "-" name) asset x y dark more)))
+                   (push n nodes)))
+               ;; The backdrop of a room from SA to SB: above the
+               ;; ceiling, the wall, the floor.
+               (back (sa sb ceiling wall0 wall1 floor0 floor1)
+                 (push (list sa -1e6 sb top ceiling ceiling) backdrop)
+                 (push (list sa top sb 0 wall0 wall1) backdrop)
+                 (push (list sa 0 sb 1e6 floor0 floor1) backdrop))
+               ;; The ceiling from DA to DB, its cornice and the shade below it.
+               (roof (da db color)
+                 (add 'rect (list da (- top 40) db top 0) (list (funcall color :frame) 1.0))
+                 (add 'rect (list da top db (+ top 6) 0) (list (funcall color :gold) 0.8))
+                 (add 'rect (list da top db (+ top 220) 0)
+                      (list 'linear 0 top 0 (+ top 220) (funcall color :shade) 0.25 (funcall color :shade) 0.0)
+                      'front)))
+      (cl-loop
+       for tail on (or rooms (list (list x0 x1 nil nil 'marbre nil)))
+       for i from 0
+       do
+       (pcase-let* ((`(,rx0 ,rx1 ,_ ,_ ,decor ,file) (car tail))
+                    (sa (if (= i 0) a (- rx0 half)))
+                    (sb (if (cdr tail) (+ rx1 half) b))
+                    ;; The part of the room out of the walls at the ends.
+                    (da (max sa (- x0 10)))
+                    (db (min sb (+ x1 10)))
+                    ;; The ceiling and its shade stop at the walls of the arches.
+                    (ra (if (= i 0) da rx0))
+                    (rb (if (cdr tail) rx1 db))
+                    ;; The image is a mural above the wainscot.
+                    (wall (and (eq decor 'image) (tadidy--wall-image file (- rb ra) (- -114 top))))
+                    (decor (if (and (eq decor 'image) (not wall))
+                               (car (nth (mod i (length tadidy--palace-tints)) tadidy--palace-tints))
+                             decor))
+                    (rand (tadidy--random (+ 2861 i)))
+                    (between (lambda (lo hi) (+ lo (* (- hi lo) (funcall rand))))))
+         (pcase decor
+           ('bibliotheque
+            (let ((l (lambda (key) (tadidy--place-color 'palace-library key dark))))
+              (back sa sb (funcall l :ceiling) (funcall l :wood) (funcall l :wood2)
+                    (funcall l :floor) (funcall l :floor2))
+              (roof ra rb l)
+              ;; Bookcases of 240 units with a post between two: four
+              ;; shelves full of books, some with a gold band.
+              (cl-loop for px from (* 240 (floor da 240)) below db by 240
+                       for p0 = (max da px)
+                       for p1 = (min db (+ px 240))
+                       do
+                       (add 'rect (list p0 (+ top 60) p1 -150 0) (list (funcall l :back) 1.0))
+                       (dolist (sy '(-590 -460 -330 -200))
+                         (let ((x (+ p0 12)))
+                           (while (< (+ x 9) (- p1 12))
+                             (let ((w (min (funcall between 9 18) (- p1 12 x)))
+                                   (h (funcall between 70 108)))
+                               (if (< (funcall rand) 0.05)
+                                   (setq w (funcall between 14 30))
+                                 (add 'rect (list x (- sy h) (+ x w -1) sy 0)
+                                      (list (tadidy--hue (funcall l :book)
+                                                         (nth (floor (funcall between 0 7)) '(0 20 35 150 195 215 335)))
+                                            (funcall between 0.55 0.95)))
+                                 (when (< (funcall rand) 0.4)
+                                   (add 'rect (list x (- sy (* 0.75 h)) (+ x w -1) (- sy (* 0.75 h) -3) 0)
+                                        (list (funcall l :gold) 0.55))))
+                               (setq x (+ x w))))
+                           (add 'rect (list p0 sy p1 (+ sy 9) 0) (list (funcall l :shelf) 1.0))))
+                       (when (<= da px)
+                         (add 'rect (list (- px 7) (+ top 40) (+ px 7) -150 0) (list (funcall l :frame) 1.0))))
+              ;; The low cabinet with its panels, and the floor of planks.
+              (add 'rect (list da -150 db 0 0) (list (funcall l :wood) 1.0))
+              (add 'rect (list da -156 db -146 0) (list (funcall l :shelf) 1.0))
+              (cl-loop for px from (* 120 (floor da 120)) below db by 120
+                       when (and (<= da (+ px 12)) (<= (+ px 108) db))
+                       do (add 'rect (list (+ px 12) -128 (+ px 108) -16 4) (list (funcall l :shade) 0.25)))
+              (add 'rect (list da 0 db 3 0) (list (funcall l :gold) 0.35))
+              (dolist (y '(22 48))
+                (add 'rect (list da y db (+ y 2) 0) (list (funcall l :floor2) 0.8)))
+              ;; A reading lamp and its warm light.
+              (when-let* ((lx (tadidy--free-x busy (+ rx0 240) 30)))
+                (let ((lx (+ lx 15)))
+                  (add 'ellipse (list lx -250 240 220)
+                       (list 'radial lx -250 240 (funcall l :lamp) (if night 0.5 0.3) (funcall l :lamp) 0.0))
+                  (add 'path (list (- lx 26) -246 (+ lx 26) -246 (+ lx 120) 0 (- lx 120) 0)
+                       (list 'linear lx -246 lx 0 (funcall l :lamp) 0.3 (funcall l :lamp) 0.0))
+                  (add 'rect (list (- lx 2) -250 (+ lx 2) -4 1) (list (funcall l :brass) 1.0))
+                  (add 'ellipse (list lx -3 20 5) (list (funcall l :brass) 1.0))
+                  (add 'path (list (- lx 18) -290 (+ lx 18) -290 (+ lx 30) -246 (- lx 30) -246)
+                       (list (funcall l :lamp) 1.0))
+                  (add 'rect (list (- lx 30) -249 (+ lx 30) -245 1) (list (funcall l :brass) 1.0))))))
+           ('jardin
+            (let* ((g (lambda (key) (tadidy--color key dark)))
+                   (sky (funcall g (if night :night :sky))))
+              (back sa sb sky sky (funcall g (if night :night-sky :cloud)) (funcall g :forest) (funcall g :forest))
+              ;; Stars at night, the far hill and the middle hill.
+              (when night
+                (dotimes (_ (round (- db da) 90))
+                  (let ((r (funcall between 1.2 2.2)))
+                    (add 'ellipse (list (funcall between da db) (funcall between (- top 60) -330) r r)
+                         (list (funcall g :moon) (funcall between 0.4 0.8))))))
+              (add 'path (tadidy--hill-path da db 0 (cdr (nth 0 tadidy--hills)))
+                   (list (funcall g :slate) (funcall g :far-a)))
+              (add 'path (tadidy--hill-path da db 0 (cdr (nth 1 tadidy--hills)))
+                   (list (funcall g :leaf) (funcall g :mid-a)))
+              ;; Trees, not behind an object or a sign, then hedges.
+              (let ((x (+ ra (funcall between 40 160))))
+                (while (< x (- rb 60))
+                  (let ((k (funcall between 0.8 1.15)))
+                    (unless (seq-some (lambda (r) (< (- (car r) 40) x (+ (cdr r) 40))) things)
+                      (add 'rect (list (- x (* 7 k)) (* -150 k) (+ x (* 7 k)) 0 2) (list (funcall g :wood) 1.0))
+                      (add 'ellipse (list x (* -190 k) (* 62 k) (* 70 k)) (list (funcall g :forest) 1.0))
+                      (add 'ellipse (list (- x (* 34 k)) (* -150 k) (* 38 k) (* 34 k)) (list (funcall g :forest) 1.0))
+                      (add 'ellipse (list (+ x (* 16 k)) (* -214 k) (* 30 k) (* 26 k)) (list (funcall g :leaf) 0.45))))
+                  (setq x (+ x (funcall between 240 420)))))
+              (cl-loop for hx from (* 180 (floor da 180)) below db by 180
+                       for h0 = (max da (+ hx 6))
+                       for h1 = (min db (+ hx 174))
+                       when (< (+ h0 20) h1)
+                       do (add 'rect (list h0 -70 h1 6 22) (list (funcall g :forest) 1.0))
+                       (add 'rect (list (+ h0 10) -62 (- h1 10) -52 5) (list (funcall g :leaf) 0.35)))
+              ;; The post of the sign, the grass and the flowers.
+              (when rooms
+                (add 'rect (list (+ rx0 69) -500 (+ rx0 75) 0 1) (list (funcall g :wood) 1.0)))
+              (add 'rect (list da -4 db 16 0) (list (funcall g :leaf) 1.0))
+              (add 'rect (list da -4 db -1 0) (list (funcall g :cream) 0.25))
+              (dotimes (_ (round (- db da) 45))
+                (let ((x (funcall between da db))
+                      (y (funcall between -6 6)))
+                  (add 'rect (list (- x 0.8) y (+ x 0.8) (+ y 8) 0) (list (funcall g :forest) 1.0))
+                  (add 'ellipse (list x y 3.5 3.5)
+                       (list (funcall g (nth (floor (funcall between 0 3)) '(:coral :gold :cream))) 1.0))))))
+           ('grotte
+            (let ((k (lambda (key) (tadidy--place-color 'cave key dark))))
+              (back sa sb (funcall k :rock) (funcall k :wall2) (funcall k :wall) (funcall k :floor2) (funcall k :floor2))
+              ;; Far walls of rock: soft blobs of stone.
+              (dotimes (_ (round (- db da) 220))
+                (let* ((r (funcall between 60 160))
+                       (x (funcall between (+ da r) (- db r))))
+                  (add 'ellipse (list x (funcall between (+ top 80) -80) r (* 0.6 r))
+                       (list (funcall k :stone) (funcall between 0.15 0.35)))))
+              ;; Stalactites below the ceiling, and the rock above it.
+              (cl-loop for x from (* 90 (ceiling da 90)) to db by 90
+                       do (let ((w (funcall between 30 70))
+                                (h (funcall between 60 200)))
+                            (add 'path (list (max da (- x w)) top (min db (+ x w)) top
+                                             (+ x (funcall between -10 10)) (+ top h))
+                                 (list (funcall k :wall2) 1.0))))
+              (add 'rect (list da -1e6 db (+ top 2) 0) (list (funcall k :rock) 1.0))
+              ;; Crystals with their halo and their light, and rocks:
+              ;; not near the objects and the pedestals.
+              (cl-loop for x from (* 500 (floor da 500)) to db by 500
+                       for n from 0
+                       do (let* ((cx (when-let* ((fx (tadidy--free-x busy (+ x (funcall between 56 396)) 48)))
+                                       (+ fx 24)))
+                                 (rx (tadidy--free-x busy (+ x (funcall between 0 60)) 90)))
+                            (when (and cx (< (+ ra 60) cx (- rb 60)))
+                              (add 'ellipse (list cx -40 200 160)
+                                   (list 'radial cx -40 200 (funcall k :crystal) 0.25 (funcall k :crystal) 0.0))
+                              (node (format "glow%d-%d" i n) 'cave-glow (- cx 60) -100)
+                              (node (format "crystal%d-%d" i n) 'cave-crystal (- cx 24) -54))
+                            (when (and rx (<= ra rx) (<= (+ rx 90) rb))
+                              (node (format "rock%d-%d" i n) 'cave-rock rx -50))))
+              ;; A rocky ground, its edge, and the shade below the ceiling.
+              (add 'path (append (list db 400 da 400)
+                                 (cl-loop for x from (* 40 (ceiling da 40)) to db by 40
+                                          append (list x (funcall between -4 6))))
+                   (list 'linear 0 0 0 300 (funcall k :floor) 1.0 (funcall k :floor2) 1.0))
+              (add 'rect (list da -2 db 2 0) (list (funcall k :violet) 0.35))
+              (add 'rect (list ra top rb (+ top 300) 0)
+                   (list 'linear 0 top 0 (+ top 300) (funcall k :shade) 0.6 (funcall k :shade) 0.0) 'front)))
+           ('image
+            (back sa sb (funcall c :ceiling) (funcall c :marble) (funcall c :marble2)
+                  (funcall c :floor) (funcall c :floor2))
+            (push (list :id (format "%s-wall%d" prefix i) :kind 'image :x ra :y top
+                        :w (round (- rb ra)) :h (- -114 top) :title "" :image wall)
+                  nodes)
+            (roof ra rb c)
+            (add 'rect (list da -114 db 0 0) (list (funcall c :marble2) 1.0))
+            (add 'rect (list da -114 db -110 0) (list (funcall c :gold) 0.7))
+            (add 'rect (list da 0 db 3 0) (list (funcall c :gold) 0.5)))
+           (_
+            (let ((m (lambda (key) (tadidy--palace-color decor key dark))))
+              (back sa sb (funcall m :ceiling) (funcall m :marble) (funcall m :marble2)
+                    (funcall m :floor) (funcall m :floor2))
+              ;; Veins in the marble.
+              (dotimes (_ (round (- db da) 260))
+                (let ((x (funcall between da (- db 92)))
+                      (y (funcall between (+ top 60) (+ top 480))))
+                  (add 'path (list x y (+ x 90) (+ y 50) (+ x 92) (+ y 53) (+ x 2) (+ y 3))
+                       (list (funcall m :vein) 0.6))))
+              ;; The ceiling, a frieze above the windows and the wainscot.
+              (roof ra rb m)
+              (add 'rect (list da -486 db -470 0) (list (funcall m :marble2) 1.0))
+              (add 'rect (list da -489 db -486 0) (list (funcall m :gold) 0.7))
+              (add 'rect (list da -110 db 0 0) (list (funcall m :marble2) 1.0))
+              (add 'rect (list da -114 db -110 0) (list (funcall m :gold) 0.7))
+              ;; Columns every 400 units, a window and a chandelier
+              ;; between two, in the room only.
+              (cl-loop for px from (* 400 (floor da 400)) to db by 400
+                       for n from 0
+                       for wx = (+ px 200)
+                       do
+                       (when (and (<= da (- wx 66)) (<= (+ wx 66) db))
+                         (add 'ellipse (list wx -380 66 66) (list (funcall m :frame) 1.0))
+                         (add 'rect (list (- wx 66) -380 (+ wx 66) -64 0) (list (funcall m :frame) 1.0))
+                         (add 'ellipse (list wx -380 58 58) (list (funcall m (if night :night :sky)) 1.0))
+                         (add 'rect (list (- wx 58) -380 (+ wx 58) -72 0)
+                              (list 'linear 0 -438 0 -72 (funcall m (if night :night :sky)) 1.0
+                                    (funcall m (if night :night :marble)) (if night 1.0 0.6)))
+                         (add 'rect (list (- wx 2) -438 (+ wx 2) -72 0) (list (funcall m :frame) 1.0))
+                         (add 'rect (list (- wx 58) -232 (+ wx 58) -228 0) (list (funcall m :frame) 1.0))
+                         (unless (or night (> (+ wx 360) db))
+                           (add 'path (list (- wx 58) -340 (+ wx 58) -340 (+ wx 360) 0 (+ wx 60) 0)
+                                (list 'linear wx -200 (+ wx 180) 0 (funcall m :sky) 0.35 (funcall m :sky) 0.0)))
+                         (add 'ellipse (list wx (+ top 100) 260 200)
+                              (list 'radial wx (+ top 100) 260 (funcall m :lamp) (if night 0.45 0.18)
+                                    (funcall m :lamp) 0.0))
+                         (when night
+                           (add 'ellipse (list wx 0 240 26)
+                                (list 'radial wx 0 240 (funcall m :lamp) 0.35 (funcall m :lamp) 0.0)))
+                         ;; The top of the chain (y 4 of 100 in its image) is on the ceiling.
+                         (node (format "lamp%d-%d" i n) 'palace-lamp (- wx 66) (- top 5)))
+                       (when (and (<= da (- px 45)) (<= (+ px 45) db)
+                                  (not (seq-some (lambda (ax) (< (abs (- ax px)) (+ half 50))) arches)))
+                         (node (format "col%d-%d" i n) 'palace-column (- px 45) -306)))
+              ;; The floor of soft checks, and the carpet.
+              (add 'rect (list da 0 db 3 0) (list (funcall m :gold) 0.5))
+              (cl-loop for x from (* 60 (floor da 60)) below db by 60
+                       for even = (cl-evenp (floor x 60))
+                       do (add 'rect (list (max x da) (if even 3 33) (min (+ x 60) db) (if even 33 63) 0)
+                               (list (funcall m :floor2) 0.7)))
+              (when rooms
+                (add 'rect (list (+ rx0 30) -3 (- rx1 30) 4 2) (list (funcall m :carpet) 1.0))
+                (add 'rect (list (+ rx0 30) -3 (- rx1 30) -1 0) (list (funcall m :gold) 0.8))))))))
+      ;; The walls at the ends.
       (add 'rect (list a -1e6 (- x0 10) 1e6 0) (list (funcall c :ceiling) 1.0) 'front)
       (add 'rect (list (+ x1 10) -1e6 b 1e6 0) (list (funcall c :ceiling) 1.0) 'front)
-      ;; The arches, the pedestals, and a frame behind each image of the user.
+      ;; The arches, each in a wall of cream marble with a cornice and
+      ;; a threshold: its opening is a passage in the shade.  The
+      ;; pedestals, and a frame behind each image of the user.
       (cl-loop for ax in arches
                for n from 0
-               do (node (format "arch%d" n) 'palace-arch (- ax half) -216))
+               do (add 'rect (list (- ax half) top (+ ax half) 0 0) (list (funcall c :marble2) 1.0))
+               (add 'rect (list (- ax half 6) (- top 40) (+ ax half 6) top 0) (list (funcall c :frame) 1.0))
+               (dolist (x (list (- ax half) (+ ax half -3)))
+                 (add 'rect (list x top (+ x 3) 0 0) (list (funcall c :gold) 0.7)))
+               (add 'rect (list (- ax 59) -180 (+ ax 59) 0 0)
+                    (list 'linear 0 -180 0 0 (funcall c :shade) 0.35 (funcall c :shade) 0.1))
+               (add 'rect (list (- ax half) 0 (+ ax half) 8 0) (list (funcall c :frame) 1.0))
+               (node (format "arch%d" n) 'palace-arch (- ax half) -216))
       (cl-loop for (px py) in (plist-get layout :platforms)
                for n from 0
                do (node (format "ped%d" n) 'palace-pedestal px py))
@@ -11353,9 +11669,7 @@ floats in the light.  The node IDs start with PREFIX."
                                   :data (list :of (format "%s%d" prefix n)))
                             nodes))))
       (setq items (nconc (reverse (tadidy--palace-hangers layout dark prefix)) items)))
-    (list :backdrop (list (list a -1e6 b top (funcall c :ceiling) (funcall c :ceiling))
-                          (list a top b 0 (funcall c :marble) (funcall c :marble2))
-                          (list a 0 b 1e6 (funcall c :floor) (funcall c :floor2)))
+    (list :backdrop (nreverse backdrop)
           :decor (nreverse items)
           :nodes (nreverse nodes)
           :life (list 'dust-mote 8.0 -6.0 5.0 1.5 (list x0 -500 x1 -120) (funcall c :dust)))))
@@ -11367,17 +11681,22 @@ hangs from the ceiling has a golden chain from the ceiling to the
 center of its top.  An object on the wall hangs as a picture: a wire
 in V from a nail to the two corners of its top.  The colors are the
 colors of the theme DARK.  The items are in the layer `back': behind
-the objects and their frames."
+the objects and their frames.  In a room with an image on the wall
+\(the decor `image'), they are in the layer `front': the image is a
+node, and it hides the layer `back'."
   (let ((c (lambda (key) (tadidy--place-color 'palace key dark)))
         (ceiling (plist-get layout :ceiling))
-        items)
+        (half (/ (car (tadidy--room-size 'palace-arch)) 2))
+        layer items)
     (cl-flet ((add (kind coords color &optional (alpha 1.0))
-                (push (list 'back kind coords (list color alpha) 1.0 'over) items)))
+                (push (list layer kind coords (list color alpha) 1.0 'over) items)))
       (dolist (o (plist-get layout :items))
         (let* ((x (plist-get o :x))
                (y (plist-get o :y))
                (w (plist-get o :w))
-               (cx (+ x (/ w 2.0))))
+               (cx (+ x (/ w 2.0)))
+               (room (seq-find (lambda (r) (< cx (+ (nth 1 r) half))) (plist-get layout :rooms))))
+          (setq layer (if (eq (nth 4 room) 'image) 'front 'back))
           (pcase (plist-get o :hang)
             ('ceiling
              ;; A rose on the ceiling, then links in turn: a ring and a bar.
@@ -11684,6 +12003,80 @@ This is in `tadidy-mode-hook': it runs after the setup of rary-image."
   (tadidy--title-panel "Nouvelle pièce" "Bibliothèque" "\\<org-mode-map>\\[org-insert-heading]"
                        (lambda (title)
                          (tadidy--append-heading (concat "* " title) (concat "Pièce créée : " title)))))
+
+(defun tadidy--set-decor (marker title decor)
+  "Give the room TITLE of the palace at MARKER the decor DECOR, in one undo step.
+DECOR is a key of `tadidy--palace-decors', (image FILE) for an image
+file, or `default'.  It goes in the properties TADIDY_DECOR and
+TADIDY_BACKGROUND of the heading of the room: `default' removes the
+two.  The toast says \"Décor changé : TITLE\"."
+  (let ((file (pcase decor (`(image ,file) (abbreviate-file-name file)))))
+    (tadidy--change-at marker
+                       (lambda ()
+                         (tadidy--put-property "TADIDY_DECOR" (cond (file "image")
+                                                                    ((eq decor 'default) nil)
+                                                                    (t (symbol-name decor))))
+                         (tadidy--put-property "TADIDY_BACKGROUND" file))
+                       (concat "Décor changé : " title))))
+
+(defun tadidy--decor-panel (room)
+  "Show the panel « Décor de la pièce » of ROOM of the palace.
+ROOM is (X0 X1 MARKER TITLE DECOR BACKGROUND), see
+`tadidy--palace-layout'.  The tiles are the decors of
+`tadidy--palace-decors' with their thumbnails decor-DECOR, then
+\"Image personnelle…\", the image of the room and the images of
+`tadidy-image-library', and \"Par défaut\" with the marble of the rank
+of the room.  \"Image personnelle…\" reads an image file after the
+panel, and a switch keeps a copy in the library: see
+`tadidy--kind-resolve'.  Appliquer (\\`RET') writes the decor: see
+`tadidy--set-decor'."
+  (pcase-let* ((board (current-buffer))
+               (dark (tadidy--dark-p))
+               (`(,_ ,_ ,marker ,title ,decor ,file) room)
+               (rank (or (cl-position room (plist-get tadidy--place-layout :rooms)) 0))
+               (thumb (lambda (d) (tadidy-asset-file (intern (format "decor-%s" d)) dark)))
+               (own (org-with-point-at marker (org-entry-get nil "TADIDY_DECOR")))
+               (value (cond ((not own) 'default)
+                            (file (list 'image file))
+                            ((equal (downcase (string-trim own)) (symbol-name decor)) decor)
+                            (t 'default)))
+               (keep t)
+               (options
+                (append
+                 (mapcar (pcase-lambda (`(,d ,label)) (list :value d :label label :image (funcall thumb d)))
+                         (seq-remove (lambda (d) (eq (car d) 'image)) tadidy--palace-decors))
+                 (list (list :value 'image :label "Image personnelle…" :image (funcall thumb 'image)))
+                 (mapcar (lambda (f)
+                           (list :value (list 'image f) :label (file-name-base f)
+                                 :image (and (string-match-p "\\.\\(svg\\|png\\|jpe?g\\|gif\\)\\'" (downcase f))
+                                             f)))
+                         (seq-uniq (append (and file (list file)) (tadidy--library-images))))
+                 (list (list :value 'default :label "Par défaut"
+                             :image (funcall thumb (car (nth (mod rank (length tadidy--palace-tints))
+                                                             tadidy--palace-tints))))))))
+    (cl-labels
+        ((spec ()
+           (list :title "Décor de la pièce"
+                 :subtitle title
+                 :width 600
+                 :sections `((:items ((:type chips :key decor :value ,value :options ,options)
+                                      ,@(and (eq value 'image)
+                                             `((:type toggle :key keep :value ,keep
+                                                :label "Garder l'image dans ma bibliothèque"
+                                                :detail ,(abbreviate-file-name tadidy-image-library)))))))
+                 :buttons '((:key back :label "Annuler")
+                            (:key apply :label "Appliquer" :hint "RET" :primary t))
+                 :footer (concat "Dans Org : " (tadidy--keys "\\<org-mode-map>\\[org-set-property]")
+                                 ", propriété TADIDY_DECOR")))
+         (answer (action values)
+           (setq value (alist-get 'decor values value)
+                 keep (alist-get 'keep values keep))
+           (pcase action
+             ('change (rary-panel-update (spec)))
+             ('apply (when (buffer-live-p board)
+                       (with-current-buffer board
+                         (tadidy--set-decor marker title (tadidy--kind-resolve value keep))))))))
+      (rary-show-panel (spec) #'answer))))
 
 ;;;;;; Project district
 
@@ -12051,6 +12444,12 @@ Rooms (see `tadidy--places'): a place is a view of Org under the road.
   library, an image of the user) and its size; \"Modifier l'objet…\"
   of its menu shows it again.  An image file dropped from a file
   manager makes an object at the pointer.
+  Each room has its decor, the property TADIDY_DECOR of its heading:
+  marble (marbre, jade, rose, ardoise), bibliotheque, jardin, grotte,
+  or image with the file of TADIDY_BACKGROUND on the wall.  Without
+  it, the tint of the marble changes from one room to the next.  The
+  right button on the background (\"Décor de cette pièce…\") or on the
+  sign of a room shows the panel of its decor.
 - A project district (#+TADIDY_ROOM: district) has a house for each
   entry with a TODO keyword, in a block for each keyword.  Drag a
   house to another block to change its state.
