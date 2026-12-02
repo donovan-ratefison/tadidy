@@ -662,8 +662,8 @@ on the road.
 |---|---|---|
 | The manhole of each day, on the ground after the habit pen | `↓` | The sewer |
 | An entry with subheadings or check boxes | `↓` near it | Its workshop |
-| An entry with the property `TADIDY_ROOM` (a door beside it) | `↑` near it | Its room (for now, the sewer) |
-| A door of the sewer | `↑` | Its room (not open yet: a toast) |
+| An entry with the property `TADIDY_ROOM` (a door beside it) | `↑` near it | Its room: a memory palace (a project district: a toast for now) |
+| A door of the sewer | `↑` | Its room |
 | The exit of a room | `↑` | Back to the place of before |
 | Anywhere in a room | `Échap` (Escape) | Back to the place of before |
 
@@ -727,6 +727,42 @@ dust in it.
 
 A subheading with its own subheadings or check boxes opens its
 workshop too: `↓` near its floor.
+
+### The memory palace
+
+A room of kind `palace` (`#+TADIDY_ROOM: palace`, or a file of
+`tadidy-rooms-directory` with no kind). Halls of cream marble with
+veins, columns, tall windows, chandeliers that move, a red carpet and
+a floor of soft checks. By day, the windows show the sky and a ray of
+light. At night, they are dark blue and the chandeliers give a warm
+light. Golden dust floats in the light.
+
+- Each heading of level 1 is a room. The rooms stand side by side, in
+  the order of the file, with an arch between two rooms. A room
+  without objects shows, empty. The sign on its wall gives its title
+  under the pointer.
+- Each heading of level 2 is an object of its room. Its drawing follows
+  the rules of the road (`TADIDY_IMAGE`, `TADIDY_ASSET`, the tags, the
+  words of the title). An image of your own has a gold frame behind it.
+  The popover gives the title and the first line of the body.
+- The properties `TADIDY_X` and `TADIDY_Y` keep the place of an object:
+  the x of its center from the left of its room, and the y of its
+  bottom (0 is the floor, -80 the top of a pedestal). An object
+  without them stands on the next free pedestal of its room. Tadidy
+  writes them at the first move of the object only: to read the palace
+  writes nothing.
+
+| Key or gesture | Action | Org command |
+|---|---|---|
+| Drag an object in its room | Move it: it stands on the floor or on the pedestal below it | `org-set-property` |
+| Drag an object to another room | Move it, and move its subtree under the heading of that room. One undo step | `org-cut-subtree`, `org-paste-subtree` |
+| `r` | The walk of memory: the camera goes through the rooms, stops 1.5 seconds on each object in the order of the file and shows its popover. Any key stops it | |
+| `c` | New object at the place of the character, in its room | `org-insert-subheading` |
+| Right click on the background, « Nouvelle pièce… » (New room) | New heading of level 1 at the end of the file | `org-insert-heading` |
+| `RET` | The sheet of the entry | |
+| `t`, `Suppr`, `C-/` | Done, delete, undo, as on the road | `org-todo`, `org-cut-subtree` |
+
+Jump on a pedestal to get near its object.
 
 ### Live update and limits
 
@@ -1459,8 +1495,14 @@ screenshots of `make shots`.
   title and the same time, it moves the first one.
 - The search panel is at the center of the canvas, on a scrim: the
   objects found show through the scrim.
-- The rooms of the sewer and of `TADIDY_ROOM` (memory palace, project
-  district) open in a later version: their door shows a toast.
+- A property `TADIDY_ROOM` whose file does not exist opens the sewer,
+  with a toast. The project district and the cave open in a later
+  version: their door shows a toast.
+- The palace reads the hour when it draws: the night look comes at the
+  next drawing of the room.
+- An object of the palace stands on the floor or on a pedestal. A
+  value of `TADIDY_Y` between the two leaves it in the air, out of
+  reach of the character.
 - A workshop finds its entry by its place and its title: a new title
   of the entry, from Org, closes the workshop.
 - The sewer reads its directory when it draws: a new file made out of

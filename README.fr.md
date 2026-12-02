@@ -663,8 +663,8 @@ annulation que sur la route.
 |---|---|---|
 | La plaque d'égout de chaque jour, au sol après l'enclos des habitudes | `↓` | Le souterrain |
 | Une entrée avec des sous-titres ou des cases à cocher | `↓` près d'elle | Son atelier |
-| Une entrée avec la propriété `TADIDY_ROOM` (une porte à côté) | `↑` près d'elle | Sa salle (pour l'instant, le souterrain) |
-| Une porte du souterrain | `↑` | Sa salle (pas encore ouverte : un toast) |
+| Une entrée avec la propriété `TADIDY_ROOM` (une porte à côté) | `↑` près d'elle | Sa salle : un palais de mémoire (un quartier de projet : un toast pour l'instant) |
+| Une porte du souterrain | `↑` | Sa salle |
 | La sortie d'une salle | `↑` | Le lieu d'avant |
 | Partout dans une salle | `Échap` | Le lieu d'avant |
 
@@ -730,6 +730,43 @@ un rayon de lumière et de la poussière dedans.
 
 Un sous-titre qui a lui-même des sous-titres ou des cases ouvre aussi
 son atelier : `↓` près de son étage.
+
+### Le palais de mémoire
+
+Une salle de sorte `palace` (`#+TADIDY_ROOM: palace`, ou un fichier de
+`tadidy-rooms-directory` sans sorte). Des salles de marbre crème
+veiné, des colonnes, de grandes fenêtres, des lustres qui bougent, un
+tapis rouge et un sol en damier doux. Le jour, les fenêtres montrent
+le ciel et un rayon de lumière. La nuit, elles sont bleu sombre et les
+lustres donnent une lumière chaude. Une poussière dorée flotte dans la
+lumière.
+
+- Chaque titre de niveau 1 est une pièce. Les pièces sont côte à côte,
+  dans l'ordre du fichier, avec une arche entre deux pièces. Une pièce
+  sans objet reste visible, vide. L'enseigne sur son mur donne son
+  titre sous le pointeur.
+- Chaque titre de niveau 2 est un objet de sa pièce. Son dessin suit
+  les règles de la route (`TADIDY_IMAGE`, `TADIDY_ASSET`, les
+  étiquettes, les mots du titre). Une image personnelle a un cadre
+  doré derrière elle. Le popover donne le titre et la première ligne
+  du corps.
+- Les propriétés `TADIDY_X` et `TADIDY_Y` gardent la place d'un objet :
+  le x de son centre depuis la gauche de sa pièce, et le y de son bas
+  (0 est le sol, -80 le haut d'un socle). Un objet sans elles se pose
+  sur le prochain socle libre de sa pièce. Tadidy les écrit au premier
+  déplacement de l'objet seulement : lire le palais n'écrit rien.
+
+| Touche ou geste | Action | Commande Org |
+|---|---|---|
+| Glisser un objet dans sa pièce | Le déplacer : il se pose sur le sol ou sur le socle au-dessous | `org-set-property` |
+| Glisser un objet dans une autre pièce | Le déplacer, et déplacer son sous-arbre sous le titre de cette pièce. Une seule étape d'annulation | `org-cut-subtree`, `org-paste-subtree` |
+| `r` | La promenade de mémoire : la caméra parcourt les pièces, s'arrête 1,5 s sur chaque objet dans l'ordre du fichier et montre son popover. Une touche l'arrête | |
+| `c` | Nouvel objet à la place du personnage, dans sa pièce | `org-insert-subheading` |
+| Clic droit sur le fond, « Nouvelle pièce… » | Nouveau titre de niveau 1 à la fin du fichier | `org-insert-heading` |
+| `RET` | La fiche de l'entrée | |
+| `t`, `Suppr`, `C-/` | Fait, supprimer, annuler, comme sur la route | `org-todo`, `org-cut-subtree` |
+
+Sautez sur un socle pour vous approcher de son objet.
 
 ### Mise à jour et limites
 
@@ -1469,9 +1506,14 @@ des captures de `make shots`.
   le même titre et la même heure, il déplace la première.
 - Le panneau de recherche est au centre du canvas, sur un voile : les
   objets trouvés se voient à travers le voile.
-- Les salles du souterrain et de `TADIDY_ROOM` (palais de mémoire,
-  quartier de projet) s'ouvrent dans une version suivante : leur porte
-  montre un toast.
+- Une propriété `TADIDY_ROOM` dont le fichier n'existe pas ouvre le
+  souterrain, avec un toast. Le quartier de projet et la grotte
+  s'ouvrent dans une version suivante : leur porte montre un toast.
+- Le palais lit l'heure quand il se dessine : l'aspect de nuit vient
+  au prochain dessin de la salle.
+- Un objet du palais se pose sur le sol ou sur un socle. Une valeur de
+  `TADIDY_Y` entre les deux le laisse en l'air, hors de portée du
+  personnage.
 - Un atelier retrouve son entrée par sa place et son titre : un
   nouveau titre de l'entrée, depuis Org, ferme l'atelier.
 - Le souterrain lit son dossier quand il se dessine : un fichier créé

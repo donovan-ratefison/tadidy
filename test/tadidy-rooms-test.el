@@ -479,7 +479,7 @@ is no transition: see `tadidy-rooms-test-transition'."
 (ert-deftest tadidy-rooms-test-help ()
   (tadidy-rooms-test--with-game
     (let ((rows (cdr (seq-drop-while (lambda (r) (not (equal r '("Salles secrètes")))) tadidy--help-rows))))
-      (should (equal '(tadidy-down tadidy-escape tadidy-capture "glisser un étage") (mapcar #'car rows)))
+      (should (equal '(tadidy-down tadidy-escape tadidy-capture "glisser") (mapcar #'car rows)))
       ;; The key of Org is the 4th element.
       (should (nth 3 (car (last rows)))))
     (should (equal "Échap" (tadidy--key 'tadidy-escape)))))

@@ -22,7 +22,8 @@ tiles, panels, toasts and the HUD).
   each Org file of the new option `tadidy-rooms-directory`, and the
   door « Nouvelle salle… » (New room): a panel with a name and a kind
   (memory palace or project district) makes the file with `#+TITLE:`
-  and `#+TADIDY_ROOM:`. The rooms themselves open in a later version.
+  and `#+TADIDY_ROOM:`. The door of a palace opens it; the district
+  opens in a later version.
 - An entry with subheadings or check boxes shows a small sign under the
   pointer. `↓` near it, or « Entrer » (Enter) in its bubble, its
   popover or its menu, opens its workshop: warm wood, a window with a
@@ -34,8 +35,23 @@ tiles, panels, toasts and the HUD).
   (`org-insert-subheading`), a drag of a floor moves its subtask
   (`org-move-subtree-up`, `org-move-subtree-down`). All have undo.
 - An entry with the property `TADIDY_ROOM` has a door beside it. `↑`
-  opens its room: for now, the sewer, with the toast « Salle bientôt
-  disponible ».
+  opens its room, of the kind of its file (`palace` by default). When
+  the file does not exist, `↑` opens the sewer, with the toast « Salle
+  bientôt disponible ».
+- The memory palace (`#+TADIDY_ROOM: palace`): the headings of level 1
+  are rooms side by side, with an arch between two rooms; the headings
+  of level 2 are their objects, drawn with the rules of the road. An
+  image of your own has a gold frame. An object stands at its place of
+  the properties `TADIDY_X` and `TADIDY_Y`, else on the next free
+  pedestal: Tadidy writes the place at the first move only. A drag
+  moves an object in its room, or to another room with its subtree,
+  in one undo step. `r` is the walk of memory: the camera stops 1.5
+  seconds on each object in the order of the file and shows its
+  popover. `c` makes an object at the place of the character; « Nouvelle
+  pièce… » (New room) in the menu of the background makes a heading of
+  level 1. Marble, columns, tall windows, chandeliers with a warm light
+  at night, a carpet, a floor of soft checks, and golden dust.
+- A room file of the palace is watched as the agenda files: a change draws the room again.
 - `Échap` (Escape), or `↑` on the exit, goes back to the place of
   before, with the character and the camera at their exact place. In
   a room, the title is a breadcrumb; a click on a title goes back to
@@ -48,7 +64,8 @@ tiles, panels, toasts and the HUD).
 - A change of the Org file draws the room again. When its source goes
   away, Tadidy goes back to the place below, with a toast.
 - The help panel has the group « Salles secrètes ». It keeps 19 lines in
-  each column: some rows of « Voir » are now one row for two keys.
+  each column: some rows of « Voir » are now one row for two keys, and
+  the rows of the rooms are short.
 
 ### The entry sheet
 
