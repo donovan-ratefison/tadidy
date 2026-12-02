@@ -170,8 +170,8 @@ these compiled files at the end.
 Tadidy needs three things:
 
 - Emacs 32 built with the canvas image type;
-- the package [rary](https://github.com/donovan-ratefison/rary) with
-  its compiled module `rary-core`;
+- the package [rary](https://github.com/donovan-ratefison/rary) at
+  commit `56bfd42` or later, with its compiled module `rary-core`;
 - files in `org-agenda-files`.
 
 ### 1. Emacs 32 with canvas and rary

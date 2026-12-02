@@ -3,6 +3,23 @@
 All notable changes to this project are in this file. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+Tadidy needs rary at commit `56bfd42` or later (panels and toasts).
+
+### Fixed
+
+- Reschedule (the popover button) uses the Org command of the entry
+  kind. An appointment with a plain timestamp gets a new date in its
+  timestamp. It does not get a `SCHEDULED` line and does not show two
+  times.
+- The film (`make showcase`) gives back `org-agenda-files` and
+  `org-log-done` at its end and when you stop it.
+- The editor of an entry draws the day again at its close, also after
+  `M-x org-mode` in the editor.
+- `make elc` compiles all the Lisp files of rary that Tadidy loads,
+  `rary-panel.el` included.
+
 ## [0.1.0] - 2026-11-30
 
 The first version. Tadidy needs Emacs 32 with the canvas image type

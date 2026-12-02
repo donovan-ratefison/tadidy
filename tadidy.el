@@ -3259,14 +3259,7 @@ l'heure\" removes the time."
     (cond ((or (equal target (cons (tadidy--id-day id) start))
                (and (eq target 'out) habit (not start)))
            (tadidy--put-back id))
-          ((eq kind 'sexp)
-           (tadidy--put-back id)
-           (message "Date calculée par une expression : modifiez-la dans Org"))
-          ((and habit (not (eq kind 'scheduled)))
-           (tadidy--put-back id)
-           (message "Habitude sans date planifiée : planifiez-la dans Org (%s)"
-                    (substitute-command-keys "\\<org-mode-map>\\[org-schedule]")))
-          ((and (eq target 'out) (not habit))
+          ((and (eq target 'out) (not habit) (not (eq kind 'sexp)))
            (tadidy--put-back id)
            (message "Hors des heures de la journée : rien ne change"))
           (t (condition-case err
@@ -3365,8 +3358,6 @@ over the sprite.  The editor has the focus.  At its close, the day
 draws again."
   (let* ((item (tadidy--item id))
          (buf (rary-text-edit-entry (plist-get item :marker) nil (plist-get item :title) id)))
-    (with-current-buffer buf
-      (add-hook 'rary-text-edit-closed-functions #'tadidy--editor-closed nil t))
     ;; A side window makes the board window narrower: keep the player in sight.
     (tadidy--camera)
     buf))
@@ -3376,6 +3367,17 @@ draws again."
   (when-let* ((buf (get-buffer tadidy--buffer)))
     (with-current-buffer buf
       (tadidy--build))))
+
+(defun tadidy--editor-on (_buf _id)
+  "Add `tadidy--editor-closed' to the local close hook of an editor of the game.
+This is in `rary-text-edit-functions': rary runs it for a new editor
+and again after a major mode change (for example \\[org-mode]), which
+kills the local hooks."
+  (when (and (buffer-live-p rary-text--edit-board)
+             (eq (buffer-local-value 'major-mode rary-text--edit-board) 'tadidy-mode))
+    (add-hook 'rary-text-edit-closed-functions #'tadidy--editor-closed nil t)))
+
+(add-hook 'rary-text-edit-functions #'tadidy--editor-on)
 
 (defun tadidy-open-entry ()
   "Open the Org entry of the selected item in the editor of rary.
@@ -3413,10 +3415,12 @@ player and, when `tadidy-sound' is non-nil, a short sound."
   (message "Fait. Dans Org : %s" (substitute-command-keys "\\<org-mode-map>\\[org-todo]")))
 
 (defun tadidy--reschedule (id)
-  "Read a date with `org-read-date' and schedule the entry of item ID to it."
-  (tadidy--change id (lambda () (org-schedule nil)))
-  (message "Replanifié. Dans Org : %s"
-           (substitute-command-keys "\\<org-mode-map>\\[org-schedule]")))
+  "Read a date with `org-read-date' and move the entry of item ID to it.
+The time stays.  `tadidy--retime' picks the Org command for the kind
+of the entry: an appointment keeps its timestamp, with no SCHEDULED."
+  (pcase-let ((`(,_ ,_ ,_ ,day ,month ,year) (decode-time (org-read-date nil t))))
+    (tadidy--retime id (plist-get (tadidy--item id) :start)
+                    (- (calendar-absolute-from-gregorian (list month day year)) tadidy--origin))))
 
 (defcustom tadidy-confirm-delete t
   "Non-nil means that Tadidy asks before it deletes an entry from Org.
@@ -3585,6 +3589,11 @@ A done entry keeps its CLOSED line.  An active timestamp gets the new
 time (and the new date on another day), as `org-timestamp' does.  Then
 save, draw the days that changed and show the key."
   (let* ((item (tadidy--item id))
+         (_ (cond ((eq (plist-get item :kind) 'sexp)
+                   (user-error "Date calculée par une expression : modifiez-la dans Org"))
+                  ((and (plist-get item :habit) (not (eq (plist-get item :kind) 'scheduled)))
+                   (user-error "Habitude sans date planifiée : planifiez-la dans Org (%s)"
+                               (substitute-command-keys "\\<org-mode-map>\\[org-schedule]")))))
          (k (or k (tadidy--id-day id)))
          (old (plist-get item :start))
          (duration (and start old (plist-get item :end) (- (plist-get item :end) old)))
@@ -3613,7 +3622,11 @@ save, draw the days that changed and show the key."
                              (when (and closed (not (org-entry-get nil "CLOSED")))
                                (org-add-planning-info 'closed (org-time-string-to-time closed)))))))
     (message "%s Dans Org : %s"
-             (if start (format "Replanifié à %s." (tadidy--hhmm start)) "Heure retirée.")
+             (cond ((and day start) (format "Replanifié au %s à %s." (tadidy--short-date day)
+                                            (tadidy--hhmm start)))
+                   (day (format "Replanifié au %s." (tadidy--short-date day)))
+                   (start (format "Replanifié à %s." (tadidy--hhmm start)))
+                   (t "Heure retirée."))
              (substitute-command-keys (format "\\<org-mode-map>\\[%s]" command)))))
 
 (defun tadidy--capture-target ()

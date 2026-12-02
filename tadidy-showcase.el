@@ -51,6 +51,9 @@ when the player stands still and the echo area shows the step text.
 (defvar tadidy-showcase--file nil "Copy of the demo agenda that the film uses.")
 (defvar tadidy-showcase--steps nil "Steps of the film that did not run yet.")
 (defvar tadidy-showcase--timer nil "Timer of the film, or nil when no film plays.")
+(defvar tadidy-showcase--saved nil
+  "(AGENDA-FILES LOG-DONE): the values of the session before the film, or nil.
+`tadidy-showcase-stop' gives them back.")
 
 (defun tadidy-showcase--copy ()
   "Copy the demo agenda to a new temporary directory and return the copy.
@@ -424,9 +427,15 @@ next step after PAUSE."
     (tadidy-showcase-stop)))
 
 (defun tadidy-showcase-stop ()
-  "Stop the film.  The game stays open and the keys work."
+  "Stop the film.  The game stays open and the keys work.
+Give back the values of `org-agenda-files' and `org-log-done' of the
+session before the film."
   (interactive)
   (remove-hook 'pre-command-hook #'tadidy-showcase--input)
+  (when tadidy-showcase--saved
+    (setq org-agenda-files (car tadidy-showcase--saved)
+          org-log-done (cadr tadidy-showcase--saved)
+          tadidy-showcase--saved nil))
   (dolist (timer (list tadidy-showcase--timer tadidy-showcase--drag-timer))
     (when (timerp timer)
       (cancel-timer timer)))
@@ -447,13 +456,14 @@ next step after PAUSE."
   "Play a film of about 65 seconds that shows Tadidy on a demo agenda.
 Copy demo/demo.org to a temporary directory, set `org-agenda-files'
 to the copy and open `tadidy'.  The film changes the copy only.  Any
-key or mouse press stops the film."
+key or mouse press stops the film.  At its end or its stop, the film
+gives back the values of the session, see `tadidy-showcase-stop'."
   (interactive)
   (tadidy-showcase-stop)
   (setq tadidy-showcase--file (tadidy-showcase--copy))
-  ;; ponytail: a global change; the film is for a dedicated "emacs -Q".
   ;; Org notes the time of a close: the bubble of a done entry shows it.
-  (setq org-agenda-files (list tadidy-showcase--file)
+  (setq tadidy-showcase--saved (list org-agenda-files org-log-done)
+        org-agenda-files (list tadidy-showcase--file)
         org-log-done 'time)
   (delete-other-windows)
   (tadidy)

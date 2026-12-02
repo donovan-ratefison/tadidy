@@ -41,6 +41,21 @@
     (cl-flet ((whole (v) (< (abs (- (* v z scale) (round (* v z scale)))) 1e-6)))
       (and (whole x) (whole y)))))
 
+;;;; Reschedule
+
+(ert-deftest tadidy-edit-test-reschedule-stamp ()
+  ;; An appointment with a plain active timestamp gets a new date in its
+  ;; timestamp, and no SCHEDULED: it shows once.
+  (tadidy-test--with-game
+    (let ((inhibit-message t))
+      (cl-letf (((symbol-function 'org-read-date)
+                 (lambda (&rest _) (encode-time (list 0 0 0 12 10 2026)))))
+        (tadidy--reschedule (tadidy-test--node-of "Déjeuner")))
+      (let ((text (tadidy-test--read file)))
+        (should (string-match-p "\\* Déjeuner\n<2026-10-12 [^ >]+ 13:00>\n" text))
+        (should-not (string-match-p "\\* Déjeuner\nSCHEDULED" text)))
+      (should-not (tadidy-test--node-of "Déjeuner")))))
+
 ;;;; Delete and archive
 
 (ert-deftest tadidy-edit-test-delete ()

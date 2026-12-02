@@ -700,7 +700,7 @@ Call the function FN after each frame.  Use it in
                  (lambda (&rest _) (encode-time (list 0 0 0 12 10 2026)))))
         (run-hook-with-args 'rary-popover-functions lire 'reschedule))
       (should (string-match-p "^\\* TODO Lire RFC\nSCHEDULED: <2026-10-12" (funcall read)))
-      (should (string-search "Replanifié. Dans Org : C-c C-s"
+      (should (string-search "Replanifié au lun. 12 octobre. Dans Org : C-c C-s"
                              (with-current-buffer (messages-buffer) (buffer-string))))
       ;; Lire RFC is not on the day anymore.
       (should-not (tadidy-test--node-of "Lire RFC"))
@@ -868,6 +868,22 @@ Call the function FN after each frame.  Use it in
           (should (= 1 builds))
           (should (eq (current-buffer) (window-buffer (selected-window)))))))))
 
+(ert-deftest tadidy-test-game-editor-mode-change ()
+  ;; M-x org-mode in the editor kills its local hooks: the close still
+  ;; draws the day again.
+  (tadidy-test--with-game
+    (let* ((build (symbol-function 'tadidy--build))
+           (builds 0)
+           (editor (tadidy--show (tadidy-test--node-of "MEETING with Zoé"))))
+      (with-current-buffer editor
+        (org-mode)
+        (should (memq #'tadidy--editor-closed rary-text-edit-closed-functions)))
+      (cl-letf (((symbol-function 'tadidy--build)
+                 (lambda () (cl-incf builds) (funcall build))))
+        (with-current-buffer editor
+          (rary-text-edit-abort)))
+      (should (= 1 builds)))))
+
 (defun tadidy-test--drag (title minutes &optional bottom event)
   "Drag the item with TITLE and release it.
 The center of the sprite goes to the x of MINUTES and its bottom to
@@ -991,7 +1007,7 @@ BOTTOM (default the ground).  EVENT is the last event of the drag."
           (run-hook-with-args 'rary-drop-functions (list id))))
       (should (string-match-p "Envoyer devis client\nSCHEDULED: <2026-10-09 [^ >]+ 09:00>" (funcall read)))
       (should (string-match-p "^\\* Déjeuner\n<2026-10-09 [^ >]+ 09:00>" (funcall read)))
-      (should (string-search "Replanifié à 09:00. Dans Org : C-c ." (funcall messages)))
+      (should (string-search "Replanifié au ven. 9 octobre à 09:00. Dans Org : C-c ." (funcall messages)))
       (should (= 1 (tadidy--id-day (tadidy-test--node-of "Déjeuner"))))
       ;; The routines zone: refused, with a message.
       (let ((before (funcall read)))
@@ -1496,6 +1512,8 @@ Return the item ID."
   (let* ((read (lambda (file) (with-temp-buffer (insert-file-contents file) (buffer-string))))
          (demo (funcall read tadidy-showcase--demo))
          (org-agenda-files nil)
+         (org-log-done nil)
+         (log-done org-log-done)
          (rary-animate nil)
          (tadidy--need-graphic nil)
          (tadidy-showcase-pause-scale 0)
@@ -1512,7 +1530,9 @@ Return the item ID."
               (accept-process-output nil 0.01)))
           ;; Each step ran: an error stops the film before the end.
           (should (equal (mapcar #'car (tadidy-showcase--script)) (nreverse names)))
-          (should (equal (list tadidy-showcase--file) org-agenda-files))
+          ;; The film gives back the values of the session.
+          (should-not org-agenda-files)
+          (should (eq log-done org-log-done))
           (should (string-match-p "^\\* DONE Lire la RFC 9110"
                                   (funcall read tadidy-showcase--file)))
           ;; The last entry of the day after tomorrow: an accomplished day.
