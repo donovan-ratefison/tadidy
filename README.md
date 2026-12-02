@@ -656,6 +656,12 @@ separate base. Org stays the only source of data. Each verb in a room
 runs the real Org command, with the same toast and the same undo as
 on the road.
 
+| | |
+|---|---|
+| ![The sewer: a corridor of brick arches, lamps, pipes and water, with a door for each room](docs/souterrain.png) | ![The workshop of an entry: a tower with a floor for each subtask, lit when the subtask is done, and a workbench with the check boxes](docs/atelier.png) |
+| ![The memory palace: marble halls with columns, chandeliers and pedestals, one hall for each heading of level 1](docs/palais.png) | ![The project district at night: a house for each TODO entry, grouped by keyword along a street with lit lamps](docs/quartier.png) |
+| ![The cave of a secret room: violet rock, turquoise crystals and fireflies](docs/grotte.png) | |
+
 ### Ways in and out
 
 | Where | Key | Goes to |

@@ -657,6 +657,12 @@ base à part. Org reste la seule source de données. Chaque verbe d'une
 salle lance la vraie commande Org, avec le même toast et la même
 annulation que sur la route.
 
+| | |
+|---|---|
+| ![Le souterrain : un couloir d'arches de briques, des lampes, des canalisations et l'eau, avec une porte par salle](docs/souterrain.png) | ![L'atelier d'une entrée : une tour avec un étage par sous-tâche, allumé quand la sous-tâche est faite, et un établi avec les cases à cocher](docs/atelier.png) |
+| ![Le palais de mémoire : des salles de marbre avec colonnes, lustres et socles, une salle par titre de niveau 1](docs/palais.png) | ![Le quartier de projet la nuit : une maison par entrée TODO, groupées par mot-clé le long d'une rue aux réverbères allumés](docs/quartier.png) |
+| ![La grotte d'une salle secrète : roche violette, cristaux turquoise et lucioles](docs/grotte.png) | |
+
 ### Entrer et sortir
 
 | Où | Touche | Mène à |
