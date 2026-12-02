@@ -392,13 +392,14 @@ Mouse:
   the entry, next to it. The actions are Ouvrir (Open: the sheet), Fait (Done),
   Replanifier… (Reschedule), Retirer l'heure (Remove the time, for an
   entry with a time), Changer l'image… (Change the image: the sheet,
-  on its drawings), Supprimer
-  (Delete) and Archiver (Archive). Below them, the chips Taille (Size)
+  on its drawings), Ajouter une salle… (Add a room, see [Make a
+  room](#make-a-room)), Supprimer (Delete) and Archiver (Archive). Below them, the chips Taille (Size)
   and Marquer (Mark). As in a menu, a click on an action, a size or a
   mark runs it at once and closes the panel. With the keyboard, the
   arrows select and `RET` runs.
-  At other places, a centered panel: Ajouter ici (Add here), Actualiser
-  (Refresh), Aujourd'hui (Today) and Aller à une date… (Go to a
+  At other places, a centered panel: Ajouter ici (Add here), Nouvelle
+  salle… (New room), Descendre au souterrain (Go down to the sewer),
+  Actualiser (Refresh), Aujourd'hui (Today) and Aller à une date… (Go to a
   date). See [Add with a right click](#add-with-a-right-click).
 - The keys of the game do not move the character while a panel
   shows. `Échap` (Escape) or a click out of the panel closes it.
@@ -738,6 +739,51 @@ screenshot of each step to `out/salles/`.
 | ![The memory palace: marble halls with columns, chandeliers and pedestals, one hall for each heading of level 1](docs/palais.png) | ![The project district at night: a house for each TODO entry, grouped by keyword along a street with lit lamps](docs/quartier.png) |
 | ![The cave of a secret room: violet rock, turquoise crystals and fireflies](docs/grotte.png) | |
 
+### Make a room
+
+Three paths lead to a room. You do not write a property by hand:
+
+- Right click on the ground of the road (also in the week view):
+  « Nouvelle salle… » (New room) opens the panel of the new room, and
+  « Descendre au souterrain » (Go down to the sewer) goes into the
+  sewer by the manhole of the day of the character, with the same
+  scene as `↓` on the manhole.
+- In the sewer, the door « Nouvelle salle… », or `c`, opens the same
+  panel.
+- Right click on an entry: « Ajouter une salle… » (Add a room), or
+  « Salle… » (Room) when the entry already has a room, subheadings or
+  check boxes, opens the panel « Salle de l'entrée » (Room of the
+  entry).
+
+The panel of the new room has a name, a kind in tiles with their
+drawing (« Palais de mémoire », memory palace, or « Quartier de
+projet », project district) and the switch « Salle secrète » (Secret
+room): a hidden crack in the wall of the sewer. « Créer » (Create)
+makes the file in `tadidy-rooms-directory` with `#+TITLE:`,
+`#+TADIDY_ROOM: palace` or `district`, and `#+TADIDY_SECRET: t` for a
+secret room. Then the character goes into the new room at once. The
+crack of a secret room that you make this way is already found.
+
+The panel « Salle de l'entrée » has a kind in tiles:
+
+| Kind | What « Créer » writes |
+|---|---|
+| Atelier (Workshop) | The first `TODO` subheading, with `org-insert-subheading`. The field « Première sous-tâche » (First subtask) is necessary for an entry with no subheading and no check box. An entry that has them opens its workshop. |
+| Palais de mémoire, Quartier de projet | The file of the room, with the name of the field « Nom » (Name; first the title of the entry), and the property `TADIDY_ROOM` with the file name only, for example `appeler-rado.org`. Tadidy finds it in `tadidy-rooms-directory`. When the file exists, an error under the field tells you to choose « Salle existante ». |
+| Salle existante (Room that exists) | The property `TADIDY_ROOM` of the room that you choose in the list. This kind shows when `tadidy-rooms-directory` has files. |
+
+The switch « Passage secret » (Secret way) writes `TADIDY_SECRET: t`,
+or removes the property: a hidden hatch near the entry, which shows
+when you go near it. For an entry with a room, « Retirer la salle »
+(Remove the room) removes `TADIDY_ROOM`: the file stays.
+
+The changes of the entry are one undo step, with the toast « Salle
+ajoutée : Nom » (Room added: Name) or « Atelier ajouté : Titre »
+(Workshop added: Title). Then the character goes into the room or the
+workshop at once. A secret way that you make this way is already
+found. The undo does not delete a room file that Tadidy made: delete
+it yourself if you do not want it.
+
 ### Ways in and out
 
 | Where | Key | Goes to |
@@ -792,11 +838,9 @@ of the room.
 - Each Org file of `tadidy-rooms-directory` has a door, with a sign
   above it. Its name (`#+TITLE`, else the file name) shows under the
   pointer.
-- The door « Nouvelle salle… » (New room), or `c`, opens a panel: a
-  name and a kind, « Palais de mémoire » (memory palace) or
-  « Quartier de projet » (project district). « Créer » (Create) makes
-  the file with `#+TITLE:` and `#+TADIDY_ROOM: palace` or `district`.
-  Tadidy makes the directory when it does not exist.
+- The door « Nouvelle salle… » (New room), or `c`, opens the panel of
+  the new room: see [Make a room](#make-a-room). Tadidy makes the
+  directory when it does not exist.
 
 ### The workshop of an entry
 
@@ -1155,23 +1199,45 @@ of the entry and uses the Org command of its kind (`org-schedule`,
 Right click on the ground, the sky, an empty cloud or a platform: the
 menu panel starts with « Ajouter ici (10:30) » (Add here), at the time
 of that point, or « Ajouter ici (sans heure) » (Add here, with no time)
-in the sky, on a cloud and in the habit pen. `RET` opens the creation
+in the sky, on a cloud and in the habit pen. Then come « Nouvelle
+salle… » (New room) and « Descendre au souterrain » (Go down to the
+sewer): see [Make a room](#make-a-room). `RET` opens the creation
 panel. A double click on the ground opens it at once.
 
-The creation panel has:
+The creation panel has the form of the [sheet](#entry-sheet), in two
+columns. At the left:
 
-- the field « Titre » (Title). `RET` in the field adds the entry. An
-  empty title shows an error, and nothing is added;
-- the chips of the kind, in three groups: « Type » (the types below),
-  « Habitude » (Habit) and « Mes images » (My images: the images of
-  your library, by their file name, and « Image personnelle… », Your
-  own image). One choice for all the groups;
-- the chips of the time: the time of the point, 30 minutes later, one
-  hour later, or « Sans heure » (No time). In the week view and the
-  month view, the entry has no time.
+- the field « Titre » (Title). `RET` in the field adds the entry;
+- « Quand » (When): the date and the time as text, the chips of the
+  time (the time of the point, 30 minutes later, one hour later, or
+  « Sans heure », No time) and the button « Changer la date… » (Change
+  the date). It opens the [date panel](#date-panel), then the creation
+  panel comes back with your values. In the week view and the month
+  view, the entry has no time;
+- « Durée » (Duration): 15 min, 30 min, 1 h, 2 h or Aucune (None, the
+  default). The duration gives the end of the range, for example
+  `<2026-10-08 jeu. 10:30-11:30>`;
+- « Lieu » (Place, the property `LOCATION`), « Priorité » (Priority)
+  and « Étiquettes » (Tags, with the completion of `TAB`), as in the
+  sheet.
+
+At the right, the drawing of the entry, in tiles with their image, in
+three groups: « Type » (the types below), « Habitude » (Habit) and
+« Mes images » (My images: the images of your library, by their file
+name, and « Image personnelle… », Your own image). One choice for all
+the groups. Then « Taille » (Size, `TADIDY_SCALE`), « Marque » (Mark,
+`TADIDY_MARK`) and the button « Gérer mes images… » (Manage my
+images): the [image library](#image-library), then the panel comes
+back.
+
+An empty title or a bad tag shows an error under its field, and
+nothing is added.
 
 `org-capture` adds the entry at once, with a temporary template:
-`SCHEDULED` at the day and the time that you chose. A toast says
+`SCHEDULED` at the day and the time that you chose. The values that
+are not the default values go in the same capture: the end of the
+range, the priority, the tags, and the properties `LOCATION`,
+`TADIDY_SCALE` and `TADIDY_MARK`. One undo removes all. A toast says
 « Créée : Titre » (Added: Title), with « Annuler » (Undo). The message
 gives the Org key: « Créée. Dans Org : C-c c » (Added. In Org: C-c c)
 (or `M-x org-capture`). `c` still opens `org-capture` at the time of
@@ -1195,6 +1261,19 @@ Example, Rendez-vous (Meeting) at 10:30:
 ```org
 * Point avec Hery :meeting:
 SCHEDULED: <2026-10-08 jeu. 10:30>
+```
+
+The same, with Durée 1 h, Lieu « Salle B », Priorité A, the tag
+`travail`, Taille Grand (Large) and Marque Étoile (Star):
+
+```org
+* [#A] Point avec Hery :meeting:travail:
+SCHEDULED: <2026-10-08 jeu. 10:30-11:30>
+:PROPERTIES:
+:LOCATION: Salle B
+:TADIDY_SCALE: 1.4
+:TADIDY_MARK: star
+:END:
 ```
 
 Image personnelle (Your own image): the switch « Garder l'image dans

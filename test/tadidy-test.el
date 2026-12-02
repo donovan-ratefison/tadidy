@@ -790,13 +790,15 @@ Call the function FN after each frame.  Use it in
     (let ((inhibit-message t)
           (rapport (tadidy-test--node-of "Rapport")))
       (tadidy--menu (list 'node (tadidy-test--node-of "Lire RFC") 'body) 0 0)
-      (should (equal '("Ouvrir" "Fait" "Replanifier…" "Changer l'image…" "Supprimer" "Archiver")
+      (should (equal '("Ouvrir" "Fait" "Replanifier…" "Changer l'image…" "Ajouter une salle…"
+                       "Supprimer" "Archiver")
                      (tadidy-test--labels 'do)))
       ;; No action selected: OK changes nothing.
       (should-not (plist-get (tadidy-test--item 'do) :value))
       ;; Rapport is done: the row "Fait" is off.
       (tadidy--menu (list 'node rapport 'body) 0 0)
-      (should (equal '("Ouvrir" "Fait" "Replanifier…" "Retirer l'heure" "Changer l'image…" "Supprimer" "Archiver")
+      (should (equal '("Ouvrir" "Fait" "Replanifier…" "Retirer l'heure" "Changer l'image…"
+                       "Ajouter une salle…" "Supprimer" "Archiver")
                      (tadidy-test--labels 'do)))
       (should (plist-get (tadidy-test--option 'do "Fait") :disabled))
       (should-not (plist-get (tadidy-test--option 'do "Ouvrir") :disabled))
@@ -805,7 +807,8 @@ Call the function FN after each frame.  Use it in
       (should-not (plist-get (rary-panel) :footer))
       ;; The background: centered.
       (tadidy--menu nil 0 0)
-      (should (equal '("Ajouter ici (sans heure)" "Actualiser" "Aujourd'hui" "Aller à une date…")
+      (should (equal '("Ajouter ici (sans heure)" "Nouvelle salle…" "Descendre au souterrain"
+                       "Actualiser" "Aujourd'hui" "Aller à une date…")
                      (tadidy-test--labels 'do)))
       (should-not (plist-get (rary-panel) :anchor))
       ;; Aller à une date…: the date panel.

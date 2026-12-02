@@ -396,12 +396,13 @@ Souris :
 - Bouton droit sur une entrée, un badge ou la bulle : le panneau de
   menu de l'entrée, à côté d'elle. Les actions sont Ouvrir (la fiche),
   Fait, Replanifier…, Retirer l'heure (pour une entrée avec une heure),
-  Changer l'image… (la fiche, sur ses dessins), Supprimer et Archiver.
+  Changer l'image… (la fiche, sur ses dessins), Ajouter une salle… (voir
+  [Créer une salle](#créer-une-salle)), Supprimer et Archiver.
   Dessous, les puces Taille et Marquer. Comme dans un menu, un clic sur
   une action, une taille ou une marque la lance tout de suite et ferme
   le panneau. Au clavier, les flèches choisissent et `RET` lance.
-  Ailleurs, un panneau centré : Ajouter ici, Actualiser, Aujourd'hui et
-  Aller à une date…. Voir [Ajouter avec le
+  Ailleurs, un panneau centré : Ajouter ici, Nouvelle salle…, Descendre
+  au souterrain, Actualiser, Aujourd'hui et Aller à une date…. Voir [Ajouter avec le
   clic droit](#ajouter-avec-le-clic-droit).
 - Les touches du jeu ne font pas bouger le personnage pendant qu'un
   panneau est ouvert. `Échap` ou un clic hors du panneau le ferme.
@@ -743,6 +744,49 @@ votre fichier d'état et `org-agenda-files` ne changent pas.
 | ![Le palais de mémoire : des salles de marbre avec colonnes, lustres et socles, une salle par titre de niveau 1](docs/palais.png) | ![Le quartier de projet la nuit : une maison par entrée TODO, groupées par mot-clé le long d'une rue aux réverbères allumés](docs/quartier.png) |
 | ![La grotte d'une salle secrète : roche violette, cristaux turquoise et lucioles](docs/grotte.png) | |
 
+### Créer une salle
+
+Trois chemins mènent à une salle, sans écrire de propriété à la main :
+
+- Bouton droit sur le sol de la route (aussi dans la vue semaine) :
+  « Nouvelle salle… » ouvre le panneau de la nouvelle salle, et
+  « Descendre au souterrain » entre dans le souterrain par la plaque du
+  jour du personnage, avec la même scène que `↓` sur la plaque.
+- Dans le souterrain, la porte « Nouvelle salle… », ou `c`, ouvre le
+  même panneau.
+- Bouton droit sur une entrée : « Ajouter une salle… » (« Salle… »
+  quand l'entrée a déjà une salle, des sous-titres ou des cases) ouvre
+  le panneau « Salle de l'entrée ».
+
+Le panneau de la nouvelle salle a un nom, une sorte en tuiles avec leur
+dessin (« Palais de mémoire » ou « Quartier de projet ») et
+l'interrupteur « Salle secrète » : une fissure cachée dans le mur du
+souterrain. « Créer » fait le fichier dans `tadidy-rooms-directory`
+avec `#+TITLE:`, `#+TADIDY_ROOM: palace` ou `district`, et
+`#+TADIDY_SECRET: t` pour une salle secrète. Puis le personnage entre
+tout de suite dans la nouvelle salle. La fissure d'une salle secrète
+créée ainsi est déjà trouvée.
+
+Le panneau « Salle de l'entrée » a une sorte en tuiles :
+
+| Sorte | Ce que « Créer » écrit |
+|---|---|
+| Atelier | Le premier sous-titre `TODO`, avec `org-insert-subheading`. Le champ « Première sous-tâche » est obligatoire pour une entrée sans sous-titre ni case. Une entrée qui en a déjà ouvre son atelier. |
+| Palais de mémoire, Quartier de projet | Le fichier de la salle, au nom du champ « Nom » (le titre de l'entrée au départ), et la propriété `TADIDY_ROOM` avec le nom du fichier seul, par exemple `appeler-rado.org`. Tadidy le cherche dans `tadidy-rooms-directory`. Si le fichier existe déjà, une erreur sous le champ dit de choisir « Salle existante ». |
+| Salle existante | La propriété `TADIDY_ROOM` de la salle choisie dans la liste. Cette sorte apparaît quand `tadidy-rooms-directory` a des fichiers. |
+
+L'interrupteur « Passage secret » écrit `TADIDY_SECRET: t`, ou retire la
+propriété : une trappe cachée près de l'entrée, révélée quand vous
+passez près d'elle. Pour une entrée avec une salle, « Retirer la
+salle » retire `TADIDY_ROOM` : le fichier reste.
+
+Les changements de l'entrée font une seule étape d'annulation, avec le
+toast « Salle ajoutée : Nom » ou « Atelier ajouté : Titre ». Puis le
+personnage entre tout de suite dans la salle ou l'atelier. Un passage
+secret créé ainsi est déjà trouvé. L'annulation ne supprime pas un
+fichier de salle créé : supprimez-le vous-même si vous n'en voulez
+plus.
+
 ### Entrer et sortir
 
 | Où | Touche | Mène à |
@@ -799,10 +843,9 @@ la salle.
 - Chaque fichier Org de `tadidy-rooms-directory` a une porte, avec une
   enseigne au-dessus. Son nom (`#+TITLE`, sinon le nom du fichier)
   s'affiche sous le pointeur.
-- La porte « Nouvelle salle… », ou `c`, ouvre un panneau : un nom et
-  une sorte, « Palais de mémoire » ou « Quartier de projet ».
-  « Créer » fait le fichier avec `#+TITLE:` et `#+TADIDY_ROOM: palace`
-  ou `district`. Tadidy crée le dossier s'il n'existe pas.
+- La porte « Nouvelle salle… », ou `c`, ouvre le panneau de la
+  nouvelle salle : voir [Créer une salle](#créer-une-salle). Tadidy
+  crée le dossier s'il n'existe pas.
 
 ### L'atelier d'une entrée
 
@@ -1167,23 +1210,42 @@ l'horodatage d'un rendez-vous).
 Bouton droit sur le sol, le ciel, un nuage vide ou une plateforme : le
 panneau de menu commence par « Ajouter ici (10:30) », à l'heure du
 point, ou « Ajouter ici (sans heure) » dans le ciel, sur un nuage et
-dans l'enclos des habitudes. `RET` ouvre le panneau de création. Un
-double clic sur le sol l'ouvre tout de suite.
+dans l'enclos des habitudes. Puis viennent « Nouvelle salle… » et
+« Descendre au souterrain » (voir [Créer une salle](#créer-une-salle)).
+`RET` ouvre le panneau de création. Un double clic sur le sol l'ouvre
+tout de suite.
 
-Le panneau de création a :
+Le panneau de création a la forme de la [fiche](#fiche-dentrée), sur
+deux colonnes. À gauche :
 
-- le champ « Titre ». `RET` dans le champ crée l'entrée. Un titre vide
-  montre une erreur, et rien n'est créé ;
-- les puces du type, en trois groupes : « Type » (les types
-  ci-dessous), « Habitude » et « Mes images » (les images de votre
-  bibliothèque, par leur nom de fichier, et « Image personnelle… »).
-  Un seul choix pour tous les groupes ;
-- les puces de l'heure : l'heure du point, 30 minutes plus tard, une
-  heure plus tard, ou « Sans heure ». Dans la vue semaine et la vue du
-  mois, l'entrée n'a pas d'heure.
+- le champ « Titre ». `RET` dans le champ crée l'entrée ;
+- « Quand » : la date et l'heure en texte, les puces de l'heure (l'heure
+  du point, 30 minutes plus tard, une heure plus tard, ou « Sans
+  heure ») et le bouton « Changer la date… ». Il ouvre le [panneau de
+  date](#panneau-de-date), puis le panneau de création revient avec vos
+  valeurs. Dans la vue semaine et la vue du mois, l'entrée n'a pas
+  d'heure ;
+- « Durée » : 15 min, 30 min, 1 h, 2 h ou Aucune (par défaut). La durée
+  donne la fin de la plage, par exemple `<2026-10-08 jeu. 10:30-11:30>` ;
+- « Lieu » (la propriété `LOCATION`), « Priorité » et « Étiquettes »
+  (avec la complétion de `TAB`), comme dans la fiche.
+
+À droite, le dessin de l'entrée, en tuiles avec leur image, en trois
+groupes : « Type » (les types ci-dessous), « Habitude » et « Mes
+images » (les images de votre bibliothèque, par leur nom de fichier,
+et « Image personnelle… »). Un seul choix pour tous les groupes. Puis
+« Taille » (`TADIDY_SCALE`), « Marque » (`TADIDY_MARK`) et le bouton
+« Gérer mes images… » : la [bibliothèque
+d'images](#bibliothèque-dimages), puis le panneau revient.
+
+Un titre vide ou une étiquette invalide montre une erreur sous son
+champ, et rien n'est créé.
 
 L'entrée est créée tout de suite par `org-capture`, avec un modèle
-temporaire : `SCHEDULED` au jour et à l'heure choisis. Un toast dit
+temporaire : `SCHEDULED` au jour et à l'heure choisis. Les valeurs
+autres que celles par défaut vont dans la même capture : la fin de la
+plage, la priorité, les étiquettes, et les propriétés `LOCATION`,
+`TADIDY_SCALE` et `TADIDY_MARK`. Une seule annulation retire tout. Un toast dit
 « Créée : Titre », avec « Annuler ». Le message donne la touche Org :
 « Créée. Dans Org : C-c c » (ou `M-x org-capture`). `c` ouvre toujours
 `org-capture` à l'heure du personnage, avec son tampon de capture.
@@ -1206,6 +1268,19 @@ Exemple, Rendez-vous à 10:30 :
 ```org
 * Point avec Hery :meeting:
 SCHEDULED: <2026-10-08 jeu. 10:30>
+```
+
+Le même, avec Durée 1 h, Lieu « Salle B », Priorité A, l'étiquette
+`travail`, Taille Grand et Marque Étoile :
+
+```org
+* [#A] Point avec Hery :meeting:travail:
+SCHEDULED: <2026-10-08 jeu. 10:30-11:30>
+:PROPERTIES:
+:LOCATION: Salle B
+:TADIDY_SCALE: 1.4
+:TADIDY_MARK: star
+:END:
 ```
 
 Image personnelle : l'interrupteur « Garder l'image dans ma
