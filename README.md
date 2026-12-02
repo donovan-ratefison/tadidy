@@ -850,13 +850,43 @@ light. Golden dust floats in the light.
   without them stands on the next free pedestal of its room. Tadidy
   writes them at the first move of the object only: to read the palace
   writes nothing.
+- An object goes where you drop it, also near the ceiling, but nothing
+  floats. Tadidy gives it a hold when it draws the room, from
+  `TADIDY_Y` only:
+  - the bottom of the object is less than 40 units above the floor or
+    a pedestal: it stands on it, and `TADIDY_Y` gets the height of
+    this surface;
+  - else, the top of the object is less than 160 units below the
+    ceiling: it hangs from the ceiling on a gold chain;
+  - else, it hangs on the wall as a picture: a nail and a wire in V.
+- The object panel has two columns. At the left: Titre (title, it is
+  necessary) and Note (it is optional: the first line of the body,
+  below the title in the popover). At the right: Dessin (drawing),
+  Taille (size, `TADIDY_SCALE`) and the button « Gérer mes images… »
+  (manage my images). The drawings are twelve objects of the palace
+  (bust, vase, plant, books, clock, key, chest, globe, picture,
+  candlestick, mirror, lantern, in `TADIDY_ASSET`), the images of your
+  library, « Image personnelle… » (an image of your own, with the
+  switch « Garder l'image dans ma bibliothèque », keep the image in my
+  library, in `TADIDY_IMAGE`) and « Par défaut » (default). Créer
+  (create) writes all in one undo step.
+- The menu of an object (right click) has « Modifier l'objet… » (edit
+  the object): the same panel, with the values of the object and the
+  button Enregistrer (save). It also has the chips Taille, as the menu
+  of an entry on the road.
+- Drop an image file (SVG or PNG) from the file manager on a room: an
+  object comes under the pointer. Its title is the name of the file,
+  its image a copy in your library.
 
 | Key or gesture | Action | Org command |
 |---|---|---|
-| Drag an object in its room | Move it: it stands on the floor or on the pedestal below it | `org-set-property` |
+| Drag an object in its room | Move it: it stands on the floor or on the pedestal just below it, else it stays at its height, from the ceiling or on the wall | `org-set-property` |
 | Drag an object to another room | Move it, and move its subtree under the heading of that room. One undo step | `org-cut-subtree`, `org-paste-subtree` |
 | `r` | The walk of memory: the camera goes through the rooms, stops 1.5 seconds on each object in the order of the file and shows its popover. Any key stops it | |
-| `c` | New object at the place of the character, in its room | `org-insert-subheading` |
+| `c` | New object at the place of the character, in its room: the object panel | `org-insert-subheading` |
+| Double click on the background, or right click on the background and « Nouvel objet… » (new object) | New object at this point, with the same rule of the hold | `org-insert-subheading` |
+| Right click on an object, « Modifier l'objet… » | The object panel: title, note, drawing and size | `org-edit-headline`, `org-set-property` |
+| Drop an image file on a room | New object under the pointer, with this image | `org-insert-subheading` |
 | Right click on the background, « Nouvelle pièce… » (New room) | New heading of level 1 at the end of the file | `org-insert-heading` |
 | `RET` | The sheet of the entry | |
 | `t`, `Suppr`, `C-/` | Done, delete, undo, as on the road | `org-todo`, `org-cut-subtree` |
@@ -1662,9 +1692,8 @@ screenshots of `make shots`.
   with a toast.
 - The palace and the district read the hour when they draw: the night
   look comes at the next drawing of the room.
-- An object of the palace stands on the floor or on a pedestal. A
-  value of `TADIDY_Y` between the two leaves it in the air, out of
-  reach of the character.
+- In a secret palace (the decor of the cave), the objects have no
+  pedestals and no holds: they all stand on the floor.
 - A workshop finds its entry by its place and its title: a new title
   of the entry, from Org, closes the workshop.
 - The sewer reads its directory when it draws: a new file made out of
