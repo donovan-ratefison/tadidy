@@ -411,7 +411,18 @@ number of the props on the ground."
                             (+ (plist-get entry :x) (plist-get entry :w) tadidy--room)))
                 ;; Behind the entry.
                 (should (< (seq-position (rary-nodes) h)
-                           (seq-position (rary-nodes) (rary-node (tadidy-rooms-test--item "Lire RFC"))))))
+                           (seq-position (rary-nodes) (rary-node (tadidy-rooms-test--item "Lire RFC")))))
+                ;; A hole in the cloud: the cloud in front hides the
+                ;; player, that fades in it (a depth below its height).
+                (tadidy--secret-found (rary-node-id h))
+                (let ((d (tadidy--hole-front (rary-node-id h))))
+                  (should (< 0 d (cdr (tadidy--player-size)))))
+                (should (seq-some (lambda (d) (and (eq 'front (car d))
+                                                   (<= (abs (- bottom (nth 1 (nth 2 d))))
+                                                       (/ 1.0 (nth 2 (rary-view))))))
+                                  rary--decor))
+                (tadidy--hole-close)
+                (should-not tadidy--hole))
             (should (= 0 bottom))
             (should (equal "Migration DB" (plist-get entry :title)))))))
     (tadidy-rooms-test--put "* TODO Migration DB" "TADIDY_SECRET" "nil")

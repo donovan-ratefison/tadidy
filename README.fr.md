@@ -848,7 +848,8 @@ et des oiseaux traversent le ciel.
   `TADIDY_ROOM` ou des sous-titres n'a ni porte ni signe. Son entrée
   est une trappe à sa droite, invisible de loin. Sur un nuage ou une
   plateforme, la trappe est une fente lumineuse sous l'entrée, sur son
-  support. Quand le personnage
+  support : le personnage s'enfonce dans le nuage derrière son bord,
+  et s'efface. Quand le personnage
   passe à moins de 120 unités, une brève lueur et quelques étincelles
   la révèlent, avec le toast « Passage secret trouvé ». `↓` sur la
   trappe y entre.

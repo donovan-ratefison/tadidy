@@ -9638,28 +9638,42 @@ in turn (Sutherland-Hodgman)."
 
 (defun tadidy--clip-decor (items x0 y0 x1 y1)
   "Return the parts of the decor ITEMS in the box X0 Y0 X1 Y1.
-The parts are in the layer `front', above the nodes.  The rectangles
-and the paths without parallax are cut to the box.  The other items
-are left out."
-  (cl-loop for (_ kind coords fill parallax op) in items
-           for cut = (and (= parallax 1.0)
+The parts of the items of the layer `back' go in the layer `front',
+above the nodes.  The rectangles,
+the ellipses (as polygons of 32 points) and the paths without parallax
+are cut to the box.  The lines are left out."
+  (cl-loop for (layer kind coords fill parallax op) in items
+           ;; The front items stay where they are, above the parts.
+           for cut = (and (eq layer 'back) (= parallax 1.0)
                           (pcase kind
                             ('rect (pcase-let ((`(,a ,b ,c ,d) coords))
                                      (let ((a (max a x0)) (b (max b y0)) (c (min c x1)) (d (min d y1)))
                                        (and (< a c) (< b d) (list a b c d 0)))))
-                            ('path (tadidy--clip-path coords x0 y0 x1 y1))))
-           when cut collect (list 'front kind cut fill parallax op)))
+                            ('path (tadidy--clip-path coords x0 y0 x1 y1))
+                            ('ellipse
+                             (pcase-let ((`(,cx ,cy ,rx ,ry) coords))
+                               (tadidy--clip-path (cl-loop for i below 32
+                                                           for a = (* i (/ float-pi 16))
+                                                           append (list (+ cx (* rx (cos a))) (+ cy (* ry (sin a)))))
+                                                  x0 y0 x1 y1)))))
+           when cut collect (list 'front (if (eq kind 'rect) 'rect 'path) cut fill parallax op)))
 
 (defun tadidy--hole-front (id)
-  "Hide the part of the player under the ground in the hole of item ID.
-The holes are a manhole or a hatch on the ground of the road.  The
-decor of the ground below the hole goes in front of the player, see
+  "Hide the part of the player under the surface in the hole of item ID.
+The holes are a manhole or a hatch on the ground of the road, and the
+slit of a hatch on a cloud or a platform (`room-hatch-slit').  The
+decor of the surface below the hole goes in front of the player, see
 `tadidy--clip-decor'.  Above the ground, the node \"hole-front\" is the
-front of the rim of the open manhole (`room-hole-front').  Return
-non-nil when ID is such a hole.  See `tadidy--hole-close'."
+front of the rim of the open manhole (`room-hole-front').  Return the
+depth of the hole in world units, or nil when ID is not a hole.  A
+cloud is thin: the player fades in it.  See `tadidy--hole-close'."
   (when-let* ((it (and id (not tadidy--places) (tadidy--item id)))
-              ((memq (plist-get it :asset) '(room-manhole room-hatch)))
-              ((< (abs (+ (plist-get it :y) (plist-get it :h))) 1)))
+              (bottom (+ (plist-get it :y) (plist-get it :h)))
+              (depth (pcase (plist-get it :asset)
+                       ((and (or 'room-manhole 'room-hatch) (guard (< (abs bottom) 1)))
+                        (+ (cdr (tadidy--player-size)) 10))
+                       ;; The base of a cloud is 17 units below its surface.
+                       ('room-hatch-slit 16))))
     (pcase-let* ((cx (+ (plist-get it :x) (/ (plist-get it :w) 2.0)))
                  (decor (tadidy--window-decor))
                  (`(,vx ,vy ,z) (rary-view))
@@ -9669,14 +9683,15 @@ non-nil when ID is such a hole.  See `tadidy--hole-close'."
       (tadidy--hole-close)
       (setq tadidy--hole t)
       ;; The front items draw in order: the night veil stays above.
-      (rary-set-decor (append (tadidy--clip-decor decor (funcall snap (- cx 22) vx) (funcall snap 0 vy)
-                                                  (funcall snap (+ cx 22) vx) (funcall snap 80 vy))
+      (rary-set-decor (append (tadidy--clip-decor decor (funcall snap (- cx 22) vx) (funcall snap bottom vy)
+                                                  (funcall snap (+ cx 22) vx)
+                                                  (funcall snap (+ bottom (if (< depth 20) 17 80)) vy))
                               decor))
       (when-let* (((eq 'room-manhole (plist-get it :asset)))
                   (node (tadidy--room-node "hole-front" 'room-hole-front (- cx 66) -77 (tadidy--dark-p))))
         (apply #'rary-add-node node)
         (rary-raise-node "hole-front"))
-      t)))
+      depth)))
 
 (defun tadidy--hole-close ()
   "Show the ground of the road as before, see `tadidy--hole-front'."
@@ -9843,9 +9858,10 @@ short scene:
 
 - The way in (OUT nil) from item FROM-ID: the player runs to the
   place where it uses the item (see `tadidy--pass-x').  On a manhole
-  or a hatch on the ground, the manhole opens and the player goes
-  down the ladder into the hole, behind its front edge (see
-  `tadidy--hole-front').  Else it fades in front of the item.
+  or a hatch, the manhole opens and the player goes down the ladder
+  into the hole, behind its front edge (see `tadidy--hole-front'); in
+  the slit of a cloud, it fades too.  Else it fades in front of the
+  item.
 - The way out (OUT non-nil) by the exit FROM-ID: the player runs to
   the exit and goes up its ladder to the light, and fades.  Without
   FROM-ID, it fades where it is.
@@ -9898,15 +9914,16 @@ player, and a second pass does nothing."
                (lambda ()
                  (when (buffer-live-p buf)
                    (with-current-buffer buf
-                     (cond ((not out)
-                            (tadidy--slide (or (funcall top) 0) 0 0.0 1.0 'tadidy-pass-in end t))
-                           ;; ponytail: the ground in front hides the captions
-                           ;; of the hole too, during the climb only.  Give
-                           ;; the captions a layer above the decor if it shows.
-                           ((tadidy--hole-front to-id)
-                            (tadidy--slide (+ h 10) 0 1.0 1.0 'tadidy-pass-in end t))
-                           (t (tadidy--slide 0 0 0.0 1.0 'tadidy-pass-in end)))))))))
-           (item (and from-id (tadidy--item from-id))))
+                     ;; ponytail: the ground in front hides the captions of
+                     ;; the hole too, during the climb only.  Give the
+                     ;; captions a layer above the decor if it shows.
+                     (let ((d (and out (tadidy--hole-front to-id))))
+                       (cond ((not out)
+                              (tadidy--slide (or (funcall top) 0) 0 0.0 1.0 'tadidy-pass-in end t))
+                             (d (tadidy--slide d 0 (if (< d h) 0.0 1.0) 1.0 'tadidy-pass-in end t))
+                             (t (tadidy--slide 0 0 0.0 1.0 'tadidy-pass-in end))))))))))
+           (item (and from-id (tadidy--item from-id)))
+           (depth nil))
       (rary-stop-animation 'tadidy-motion)
       (rary-hide-popover)
       (setq tadidy--passing (float-time)
@@ -9919,8 +9936,9 @@ player, and a second pass does nothing."
          (cond ((and out item)
                 (tadidy--slide 0 (or (funcall top) 0) 1.0 0.0 'tadidy-pass-out iris t))
                ((and (not out) (progn (tadidy--manhole-look from-id t)
-                                      (tadidy--hole-front from-id)))
-                (tadidy--slide 0 (+ h 10) 1.0 1.0 'tadidy-pass-out
+                                      (setq depth (tadidy--hole-front from-id))))
+                ;; A cloud is thin: the player fades in its hole.
+                (tadidy--slide 0 depth 1.0 (if (< depth h) 0.0 1.0) 'tadidy-pass-out
                                (lambda ()
                                  (let ((rary-inhibit-change-hooks t))
                                    (rary-fade-node "player" 0.0 0.0))

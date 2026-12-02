@@ -86,7 +86,8 @@ panels with its action `month`, and `rary-appearance-changed-hook`).
   district stands on a post. The hatch of a secret entry on a cloud or
   a platform is a glowing slit (`room-hatch-slit`) under the entry, on
   its support: the strip of grass hung in the air at the right of the
-  cloud. A test checks the bottom of each prop on the ground of each
+  cloud. The character sinks into the cloud behind its edge and fades,
+  and comes back up in the same way. A test checks the bottom of each prop on the ground of each
   place, and the hatch on a cloud.
 
 ### Rooms

@@ -420,7 +420,7 @@ state file is in the copy.  There is no transition: see
       (cl-letf (((symbol-function 'tadidy--hole-front)
                  (lambda (id)
                    (let ((hole (funcall front id)))
-                     (push (list id hole (and (rary-node "hole-front") t)) holes)
+                     (push (list id (and hole t) (and (rary-node "hole-front") t)) holes)
                      hole)))
                 ((symbol-function 'rary-run-transition)
                  (lambda (kind &rest props)
