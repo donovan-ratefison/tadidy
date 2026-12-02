@@ -680,13 +680,18 @@ sur la sortie l'utilise. Une entrée avec des sous-titres ou des cases
 à cocher montre un petit signe à son coin haut gauche sous le
 pointeur.
 
-Le passage est une petite scène : la plaque s'ouvre, le personnage
-s'y enfonce, un iris se ferme sur elle, le lieu change pendant le noir,
-l'iris s'ouvre sur la sortie du nouveau lieu, et le personnage en sort
-en montant. La sortie fait le chemin inverse (la plaque de la route s'ouvre sous
-le personnage, puis se referme) et rend le personnage et
-la caméra à leur place exacte sur la route. Pendant la scène, les
-touches du jeu ne bougent pas le personnage. Il faut un rary avec
+Le passage est une petite scène. Le personnage court jusqu'au centre
+de la plaque, la plaque s'ouvre, et le personnage descend son échelle :
+le bord et le sol devant le trou le cachent. Un iris se ferme sur la
+plaque, le lieu change pendant le noir, l'iris s'ouvre sur la sortie
+du nouveau lieu, et le personnage descend l'échelle de la sortie. La
+trappe d'un passage secret fait de même. Devant une porte ou une
+entrée, le personnage court jusqu'à elle et s'efface dans
+l'embrasure. La sortie fait le chemin inverse : près de la sortie, le
+personnage monte son échelle vers la lumière. Sur la route, il
+remonte l'échelle de la plaque, puis la plaque se referme. Le
+personnage et la caméra retrouvent leur place sur la route. Pendant
+la scène, les touches du jeu ne bougent pas le personnage. Il faut un rary avec
 `rary-run-transition` : avec un rary plus ancien, le lieu change tout
 de suite.
 

@@ -37,6 +37,21 @@ panels with its action `month`, and `rary-appearance-changed-hook`).
   appearance. In the appearance `auto`, a new Emacs theme
   (`load-theme`) changes the look of the game too.
 
+### Fixed: rooms, a way in and out that looks real
+
+- The character runs to the center of the manhole (0.15 to 0.25
+  seconds), the manhole opens, and the character goes down its ladder.
+  The front of the rim (`room-hole-front`) and the ground of the road
+  in front of the hole hide the part under the ground: it does not
+  fade on the grass. Then the iris closes on the manhole. In the new
+  place, the character comes down the ladder of the exit.
+- The way out: near the exit, the character goes up its ladder to the
+  light. On the road, it comes up the ladder of the manhole that it
+  used, then the manhole closes. The hatch of a secret way works in
+  the same way. In front of a door or an entry, the character runs to
+  it and fades in the doorway.
+- The open manhole keeps the width of the closed one: it showed small.
+
 ### Fixed: rooms, nothing floats
 
 - Each prop of a place stands on the ground, hangs on a wall with a

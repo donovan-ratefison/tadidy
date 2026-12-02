@@ -1620,9 +1620,10 @@ IDs of the sky.  PLACE is the value of `tadidy--sky-place'.")
 Nil on the road.  A place is a plist (:kind KIND :source SOURCE :title
 TITLE :back BACK).  KIND is a key of `tadidy--place-kinds'.  SOURCE is
 the marker of the entry of a workshop, the file of a room, or nil.
-BACK is (:body BODY :view VIEW :cam CAM), the player, the view of rary
-and the camera below this place, to give back at the exit: see
-`tadidy--set-back-view'.")
+BACK is (:body BODY :view VIEW :cam CAM :from FROM), the player, the
+view of rary and the camera below this place, to give back at the
+exit (see `tadidy--set-back-view'), and the ID of the item that opened
+the place, or nil.")
 
 (defvar-local tadidy--place-layout nil "The layout of the current place, or nil.")
 
@@ -8832,7 +8833,7 @@ texts and no outline, as the road.")
     (district-street-lamp 44 150 nil) (district-leaf 10 8 fx-confetti-0)
     (room-hatch 110 32 panel) (sewer-crack 72 90 sewer-door)
     (cave-crystal 48 54 nil) (cave-rock 90 50 nil) (cave-glow 120 120 nil)
-    (firefly 6 6 fx-sparkle))
+    (firefly 6 6 fx-sparkle) (room-hole-front 132 77 nil))
   "Assets of the places: (ASSET W H FALLBACK).
 W and H are the size in world units, with the proportions of the
 viewBox of the SVG file: rary keeps the proportions of an image.
@@ -9537,49 +9538,175 @@ A pass lasts 3 seconds at most: a transition that never ends does not
 keep the keys."
   (and tadidy--passing (< (- (float-time) tadidy--passing) 3.0)))
 
-(defun tadidy--player-at (dy)
+(defun tadidy--player-at (dy &optional pose)
   "Put the node of the player DY units below its place.
-The next `tadidy--place-player' sends all its keys again."
+POSE non-nil gives it the image POSE of `tadidy--images'.  The next
+`tadidy--place-player' sends all its keys again."
   (when-let* ((node (rary-node "player")))
     (rary-move-node "player" (- (tadidy-motion-state-x tadidy--body) (/ (rary-node-w node) 2.0))
                     (+ (- (tadidy-motion-state-y tadidy--body) (rary-node-h node)) dy))
+    (when pose
+      (rary-update-node "player" :image (alist-get pose tadidy--images)))
     (setq tadidy--shown nil)))
 
-(defun tadidy--slide (dy0 dy1 a0 a1 key then)
+(defun tadidy--slide (dy0 dy1 a0 a1 key then &optional ladder)
   "Move the player from DY0 to DY1 units below its place.
-Fade it from A0 to A1, and the shadow too.  It takes
-`tadidy--pass-time' seconds, in the animation KEY.  Then call THEN."
+Fade it from A0 to A1.  LADDER non-nil shows the ladder images of the
+player in turn: it climbs.  It takes `tadidy--pass-time' seconds, in
+the animation KEY.  Then call THEN."
   (let ((start nil)
         (rary-inhibit-change-hooks t))
-    (dolist (id '("player" "shadow"))
-      (when (rary-node id)
-        (rary-fade-node id a0 a1 tadidy--pass-time)))
+    (when (rary-node "player")
+      (rary-fade-node "player" a0 a1 tadidy--pass-time))
     (rary-run-animation
      key
      (lambda (now)
        (when now
-         (let ((u (if (= now 1.0e+INF)
-                      1.0
-                    (min 1.0 (/ (- now (or start (setq start now))) tadidy--pass-time))))
-               (rary-inhibit-change-hooks t))
-           (tadidy--player-at (+ dy0 (* u (- dy1 dy0))))
+         (let* ((u (if (= now 1.0e+INF)
+                       1.0
+                     (min 1.0 (/ (- now (or start (setq start now))) tadidy--pass-time))))
+                (dy (+ dy0 (* u (- dy1 dy0))))
+                (rary-inhibit-change-hooks t))
+           (tadidy--player-at dy (and ladder (if (cl-evenp (floor dy 18)) 'player-walk1 'player-walk2)))
            (or (< u 1.0) (progn (funcall then) nil))))))))
+
+(defun tadidy--walk (x then)
+  "Run the player on its surface to X, then call THEN.
+The run takes 0.5 to 0.8 times `tadidy--pass-time' seconds (0.15 to
+0.25 seconds), with the run images, in the animation `tadidy-pass-walk'."
+  (let* ((b tadidy--body)
+         (x0 (tadidy-motion-state-x b))
+         (s0 (tadidy-motion-state-stride b))
+         (dx (- x x0))
+         (time (* tadidy--pass-time (min 0.8 (max 0.5 (/ (abs dx) 160.0)))))
+         (start nil))
+    (if (< (abs dx) 2)
+        (funcall then)
+      (setf (tadidy-motion-state-dir b) (if (< dx 0) -1 1)
+            (tadidy-motion-state-vx b) (/ dx time))
+      (rary-run-animation
+       'tadidy-pass-walk
+       (lambda (now)
+         (when now
+           (let ((u (if (= now 1.0e+INF)
+                        1.0
+                      (min 1.0 (/ (- now (or start (setq start now))) time))))
+                 (rary-inhibit-change-hooks t))
+             (setf (tadidy-motion-state-x b) (+ x0 (* u dx))
+                   (tadidy-motion-state-stride b) (+ s0 (abs (* u dx))))
+             (when (>= u 1.0)
+               (setf (tadidy-motion-state-vx b) 0.0))
+             (tadidy--place-player)
+             (or (< u 1.0) (progn (funcall then) nil)))))))))
+
+(defun tadidy--pass-x (id)
+  "Return the x where the player stands to use item ID.
+It is the center of the door of the room of an entry (see
+`tadidy-scene'), else the center of the item."
+  (if-let* ((door (rary-node (concat id "-door"))))
+      (+ (rary-node-x door) (/ (rary-node-w door) 2.0))
+    (let ((it (tadidy--item id)))
+      (+ (plist-get it :x) (/ (plist-get it :w) 2.0)))))
+
+(defvar-local tadidy--hole nil
+  "Non-nil while the ground of the road hides the player in a hole.
+See `tadidy--hole-front'.")
+
+(defun tadidy--clip-path (coords x0 y0 x1 y1)
+  "Return the polygon COORDS cut to the box X0 Y0 X1 Y1, or nil when empty.
+COORDS is (X0 Y0 X1 Y1 ...).  Each side of the box cuts the polygon
+in turn (Sutherland-Hodgman)."
+  (let ((pts (cl-loop for (x y) on coords by #'cddr collect (cons x y))))
+    (pcase-dolist (`(,get ,v ,in) (list (list #'car x0 #'>=) (list #'car x1 #'<=)
+                                        (list #'cdr y0 #'>=) (list #'cdr y1 #'<=)))
+      (let ((prev (car (last pts)))
+            (out nil))
+        (dolist (p pts)
+          (let ((a (funcall get prev))
+                (b (funcall get p)))
+            (unless (eq (funcall in a v) (funcall in b v))
+              (let ((u (/ (- v a) (float (- b a)))))
+                (push (cons (+ (car prev) (* u (- (car p) (car prev))))
+                            (+ (cdr prev) (* u (- (cdr p) (cdr prev)))))
+                      out)))
+            (when (funcall in b v)
+              (push p out))
+            (setq prev p)))
+        (setq pts (nreverse out))))
+    (and (cddr pts) (cl-loop for (x . y) in pts append (list x y)))))
+
+(defun tadidy--clip-decor (items x0 y0 x1 y1)
+  "Return the parts of the decor ITEMS in the box X0 Y0 X1 Y1.
+The parts are in the layer `front', above the nodes.  The rectangles
+and the paths without parallax are cut to the box.  The other items
+are left out."
+  (cl-loop for (_ kind coords fill parallax op) in items
+           for cut = (and (= parallax 1.0)
+                          (pcase kind
+                            ('rect (pcase-let ((`(,a ,b ,c ,d) coords))
+                                     (let ((a (max a x0)) (b (max b y0)) (c (min c x1)) (d (min d y1)))
+                                       (and (< a c) (< b d) (list a b c d 0)))))
+                            ('path (tadidy--clip-path coords x0 y0 x1 y1))))
+           when cut collect (list 'front kind cut fill parallax op)))
+
+(defun tadidy--hole-front (id)
+  "Hide the part of the player under the ground in the hole of item ID.
+The holes are a manhole or a hatch on the ground of the road.  The
+decor of the ground below the hole goes in front of the player, see
+`tadidy--clip-decor'.  Above the ground, the node \"hole-front\" is the
+front of the rim of the open manhole (`room-hole-front').  Return
+non-nil when ID is such a hole.  See `tadidy--hole-close'."
+  (when-let* ((it (and id (not tadidy--places) (tadidy--item id)))
+              ((memq (plist-get it :asset) '(room-manhole room-hatch)))
+              ((< (abs (+ (plist-get it :y) (plist-get it :h))) 1)))
+    (pcase-let* ((cx (+ (plist-get it :x) (/ (plist-get it :w) 2.0)))
+                 (decor (tadidy--window-decor))
+                 (`(,vx ,vy ,z) (rary-view))
+                 ;; A side of the box on a pixel: no light seam.
+                 (snap (lambda (v v0) (+ v0 (/ (fround (* (- v v0) z)) z))))
+                 (rary-inhibit-change-hooks t))
+      (tadidy--hole-close)
+      (setq tadidy--hole t)
+      ;; The front items draw in order: the night veil stays above.
+      (rary-set-decor (append (tadidy--clip-decor decor (funcall snap (- cx 22) vx) (funcall snap 0 vy)
+                                                  (funcall snap (+ cx 22) vx) (funcall snap 80 vy))
+                              decor))
+      (when-let* (((eq 'room-manhole (plist-get it :asset)))
+                  (node (tadidy--room-node "hole-front" 'room-hole-front (- cx 66) -77 (tadidy--dark-p))))
+        (apply #'rary-add-node node)
+        (rary-raise-node "hole-front"))
+      t)))
+
+(defun tadidy--hole-close ()
+  "Show the ground of the road as before, see `tadidy--hole-front'."
+  (let ((rary-inhibit-change-hooks t))
+    (when (rary-node "hole-front")
+      (rary-delete-node "hole-front"))
+    (when tadidy--hole
+      (setq tadidy--hole nil)
+      (unless tadidy--places
+        (rary-set-decor (tadidy--window-decor))))))
 
 (declare-function rary-run-transition "rary" (kind &rest props))
 
 (defun tadidy--manhole-look (id open)
   "Show the manhole of item ID open when OPEN is non-nil, else closed.
 The image `room-manhole-open' has the same hole and the same ground
-as `room-manhole'.  Do nothing for another item, or without the image."
+as `room-manhole', and the same width: it is higher.  Do nothing for
+another item, or without the image."
   (when-let* ((n (gethash id tadidy--nodes))
               ((eq 'room-manhole (plist-get (plist-get (plist-get n :data) :entry) :asset)))
               ((rary-node id))
               (file (tadidy-asset-file 'room-manhole-open (tadidy--dark-p))))
-    (let ((rary-inhibit-change-hooks t))
+    ;; The viewBox of `room-manhole-open' is 110 by 64.
+    (let ((rary-inhibit-change-hooks t)
+          (bottom (+ (plist-get n :y) (plist-get n :h)))
+          (h (* (plist-get n :w) (/ 64 110.0))))
       (if open
-          (rary-update-node id :image file :frames nil)
+          (rary-update-node id :image file :frames nil :y (- bottom h) :h h)
         (rary-update-node id :image (plist-get n :image) :frames (plist-get n :frames)
-                          :fps (plist-get n :fps) :phase (plist-get n :phase))))))
+                          :fps (plist-get n :fps) :phase (plist-get n :phase)
+                          :y (plist-get n :y) :h (plist-get n :h))))))
 
 (defun tadidy--secret-value (text)
   "Return non-nil when TEXT, the value of TADIDY_SECRET, says yes.
@@ -9690,53 +9817,98 @@ says « Passage secret trouvé »."
     (tadidy--celebrate cx cy 'small)
     (tadidy--toast "Passage secret trouvé")))
 
-(defun tadidy--pass (from to dy switch &optional from-id)
+(defun tadidy--pass (from to out switch &optional from-id to-id)
   "Change the place with SWITCH, a function that draws the new place.
-With `rary-run-transition', the player goes out at the world point
-FROM (X . Y): it goes DY times its height down (a negative DY goes up)
-and fades in `tadidy--pass-time' seconds.  Then an iris closes on FROM,
-SWITCH draws the new place while the screen is covered, the iris
-opens on the world point TO, and the player comes up out of the
-ground.  A manhole opens under the player that goes in (item FROM-ID)
-or comes out (the item near it), see `tadidy--manhole-look'.  During
-the pass, the keys of the game do not move the player, and a second
-pass does nothing.  Without `rary-run-transition', call SWITCH at
-once."
+Without `rary-run-transition', call SWITCH at once.  Else the pass is a
+short scene:
+
+- The way in (OUT nil) from item FROM-ID: the player runs to the
+  place where it uses the item (see `tadidy--pass-x').  On a manhole
+  or a hatch on the ground, the manhole opens and the player goes
+  down the ladder into the hole, behind its front edge (see
+  `tadidy--hole-front').  Else it fades in front of the item.
+- The way out (OUT non-nil) by the exit FROM-ID: the player runs to
+  the exit and goes up its ladder to the light, and fades.  Without
+  FROM-ID, it fades where it is.
+
+Then an iris closes on the world point FROM, SWITCH draws the new place
+while the screen is covered, and the iris opens on the world point TO.
+On the way in, the player comes down the ladder of the exit of the new
+place.  On the way out, it comes up the ladder of the hole of item
+TO-ID, behind its front edge, and the manhole closes; else it shows
+where it is.  During the pass, the keys of the game do not move the
+player, and a second pass does nothing."
   (cond
    ((tadidy--passing-p) nil)
    ((not (fboundp 'rary-run-transition)) (funcall switch))
    (t
-    (let ((buf (current-buffer))
-          (h (cdr (tadidy--player-size))))
+    (let* ((buf (current-buffer))
+           (h (cdr (tadidy--player-size)))
+           ;; The feet at the top of the ladder of an exit.
+           (top (lambda () (when-let* ((it (seq-find (lambda (it) (plist-get it :exit))
+                                                     (plist-get tadidy--place-layout :items))))
+                             (- 20 (plist-get it :h)))))
+           (shadow (lambda (a0 a1)
+                     (when (rary-node "shadow")
+                       (let ((rary-inhibit-change-hooks t))
+                         (rary-fade-node "shadow" a0 a1 0.15)))))
+           (end (lambda ()
+                  (setq tadidy--passing nil)
+                  (tadidy--hole-close)
+                  (tadidy--manhole-look to-id nil)
+                  (let ((rary-inhibit-change-hooks t))
+                    (tadidy--place-player))
+                  (funcall shadow 0.0 1.0)))
+           (iris
+            (lambda ()
+              (rary-run-transition
+               'iris :x (car from) :y (cdr from) :x2 (car to) :y2 (cdr to)
+               :midpoint
+               (lambda ()
+                 (when (buffer-live-p buf)
+                   (with-current-buffer buf
+                     (funcall switch)
+                     (tadidy--hole-close)
+                     (let ((rary-inhibit-change-hooks t))
+                       (rary-fade-node "shadow" 0.0 0.0)
+                       (rary-fade-node "player" 0.0 0.0)
+                       (if out
+                           (tadidy--manhole-look to-id t)
+                         (tadidy--player-at (or (funcall top) 0) 'player-walk1))))))
+               :done
+               (lambda ()
+                 (when (buffer-live-p buf)
+                   (with-current-buffer buf
+                     (cond ((not out)
+                            (tadidy--slide (or (funcall top) 0) 0 0.0 1.0 'tadidy-pass-in end t))
+                           ;; ponytail: the ground in front hides the captions
+                           ;; of the hole too, during the climb only.  Give
+                           ;; the captions a layer above the decor if it shows.
+                           ((tadidy--hole-front to-id)
+                            (tadidy--slide (+ h 10) 0 1.0 1.0 'tadidy-pass-in end t))
+                           (t (tadidy--slide 0 0 0.0 1.0 'tadidy-pass-in end)))))))))
+           (item (and from-id (tadidy--item from-id))))
       (rary-stop-animation 'tadidy-motion)
       (rary-hide-popover)
       (setq tadidy--passing (float-time)
             tadidy--goal nil
             tadidy--keys nil)
-      (tadidy--manhole-look from-id t)
-      (tadidy--slide
-       0 (* dy h) 1.0 0.0 'tadidy-pass-out
+      (tadidy--walk
+       (if item (tadidy--pass-x from-id) (tadidy-motion-state-x tadidy--body))
        (lambda ()
-         (rary-run-transition
-          'iris :x (car from) :y (cdr from) :x2 (car to) :y2 (cdr to)
-          :midpoint (lambda ()
-                      (when (buffer-live-p buf)
-                        (with-current-buffer buf
-                          (funcall switch)
-                          (tadidy--manhole-look tadidy--at t)
-                          (dolist (id '("player" "shadow"))
-                            (when (rary-node id)
-                              (rary-fade-node id 0.0 0.0)))
-                          (tadidy--player-at (* 0.8 h)))))
-          :done (lambda ()
-                  (when (buffer-live-p buf)
-                    (with-current-buffer buf
-                      (tadidy--slide (* 0.8 h) 0 0.0 1.0 'tadidy-pass-in
-                                     (lambda ()
-                                       (setq tadidy--passing nil)
-                                       (tadidy--manhole-look tadidy--at nil)
-                                       (let ((rary-inhibit-change-hooks t))
-                                         (tadidy--place-player))))))))))))))
+         (funcall shadow 1.0 0.0)
+         (cond ((and out item)
+                (tadidy--slide 0 (or (funcall top) 0) 1.0 0.0 'tadidy-pass-out iris t))
+               ((and (not out) (progn (tadidy--manhole-look from-id t)
+                                      (tadidy--hole-front from-id)))
+                (tadidy--slide 0 (+ h 10) 1.0 1.0 'tadidy-pass-out
+                               (lambda ()
+                                 (let ((rary-inhibit-change-hooks t))
+                                   (rary-fade-node "player" 0.0 0.0))
+                                 (tadidy--hole-close)
+                                 (funcall iris))
+                               t))
+               (t (tadidy--slide 0 0 1.0 0.0 'tadidy-pass-out iris)))))))))
 
 (defun tadidy--item-point (id)
   "Return the center (X . Y) of item ID, else of the player."
@@ -9774,9 +9946,7 @@ See `tadidy--opens'.  Return non-nil when the item has a use."
     ('nil nil)
     ('exit (tadidy-leave) t)
     ('new-room (tadidy--new-room-panel) t)
-    ;; A door opens with up: the player goes in with no move down.
-    (place (tadidy--enter place id (if (equal place (tadidy--opens (tadidy--item id) 'up)) 0 1))
-           t)))
+    (place (tadidy--enter place id) t)))
 
 (defun tadidy--use-at (way)
   "Use the item near the player with the key WAY, see `tadidy--use'.
@@ -9787,15 +9957,15 @@ a use for WAY."
        (tadidy--item tadidy--at)
        (tadidy--use tadidy--at way)))
 
-(defun tadidy--enter (place &optional from dy)
+(defun tadidy--enter (place &optional from)
   "Enter PLACE from item FROM: put it on top of `tadidy--places' and draw it.
-FROM nil is the player.  DY is as in `tadidy--pass' (default 1: the
-player goes down).  The place keeps the player and the camera, for
-the exit.  A room of the property TADIDY_ROOM (kind `room') gets the
-kind of its file, `palace' by default, and the title of its file (see
-`tadidy--room-info').  A place of a kind that is not
-open yet (see `tadidy--place-open-p'), or a room without its file,
-shows a toast; from the road, it opens the sewer."
+FROM nil is the player.  See `tadidy--pass'.  The place keeps the
+player and the camera when it opens, for the exit.  A room of the
+property TADIDY_ROOM (kind `room') gets the kind of its file, `palace'
+by default, and the title of its file (see `tadidy--room-info').  A
+place of a kind that is not open yet (see `tadidy--place-open-p'), or
+a room without its file, shows a toast; from the road, it opens the
+sewer."
   ;; The room of a property TADIDY_ROOM has the kind of its file.
   (when-let* (((eq 'room (plist-get place :kind)))
               (file (plist-get place :source))
@@ -9805,22 +9975,24 @@ shows a toast; from the road, it opens the sewer."
   (if (not (tadidy--place-open-p place))
       (progn
         (unless tadidy--places
-          (tadidy--enter (list :kind 'sewer) from dy))
+          (tadidy--enter (list :kind 'sewer) from))
         (tadidy--toast "Salle bientôt disponible"))
     (let* ((place (append (list :title (or (plist-get place :title)
                                            (nth 3 (assq (plist-get place :kind) tadidy--place-kinds))))
-                          place
-                          (list :back (list :body (tadidy-motion-state-copy tadidy--body)
-                                            :view (rary-view) :cam tadidy--cam))))
+                          place))
            (layout (tadidy--place-read place))
            (exit (seq-find (lambda (it) (plist-get it :exit)) (plist-get layout :items))))
       (when layout
         (tadidy--pass (tadidy--item-point from)
                       (cons (+ (plist-get exit :x) (/ (plist-get exit :w) 2.0))
                             (+ (plist-get exit :y) (/ (plist-get exit :h) 2.0)))
-                      (or dy 1)
+                      nil
                       (lambda ()
-                        (push place tadidy--places)
+                        ;; The player and the camera after its run to FROM.
+                        (push (append place (list :back (list :body (tadidy-motion-state-copy tadidy--body)
+                                                              :view (rary-view) :cam tadidy--cam
+                                                              :from from)))
+                              tadidy--places)
                         (tadidy--place-draw layout))
                       from)))))
 
@@ -9844,9 +10016,17 @@ changes the place at once, with no transition."
                                (t (tadidy--road-back back)))))))
         (if now
             (funcall switch)
-          (tadidy--pass (tadidy--item-point nil)
-                        (cons (tadidy-motion-state-x body) (- (tadidy-motion-state-y body) 30))
-                        -0.6 switch))))))
+          ;; Near the exit, the player goes up its ladder: the iris
+          ;; closes on the light at its top.
+          (let* ((exit (seq-find (lambda (id) (plist-get (tadidy--item id) :exit))
+                                 (hash-table-keys tadidy--nodes)))
+                 (it (and exit (tadidy--item exit)))
+                 (cx (and it (+ (plist-get it :x) (/ (plist-get it :w) 2.0))))
+                 (near (and cx (eq (tadidy-motion-state-mode tadidy--body) 'ground)
+                            (< (abs (- cx (tadidy-motion-state-x tadidy--body))) 160))))
+            (tadidy--pass (if near (cons cx (+ (plist-get it :y) 15)) (tadidy--item-point nil))
+                          (cons (tadidy-motion-state-x body) (- (tadidy-motion-state-y body) 30))
+                          t switch (and near exit) (plist-get back :from))))))))
 
 (defun tadidy-leave ()
   "Leave the current place: go back to the place below it, or to the road."

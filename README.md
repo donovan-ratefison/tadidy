@@ -678,13 +678,18 @@ character, in its popover, and in its menu (right click). `RET` on a
 door or on the exit uses it. An entry with subheadings or check boxes
 shows a small sign at its top left corner when the pointer is on it.
 
-The way in is a short scene: the manhole opens, the character sinks
-into it, an iris closes on it, the place changes while the screen is black,
-the iris opens on the exit of the new place, and the character comes
-up out of it. The way out does the same in reverse (the manhole of the road opens
-under the character, then closes) and gives back
-the character and the camera at their exact place on the road. During
-the scene, the keys of the game do not move the character. This
+The way in is a short scene. The character runs to the center of the
+manhole, the manhole opens, and the character goes down its ladder:
+the rim and the ground in front of the hole hide it. An iris closes
+on the manhole, the place changes while the screen is black, the iris
+opens on the exit of the new place, and the character comes down the
+ladder of the exit. The hatch of a secret way works in the same way.
+In front of a door or of an entry, the character runs to it and fades
+in the doorway. The way out does the same in reverse: near the exit,
+the character goes up its ladder to the light. On the road, it comes
+up the ladder of the manhole, then the manhole closes. The character
+and the camera get back their place on the road. During the scene,
+the keys of the game do not move the character. This
 needs a rary with `rary-run-transition`: with an older rary, the place
 changes at once.
 

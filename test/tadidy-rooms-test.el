@@ -413,38 +413,76 @@ state file is in the copy.  There is no transition: see
 
 (ert-deftest tadidy-rooms-test-transition ()
   (tadidy-rooms-test--with-game
-    (let ((calls nil))
-      (cl-letf (((symbol-function 'rary-run-transition)
+    (let ((calls nil)
+          (seen nil)
+          (holes nil)
+          (front (symbol-function 'tadidy--hole-front)))
+      (cl-letf (((symbol-function 'tadidy--hole-front)
+                 (lambda (id)
+                   (let ((hole (funcall front id)))
+                     (push (list id hole (and (rary-node "hole-front") t)) holes)
+                     hole)))
+                ((symbol-function 'rary-run-transition)
                  (lambda (kind &rest props)
                    (push (cons kind props) calls)
                    ;; The keys of the game do not move the player, and
                    ;; a second pass does nothing.
                    (should (tadidy--passing-p))
                    (should (eq 'none (tadidy--intent)))
-                   (should-not (tadidy--pass '(0 . 0) '(0 . 0) 1 (lambda () (error "Second pass"))))
+                   (should-not (tadidy--pass '(0 . 0) '(0 . 0) nil (lambda () (error "Second pass"))))
                    ;; The manhole is open under the player that goes in.
                    (when (and (rary-node "d0:manhole") (tadidy-asset-file 'room-manhole-open))
                      (should (equal (tadidy-asset-file 'room-manhole-open (tadidy--dark-p))
                                     (rary-node-image (rary-node "d0:manhole")))))
-                   (funcall (plist-get props :midpoint))
+                   (let ((see (lambda ()
+                                (push (list (tadidy-motion-state-x tadidy--body)
+                                            (and (rary-node "hole-front") t)
+                                            ;; The images of the ladder.
+                                            (and (string-match-p "player-walk[12]"
+                                                                 (rary-node-image (rary-node "player")))
+                                                 t))
+                                      seen))))
+                     (funcall see)
+                     (funcall (plist-get props :midpoint))
+                     (funcall see))
                    (funcall (plist-get props :done)))))
         (tadidy-rooms-test--stand "d0:manhole")
-        (let ((x (tadidy-motion-state-x tadidy--body))
-              (manhole (tadidy--item "d0:manhole")))
+        (let* ((manhole (tadidy--item "d0:manhole"))
+               (x (+ (plist-get manhole :x) (/ (plist-get manhole :w) 2.0))))
+          (should (< (tadidy-motion-state-x tadidy--body) (- x 20)))
           (tadidy-down)
           (pcase-let ((`(,kind . ,props) (car calls))
                       (exit (tadidy--item tadidy--at)))
             (should (eq 'iris kind))
-            (should (= (plist-get props :x) (+ (plist-get manhole :x) (/ (plist-get manhole :w) 2.0))))
+            (should (= (plist-get props :x) x))
             (should (= (plist-get props :x2) (+ (plist-get exit :x) (/ (plist-get exit :w) 2.0)))))
+          ;; The player runs to the center of the manhole and goes down
+          ;; its ladder behind the front edge of the hole.  It comes
+          ;; down the ladder of the exit.
+          (should (equal '(("d0:manhole" t t)) holes))
+          (should (equal (list x nil t) (nth 1 seen)))
+          (should-not (nth 1 (nth 0 seen)))
+          (should (nth 2 (nth 0 seen)))
+          (should-not (rary-node "hole-front"))
           (should (eq 'sewer (plist-get (car tadidy--places) :kind)))
           (should-not (tadidy--passing-p))
-          ;; The way out: the iris opens on the place of before.
+          ;; The way out: up the ladder of the exit, then the iris opens
+          ;; on the place of before, and the player comes up out of the
+          ;; manhole.  Then the manhole closes.
+          (setq seen nil)
           (tadidy-escape)
           (should (= 2 (length calls)))
+          ;; The iris closes on the light at the top of the exit (40, 45 wide).
+          (should (= 62.5 (plist-get (cdar calls) :x)))
           (should (= x (plist-get (cdar calls) :x2)))
+          (should (equal '(("d0:manhole" t t) ("d0:manhole" t t)) holes))
+          (should (equal (list x nil nil) (nth 0 seen)))
+          (should-not tadidy--hole)
           (should-not tadidy--places)
-          (should (= x (tadidy-motion-state-x tadidy--body))))))))
+          (should (= x (tadidy-motion-state-x tadidy--body)))
+          (should-not (rary-node "hole-front"))
+          (should (equal (plist-get (gethash "d0:manhole" tadidy--nodes) :image)
+                         (rary-node-image (rary-node "d0:manhole")))))))))
 
 (ert-deftest tadidy-rooms-test-no-transition ()
   ;; Without `rary-run-transition', the place changes at once.
@@ -466,7 +504,7 @@ state file is in the copy.  There is no transition: see
     (tadidy-rooms-test--with-game
       (cl-letf (((symbol-function 'rary-run-transition) real))
         (tadidy-rooms-test--stand "d0:manhole")
-        (let ((x (tadidy-motion-state-x tadidy--body)))
+        (let ((x (car (tadidy--item-point "d0:manhole"))))
           (tadidy-down)
           (should (eq 'sewer (plist-get (car tadidy--places) :kind)))
           (should-not (rary-transition-active-p))
@@ -608,6 +646,14 @@ state file is in the copy.  There is no transition: see
         (should (eq 'district (plist-get place :kind)))
         (should (eq 'cave (plist-get place :look)))
         (should (tadidy--place-open-p place)))
+      ;; A hatch on the ground is a hole: the ground in front hides the
+      ;; player in it, with no rim (the rim is for the manhole).
+      (when (tadidy--item hatch)
+        (should (= 0 (+ (plist-get (tadidy--item hatch) :y) (plist-get (tadidy--item hatch) :h))))
+        (should (tadidy--hole-front hatch))
+        (should-not (rary-node "hole-front"))
+        (tadidy--hole-close)
+        (should-not tadidy--hole))
       (tadidy--use hatch))
     ;; The cave with the district of the file: a sign for each keyword, a
     ;; house for each TODO entry.
