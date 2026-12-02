@@ -50,7 +50,8 @@
     (let ((inhibit-message t))
       ;; The ground at 10:30: the time of the point.
       (tadidy--menu nil (tadidy-time-x 630) -10)
-      (should (equal '("Ajouter ici (10:30)" "Actualiser" "Aujourd'hui" "Aller à une date…")
+      (should (equal '("Ajouter ici (10:30)" "Nouvelle salle…" "Descendre au souterrain"
+                       "Actualiser" "Aujourd'hui" "Aller à une date…")
                      (tadidy-test--labels 'do)))
       (should-not (plist-get (rary-panel) :anchor))
       ;; Ajouter ici: the creation panel, with the kinds and the times.
@@ -60,7 +61,8 @@
       (should (equal '("Sport" "Plantes" "Lecture" "Méditation" "Eau" "Journal" "Sommeil")
                      (tadidy-test--labels 'habit)))
       (should (equal '("Image personnelle…") (tadidy-test--labels 'image)))
-      (should (equal '("Type" "Habitude" "Mes images" "Heure")
+      (should (equal '("Titre" "Quand" "Durée" "Lieu" "Priorité" "Étiquettes"
+                       "Type" "Habitude" "Mes images" "Taille" "Marque")
                      (delq nil (mapcar (lambda (sec) (plist-get sec :label)) (plist-get (rary-panel) :sections)))))
       ;; One choice for all the groups: a habit clears the type.
       (should (equal (assoc "Tâche" tadidy--kinds) (plist-get (tadidy-test--item 'kind) :value)))
@@ -86,7 +88,8 @@
       (let ((id (tadidy-test--node-of "Lire RFC")))
         (tadidy--menu (list 'node id 'body) 0 0)
         (should (equal id (plist-get (rary-panel) :anchor)))
-        (should (equal '("Ouvrir" "Fait" "Replanifier…" "Changer l'image…" "Supprimer" "Archiver")
+        (should (equal '("Ouvrir" "Fait" "Replanifier…" "Changer l'image…" "Ajouter une salle…"
+                         "Supprimer" "Archiver")
                        (tadidy-test--labels 'do)))
         (should (equal '("Petit" "Normal" "Grand" "Très grand") (tadidy-test--labels 'size)))
         (should (equal '("Étoile" "Important" "Cœur" "Urgent" "Aucune") (tadidy-test--labels 'mark)))

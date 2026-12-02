@@ -4100,15 +4100,19 @@ the close of the panel, the toast of the guided tour shows again."
 HIT is a value of `rary-hit'.  On an item (its node or its popover),
 the panel is next to the item: the actions Ouvrir (the sheet),
 Fait, Replanifier…, Retirer l'heure (for an entry with a time),
-Changer l'image… (the sheet, on its section Dessin), Supprimer and
-Archiver, and the chips Taille and Marquer.  Else the panel is
-centered: Ajouter ici with the time of the point (see
-`tadidy--target'), or \"Ajouter ce jour-là…\" in the week view, then
-Actualiser, Aujourd'hui and Aller à une date….  A click on an action,
-a size or a mark runs it at once, as in a menu; the arrows select and
-RET runs: see `tadidy--show-menu'.  An item that opens a place has
-Entrer.  In a place, and for an item that is not an Org entry, see
-`tadidy--place-item-menu' and `tadidy--place-menu'."
+Changer l'image… (the sheet, on its section Dessin), \"Ajouter une
+salle…\" (\"Salle…\" when the entry opens a place, see
+`tadidy--entry-room-panel'), Supprimer and Archiver, and the chips
+Taille and Marquer.  Else the panel is centered: Ajouter ici with the
+time of the point (see `tadidy--target'), or \"Ajouter ce jour-là…\"
+in the week view, then \"Nouvelle salle…\" (see
+`tadidy--new-room-panel'), \"Descendre au souterrain\" (see
+`tadidy--to-sewer'), Actualiser, Aujourd'hui and Aller à une date….
+A click on an action, a size or a mark runs it at once, as in a menu;
+the arrows select and RET runs: see `tadidy--show-menu'.  An item
+that opens a place has Entrer.  In a place, and for an item that is
+not an Org entry, see `tadidy--place-item-menu' and
+`tadidy--place-menu'."
   (let* ((board (current-buffer))
          (id (and (memq (car hit) '(node popover)) (tadidy--item-id (cadr hit))))
          (item (and id (tadidy--item id))))
@@ -4138,6 +4142,9 @@ Entrer.  In a place, and for an item that is not an Org entry, see
                                         ,@(and (plist-get item :start)
                                                `((:value untime :title "Retirer l'heure" :disabled ,fixed)))
                                         (:value image :title "Changer l'image…")
+                                        (:value room :title ,(if (or (plist-get item :room) (plist-get item :inner))
+                                                                 "Salle…"
+                                                               "Ajouter une salle…"))
                                         (:value delete :title "Supprimer" :badge ,(tadidy--key 'tadidy-delete))
                                         (:value archive :title "Archiver")))))
                  (:label "Taille"
@@ -4169,6 +4176,7 @@ Entrer.  In a place, and for an item that is not an Org entry, see
                      ('reschedule (tadidy--reschedule id))
                      ('untime (tadidy--retime id nil))
                      ('image (tadidy--sheet id 'drawing))
+                     ('room (tadidy--entry-room-panel id))
                      ('delete (tadidy--delete id))
                      ('archive (tadidy--archive id)))))))))))
      (t
@@ -4185,6 +4193,8 @@ Entrer.  In a place, and for an item that is not an Org entry, see
                                                 :title ,(cond (tadidy--week "Ajouter ce jour-là…")
                                                               (minutes (format "Ajouter ici (%s)" (tadidy--hhmm minutes)))
                                                               (t "Ajouter ici (sans heure)")))
+                                        (:value new-room :title "Nouvelle salle…")
+                                        (:value sewer :title "Descendre au souterrain")
                                         (:value tadidy-refresh :title "Actualiser"
                                                 :badge ,(tadidy--key 'tadidy-refresh))
                                         (:value tadidy-today :title "Aujourd'hui"
@@ -4197,6 +4207,8 @@ Entrer.  In a place, and for an item that is not an Org entry, see
                (pcase (alist-get 'do values)
                  ('nil nil)
                  ('add (tadidy--add-panel minutes date))
+                 ('new-room (tadidy--new-room-panel))
+                 ('sewer (tadidy--to-sewer k))
                  ;; In the week view, a command of the week view runs, as for its key.
                  (command (call-interactively (or (command-remapping command) command)))))))))))))
 
@@ -4762,7 +4774,9 @@ gives the entry: the variable `org-capture-templates' of the user does
 not change.  Without TITLE, the entry is a TODO and the capture buffer
 waits for its title.  With TITLE, the capture ends at once: SPEC, a
 plist of `tadidy--kind-spec', gives the keyword, the tags, the
-properties and the repeat.  After the capture, the board draws again,
+properties and the repeat, and with `tadidy--add-more' the end time
+\(:end, minutes after midnight) and the priority (:priority, a
+character).  After the capture, the board draws again,
 and a toast with the button Annuler names the entry: the undo deletes
 it, see `tadidy-undo'.  When the target file is not a file that Tadidy
 reads, a panel asks for one first: see `tadidy--choose-target'."
@@ -4775,19 +4789,27 @@ reads, a panel asks for one first: see `tadidy--choose-target'."
            (time (pcase-let ((`(,month ,day ,year) (or date tadidy--date)))
                    (encode-time (list 0 (% (or minutes 0) 60) (/ (or minutes 0) 60) day month year))))
            (stamp (format-time-string (org-time-stamp-format minutes) time))
-           (stamp (if (plist-get spec :repeat)
-                      (concat (substring stamp 0 -1) " " (plist-get spec :repeat) ">")
-                    stamp))
+           (stamp (concat (substring stamp 0 -1)
+                          (and minutes (plist-get spec :end) (concat "-" (tadidy--hhmm (plist-get spec :end))))
+                          (and (plist-get spec :repeat) (concat " " (plist-get spec :repeat)))
+                          ">"))
            ;; The title comes in by %i: Org does not expand its % signs.
            (org-capture-initial title)
+           ;; A % sign of a text of the user does not start a placeholder
+           ;; of the template: see `org-capture-escaped-%'.
+           (escape (lambda (text)
+                    (replace-regexp-in-string "%\\([][(:<^?{\\\\aAcfFikKlLntTuUx]\\)" "\\\\%\\1" text t)))
            (head (if title
-                     (concat (and (plist-get spec :todo) "TODO ") "%i"
+                     (concat (and (plist-get spec :todo) "TODO ")
+                             (and (plist-get spec :priority) (format "[#%c] " (plist-get spec :priority)))
+                             "%i"
                              (and (plist-get spec :tags)
-                                  (concat " :" (string-join (plist-get spec :tags) ":") ":")))
+                                  (concat " :" (funcall escape (string-join (plist-get spec :tags) ":")) ":")))
                    "TODO %?"))
            (props (and (plist-get spec :props)
                        (concat "\n:PROPERTIES:\n"
-                               (mapconcat (pcase-lambda (`(,key . ,value)) (format ":%s: %s\n" key value))
+                               (mapconcat (pcase-lambda (`(,key . ,value))
+                                            (format ":%s: %s\n" key (funcall escape value)))
                                           (plist-get spec :props) "")
                                ":END:")))
            (target (tadidy--capture-target))
@@ -5083,17 +5105,24 @@ close of the panel: the sheet of an entry shows again."
 
 (defun tadidy--add-groups ()
   "Return the groups of kinds of the creation panel: ((KEY LABEL OPTIONS) ...).
-KEY is the key of a chips item, OPTIONS its options.  The values are
-the elements of `tadidy--kinds' (Type) and `tadidy--habit-kinds'
-\(Habitude), (image FILE) for the images of `tadidy-image-library' and
-`image' for \"Image personnelle…\" (Mes images).  The images of the
+KEY is the key of a chips item, OPTIONS its options: tiles with the
+drawing of the kind in the theme of now.  The values are the elements
+of `tadidy--kinds' (Type) and `tadidy--habit-kinds' (Habitude), (image
+FILE) for the images of `tadidy-image-library' and `image' for \"Image
+personnelle…\" (Mes images), with a golden frame.  The images of the
 library show by their file name: the user names them."
-  (let ((options (lambda (kinds) (mapcar (lambda (k) (list :value k :label (car k))) kinds))))
+  (let* ((dark (tadidy--dark-p))
+         (options (lambda (kinds)
+                    (mapcar (lambda (k) (list :value k :label (car k)
+                                              :image (tadidy-asset-file (nth 1 k) dark)))
+                            kinds))))
     `((kind "Type" ,(funcall options tadidy--kinds))
       (habit "Habitude" ,(funcall options tadidy--habit-kinds))
-      (image "Mes images" ,(append (mapcar (lambda (f) (list :value (list 'image f) :label (file-name-base f)))
-                                           (tadidy--library-images))
-                                   '((:value image :label "Image personnelle…")))))))
+      (image "Mes images"
+             ,(append (mapcar (lambda (f) (list :value (list 'image f) :label (file-name-base f) :image f))
+                              (tadidy--library-images))
+                      `((:value image :label "Image personnelle…"
+                         :image ,(tadidy-asset-file 'palace-frame dark))))))))
 
 (defun tadidy--kind-sections (kind keep)
   "Return the sections of the kinds of a panel: one for each group.
@@ -5133,71 +5162,160 @@ with KEEP non-nil, copy it to the library first, see
     (let ((file (tadidy--read-image)))
       (list 'image (if keep (tadidy--copy-image file) file)))))
 
-(defun tadidy--add-spec (date minutes title kind when keep &optional error)
+(defvar tadidy--durations)
+
+(defun tadidy--add-spec (date minutes values kind &optional errors focus)
   "Return the spec of the creation panel of an entry on DATE.
-MINUTES is the time of the point, or nil: then the panel has no
-time.  TITLE, KIND, WHEN and KEEP are the values of the panel: KIND is
-the selected kind of one of the groups of `tadidy--add-groups'.  ERROR
-is the error of the title or nil."
-  (list :title "Nouvelle entrée"
-        :subtitle (concat (tadidy--date-text date)
-                          (and minutes (concat " · " (tadidy--hhmm minutes))))
-        :width 520
-        :sections
-        `((:items ((:type field :key title :label "Titre" :value ,title
-                    :placeholder "Appeler le garage" :submit t :error ,error)))
-          ,@(tadidy--kind-sections kind keep)
-          ,@(and minutes
-                 `((:label "Heure"
-                    :items ((:type chips :key when :value ,when
-                             :options ,(append
-                                        (mapcar (lambda (m) (list :value m :label (tadidy--hhmm m)))
-                                                (seq-uniq (mapcar (lambda (d) (min (+ minutes d) (- (* 24 60) 5)))
-                                                                  '(0 30 60))))
-                                        '((:value none :label "Sans heure")))))))))
-        :buttons '((:key back :label "Annuler")
-                   (:key create :label "Créer" :hint "RET" :primary t))
-        :footer (concat "Dans Org : " (tadidy--org-hint "\\[org-capture]"))
-        :focus 'title))
+The panel has the form of the sheet (see `tadidy--sheet'), in two
+columns.  At the left: Titre, Quand (the date and the time, the chips
+of the time, the button \"Changer la date…\"), Durée, Lieu, Priorité
+and Étiquettes.  At the right: the tiles of the kinds (see
+`tadidy--kind-sections'), Taille, Marque and the button \"Gérer mes
+images…\".  MINUTES is the time of the point, or nil: then the panel
+has no chips of the time and no Durée.  VALUES is an alist of the
+values of the panel, with the keys of its items.  KIND is the
+selected kind of one of the groups of `tadidy--add-groups'.  ERRORS is
+an alist (KEY . TEXT) of `tadidy--sheet-errors'.  FOCUS is the key of
+the item with the focus, `title' by default."
+  (let* ((value (lambda (key default) (alist-get key values default)))
+         (when (funcall value 'when minutes))
+         (start (and (numberp when) when))
+         (duration (funcall value 'duration 'none))
+         (tags (mapcar (lambda (tag) (substring-no-properties (car tag)))
+                       (org-global-tags-completion-table))))
+    (list :title "Nouvelle entrée"
+          :subtitle (concat (tadidy--date-text date)
+                            (and minutes (concat " · " (tadidy--hhmm minutes))))
+          ;; As the sheet: the panel fits a canvas of 1600 x 950 with no scroll.
+          :columns '(380 570)
+          :sections
+          `((:label "Titre"
+             :items ((:type field :key title :value ,(funcall value 'title "")
+                      :placeholder "Appeler le garage" :submit t :error ,(alist-get 'title errors))))
+            (:label "Quand"
+             :items ((:type text
+                      :text ,(concat (tadidy--date-text date)
+                                     (cond ((not start) " · sans heure")
+                                           ((numberp duration)
+                                            (format " · %s-%s" (tadidy--hhmm start)
+                                                    (tadidy--hhmm (min (+ start duration) 1439))))
+                                           (t (concat " · " (tadidy--hhmm start))))))
+                     ,@(and minutes
+                            `((:type chips :key when :value ,when
+                               :options ,(append
+                                          (mapcar (lambda (m) (list :value m :label (tadidy--hhmm m)))
+                                                  (seq-uniq (mapcar (lambda (d) (min (+ minutes d) (- (* 24 60) 5)))
+                                                                    '(0 30 60))))
+                                          '((:value none :label "Sans heure"))))))
+                     (:type buttons :buttons ((:key date :label "Changer la date…")))))
+            ,@(and minutes
+                   `((:label "Durée"
+                      :items ((:type chips :key duration :value ,duration
+                               :options ,(append (mapcar (lambda (m) (list :value m :label (tadidy--duration-text m)))
+                                                         tadidy--durations)
+                                                 '((:value none :label "Aucune"))))))))
+            (:label "Lieu"
+             :items ((:type field :key location :value ,(funcall value 'location "") :submit t
+                      :placeholder "Salle B, 12 rue du Port")))
+            (:label "Priorité"
+             :items ((:type chips :key priority :value ,(funcall value 'priority 'none)
+                      :options ((:value ?A :label "A") (:value ?B :label "B") (:value ?C :label "C")
+                                (:value none :label "Aucune")))))
+            (:label "Étiquettes"
+             :items ((:type field :key tags :value ,(funcall value 'tags "") :submit t :completions ,tags
+                      :placeholder "travail appel" :detail "Séparées par des espaces"
+                      :error ,(alist-get 'tags errors))))
+            ,@(mapcar (lambda (section) (append section '(:column 2)))
+                      (tadidy--kind-sections kind (funcall value 'keep t)))
+            (:label "Taille" :column 2
+             :items ((:type chips :key size :value ,(funcall value 'size 1.0)
+                      :options ,(mapcar (pcase-lambda (`(,v ,label)) (list :value v :label label))
+                                        tadidy--sizes))))
+            (:label "Marque" :column 2
+             :items ((:type chips :key mark :value ,(funcall value 'mark 'none)
+                      :options ,(append (mapcar (pcase-lambda (`(,v ,label ,color))
+                                                  (list :value v :label label :color (format "#%06x" color)))
+                                                tadidy--marks)
+                                        '((:value none :label "Aucune"))))))
+            (:column 2
+             :items ((:type buttons :buttons ((:key images :label "Gérer mes images…"))))))
+          :buttons '((:key back :label "Annuler")
+                     (:key create :label "Créer" :hint "RET" :primary t))
+          :footer (concat "Dans Org : " (tadidy--org-hint "\\[org-capture]"))
+          :focus (or focus 'title))))
+
+(defun tadidy--add-more (spec values start)
+  "Return SPEC of `tadidy--kind-spec' with the other VALUES of the creation panel.
+START is the time of the entry, or nil.  The duration gives :end, the
+priority :priority, the tags go after the tag of the kind, and the
+place, the size and the mark go in the properties LOCATION,
+TADIDY_SCALE and TADIDY_MARK.  A default value writes nothing."
+  (let ((duration (alist-get 'duration values))
+        (priority (alist-get 'priority values 'none))
+        (location (string-trim (alist-get 'location values "")))
+        (size (alist-get 'size values 1.0))
+        (mark (alist-get 'mark values 'none)))
+    (append (list :end (and start (numberp duration) (min (+ start duration) 1439))
+                  :priority (and (not (eq priority 'none)) priority)
+                  :tags (seq-uniq (append (plist-get spec :tags) (split-string (alist-get 'tags values ""))))
+                  :props (append (plist-get spec :props)
+                                 (and (not (string-empty-p location)) `(("LOCATION" . ,location)))
+                                 (and (/= size 1.0) `(("TADIDY_SCALE" . ,(format "%g" size))))
+                                 (and (not (eq mark 'none)) `(("TADIDY_MARK" . ,(symbol-name mark))))))
+            spec)))
 
 (defun tadidy--add-panel (minutes &optional date)
   "Show the creation panel of an entry at MINUTES on DATE.
 MINUTES is minutes after midnight, or nil or `out' for no time.  DATE
-defaults to the day of the player.  The panel reads the title (RET
-creates the entry), the kind (a type, a habit or an image, one of
-them for all the groups) and the time (the time of the point, 30
-minutes or one hour later, or no time).  \"Image personnelle…\" reads
-an image file after the panel, and a switch keeps a copy in
-`tadidy-image-library'.  Then `tadidy--create' makes the entry at once."
+defaults to the day of the player.  The panel has the form of the
+sheet, see `tadidy--add-spec': the title (RET creates the entry), the
+time (the time of the point, 30 minutes or one hour later, or no
+time), the date, the duration, the place, the priority, the tags, the
+kind (a type, a habit or an image, one of them for all the groups),
+the size and the mark.  \"Changer la date…\" shows the date panel (see
+`tadidy--read-date') and \"Gérer mes images…\" the image library (see
+`tadidy-images'): at their close, the panel shows again with the
+values of the user.  \"Image personnelle…\" reads an image file after
+the panel, and a switch keeps a copy in `tadidy-image-library'.  A bad
+value (an empty title, a bad tag) shows an error under its field, and
+nothing is written.  Then `tadidy--create' makes the entry at once, in
+one undo step: see `tadidy--add-more'."
   (let ((board (current-buffer))
         (date (or date tadidy--date))
         (minutes (and (numberp minutes) minutes))
         (kind (car tadidy--kinds))
+        (values nil)
         (last (list (cons 'kind (car tadidy--kinds)))))
     (cl-labels
-        ((spec (values &optional error)
-           (tadidy--add-spec date minutes (or (alist-get 'title values) "") kind
-                             (alist-get 'when values minutes)
-                             (alist-get 'keep values t)
-                             error))
-         (pick (values)
-           (setq kind (tadidy--kind-pick values last kind)
-                 last values))
-         (answer (action values)
-           (pick values)
+        ((spec (&optional errors focus)
+           (tadidy--add-spec date minutes values kind errors focus))
+         (reopen (&optional focus)
+           (when (buffer-live-p board)
+             (with-current-buffer board
+               (rary-show-panel (spec nil focus) #'answer))))
+         (answer (action new)
+           (setq kind (tadidy--kind-pick new last kind)
+                 last new)
+           (dolist (v new)
+             (setf (alist-get (car v) values) (cdr v)))
            (pcase action
-             ('change (rary-panel-update (spec values)))
+             ('change (rary-panel-update (spec)))
+             ('date (tadidy--read-date "Date de la nouvelle entrée" date
+                                       (lambda (new-date) (setq date new-date) (reopen))
+                                       #'reopen))
+             ('images (tadidy-images (lambda () (reopen 'kind))))
              ('create
-              (let ((title (string-trim (or (alist-get 'title values) ""))))
-                (cond ((string-empty-p title)
-                       (rary-show-panel (spec values "Écrivez un titre") #'answer))
-                      ((buffer-live-p board)
-                       (with-current-buffer board
-                         (let ((kind (tadidy--kind-resolve kind (alist-get 'keep values t))))
-                           (tadidy--create (let ((when (alist-get 'when values)))
-                                             (and (numberp when) when))
-                                           date (tadidy--kind-spec kind) title))))))))))
-      (rary-show-panel (spec nil) #'answer))))
+              (if-let* ((errors (tadidy--sheet-errors values)))
+                  (rary-show-panel (spec errors (caar errors)) #'answer)
+                (when (buffer-live-p board)
+                  (with-current-buffer board
+                    (let* ((when (alist-get 'when values minutes))
+                           (start (and (numberp when) when))
+                           (kind (tadidy--kind-resolve kind (alist-get 'keep values t))))
+                      (tadidy--create start date
+                                      (tadidy--add-more (tadidy--kind-spec kind) values start)
+                                      (string-trim (alist-get 'title values)))))))))))
+      (rary-show-panel (spec) #'answer))))
 
 (defun tadidy--put-image (kind)
   "Give the Org entry at point the image of KIND.
@@ -6364,6 +6482,7 @@ RET or a click on a heading shows it in its Org buffer.  In Org,
     ("vers le ciel" nil "glisser : retirer les dates" "C-u \\<org-mode-map>\\[org-schedule]")
     ("Salles secrètes")
     (tadidy-down tadidy-escape "entrer (porte : ↑), sortir")
+    ("clic droit" nil "créer une salle" "TADIDY_ROOM")
     (tadidy-capture tadidy-ritual "créer ; palais : promenade" "M-x org-insert-subheading")
     (tadidy-move-up tadidy-move-down "étage, objet : monter, descendre")
     (tadidy-refile nil "palais : objet vers une autre pièce")
@@ -10229,6 +10348,18 @@ a use for WAY."
        (tadidy--item tadidy--at)
        (tadidy--use tadidy--at way)))
 
+(defun tadidy--to-sewer (k)
+  "Go down to the sewer by the manhole of the day of the player.
+In the week view, go back to the game on day K first, at once.  The
+player uses the manhole as \\<tadidy-mode-map>\\[tadidy-down] on it does, see `tadidy--use'.
+Without a manhole, enter the sewer at once."
+  (when (eq tadidy--week 'open)
+    (let ((rary-animate nil))
+      (tadidy--week-close k)))
+  (let ((manhole (concat (tadidy--prefix tadidy--day) "manhole")))
+    (unless (and (tadidy--item manhole) (tadidy--use manhole))
+      (tadidy--enter (list :kind 'sewer)))))
+
 (defun tadidy--enter (place &optional from)
   "Enter PLACE from item FROM: put it on top of `tadidy--places' and draw it.
 FROM nil is the player.  See `tadidy--pass'.  The place keeps the
@@ -10668,32 +10799,58 @@ The name of the file is NAME in lower case, with dashes."
     (and (not (string-empty-p base))
          (expand-file-name (concat base ".org") tadidy-rooms-directory))))
 
-(defun tadidy--create-room (name kind)
-  "Make the Org file of the room NAME of KIND, `palace' or `district'.
-The file has #+TITLE and #+TADIDY_ROOM.  Make the directory first.
-Then draw the sewer again and return the file."
+(defun tadidy--create-room (name kind &optional secret)
+  "Make the Org file of the room NAME of KIND, and return the file.
+KIND is `palace' or `district'.  The file has #+TITLE, #+TADIDY_ROOM
+and, with SECRET non-nil, #+TADIDY_SECRET: t.  Make the directory
+first.  The undo of Tadidy does not delete the file."
   (let ((file (tadidy--room-path name)))
     (make-directory (file-name-directory file) t)
     (with-temp-file file
-      (insert (format "#+TITLE: %s\n#+TADIDY_ROOM: %s\n" name kind)))
-    (tadidy--build t)
-    (tadidy--toast (concat "Salle créée : " name))
+      (insert (format "#+TITLE: %s\n#+TADIDY_ROOM: %s\n" name kind)
+              (if secret "#+TADIDY_SECRET: t\n" "")))
     file))
 
+(defun tadidy--note-found (key)
+  "Put the secret way KEY in the list :found of `tadidy--state-file'.
+See `tadidy--found-p'."
+  (unless (tadidy--found-p key)
+    (tadidy--state-put :found (cons key (plist-get (tadidy--state) :found)))))
+
+(defun tadidy--room-tiles (kinds)
+  "Return the tiles of the chips Sorte of a room panel, for KINDS.
+KINDS is a list of (VALUE LABEL ASSET): the tile shows ASSET in the
+theme of now."
+  (let ((dark (tadidy--dark-p)))
+    (mapcar (pcase-lambda (`(,value ,label ,asset))
+              (list :value value :label label :image (tadidy-asset-file asset dark)))
+            kinds)))
+
+(defconst tadidy--room-kinds
+  '((palace "Palais de mémoire" palace-arch)
+    (district "Quartier de projet" district-house-todo))
+  "The kinds of a new room file: (KIND LABEL ASSET).
+ASSET is the drawing of its tile in the room panels.")
+
 (defun tadidy--new-room-panel ()
-  "Show the panel of a new room: its name, and its kind.
-The kinds are Palais de mémoire and Quartier de projet.  Créer makes
-the Org file in `tadidy-rooms-directory': see `tadidy--create-room'."
+  "Show the panel of a new room: its name, its kind, and the switch Salle secrète.
+The kinds are tiles: Palais de mémoire and Quartier de projet.  Créer
+makes the Org file in `tadidy-rooms-directory' (see
+`tadidy--create-room'), then enters the new room at once, as its
+door in the sewer.  A secret room has a crack in the wall of the
+sewer: it is found at once."
   (let ((board (current-buffer)))
-    (cl-labels ((spec (name kind &optional error)
+    (cl-labels ((spec (name kind secret &optional error)
                   (list :title "Nouvelle salle"
                         :width 480
                         :sections `((:items ((:type field :key name :label "Nom" :value ,name
                                               :placeholder "Projet Atlas" :submit t :error ,error)))
                                     (:label "Sorte"
                                      :items ((:type chips :key kind :value ,kind
-                                              :options ((:value palace :label "Palais de mémoire")
-                                                        (:value district :label "Quartier de projet"))))))
+                                              :options ,(tadidy--room-tiles tadidy--room-kinds))))
+                                    (:items ((:type toggle :key secret :label "Salle secrète"
+                                              :detail "Une fissure cachée dans le mur du souterrain"
+                                              :value ,secret))))
                         :buttons '((:key back :label "Annuler")
                                    (:key create :label "Créer" :hint "RET" :primary t))
                         :footer (abbreviate-file-name tadidy-rooms-directory)
@@ -10702,14 +10859,168 @@ the Org file in `tadidy-rooms-directory': see `tadidy--create-room'."
                   (when (eq action 'create)
                     (let* ((name (string-trim (or (alist-get 'name values) "")))
                            (kind (or (alist-get 'kind values) 'palace))
+                           (secret (alist-get 'secret values))
                            (file (tadidy--room-path name))
                            (problem (cond ((not file) "Écrivez un nom")
                                           ((file-exists-p file) "Une salle porte déjà ce nom"))))
-                      (cond (problem (rary-show-panel (spec name kind problem) #'answer))
+                      (cond (problem (rary-show-panel (spec name kind secret problem) #'answer))
                             ((buffer-live-p board)
                              (with-current-buffer board
-                               (tadidy--create-room name kind))))))))
-      (rary-show-panel (spec "" 'palace) #'answer))))
+                               (let ((file (tadidy--create-room name kind secret)))
+                                 (when secret
+                                   (tadidy--note-found (abbreviate-file-name file)))
+                                 (tadidy--toast (concat "Salle créée : " name))
+                                 (tadidy--enter (append (list :kind 'room :source file :title name)
+                                                        (and secret '(:look cave))))))))))))
+      (rary-show-panel (spec "" 'palace nil) #'answer))))
+
+(defun tadidy--entry-room-spec (item kind values files &optional error)
+  "Return the spec of the panel « Salle de l'entrée » of ITEM.
+KIND is the selected kind: `workshop', `palace', `district' or
+`existing'.  VALUES is an alist of the values of the panel.  FILES are
+the files of `tadidy-rooms-directory': the kind `existing' shows only
+with FILES.  ERROR is (KEY . TEXT) or nil.  See
+`tadidy--entry-room-panel'."
+  (let ((value (lambda (key) (alist-get key values)))
+        (dark (tadidy--dark-p)))
+    (list :title "Salle de l'entrée"
+          :subtitle (plist-get item :title)
+          :width 520
+          :sections
+          `((:label "Sorte"
+             :items ((:type chips :key kind :value ,kind
+                      :options ,(tadidy--room-tiles
+                                 `((workshop "Atelier" tower-floor-done)
+                                   ,@tadidy--room-kinds
+                                   ,@(and files '((existing "Salle existante" sewer-door))))))))
+            ,@(pcase kind
+                ('workshop
+                 `((:items (,(if (plist-get item :inner)
+                                 '(:type text :face dim
+                                   :text "L'entrée a déjà des sous-tâches : Créer ouvre son atelier.")
+                               `(:type field :key subtask :label "Première sous-tâche"
+                                 :value ,(or (funcall value 'subtask) "") :placeholder "Écrire le plan"
+                                 :submit t :error ,(and (eq (car error) 'subtask) (cdr error))))))))
+                ('existing
+                 `((:label "Salle"
+                    :items ((:type choice :key file :value ,(funcall value 'file)
+                             :rows ,(mapcar (lambda (f)
+                                              (pcase-let ((`(,title ,room) (tadidy--room-info f)))
+                                                (list :value f :title title :detail (file-name-nondirectory f)
+                                                      :image (tadidy-asset-file
+                                                              (nth 2 (or (assq room tadidy--room-kinds)
+                                                                         (car tadidy--room-kinds)))
+                                                              dark))))
+                                            files))))))
+                (_
+                 `((:items ((:type field :key name :label "Nom" :value ,(or (funcall value 'name) "")
+                             :placeholder "Projet Atlas" :submit t
+                             :detail ,(abbreviate-file-name tadidy-rooms-directory)
+                             :error ,(and (eq (car error) 'name) (cdr error))))))))
+            (:items ((:type toggle :key secret :label "Passage secret"
+                      :detail "Une trappe cachée près de l'entrée, révélée quand vous passez près d'elle"
+                      :value ,(funcall value 'secret)))))
+          :anchor (plist-get item :id)
+          :buttons `(,@(and (plist-get item :room) '((:key remove :label "Retirer la salle")))
+                     (:key back :label "Annuler" :hint "Échap")
+                     (:key create :label "Créer" :hint "RET" :primary t))
+          :footer (concat "Dans Org : " (tadidy--keys "\\<org-mode-map>\\[org-set-property]")))))
+
+(defun tadidy--entry-room-panel (id)
+  "Show the panel « Salle de l'entrée » of the entry of item ID.
+The kinds are tiles:
+- Atelier: the workshop of the subheadings.  An entry with no
+  subheading and no check box needs the field « Première sous-tâche »:
+  Créer adds it with `org-insert-subheading';
+- Palais de mémoire, Quartier de projet: the field Nom, with the title
+  of the entry first.  Créer makes the room file (see
+  `tadidy--create-room') and gives the entry the property TADIDY_ROOM
+  with the name of the file: `tadidy--room-file' finds it in
+  `tadidy-rooms-directory';
+- Salle existante (when `tadidy-rooms-directory' has files): a list of
+  the rooms.  Créer gives the entry the property TADIDY_ROOM.
+The switch « Passage secret » writes TADIDY_SECRET: t, or removes it.
+\"Retirer la salle\" removes TADIDY_ROOM; the file stays.  The changes
+of the entry are one undo step (see `tadidy--change'); the undo does
+not delete a new room file.  Then the player enters the room or the
+workshop at once: a secret way is found at once."
+  (let* ((board (current-buffer))
+         (item (append (list :id id) (tadidy--item id)))
+         (marker (plist-get item :marker))
+         (title (plist-get item :title))
+         (files (tadidy--room-files))
+         (room (and (plist-get item :room) (tadidy--room-file (plist-get item :room) marker)))
+         (values `((name . ,title)
+                   (file . ,(if (member room files) room (car files)))
+                   (secret . ,(plist-get item :secret))))
+         (kind (cond ((and room (member room files)) 'existing)
+                     (room 'palace)
+                     (t 'workshop))))
+    (cl-labels
+        ((show (&optional error)
+           (rary-show-panel (tadidy--entry-room-spec item kind values files error) #'answer))
+         ;; The ID of the entry now in the board: the scene can change under the panel.
+         (now () (if (equal marker (plist-get (tadidy--item id) :marker)) id (tadidy--marker-id marker)))
+         (make ()
+           (let* ((secret (alist-get 'secret values))
+                  (name (string-trim (or (alist-get 'name values) "")))
+                  (subtask (and (eq kind 'workshop) (not (plist-get item :inner))
+                                (string-trim (or (alist-get 'subtask values) ""))))
+                  (file (pcase kind
+                          ('existing (alist-get 'file values))
+                          ('workshop nil)
+                          (_ (tadidy--room-path name))))
+                  (error (cond ((equal subtask "") '(subtask . "Écrivez une sous-tâche"))
+                               ((memq kind '(workshop existing)) nil)
+                               ((not file) '(name . "Écrivez un nom"))
+                               ((file-exists-p file)
+                                '(name . "Une salle porte déjà ce nom : choisissez Salle existante")))))
+             (if error
+                 (show error)
+               (when (memq kind '(palace district))
+                 (tadidy--create-room name kind))
+               (when secret
+                 ;; The key of the hatch, see `tadidy--hatches'.
+                 (tadidy--note-found (format "%s::%s" (abbreviate-file-name
+                                                       (or (buffer-file-name (marker-buffer marker)) ""))
+                                             title)))
+               (when (or file subtask (not (eq secret (plist-get item :secret))))
+                 (tadidy--change (now)
+                                 (lambda ()
+                                   (when file
+                                     (save-excursion
+                                       (tadidy--put-property "TADIDY_ROOM" (file-name-nondirectory file))))
+                                   (save-excursion
+                                     (tadidy--put-property "TADIDY_SECRET" (and secret "t")))
+                                   (when subtask
+                                     (let ((org-insert-heading-respect-content t))
+                                       (org-insert-subheading nil)
+                                       (insert "TODO " subtask))))
+                                 (if file
+                                     (concat "Salle ajoutée : " (car (tadidy--room-info file)))
+                                   (concat "Atelier ajouté : " title))))
+               ;; The first way in ignores the secret: the player just made it.
+               (when-let* (((not tadidy--week))
+                           (id (now))
+                           (place (tadidy--opens (plist-put (copy-sequence (tadidy--item id)) :secret nil)
+                                                 (if file 'up 'down))))
+                 (tadidy--enter (append place (and secret '(:look cave))) id)))))
+         (answer (action new)
+           (dolist (v new)
+             (setf (alist-get (car v) values) (cdr v)))
+           (pcase action
+             ('change (setq kind (or (alist-get 'kind new) kind))
+                      (rary-panel-update (tadidy--entry-room-spec item kind values files)))
+             ((or 'create 'remove)
+              (when (buffer-live-p board)
+                (with-current-buffer board
+                  (if (not (now))
+                      (tadidy--toast "L'entrée n'est plus dans la vue : rien ne change")
+                    (if (eq action 'create)
+                        (make)
+                      (tadidy--change (now) (lambda () (tadidy--put-property "TADIDY_ROOM" nil))
+                                      (concat "Salle retirée : " title))))))))))
+      (show))))
 
 (defun tadidy--place-menu ()
   "Show the menu panel of the current place: create, then leave.
@@ -11405,6 +11716,16 @@ Rooms (see `tadidy--places'): a place is a view of Org under the road.
   lamps and drops.  The sewer has a door for each Org file of
   `tadidy-rooms-directory', and the door « Nouvelle salle… » that
   makes one.  Its door opens the room.
+- The right click on the ground gives « Nouvelle salle… » (a room
+  file, see `tadidy--new-room-panel') and « Descendre au souterrain »
+  (the manhole of the day).  The switch « Salle secrète » of a new
+  room gives it a crack in the wall of the sewer.  Créer enters the
+  new room at once.
+- The right click on an entry gives « Ajouter une salle… » (« Salle… »
+  when it opens a place): the panel « Salle de l'entrée » gives it a
+  workshop (a first subtask), a new palace or district, or a room
+  that exists (the property TADIDY_ROOM), and the switch « Passage
+  secret » (TADIDY_SECRET).  See `tadidy--entry-room-panel'.
 - An entry with subheadings or check boxes has a small sign under the
   pointer.  \\[tadidy-down] near it (or Entrer in its bubble or its menu)
   opens its workshop: a tower with a floor for each subheading, from

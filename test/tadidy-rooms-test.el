@@ -364,8 +364,12 @@ state file is in the copy.  There is no transition: see
       (should (file-exists-p new))
       (should (equal "#+TITLE: Projet Atlas\n#+TADIDY_ROOM: district\n"
                      (with-temp-buffer (insert-file-contents new) (buffer-string)))))
-    (should (tadidy-rooms-test--item "Projet Atlas"))
-    (should (equal "Salle créée : Projet Atlas" (tadidy-test--toast)))))
+    ;; Créer enters the new room at once.
+    (should (equal '(district "Projet Atlas") (list (plist-get (car tadidy--places) :kind)
+                                                    (plist-get (car tadidy--places) :title))))
+    (should (equal "Salle créée : Projet Atlas" (tadidy-test--toast)))
+    (tadidy-leave)
+    (should (tadidy-rooms-test--item "Projet Atlas"))))
 
 (ert-deftest tadidy-rooms-test-room-door ()
   (tadidy-rooms-test--with-game
@@ -807,7 +811,7 @@ units around them, see `tadidy--busy'."
 (ert-deftest tadidy-rooms-test-help ()
   (tadidy-rooms-test--with-game
     (let ((rows (cdr (seq-drop-while (lambda (r) (not (equal r '("Salles secrètes")))) tadidy--help-rows))))
-      (should (equal '(tadidy-down tadidy-capture tadidy-move-up tadidy-refile tadidy-ctrl-c-ctrl-c
+      (should (equal '(tadidy-down "clic droit" tadidy-capture tadidy-move-up tadidy-refile tadidy-ctrl-c-ctrl-c
                        "glisser" "passage secret")
                      (mapcar #'car rows)))
       ;; The key of Org is the 4th element.
