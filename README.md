@@ -699,13 +699,18 @@ character, in its popover, and in its menu (right click). `RET` on a
 door or on the exit uses it. An entry with subheadings or check boxes
 shows a small sign at its top left corner when the pointer is on it.
 
-The way in is a short scene: the manhole opens, the character sinks
-into it, an iris closes on it, the place changes while the screen is black,
-the iris opens on the exit of the new place, and the character comes
-up out of it. The way out does the same in reverse (the manhole of the road opens
-under the character, then closes) and gives back
-the character and the camera at their exact place on the road. During
-the scene, the keys of the game do not move the character. This
+The way in is a short scene. The character runs to the center of the
+manhole, the manhole opens, and the character goes down its ladder:
+the rim and the ground in front of the hole hide it. An iris closes
+on the manhole, the place changes while the screen is black, the iris
+opens on the exit of the new place, and the character comes down the
+ladder of the exit. The hatch of a secret way works in the same way.
+In front of a door or of an entry, the character runs to it and fades
+in the doorway. The way out does the same in reverse: near the exit,
+the character goes up its ladder to the light. On the road, it comes
+up the ladder of the manhole, then the manhole closes. The character
+and the camera get back their place on the road. During the scene,
+the keys of the game do not move the character. This
 needs a rary with `rary-run-transition`: with an older rary, the place
 changes at once.
 
@@ -719,8 +724,10 @@ title shows in the echo area under the pointer.
 
 A corridor at least 1.5 times as wide as the view: a vault of
 blue-gray bricks with regular arches on pillars, a lamp on each
-pillar, pipes and grates in each arch, a quay of stone above running
-water, and drops that fall from the vault. The doors stand at the
+pillar, pipes low on the wall that pour on the quay and grates in the
+quay in each arch, a quay of stone above running water, and drops that
+fall from the vault. Nothing floats: each prop stands on the ground,
+hangs on a wall with a visible support, or hangs from the ceiling. The doors stand at the
 center of the arches. The sewer is dark in the two themes.
 
 A room fills the canvas: the ground and the vault fill the height of
@@ -746,8 +753,9 @@ dust in it.
   subtask has a lit floor. When all is done, the tower gets its roof.
   A ladder and a platform go to each floor: climb with `↑`.
 - The check boxes `- [ ]` of the body of the entry are small objects
-  on the workbench, at the right. Jump on the workbench to get near
-  them.
+  on the top of the workbench, at the right, two on each workbench in
+  a row: a new workbench comes for each two boxes. Jump on the
+  workbench to get near them.
 - Each floor and each check box is a full object: popover, bubble,
   `t`, `RET`, `Suppr` (Delete), undo.
 
@@ -774,7 +782,8 @@ light. Golden dust floats in the light.
 
 - Each heading of level 1 is a room. The rooms stand side by side, in
   the order of the file, with an arch between two rooms. A room
-  without objects shows, empty. The sign on its wall gives its title
+  without objects shows, empty. The sign on its wall, above the
+  windows, gives its title
   under the pointer.
 - Each heading of level 2 is an object of its room. Its drawing follows
   the rules of the road (`TADIDY_IMAGE`, `TADIDY_ASSET`, the tags, the
@@ -810,8 +819,8 @@ light the sidewalk. Leaves fly, and birds cross the sky.
 - Each entry with a TODO keyword, at any level, with a date or not, is
   a house. A heading without a keyword is not in the district.
 - The houses stand in blocks: one block for each keyword of the file
-  (`#+TODO:`, else `org-todo-keywords`), in their order. A sign at the
-  start of each block gives the keyword under the pointer. A block
+  (`#+TODO:`, else `org-todo-keywords`), in their order. A sign on a
+  post at the start of each block gives the keyword under the pointer. A block
   without houses keeps its place.
 - The drawing of a house gives its state: a house to build for an open
   keyword, a house in work for DOING, NEXT, STARTED, EN-COURS or the
@@ -830,7 +839,9 @@ light the sidewalk. Leaves fly, and birds cross the sky.
 
 - An entry with the property `TADIDY_SECRET: t` and with
   `TADIDY_ROOM` or subheadings has no door and no sign. Its way in is a
-  hatch on its right, invisible from far away. When the character
+  hatch on its right, invisible from far away. On a cloud or a
+  platform, the hatch is a glowing slit under the entry, on its
+  support. When the character
   comes at less than 120 units, a short glow and a few sparkles reveal
   it, with the toast « Passage secret trouvé » (secret passage found).
   `↓` on the hatch enters.
@@ -840,7 +851,7 @@ light the sidewalk. Leaves fly, and birds cross the sky.
 - A found way stays visible: Tadidy keeps it in the list `:found` of
   its state file (`tadidy/state.eld` in `user-emacs-directory`).
 - A secret room opens in the cave: violet and turquoise rock,
-  stalactites, crystals that move with their halos, rocks, and
+  stalactites, crystals on the ground that move with their halos, rocks, and
   fireflies in place of the drops. A workshop keeps its tower. A room
   file keeps the layout of its kind: the memory palace (with its
   objects on the ground, no pedestals) or the project district.

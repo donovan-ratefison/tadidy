@@ -352,5 +352,87 @@ See `tadidy-rooms-test--with-game'.  The variable `room' is the file."
     ;; The help line of the district.
     (should (string-search "glisser : changer l'état" (tadidy--place-help-line)))))
 
+;;;; Nothing floats
+
+(defconst tadidy-rooms2-test--ground
+  (concat "\\`\\(sewer-\\(pipe\\|grate\\|door\\|crack\\)\\|room-exit\\|cave-\\(crystal\\|rock\\)"
+          "\\|tower-base\\|workbench\\|palace-\\(column\\|arch\\|pedestal\\)"
+          "\\|district-\\(street-lamp\\|house-[a-z]+\\)\\)\\'")
+  "The assets of the props that stand on the ground of a place.")
+
+(defun tadidy-rooms2-test--grounded ()
+  "Check the props of the current place: each one on the ground stands on it.
+Its bottom is on the line of the ground, at 1 unit at most.  A check
+box of the workshop stands on the top of the workbench.  Return the
+number of the props on the ground."
+  (let ((n 0)
+        (bench (nth 1 (plist-get tadidy--place-layout :bench))))
+    (maphash (lambda (id node)
+               (let ((asset (replace-regexp-in-string
+                             "\\(-dark\\)?\\(@[0-9]\\)?\\'" ""
+                             (file-name-base (or (plist-get node :image) ""))))
+                     (bottom (+ (plist-get node :y) (plist-get node :h))))
+                 (when (string-match-p tadidy-rooms2-test--ground asset)
+                   (cl-incf n)
+                   (should (equal (list id 0) (list id (round bottom)))))
+                 (when (plist-get (plist-get (plist-get node :data) :entry) :check)
+                   (should (equal (list id bench) (list id (round bottom)))))))
+             tadidy--nodes)
+    n))
+
+(ert-deftest tadidy-rooms2-test-grounded ()
+  (tadidy-rooms2-test--with-room "atlas.org" tadidy-rooms2-test--district
+    (with-temp-file (expand-file-name "memoire.org" tadidy-rooms-directory)
+      (insert tadidy-rooms2-test--palace))
+    ;; The road: the hatch of a secret entry on the ground lies on the
+    ;; ground, at its right.  On a cloud, it is a slit under the entry,
+    ;; on the cloud, behind the entry.
+    (with-current-buffer (find-buffer-visiting (car org-agenda-files))
+      (goto-char (point-min))
+      (search-forward "* TODO Lire RFC")
+      (org-entry-put nil "TADIDY_SECRET" "t")
+      (org-end-of-meta-data t)
+      (insert "- [ ] Chapitre 2\n")
+      (save-buffer))
+    (tadidy-rooms-test--put "* TODO Migration DB" "TADIDY_SECRET" "t")
+    (let ((hatches (seq-filter (lambda (n) (string-prefix-p "d0:hatch" (rary-node-id n))) (rary-nodes))))
+      (should (= 2 (length hatches)))
+      (dolist (h hatches)
+        (let* ((it (plist-get (plist-get (gethash (rary-node-id h) tadidy--nodes) :data) :hidden))
+               (entry (tadidy--item (tadidy-rooms-test--item (plist-get it :subtitle))))
+               (bottom (+ (plist-get entry :y) (plist-get entry :h))))
+          (should (= bottom (+ (rary-node-y h) (rary-node-h h))))
+          (if (plist-get entry :floating)
+              (progn
+                (should (equal "Lire RFC" (plist-get entry :title)))
+                (should (string-match-p "room-hatch-slit" (rary-node-image h)))
+                (should (<= (- (plist-get entry :x) tadidy--room) (rary-node-x h)))
+                (should (<= (+ (rary-node-x h) (rary-node-w h))
+                            (+ (plist-get entry :x) (plist-get entry :w) tadidy--room)))
+                ;; Behind the entry.
+                (should (< (seq-position (rary-nodes) h)
+                           (seq-position (rary-nodes) (rary-node (tadidy-rooms-test--item "Lire RFC"))))))
+            (should (= 0 bottom))
+            (should (equal "Migration DB" (plist-get entry :title)))))))
+    (tadidy-rooms-test--put "* TODO Migration DB" "TADIDY_SECRET" "nil")
+    (tadidy--enter (list :kind 'sewer))
+    (should (> (tadidy-rooms2-test--grounded) 5))
+    (tadidy--to-road)
+    (tadidy-rooms-test--enter-workshop)
+    ;; The exit, the base of the tower and one workbench for two boxes.
+    (should (= (tadidy-rooms2-test--grounded) 3))
+    (should (= 2 (length (seq-filter (lambda (it) (plist-get it :check)) (plist-get tadidy--place-layout :items)))))
+    (let ((place (car tadidy--places)))
+      (tadidy--to-road)
+      (tadidy--enter (append '(:look cave) place)))
+    (should (eq 'cave (tadidy--place-look (car tadidy--places))))
+    (should (> (tadidy-rooms2-test--grounded) 3))
+    (tadidy--to-road)
+    (tadidy-rooms2-test--enter room 'district)
+    (should (> (tadidy-rooms2-test--grounded) 5))
+    (tadidy--to-road)
+    (tadidy-rooms2-test--enter (expand-file-name "memoire.org" tadidy-rooms-directory) 'palace)
+    (should (> (tadidy-rooms2-test--grounded) 5))))
+
 (provide 'tadidy-rooms2-test)
 ;;; tadidy-rooms2-test.el ends here

@@ -703,13 +703,18 @@ sur la sortie l'utilise. Une entrée avec des sous-titres ou des cases
 à cocher montre un petit signe à son coin haut gauche sous le
 pointeur.
 
-Le passage est une petite scène : la plaque s'ouvre, le personnage
-s'y enfonce, un iris se ferme sur elle, le lieu change pendant le noir,
-l'iris s'ouvre sur la sortie du nouveau lieu, et le personnage en sort
-en montant. La sortie fait le chemin inverse (la plaque de la route s'ouvre sous
-le personnage, puis se referme) et rend le personnage et
-la caméra à leur place exacte sur la route. Pendant la scène, les
-touches du jeu ne bougent pas le personnage. Il faut un rary avec
+Le passage est une petite scène. Le personnage court jusqu'au centre
+de la plaque, la plaque s'ouvre, et le personnage descend son échelle :
+le bord et le sol devant le trou le cachent. Un iris se ferme sur la
+plaque, le lieu change pendant le noir, l'iris s'ouvre sur la sortie
+du nouveau lieu, et le personnage descend l'échelle de la sortie. La
+trappe d'un passage secret fait de même. Devant une porte ou une
+entrée, le personnage court jusqu'à elle et s'efface dans
+l'embrasure. La sortie fait le chemin inverse : près de la sortie, le
+personnage monte son échelle vers la lumière. Sur la route, il
+remonte l'échelle de la plaque, puis la plaque se referme. Le
+personnage et la caméra retrouvent leur place sur la route. Pendant
+la scène, les touches du jeu ne bougent pas le personnage. Il faut un rary avec
 `rary-run-transition` : avec un rary plus ancien, le lieu change tout
 de suite.
 
@@ -723,9 +728,11 @@ titre complet s'affiche dans la zone d'écho sous le pointeur.
 
 Un couloir au moins 1,5 fois plus large que la vue : une voûte de
 briques bleu-gris aux arches régulières sur des piliers, une lampe sur
-chaque pilier, des canalisations et des grilles dans chaque arche, un
-quai de pierre au-dessus de l'eau qui coule, et des gouttes qui
-tombent de la voûte. Les portes sont au centre des arches. Le
+chaque pilier, dans chaque arche des canalisations basses qui coulent
+sur le quai et des grilles dans le quai, un quai de pierre au-dessus
+de l'eau qui coule, et des gouttes qui tombent de la voûte. Rien ne
+flotte : chaque accessoire est posé au sol, fixé au mur avec un
+support visible ou suspendu au plafond. Les portes sont au centre des arches. Le
 souterrain est sombre dans les deux thèmes.
 
 Une salle remplit le canevas : le sol et la voûte remplissent la
@@ -751,8 +758,9 @@ un rayon de lumière et de la poussière dedans.
   toit. Une échelle et une plateforme mènent à chaque étage : montez
   avec `↑`.
 - Les cases à cocher `- [ ]` du corps de l'entrée sont de petits
-  objets sur l'établi, à droite. Sautez sur l'établi pour vous en
-  approcher.
+  objets posés sur le plateau de l'établi, à droite, deux par établi,
+  rangées : un établi de plus vient pour chaque paire de cases. Sautez
+  sur l'établi pour vous en approcher.
 - Chaque étage et chaque case est un objet complet : popover, bulle,
   `t`, `RET`, `Suppr`, annulation.
 
@@ -780,7 +788,8 @@ lumière.
 
 - Chaque titre de niveau 1 est une pièce. Les pièces sont côte à côte,
   dans l'ordre du fichier, avec une arche entre deux pièces. Une pièce
-  sans objet reste visible, vide. L'enseigne sur son mur donne son
+  sans objet reste visible, vide. L'enseigne sur son mur, au-dessus
+  des fenêtres, donne son
   titre sous le pointeur.
 - Chaque titre de niveau 2 est un objet de sa pièce. Son dessin suit
   les règles de la route (`TADIDY_IMAGE`, `TADIDY_ASSET`, les
@@ -818,7 +827,7 @@ et des oiseaux traversent le ciel.
   est une maison. Un titre sans mot TODO n'est pas dans le quartier.
 - Les maisons sont groupées en pâtés : un pâté pour chaque mot du
   fichier (`#+TODO:`, sinon `org-todo-keywords`), dans leur ordre. Un
-  panneau au début de chaque pâté donne le mot sous le pointeur. Un
+  panneau sur un poteau au début de chaque pâté donne le mot sous le pointeur. Un
   pâté sans maison garde sa place.
 - Le dessin d'une maison donne son état : une maison à construire pour
   un état ouvert, une maison en travaux pour DOING, NEXT, STARTED,
@@ -837,7 +846,9 @@ et des oiseaux traversent le ciel.
 
 - Une entrée avec la propriété `TADIDY_SECRET: t` et avec
   `TADIDY_ROOM` ou des sous-titres n'a ni porte ni signe. Son entrée
-  est une trappe à sa droite, invisible de loin. Quand le personnage
+  est une trappe à sa droite, invisible de loin. Sur un nuage ou une
+  plateforme, la trappe est une fente lumineuse sous l'entrée, sur son
+  support. Quand le personnage
   passe à moins de 120 unités, une brève lueur et quelques étincelles
   la révèlent, avec le toast « Passage secret trouvé ». `↓` sur la
   trappe y entre.
@@ -848,7 +859,7 @@ et des oiseaux traversent le ciel.
   `:found` de son fichier d'état (`tadidy/state.eld` dans
   `user-emacs-directory`).
 - Une salle secrète s'ouvre dans la grotte : roche violette et
-  turquoise, stalactites, cristaux animés avec leurs halos, rochers,
+  turquoise, stalactites, cristaux animés posés au sol avec leurs halos, rochers,
   et lucioles à la place des gouttes. Un atelier garde sa tour. Un
   fichier de salle garde la mise en page de sa sorte : le palais de
   mémoire (ses objets au sol, sans socle) ou le quartier de projet.
