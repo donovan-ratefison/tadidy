@@ -61,8 +61,11 @@ panels with its action `month`, and `rary-appearance-changed-hook`).
   workbench, two on each, with a new workbench for each two boxes.
   The crystals of the cave stand on the ground. The sign of a hall of
   the palace hangs above the windows, and the sign of a block of the
-  district stands on a post. A test checks the bottom of each prop on
-  the ground of each place.
+  district stands on a post. The hatch of a secret entry on a cloud or
+  a platform is a glowing slit (`room-hatch-slit`) under the entry, on
+  its support: the strip of grass hung in the air at the right of the
+  cloud. A test checks the bottom of each prop on the ground of each
+  place, and the hatch on a cloud.
 
 ### Rooms
 

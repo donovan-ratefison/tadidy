@@ -384,6 +384,37 @@ number of the props on the ground."
   (tadidy-rooms2-test--with-room "atlas.org" tadidy-rooms2-test--district
     (with-temp-file (expand-file-name "memoire.org" tadidy-rooms-directory)
       (insert tadidy-rooms2-test--palace))
+    ;; The road: the hatch of a secret entry on the ground lies on the
+    ;; ground, at its right.  On a cloud, it is a slit under the entry,
+    ;; on the cloud, behind the entry.
+    (with-current-buffer (find-buffer-visiting (car org-agenda-files))
+      (goto-char (point-min))
+      (search-forward "* TODO Lire RFC")
+      (org-entry-put nil "TADIDY_SECRET" "t")
+      (org-end-of-meta-data t)
+      (insert "- [ ] Chapitre 2\n")
+      (save-buffer))
+    (tadidy-rooms-test--put "* TODO Migration DB" "TADIDY_SECRET" "t")
+    (let ((hatches (seq-filter (lambda (n) (string-prefix-p "d0:hatch" (rary-node-id n))) (rary-nodes))))
+      (should (= 2 (length hatches)))
+      (dolist (h hatches)
+        (let* ((it (plist-get (plist-get (gethash (rary-node-id h) tadidy--nodes) :data) :hidden))
+               (entry (tadidy--item (tadidy-rooms-test--item (plist-get it :subtitle))))
+               (bottom (+ (plist-get entry :y) (plist-get entry :h))))
+          (should (= bottom (+ (rary-node-y h) (rary-node-h h))))
+          (if (plist-get entry :floating)
+              (progn
+                (should (equal "Lire RFC" (plist-get entry :title)))
+                (should (string-match-p "room-hatch-slit" (rary-node-image h)))
+                (should (<= (- (plist-get entry :x) tadidy--room) (rary-node-x h)))
+                (should (<= (+ (rary-node-x h) (rary-node-w h))
+                            (+ (plist-get entry :x) (plist-get entry :w) tadidy--room)))
+                ;; Behind the entry.
+                (should (< (seq-position (rary-nodes) h)
+                           (seq-position (rary-nodes) (rary-node (tadidy-rooms-test--item "Lire RFC"))))))
+            (should (= 0 bottom))
+            (should (equal "Migration DB" (plist-get entry :title)))))))
+    (tadidy-rooms-test--put "* TODO Migration DB" "TADIDY_SECRET" "nil")
     (tadidy--enter (list :kind 'sewer))
     (should (> (tadidy-rooms2-test--grounded) 5))
     (tadidy--to-road)

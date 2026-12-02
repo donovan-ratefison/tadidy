@@ -2145,8 +2145,8 @@ sewer, see `tadidy--manhole'.  The nodes go on top: call
   (let* ((layout (tadidy-layout entries k))
          (scene (tadidy-scene layout (tadidy--k-date k) (tadidy--dark-p) (tadidy--now)
                               (tadidy--prefix k)))
-         (nodes (tadidy--secret-hide (append (plist-get scene :nodes) (tadidy--manhole layout k)
-                                             (tadidy--hatches layout k)))))
+         (nodes (tadidy--secret-hide (append (tadidy--hatches layout k) (plist-get scene :nodes)
+                                             (tadidy--manhole layout k)))))
     (dolist (n nodes)
       (puthash (plist-get n :id) n tadidy--nodes))
     (let ((rary-inhibit-change-hooks t))
@@ -8833,7 +8833,8 @@ texts and no outline, as the road.")
     (district-street-lamp 44 150 nil) (district-leaf 10 8 fx-confetti-0)
     (room-hatch 110 32 panel) (sewer-crack 72 90 sewer-door)
     (cave-crystal 48 54 nil) (cave-rock 90 50 nil) (cave-glow 120 120 nil)
-    (firefly 6 6 fx-sparkle) (room-hole-front 132 77 nil))
+    (firefly 6 6 fx-sparkle) (room-hole-front 132 77 nil)
+    (room-hatch-slit 120 14 nil))
   "Assets of the places: (ASSET W H FALLBACK).
 W and H are the size in world units, with the proportions of the
 viewBox of the SVG file: rary keeps the proportions of an image.
@@ -9722,9 +9723,12 @@ The keys are in the list :found of `tadidy--state-file'."
   "Return the nodes of the hatches of the secret entries of day K with LAYOUT.
 A secret entry (property TADIDY_SECRET) with the property TADIDY_ROOM or
 with subheadings or check boxes has a hatch `room-hatch' at its right,
-on its surface.  The hatch opens the room of TADIDY_ROOM, else the
-workshop of the entry, in the decor of the cave.  Its :secret is the
-key of `tadidy--found-p': the file and the title of the entry."
+on the ground.  On a cloud or a platform, the hatch is a glowing slit
+`room-hatch-slit' under the entry, 20 units wider on each side: it
+stays on its support.  The nodes go first: the entry draws above
+them.  The hatch opens the room of TADIDY_ROOM, else the workshop of
+the entry, in the decor of the cave.  Its :secret is the key of
+`tadidy--found-p': the file and the title of the entry."
   (cl-loop
    for entry in (plist-get layout :items)
    for n from 0
@@ -9734,8 +9738,17 @@ key of `tadidy--found-p': the file and the title of the entry."
    collect
    (let* ((file (tadidy--room-file (or room "") marker))
           (info (and room (file-exists-p file) (tadidy--room-info file)))
+          (bottom (+ (plist-get entry :y) (plist-get entry :h)))
+          (ground (< (abs bottom) 1))
+          (asset (if ground 'room-hatch 'room-hatch-slit))
+          ;; The slit is 20 units wider than the entry on each side: the
+          ;; cloud has `tadidy--room' units there.
+          (sw (+ (plist-get entry :w) 40))
           (item (tadidy--room-item
-                 'room-hatch (+ (plist-get entry :x) (plist-get entry :w) 24) (+ (plist-get entry :y) (plist-get entry :h))
+                 asset (if ground
+                           (+ (plist-get entry :x) (plist-get entry :w) 24)
+                         (- (plist-get entry :x) 20))
+                 bottom
                  :title "Passage secret" :subtitle (plist-get entry :title)
                  :secret (format "%s::%s" (abbreviate-file-name (or (buffer-file-name (marker-buffer marker)) ""))
                                  (plist-get entry :title))
@@ -9743,8 +9756,14 @@ key of `tadidy--found-p': the file and the title of the entry."
                            (list :kind (or (nth 1 info) 'palace) :source file
                                  :title (or (car info) (plist-get entry :title)) :look 'cave)
                          (list :kind 'workshop :source marker :title (plist-get entry :title) :look 'cave)))))
-     (tadidy--room-node (format "%shatch%d" (tadidy--prefix k) n) 'room-hatch
-                        (plist-get item :x) (plist-get item :y) (tadidy--dark-p) :data (list :entry item)))
+     (unless ground
+       ;; The viewBox of `room-hatch-slit' is 120 by 14.
+       (setq item (plist-put (plist-put (plist-put item :w sw) :h (* sw (/ 14 120.0)))
+                             :y (- bottom (* sw (/ 14 120.0))))))
+     (when-let* ((node (tadidy--room-node (format "%shatch%d" (tadidy--prefix k) n) asset
+                                          (plist-get item :x) (plist-get item :y) (tadidy--dark-p)
+                                          :data (list :entry item))))
+       (plist-put (plist-put node :w (plist-get item :w)) :h (plist-get item :h))))
    into nodes
    finally return (delq nil nodes)))
 

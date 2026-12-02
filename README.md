@@ -818,7 +818,9 @@ light the sidewalk. Leaves fly, and birds cross the sky.
 
 - An entry with the property `TADIDY_SECRET: t` and with
   `TADIDY_ROOM` or subheadings has no door and no sign. Its way in is a
-  hatch on its right, invisible from far away. When the character
+  hatch on its right, invisible from far away. On a cloud or a
+  platform, the hatch is a glowing slit under the entry, on its
+  support. When the character
   comes at less than 120 units, a short glow and a few sparkles reveal
   it, with the toast « Passage secret trouvé » (secret passage found).
   `↓` on the hatch enters.
