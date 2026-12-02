@@ -5380,31 +5380,115 @@ its item, its popover.  `<escape>' closes the panel."
 (defvar-local tadidy--names-on nil "Non-nil when the key `tadidy-names' shows the titles.")
 (defvar-local tadidy--names-held nil "Non-nil while the Alt key is down: the titles show.")
 (defvar-local tadidy--names-timer nil "Timer that reads the Alt key, or nil.")
-(defvar-local tadidy--names-shown nil "Non-nil when the items show their titles.")
+(defvar-local tadidy--names-shown nil
+  "The zoom of the titles that show, or nil when they do not show.")
+(defvar-local tadidy--names-ids nil "The IDs of the caption nodes of the titles.")
+
+(defconst tadidy--name-char 9.0
+  "Estimated width in logical pixels of one character of a title.
+A title is bold text of 12 points: 9 pixels covers the wide letters.")
+
+(defconst tadidy--name-line 20 "Height in logical pixels of one line of titles.")
+
+(defconst tadidy--name-gap 6 "Least space in logical pixels between two titles.")
+
+(defun tadidy--name-width (text)
+  "Return the estimated width of the title TEXT in logical pixels.
+The title has a space at each side."
+  (* tadidy--name-char (+ 2 (length text))))
+
+(defun tadidy--names-layout (zoom)
+  "Return the places of the titles of the items at ZOOM, without overlap.
+A place is (ID TEXT LINE X0 X1 BOTTOM): the item node ID, the text, the
+line 0 or 1 below the item, the x range of the text box and the bottom
+of the item, in world units.  The items with the same bottom share a
+row.  From left to right, a title goes on line 0 when it does not meet
+the last title of line 0, else on line 1.  When it meets the two lines,
+it goes on the line that ends first, with an ellipsis, and keeps only
+the characters that fit; with less than 2 characters, it does not
+show.  The widths come from `tadidy--name-width'."
+  (let* ((k (if tadidy--screen-text (/ 1.0 zoom) 1.0))
+         (gap (* k tadidy--name-gap))
+         (rows (make-hash-table :test #'equal))
+         places)
+    (maphash (lambda (id n)
+               (when-let* ((it (plist-get (plist-get n :data) :entry)))
+                 (push (list id it (+ (plist-get n :x) (/ (plist-get n :w) 2.0)))
+                       (gethash (+ (plist-get n :y) (plist-get n :h)) rows))))
+             tadidy--nodes)
+    (maphash
+     (lambda (bottom row)
+       (let ((ends (vector -1.0e+INF -1.0e+INF)))
+         (pcase-dolist (`(,id ,it ,cx) (sort row :key #'caddr))
+           (let* ((text (truncate-string-to-width (plist-get it :title) 28 nil nil "…"))
+                  (half (/ (* k (tadidy--name-width text)) 2))
+                  (line (cond ((>= (- cx half) (+ (aref ends 0) gap)) 0)
+                              ((>= (- cx half) (+ (aref ends 1) gap)) 1)
+                              ((<= (aref ends 0) (aref ends 1)) 0)
+                              (t 1))))
+             (when (< (- cx half) (+ (aref ends line) gap))
+               ;; The free room, centered on the item: keep what fits.
+               (let ((chars (- (floor (- cx (aref ends line) gap) (* k tadidy--name-char 0.5)) 2)))
+                 (setq text (and (>= chars 2) (truncate-string-to-width text chars nil nil "…"))
+                       half (and text (/ (* k (tadidy--name-width text)) 2)))))
+             (when text
+               (aset ends line (+ cx half))
+               (push (list id text line (- cx half) (+ cx half) bottom) places))))))
+     rows)
+    places))
 
 (defun tadidy--names-apply ()
   "Show the titles of all items, or give them back their usual labels.
 The titles show while `tadidy--names-on' or `tadidy--names-held' is
-non-nil, out of the week view.  The label caption of a mark hides
-during that time: the title takes its place.  The days that load get
-the titles too: `tadidy--refresh-scene' calls this function."
-  (let ((on (and (not tadidy--week) (or tadidy--names-on tadidy--names-held)))
-        (rary-inhibit-change-hooks t))
+non-nil, out of the week view.  Each title is a caption below its
+item, at the place of `tadidy--names-layout': two titles never meet.
+The image labels and the label captions of the marks hide during that
+time.  The days that load get the titles too: `tadidy--refresh-scene'
+calls this function, and a change of the zoom places them again."
+  (let* ((on (and (not tadidy--week) (or tadidy--names-on tadidy--names-held)))
+         (zoom (nth 2 (rary-view)))
+         (k (if tadidy--screen-text (/ 1.0 zoom) 1.0))
+         (dark (tadidy--dark-p))
+         (rary-inhibit-change-hooks t)
+         (rary-fx nil))
     (when (or on tadidy--names-shown)
-      (setq tadidy--names-shown on)
+      (setq tadidy--names-shown (and on zoom))
+      (dolist (id tadidy--names-ids)
+        (when (rary-node id)
+          (rary-delete-node id)))
+      (setq tadidy--names-ids nil)
       (maphash (lambda (id n)
                  (when-let* ((node (rary-node id))
-                             (text (let ((it (plist-get (plist-get n :data) :entry)))
-                                     (cond ((string-suffix-p "-mark-label" id) (if on "" (plist-get n :text)))
-                                           ((not it) nil)
-                                           (on (truncate-string-to-width (plist-get it :title) 28 nil nil "…"))
-                                           (t (plist-get n :title))))))
+                             (text (cond ((string-suffix-p "-mark-label" id) (if on "" (plist-get n :text)))
+                                         ((plist-get (plist-get n :data) :entry)
+                                          (if on "" (plist-get n :title))))))
                    (if (eq (rary-node-kind node) 'caption)
                        (unless (equal text (rary-node-text node))
                          (rary-update-node id :text text))
                      (unless (equal text (rary-node-title node))
                        (rary-update-node id :title text)))))
-               tadidy--nodes))))
+               tadidy--nodes)
+      (when on
+        (let ((nodes (mapcar
+                      (pcase-lambda (`(,id ,text ,line ,x0 ,x1 ,bottom))
+                        (append
+                         (tadidy--caption (concat id "-name") (/ (+ x0 x1) 2.0)
+                                          (+ bottom (* k (+ 2 (* line tadidy--name-line))))
+                                          (* k tadidy--name-line)
+                                          (format "<span size=\"%dpt\" weight=\"bold\" foreground=\"#%06x\" background=\"#%06x\" bgalpha=\"70%%\"> %s </span>"
+                                                  (if tadidy--screen-text 12 13) (tadidy--color :label dark)
+                                                  (tadidy--color :label-line dark) (tadidy--escape text))
+                                          (+ (tadidy--name-width text) 10))
+                         (list :data (list :of id))))
+                      (tadidy--names-layout zoom))))
+          (rary-add-nodes nodes)
+          (setq tadidy--names-ids (mapcar (lambda (n) (plist-get n :id)) nodes)))))))
+
+(defun tadidy--names-zoomed ()
+  "Place the titles again after a change of the zoom.
+This is in `rary-view-changed-hook'."
+  (when (and tadidy--names-shown (/= tadidy--names-shown (nth 2 (rary-view))))
+    (tadidy--names-apply)))
 
 (defun tadidy-names ()
   "Show the titles of all the items, or hide them.
@@ -5435,6 +5519,7 @@ This is the function of `tadidy--names-timer'."
 With the key tracking of rary (a pgtk Emacs), a timer reads the Alt key
 10 times per second.  This is in `tadidy-mode-hook'."
   (add-hook 'rary-pointer-move-functions #'tadidy--band-hover nil t)
+  (add-hook 'rary-view-changed-hook #'tadidy--names-zoomed nil t)
   (add-hook 'kill-buffer-hook #'tadidy--glance-stop nil t)
   (tadidy--glance-stop)
   (when tadidy--tracking

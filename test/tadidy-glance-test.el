@@ -15,6 +15,7 @@
 (require 'cl-lib)
 (require 'tadidy)
 (require 'tadidy-month)
+(require 'tadidy-showcase)
 
 (defun tadidy-glance-test--pixel (x y)
   "Return the canvas pixel (PX . PY) of the world point X, Y."
@@ -208,30 +209,44 @@ moves and returns the last event."
 
 ;;;; Names
 
+;; ponytail: the zoom of a window of 1600 pixels, as in the game.
+(defun tadidy-glance-test--game-zoom ()
+  "Set the view of day 0 at the zoom of the game in a window of 1600 pixels."
+  (tadidy--set-view -60 -700 (/ 1600.0 (+ 60 (tadidy-time-x (+ (* 60 tadidy-view-end) 30))))))
+
+(defun tadidy-glance-test--name (title)
+  "Return the text of the caption of the revealed title of the item TITLE, or nil."
+  (when-let* ((node (rary-node (concat (tadidy-test--node-of title) "-name"))))
+    (rary-node-text node)))
+
 (ert-deftest tadidy-glance-test-names ()
   (tadidy-test--with-game
     (let* ((inhibit-message t)
            (id (tadidy-test--node-of "Migration DB"))
            (zoe (tadidy-test--node-of "MEETING with Zoé"))
            (label (rary-node-title (rary-node zoe))))
+      (tadidy-glance-test--game-zoom)
       (should (equal "" (rary-node-title (rary-node id))))
-      ;; The key shows and hides the titles.
+      (should-not (tadidy-glance-test--name "Migration DB"))
+      ;; The key shows and hides the titles, in captions: the image labels hide.
       (tadidy-names)
-      (should (equal "Migration DB" (rary-node-title (rary-node id))))
-      (should (equal "MEETING with Zoé" (rary-node-title (rary-node zoe))))
+      (should (string-search "> Migration DB <" (tadidy-glance-test--name "Migration DB")))
+      (should (string-search "MEETING" (tadidy-glance-test--name "MEETING with Zoé")))
+      (should (equal "" (rary-node-title (rary-node zoe))))
       ;; A day drawn again keeps the titles.
       (tadidy-refresh)
-      (should (equal "Migration DB" (rary-node-title (rary-node (tadidy-test--node-of "Migration DB")))))
+      (should (tadidy-glance-test--name "Migration DB"))
       (tadidy-names)
-      (should (equal "" (rary-node-title (rary-node (tadidy-test--node-of "Migration DB")))))
+      (should-not (tadidy-glance-test--name "Migration DB"))
+      (should-not tadidy--names-ids)
       (should (equal label (rary-node-title (rary-node (tadidy-test--node-of "MEETING with Zoé")))))
       ;; Alt held: the titles show, the release hides them.
       (cl-letf (((symbol-function 'rary-keys-down) (lambda () '("Alt_L"))))
         (tadidy--names-poll (current-buffer)))
-      (should (equal "Migration DB" (rary-node-title (rary-node (tadidy-test--node-of "Migration DB")))))
+      (should (tadidy-glance-test--name "Migration DB"))
       (cl-letf (((symbol-function 'rary-keys-down) (lambda () '("Right"))))
         (tadidy--names-poll (current-buffer)))
-      (should (equal "" (rary-node-title (rary-node (tadidy-test--node-of "Migration DB")))))
+      (should-not (tadidy-glance-test--name "Migration DB"))
       ;; The label caption of a mark gives its place to the title.
       (tadidy--set-mark (tadidy-test--node-of "MEETING with Zoé") 'star)
       (let* ((caption (concat (tadidy-test--node-of "MEETING with Zoé") "-mark-label"))
@@ -239,10 +254,54 @@ moves and returns the last event."
         (should (string-search "Zoé" text))
         (tadidy-names)
         (should (equal "" (rary-node-text (rary-node caption))))
-        (should (equal "MEETING with Zoé"
-                       (rary-node-title (rary-node (tadidy-test--node-of "MEETING with Zoé")))))
+        (should (tadidy-glance-test--name "MEETING with Zoé"))
         (tadidy-names)
         (should (equal text (rary-node-text (rary-node caption))))))))
+
+(ert-deftest tadidy-glance-test-names-layout ()
+  ;; Two names on one line never meet: rule of 2 lines, then a cut.
+  ;; A character is 9 units at zoom 1 without the text of a fixed size.
+  (progn
+    (let ((tadidy--screen-text nil)
+          (tadidy--nodes (make-hash-table :test #'equal)))
+      (pcase-dolist (`(,id ,x ,title) '(("a" 0 "aaaaaaaaaa") ("b" 50 "bbbbbbbbbb") ("c" 100 "cccccccccc")
+                                        ("d" 300 "dddd")))
+        (puthash id (list :x x :y -40 :w 20 :h 40 :data (list :entry (list :title title))) tadidy--nodes))
+      (let ((places (sort (tadidy--names-layout 1.0) :key #'car)))
+        (should (equal '(("a" "aaaaaaaaaa" 0) ("b" "bbbbbbbbbb" 1) ("c" "ccccc…" 0) ("d" "dddd" 0))
+                       (mapcar (lambda (p) (take 3 p)) places))))))
+  ;; The demo day at the zoom of the game: no two boxes meet.
+  (let* ((dir (make-temp-file "tadidy-demo-" t))
+         (org-agenda-files (list (let ((default-directory dir)) (tadidy-showcase--copy))))
+         (rary-animate nil)
+         (tadidy--need-graphic nil))
+    (unwind-protect
+        (with-current-buffer (tadidy)
+          (tadidy-glance-test--game-zoom)
+          (let ((inhibit-message t))
+            (tadidy-names))
+          (let* ((zoom (nth 2 (rary-view)))
+                 (places (tadidy--names-layout zoom))
+                 (gap (/ tadidy--name-gap zoom)))
+            (should (> (length places) 10))
+            ;; The names of the pen are on two lines.
+            (should (seq-some (lambda (p) (= 1 (nth 2 p))) places))
+            (dolist (p places)
+              ;; The box of each place is the estimated width of its text.
+              (should (< (abs (- (- (nth 4 p) (nth 3 p)) (/ (tadidy--name-width (nth 1 p)) zoom))) 1e-6))
+              (should (rary-node (concat (car p) "-name")))
+              (dolist (q places)
+                (unless (eq p q)
+                  (when (and (equal (nth 5 p) (nth 5 q)) (= (nth 2 p) (nth 2 q)))
+                    (should (or (<= (+ (nth 4 p) gap -1e-6) (nth 3 q))
+                                (<= (+ (nth 4 q) gap -1e-6) (nth 3 p))))))))))
+      (when (get-buffer tadidy--buffer)
+        (kill-buffer tadidy--buffer))
+      (dolist (f org-agenda-files)
+        (when-let* ((buf (find-buffer-visiting f)))
+          (with-current-buffer buf (set-buffer-modified-p nil))
+          (kill-buffer buf)))
+      (delete-directory dir t))))
 
 ;;;; Moves in the week and the month views
 
