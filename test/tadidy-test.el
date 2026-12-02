@@ -272,6 +272,7 @@ directory `dir'.  Animations are off."
           (tadidy-image-library (expand-file-name "images/" dir))
           (rary-animate nil)
           (tadidy--repeat-delay 0.45)
+          (tadidy--undo-steps nil)
           (tadidy--need-graphic nil))
      (copy-file tadidy-test--fixture file)
      (cl-letf (((symbol-function 'org-today)
@@ -312,6 +313,69 @@ the bottom of the item, 10 units from its side, no overlap in x."
             (+ (plist-get it :y) (plist-get it :h)))
          (cond ((= (+ (rary-node-x p) (rary-node-w p)) (- x0 10)) 'left)
                ((= (rary-node-x p) (+ x1 10)) 'right)))))
+
+;;;; Panels
+
+(defun tadidy-test--items ()
+  "Return the items of all the sections of the panel that shows."
+  (apply #'append (mapcar (lambda (sec) (plist-get sec :items)) (plist-get (rary-panel) :sections))))
+
+(defun tadidy-test--item (key)
+  "Return the item KEY of the panel that shows."
+  (seq-find (lambda (i) (eq key (plist-get i :key))) (tadidy-test--items)))
+
+(defun tadidy-test--labels (key)
+  "Return the titles of the rows, or the labels of the options, of the item KEY."
+  (let ((item (tadidy-test--item key)))
+    (mapcar (lambda (r) (or (plist-get r :title) (plist-get r :label)))
+            (or (plist-get item :rows) (plist-get item :options)))))
+
+(defun tadidy-test--option (key label)
+  "Return the row or the option LABEL of the item KEY of the panel."
+  (let ((item (tadidy-test--item key)))
+    (seq-find (lambda (r) (equal label (or (plist-get r :title) (plist-get r :label))))
+              (or (plist-get item :rows) (plist-get item :options)))))
+
+(defun tadidy-test--set (&rest values)
+  "Give the items of the panel VALUES (KEY VALUE ...), as the user does.
+The callback gets `change' after each value."
+  (cl-loop for (k v) on values by #'cddr
+           do (setf (alist-get k rary-panel--values) v)
+           (funcall rary-panel--callback 'change (rary-panel-values))))
+
+(defun tadidy-test--press (button &rest values)
+  "Give the panel VALUES (KEY VALUE ...), then press BUTTON as rary does.
+The panel closes, then its callback gets BUTTON and the values."
+  (let ((callback rary-panel--callback)
+        (all (rary-panel-values)))
+    (cl-loop for (k v) on values by #'cddr do (setf (alist-get k all) v))
+    (rary-hide-panel)
+    (funcall callback button all)))
+
+(defun tadidy-test--toast ()
+  "Return the text of the toast that shows, or nil."
+  (plist-get rary-toast--props :text))
+
+(defun tadidy-test--add (x y title kind &rest values)
+  "Make the entry TITLE of the kind with the label KIND at the world point X, Y.
+This is the menu panel of the background, then the creation panel.
+VALUES (KEY VALUE ...) are more values of the creation panel."
+  (tadidy--menu nil x y nil)
+  (tadidy-test--press 'run 'do 'add)
+  (apply #'tadidy-test--press 'create 'title title
+         'kind (plist-get (tadidy-test--option 'kind kind) :value) values))
+
+(defun tadidy-test--act (title action &rest values)
+  "Run ACTION of the menu panel of the item TITLE, with VALUES (KEY VALUE ...)."
+  (tadidy--menu (list 'node (tadidy-test--node-of title) 'body) 0 0 nil)
+  (apply #'tadidy-test--press 'run 'do action values))
+
+(defun tadidy-test--image-menu (title)
+  "Return the keymap of \"Changer l'image…\" of the menu panel of the item TITLE."
+  (let (map)
+    (cl-letf (((symbol-function 'popup-menu) (lambda (m &rest _) (setq map m))))
+      (tadidy-test--act title 'image))
+    map))
 
 (ert-deftest tadidy-test-game-needs-graphic ()
   (let ((tadidy--need-graphic t))
@@ -646,8 +710,10 @@ Call the function FN after each frame.  Use it in
       (rary-select nil)
       (rary-select (list "player"))
       (should (equal (list tadidy--at) (rary-selected-nodes)))
-      (should (equal "Ouvrir" (nth 1 (alist-get 'open (cdr (rary-context-menu
-                                                               '(node "player" body) 0 0)))))))))
+      (tadidy--menu '(node "player" body) 0 0 nil)
+      (should (equal tadidy--at (plist-get (rary-panel) :anchor)))
+      (should (equal "Ouvrir" (car (tadidy-test--labels 'do))))
+      (rary-hide-panel))))
 
 (ert-deftest tadidy-test-game-badges ()
   (tadidy-test--with-game
@@ -662,8 +728,9 @@ Call the function FN after each frame.  Use it in
       ;; A click on a badge selects its entry, a right click gives its menu.
       (rary-select (list badge))
       (should (equal (list rapport) (rary-selected-nodes)))
-      (should (equal "Copier le titre"
-                     (nth 1 (alist-get 'copy (cdr (rary-context-menu (list 'node badge 'body) 0 0)))))))))
+      (tadidy--menu (list 'node badge 'body) 0 0 nil)
+      (should (equal rapport (plist-get (rary-panel) :anchor)))
+      (rary-hide-panel))))
 
 (ert-deftest tadidy-test-game-popover-buttons ()
   (tadidy-test--with-game
@@ -693,12 +760,13 @@ Call the function FN after each frame.  Use it in
                             (list 'node (tadidy-test--node-of "Appeler Rado") 'body) 1.0 1.0)
         (should (equal "09:00 · Rado" (nth 2 shown))))
       ;; Right click on the popover: the menu of its entry.
-      (should (equal "Ouvrir" (nth 1 (alist-get 'open (cdr (rary-context-menu
-                                                               (list 'popover lire nil) 0 0))))))
-      ;; Reschedule: org-schedule reads the date with org-read-date.
-      (cl-letf (((symbol-function 'org-read-date)
-                 (lambda (&rest _) (encode-time (list 0 0 0 12 10 2026)))))
-        (run-hook-with-args 'rary-popover-functions lire 'reschedule))
+      (tadidy--menu (list 'popover lire nil) 0 0 nil)
+      (should (equal lire (plist-get (rary-panel) :anchor)))
+      (rary-hide-panel)
+      ;; Reschedule: the date panel, then org-schedule.
+      (run-hook-with-args 'rary-popover-functions lire 'reschedule)
+      (should (equal "Replanifier « Lire RFC »" (plist-get (rary-panel) :title)))
+      (tadidy-test--press 'ok 'text "2026-10-12")
       (should (string-match-p "^\\* TODO Lire RFC\nSCHEDULED: <2026-10-12" (funcall read)))
       (should (string-search "Replanifié au lun. 12 octobre. Dans Org : C-c C-s"
                              (with-current-buffer (messages-buffer) (buffer-string))))
@@ -720,32 +788,53 @@ Call the function FN after each frame.  Use it in
 
 (ert-deftest tadidy-test-game-menu ()
   (tadidy-test--with-game
-    (let ((names (lambda (map)
-                   (let (names)
-                     (map-keymap (lambda (_ v) (push (nth 1 v) names)) map)
-                     (nreverse names))))
+    (let ((inhibit-message t)
           (rapport (tadidy-test--node-of "Rapport")))
-      (should (equal '("Ouvrir" "Fait" "Changer l'image…" "Taille" "Marquer" "--" "Supprimer…" "Archiver"
-                       "--" "Copier le titre")
-                     (funcall names (rary-context-menu
-                                     (list 'node (tadidy-test--node-of "Lire RFC") 'body) 0 0))))
-      ;; Rapport is done: the item "Fait" is not active.
-      (let ((done (alist-get 'done (cdr (rary-context-menu (list 'node rapport 'body) 0 0)))))
-        (should (commandp (nth 2 done)))
-        (should-not (plist-get (nthcdr 3 done) :enable)))
-      (should (equal '("Ajouter ici (sans heure)" "--" "Actualiser" "Aujourd'hui" "Aller à une date…")
-                     (funcall names (rary-context-menu nil 0 0)))))))
+      (tadidy--menu (list 'node (tadidy-test--node-of "Lire RFC") 'body) 0 0 nil)
+      (should (equal '("Ouvrir" "Fait" "Replanifier…" "Changer l'image…" "Supprimer" "Archiver")
+                     (tadidy-test--labels 'do)))
+      ;; No action selected: OK changes nothing.
+      (should-not (plist-get (tadidy-test--item 'do) :value))
+      ;; Rapport is done: the row "Fait" is off.
+      (tadidy--menu (list 'node rapport 'body) 0 0 nil)
+      (should (equal '("Ouvrir" "Fait" "Replanifier…" "Retirer l'heure" "Changer l'image…" "Supprimer" "Archiver")
+                     (tadidy-test--labels 'do)))
+      (should (plist-get (tadidy-test--option 'do "Fait") :disabled))
+      (should-not (plist-get (tadidy-test--option 'do "Ouvrir") :disabled))
+      ;; The background: centered, the first action selected.
+      (tadidy--menu nil 0 0 nil)
+      (should (equal '("Ajouter ici (sans heure)" "Actualiser" "Aujourd'hui" "Aller à une date…")
+                     (tadidy-test--labels 'do)))
+      (should (eq 'add (plist-get (tadidy-test--item 'do) :value)))
+      (should-not (plist-get (rary-panel) :anchor))
+      ;; Aller à une date…: the date panel.
+      (tadidy-test--press 'run 'do 'tadidy-goto-date)
+      (should (equal "Aller à une date" (plist-get (rary-panel) :title)))
+      (rary-hide-panel)
+      ;; The right button and the menu key give the panel, not the menu of rary.
+      (should (eq 'tadidy-context-menu (key-binding (kbd "<down-mouse-3>"))))
+      (should (eq 'tadidy-context-menu (key-binding (kbd "<menu>"))))
+      (let ((tadidy--quiet t))
+        (rary-select (list rapport)))
+      (tadidy-context-menu)
+      (should (equal rapport (plist-get (rary-panel) :anchor)))
+      (rary-hide-panel))))
 
 (ert-deftest tadidy-test-game-keys ()
   (tadidy-test--with-game
     (dolist (command '(rary-new-node rary-rename rary-set-color rary-link
                        rary-edit-edge-label rary-layout rary-duplicate rary-copy rary-cut
-                       rary-paste rary-undo rary-redo rary-nudge))
+                       rary-paste rary-redo rary-nudge))
       (should (eq 'tadidy-refuse-edit (command-remapping command nil (list tadidy-mode-map)))))
     ;; The keys of rary-text change nodes: refused too.
-    (dolist (key '("C-w" "M-w" "C-y" "C-/" "n" "S-<left>"
+    (dolist (key '("C-w" "M-w" "C-y" "n" "S-<left>"
                    "o" "C-c C-f" "C-c C-o" "C-c C-j"))
       (should (eq 'tadidy-refuse-edit (key-binding (kbd key) nil nil (point-min)))))
+    ;; The undo keys undo the last verb in Org.
+    (should (eq 'tadidy-undo (command-remapping 'rary-undo nil (list tadidy-mode-map))))
+    (dolist (key '("C-/" "C-_"))
+      (should (eq 'tadidy-undo (key-binding (kbd key) nil nil (point-min)))))
+    (should (equal "C-/" (tadidy--key 'tadidy-undo)))
     ;; The delete keys delete the entry in Org.
     (should (eq 'tadidy-delete (command-remapping 'rary-delete-selection nil (list tadidy-mode-map))))
     (dolist (key '("DEL" "<delete>" "<deletechar>"))
@@ -809,9 +898,8 @@ Call the function FN after each frame.  Use it in
       (should (equal "Jeudi 8 octobre" (car (nth 0 rary--hud))))
       (should (= (rary-node-x (rary-node "player")) 0))
       ;; A far day starts the road again: it is the day index 0.
-      (cl-letf (((symbol-function 'org-read-date)
-                 (lambda (&rest _) (encode-time (list 0 0 0 20 12 2026)))))
-        (tadidy-goto-date))
+      (tadidy-goto-date)
+      (tadidy-test--press 'ok 'text "2026-12-20")
       (should (equal '(12 20 2026) tadidy--date))
       (should (= (calendar-absolute-from-gregorian '(12 20 2026)) tadidy--origin))
       (should (equal '(-1 0 1) (tadidy--loaded)))
@@ -840,7 +928,7 @@ Call the function FN after each frame.  Use it in
            (builds 0))
       ;; No function of rary-text: no node editor and no node menu items.
       (should (equal (list #'tadidy--activate) rary-node-activate-functions))
-      (should (equal (list #'tadidy--menu) rary-context-menu-functions))
+      (should-not rary-context-menu-functions)
       ;; RET and double click on the player open nothing.
       (tadidy-next)
       (run-hook-with-args 'rary-node-activate-functions "player")
@@ -927,9 +1015,7 @@ BOTTOM (default the ground).  EVENT is the last event of the drag."
       (tadidy-test--drag "Appeler Rado" 600 -400)
       (should (string-match-p "^\\* TODO Appeler Rado\nSCHEDULED: <2026-10-08 [^ >]+ 10:00>" (funcall read)))
       ;; "Retirer l'heure" in the menu of the item removes the time.
-      (call-interactively
-       (nth 2 (alist-get 'untime (cdr (rary-context-menu
-                                       (list 'node (tadidy-test--node-of "Appeler Rado") 'body) 0 0)))))
+      (tadidy-test--act "Appeler Rado" 'untime)
       (should (string-match-p "^\\* TODO Appeler Rado\nSCHEDULED: <2026-10-08 [^ >]+>" (funcall read)))
       (should-not (plist-get (tadidy--item (tadidy-test--node-of "Appeler Rado")) :start))
       (should (string-search "Heure retirée. Dans Org : C-c C-s" (funcall messages)))
@@ -949,7 +1035,7 @@ BOTTOM (default the ground).  EVENT is the last event of the drag."
       (let ((before (funcall read))
             (dejeuner (tadidy-test--node-of "Déjeuner")))
         (tadidy-test--drag "Déjeuner" 600 0 'escape)
-        (should (string-search "Replanification annulée" (funcall messages)))
+        (should (equal "Replanification annulée" (tadidy-test--toast)))
         ;; The routines zone of the day.
         (tadidy-test--drag "Déjeuner" (* 60 (- tadidy-day-start 2)))
         (let ((n (gethash dejeuner tadidy--nodes)))
@@ -981,8 +1067,9 @@ BOTTOM (default the ground).  EVENT is the last event of the drag."
       ;; Without time: a floating item, without "Retirer l'heure" in its menu.
       (should (plist-get (tadidy--item lire) :floating))
       (dolist (title '("Lire RFC" "Sport"))
-        (should-not (alist-get 'untime (cdr (rary-context-menu
-                                              (list 'node (tadidy-test--node-of title) 'body) 0 0)))))
+        (tadidy--menu (list 'node (tadidy-test--node-of title) 'body) 0 0 nil)
+        (should-not (member "Retirer l'heure" (tadidy-test--labels 'do)))
+        (rary-hide-panel))
       ;; The caption gives the time even in the sky.
       (setq tadidy--dragging t)
       (rary-move-node lire (- (tadidy-time-x 660) (/ (rary-node-w n) 2.0)) (- -400 (rary-node-h n)))
@@ -1012,11 +1099,11 @@ BOTTOM (default the ground).  EVENT is the last event of the drag."
       ;; The routines zone: refused, with a message.
       (let ((before (funcall read)))
         (tadidy-test--drag "Lire RFC" (* 60 (- tadidy-day-start 1)) -300)
-        (should (string-search "Hors des heures de la journée : rien ne change" (funcall messages)))
+        (should (equal "Hors des heures de la journée : rien ne change" (tadidy-test--toast)))
         (should (equal before (funcall read))))
       ;; "Retirer l'heure" on a timestamp: the date stays.
-      (let ((menu (rary-context-menu (list 'node (tadidy-test--node-of "MEETING with Zoé") 'body) 0 0)))
-        (call-interactively (nth 2 (alist-get 'untime (cdr menu))))
+      (progn
+        (tadidy-test--act "MEETING with Zoé" 'untime)
         (should (string-match-p "with Zoé +:MEETING:\n<2026-10-08 Thu>" (funcall read)))
         (should (string-search "Heure retirée. Dans Org : C-c ." (funcall messages)))))))
 
@@ -1139,10 +1226,9 @@ Return the item ID."
       ;; "Retirer l'heure" of the menu does the same.
       (tadidy-test--drag "Sport" 1200)
       (should (string-match-p "SCHEDULED: <2026-10-01 [^ >]+ 20:00 \\.\\+1d>" (funcall read)))
-      (let ((untime (alist-get 'untime (cdr (rary-context-menu
-                                              (list 'node (tadidy-test--node-of "Sport") 'body) 0 0)))))
-        (should (eval (plist-get (nthcdr 3 untime) :enable)))
-        (call-interactively (nth 2 untime)))
+      (tadidy--menu (list 'node (tadidy-test--node-of "Sport") 'body) 0 0 nil)
+      (should-not (plist-get (tadidy-test--option 'do "Retirer l'heure") :disabled))
+      (tadidy-test--press 'run 'do 'untime)
       (should (string-match-p "SCHEDULED: <2026-10-01 [^ >]+ \\.\\+1d>" (funcall read)))
       ;; On another day: the date of that day.
       (tadidy-test--drag "Sport" 540)
@@ -1161,10 +1247,10 @@ Return the item ID."
       (tadidy-refresh)
       (let ((before (funcall read)))
         (should (= 480 (plist-get (tadidy--item (tadidy-test--node-of "Yoga")) :start)))
-        (should-not (eval (plist-get (nthcdr 3 (alist-get 'untime (cdr (rary-context-menu
-                                                                          (list 'node (tadidy-test--node-of "Yoga") 'body)
-                                                                          0 0))))
-                                     :enable)))
+        (tadidy--menu (list 'node (tadidy-test--node-of "Yoga") 'body) 0 0 nil)
+        (should (plist-get (tadidy-test--option 'do "Retirer l'heure") :disabled))
+        (should (plist-get (tadidy-test--option 'do "Replanifier…") :disabled))
+        (rary-hide-panel)
         (tadidy-test--drag "Yoga" 600)
         (should (string-search "Habitude sans date planifiée : planifiez-la dans Org (C-c C-s)"
                                (funcall messages)))
@@ -1356,9 +1442,8 @@ Return the item ID."
       (should (tadidy-test--node-of "Autre jour encore"))
       ;; Reschedule to the next day: the two days.
       (should (equal '(0 1) (tadidy-test--count-loads
-                              (cl-letf (((symbol-function 'org-read-date)
-                                         (lambda (&rest _) (encode-time (list 0 0 0 9 10 2026)))))
-                                (tadidy--reschedule (tadidy-test--node-of "Appeler Rado"))))))
+                              (tadidy--reschedule (tadidy-test--node-of "Appeler Rado"))
+                              (tadidy-test--press 'ok 'text "2026-10-09"))))
       (should (eql 1 (tadidy--id-day (tadidy-test--node-of "Appeler Rado"))))
       ;; A drop on another day moves the entry to that day.  A drop on
       ;; the day of the item uses the date of that day.

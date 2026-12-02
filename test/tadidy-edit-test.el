@@ -48,9 +48,8 @@
   ;; timestamp, and no SCHEDULED: it shows once.
   (tadidy-test--with-game
     (let ((inhibit-message t))
-      (cl-letf (((symbol-function 'org-read-date)
-                 (lambda (&rest _) (encode-time (list 0 0 0 12 10 2026)))))
-        (tadidy--reschedule (tadidy-test--node-of "Déjeuner")))
+      (tadidy--reschedule (tadidy-test--node-of "Déjeuner"))
+      (tadidy-test--press 'ok 'text "2026-10-12")
       (let ((text (tadidy-test--read file)))
         (should (string-match-p "\\* Déjeuner\n<2026-10-12 [^ >]+ 13:00>\n" text))
         (should-not (string-match-p "\\* Déjeuner\nSCHEDULED" text)))
@@ -62,21 +61,16 @@
   (tadidy-test--with-game
     (let* ((inhibit-message t)
            (id (tadidy-test--node-of "Lire RFC"))
-           (prompt nil)
            (rebuilt nil)
            (rebuild (symbol-function 'tadidy--rebuild-day)))
-      ;; No: nothing changes.
-      (cl-letf (((symbol-function 'y-or-n-p) (lambda (p) (setq prompt p) nil)))
-        (tadidy--delete id))
-      (should (equal "Supprimer « Lire RFC » de vos fichiers Org ? " prompt))
-      (should (string-search "* TODO Lire RFC" (tadidy-test--read file)))
-      (should (equal id (tadidy-test--node-of "Lire RFC")))
-      ;; Yes: org-cut-subtree, the text in the kill ring, the file saved,
-      ;; only the day of the entry draws again.
-      (cl-letf (((symbol-function 'y-or-n-p) #'always)
+      ;; The default: no question.  org-cut-subtree, the text in the kill
+      ;; ring, the file saved, only the day of the entry draws again.
+      (should-not tadidy-confirm-delete)
+      (cl-letf (((symbol-function 'y-or-n-p) (lambda (&rest _) (error "No question")))
                 ((symbol-function 'tadidy--rebuild-day)
                  (lambda (k entries) (push k rebuilt) (funcall rebuild k entries))))
         (tadidy--delete id))
+      (should-not (rary-panel))
       (should-not (string-search "Lire RFC" (tadidy-test--read file)))
       (should (string-prefix-p "* TODO Lire RFC" (car kill-ring)))
       (should-not (tadidy-test--node-of "Lire RFC"))
@@ -84,33 +78,38 @@
       (tadidy-test--check-ids)
       (should (string-search "Supprimé (C-y dans Org pour le remettre). Dans Org : C-c C-x C-w"
                              (tadidy-edit-test--messages)))
+      (should (equal "Supprimé : Lire RFC" (tadidy-test--toast)))
       ;; The copy of the node goes at once without animation.
       (should-not (seq-some (lambda (n) (string-prefix-p "gone-" (rary-node-id n))) (rary-nodes)))
-      ;; Without the question.
-      (let ((tadidy-confirm-delete nil))
-        (cl-letf (((symbol-function 'y-or-n-p) (lambda (&rest _) (error "No question"))))
-          (tadidy--delete (tadidy-test--node-of "Envoyer devis client"))))
-      (should-not (string-search "Envoyer devis client" (tadidy-test--read file)))
-      ;; A habit: the question tells that the repeat goes too.
-      (cl-letf (((symbol-function 'y-or-n-p) (lambda (p) (setq prompt p) nil)))
-        (tadidy--delete (tadidy-test--node-of "Sport")))
-      (should (equal "Supprimer l'habitude « Sport » et toute sa répétition de vos fichiers Org ? "
-                     prompt))
-      (should (string-search "* TODO Sport" (tadidy-test--read file))))))
+      ;; With the question: a panel.  Garder changes nothing.
+      (let ((tadidy-confirm-delete t))
+        (tadidy--delete (tadidy-test--node-of "Envoyer devis client"))
+        (should (equal "Supprimer « Envoyer devis client » ?" (plist-get (rary-panel) :title)))
+        (tadidy-test--press 'keep)
+        (should (string-search "Envoyer devis client" (tadidy-test--read file)))
+        (tadidy--delete (tadidy-test--node-of "Envoyer devis client"))
+        (tadidy-test--press 'delete)
+        (should-not (string-search "Envoyer devis client" (tadidy-test--read file)))
+        ;; A habit: the panel tells that the repeat goes too.
+        (tadidy--delete (tadidy-test--node-of "Sport"))
+        (should (string-search "toute sa répétition" (plist-get (car (tadidy-test--items)) :text)))
+        (rary-hide-panel)
+        (should (string-search "* TODO Sport" (tadidy-test--read file)))))))
 
 (ert-deftest tadidy-edit-test-delete-repeat ()
   (tadidy-test--with-game
     (let ((inhibit-message t)
-          (prompt nil))
+          (tadidy-confirm-delete t))
       (with-current-buffer (find-buffer-visiting file)
         (goto-char (point-max))
         (insert "\n* Cours de yoga\n<2026-10-08 Thu 18:00 +1w>\n")
         (save-buffer))
       (tadidy--build)
-      (cl-letf (((symbol-function 'y-or-n-p) (lambda (p) (setq prompt p) nil)))
-        (tadidy--delete (tadidy-test--node-of "Cours de yoga")))
-      (should (equal "Supprimer « Cours de yoga » et toute sa répétition de vos fichiers Org ? "
-                     prompt)))))
+      (tadidy--delete (tadidy-test--node-of "Cours de yoga"))
+      (should (string-search "toute sa répétition" (plist-get (car (tadidy-test--items)) :text)))
+      (tadidy--delete (tadidy-test--node-of "Déjeuner"))
+      (should-not (string-search "répétition" (plist-get (car (tadidy-test--items)) :text)))
+      (rary-hide-panel))))
 
 (ert-deftest tadidy-edit-test-vanish ()
   (tadidy-test--with-game
@@ -130,20 +129,15 @@
   (tadidy-test--with-game
     (let ((inhibit-message t))
       (tadidy--go (tadidy-test--node-of "Lire RFC"))
-      (cl-letf (((symbol-function 'y-or-n-p) #'always))
-        (execute-kbd-macro (kbd "<deletechar>")))
+      (execute-kbd-macro (kbd "<deletechar>"))
       (should-not (string-search "Lire RFC" (tadidy-test--read file)))
       (tadidy--go (tadidy-test--node-of "Envoyer devis client"))
-      (cl-letf (((symbol-function 'y-or-n-p) #'always))
-        (execute-kbd-macro (kbd "DEL")))
+      (execute-kbd-macro (kbd "DEL"))
       (should-not (string-search "Envoyer devis client" (tadidy-test--read file)))
       ;; The popover button and the menu.
-      (cl-letf (((symbol-function 'y-or-n-p) #'always))
-        (run-hook-with-args 'rary-popover-functions (tadidy-test--node-of "Déjeuner") 'delete))
+      (run-hook-with-args 'rary-popover-functions (tadidy-test--node-of "Déjeuner") 'delete)
       (should-not (string-search "Déjeuner" (tadidy-test--read file)))
-      (let ((menu (rary-context-menu (list 'node (tadidy-test--node-of "Rapport") 'body) 0 0)))
-        (cl-letf (((symbol-function 'y-or-n-p) #'always))
-          (tadidy-add-test--choose menu 'delete)))
+      (tadidy-test--act "Rapport" 'delete)
       (should-not (string-search "Rapport" (tadidy-test--read file)))
       ;; The week view has no delete.
       (tadidy-week)
@@ -155,8 +149,7 @@
           (archive (concat file "_archive")))
       (unwind-protect
           (progn
-            (tadidy-add-test--choose
-             (rary-context-menu (list 'node (tadidy-test--node-of "Lire RFC") 'body) 0 0) 'archive)
+            (tadidy-test--act "Lire RFC" 'archive)
             (should-not (string-search "Lire RFC" (tadidy-test--read file)))
             (should-not (tadidy-test--node-of "Lire RFC"))
             (should (string-search "* TODO Lire RFC"
@@ -365,21 +358,17 @@
       (should (= 0.9 (funcall scale)))
       (should (string-search "Taille 0,9. Dans Org : propriété TADIDY_SCALE (C-c C-x p)"
                              (tadidy-edit-test--messages)))
-      ;; The menu.
-      (let* ((menu (lambda () (rary-context-menu (list 'node (tadidy-test--node-of "Déjeuner") 'body) 0 0)))
-             (size (tadidy-add-test--sub (funcall menu) 'size)))
-        (should (equal '("Petit (0,7)" "Normal (1)" "Grand (1,4)" "Très grand (2)" "--" "Réinitialiser")
-                       (tadidy-add-test--names size)))
-        (tadidy-add-test--choose (funcall menu) 'size (intern "Grand (1,4)"))
-        (should (= 1.4 (funcall scale)))
-        (should (equal '(:radio . t)
-                       (plist-get (nthcdr 3 (alist-get (intern "Grand (1,4)") (cdr (tadidy-add-test--sub (funcall menu) 'size))))
-                                  :button)))
-        (tadidy-add-test--choose (funcall menu) 'size 'reset)
-        (should-not (funcall scale))
-        (should-not (string-search "TADIDY_SCALE" (tadidy-test--read file)))
-        (should-not (plist-get (nthcdr 3 (alist-get 'reset (cdr (tadidy-add-test--sub (funcall menu) 'size))))
-                               :enable)))
+      ;; The menu panel: the chips of the size, the current size selected.
+      (tadidy--menu (list 'node (tadidy-test--node-of "Déjeuner") 'body) 0 0 nil)
+      (should-not (plist-get (tadidy-test--item 'size) :value))
+      (tadidy-test--press 'run 'size 1.4)
+      (should (= 1.4 (funcall scale)))
+      (tadidy--menu (list 'node (tadidy-test--node-of "Déjeuner") 'body) 0 0 nil)
+      (should (equal 1.4 (plist-get (tadidy-test--item 'size) :value)))
+      ;; Normal: no property.
+      (tadidy-test--press 'run 'size 1.0)
+      (should-not (funcall scale))
+      (should-not (string-search "TADIDY_SCALE" (tadidy-test--read file)))
       ;; The bounds.
       (tadidy--set-scale (tadidy-test--node-of "Déjeuner") 2.95)
       (execute-kbd-macro ">")
@@ -537,14 +526,11 @@
           (should-not (rary-node (concat id suffix))))
         (should (equal "Rado" (rary-node-title (rary-node id))))
         (tadidy-test--check-ids))
-      ;; The menu.
-      (let ((menu (lambda () (rary-context-menu (list 'node (funcall rado) 'body) 0 0))))
-        (should (equal '("Étoile" "Important" "Cœur" "Urgent" "Aucune")
-                       (tadidy-add-test--names (tadidy-add-test--sub (funcall menu) 'mark))))
-        (tadidy-add-test--choose (funcall menu) 'mark 'Cœur)
-        (should (eq 'heart (funcall mark)))
-        (tadidy-add-test--choose (funcall menu) 'mark 'Aucune)
-        (should-not (funcall mark))))))
+      ;; The menu panel.
+      (tadidy-test--act "Appeler Rado" nil 'mark 'heart)
+      (should (eq 'heart (funcall mark)))
+      (tadidy-test--act "Appeler Rado" nil 'mark 'none)
+      (should-not (funcall mark)))))
 
 (ert-deftest tadidy-edit-test-mark-fallback ()
   ;; Without the images of the marks: the icon of fx-star, a light on the ground.

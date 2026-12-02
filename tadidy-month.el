@@ -559,10 +559,9 @@ Keep the day number when the new month has it, else take its last day."
   (tadidy-month--goto (calendar-current-date)))
 
 (defun tadidy-month-goto-date ()
-  "Read a date with `org-read-date' and show its month."
+  "Read a date in the date panel of Tadidy and show its month."
   (interactive)
-  (pcase-let ((`(,_ ,_ ,_ ,day ,month ,year) (decode-time (org-read-date nil t))))
-    (tadidy-month--goto (list month day year))))
+  (tadidy--read-date "Aller à un mois" tadidy-month--date #'tadidy-month--goto))
 
 (defun tadidy-month-refresh ()
   "Read the month again and draw it."
@@ -633,6 +632,8 @@ the second click of a double click does not reach the game.  Else run
 
 ;;;; Hooks of the board
 
+(defvar tadidy-month-mode-map)
+
 (defun tadidy-month--popover (abs)
   "Show the popover of day ABS: its date, its counts and the open button."
   (let ((dark (tadidy--dark-p)))
@@ -664,7 +665,7 @@ the second click of a double click does not reach the game.  Else run
     ('today (tadidy-month-this-month))
     ('goto (tadidy-month-goto-date))
     ('week (tadidy-month-week))
-    ('help (describe-mode))))
+    ('help (tadidy-month-help))))
 
 (defun tadidy-month--activate (id)
   "Open the day of node ID.  This is in `rary-node-activate-functions'."
@@ -679,22 +680,71 @@ The month shows its selection with its own halo."
     (when-let* ((abs (seq-some #'tadidy-month--node-day ids)))
       (tadidy-month--select abs))))
 
-(defun tadidy-month--menu (_menu hit _x _y)
-  "Return the context menu of the month for HIT, in place of the menu of rary.
-On a day, the menu opens the day or adds an entry to it, without time."
-  (let ((map (make-sparse-keymap))
-        (abs (and (eq (car hit) 'node) (tadidy-month--node-day (cadr hit)))))
-    (when abs
-      (define-key-after map [open]
-        `(menu-item "Ouvrir le jour" ,(lambda () (interactive) (tadidy-month--open abs))))
-      (define-key-after map [add]
-        `(menu-item "Ajouter ce jour-là…"
-                    ,(tadidy--kind-menu (lambda (kind)
-                                          (tadidy--add kind nil (calendar-gregorian-from-absolute abs))))))
-      (define-key-after map [sep-add] '(menu-item "--")))
-    (define-key-after map [today] '(menu-item "Mois courant" tadidy-month-this-month))
-    (define-key-after map [goto] '(menu-item "Aller à un mois" tadidy-month-goto-date))
-    map))
+(defun tadidy-month-context-menu (&optional event)
+  "Show the menu panel of the day under the mouse EVENT, or of the selected day.
+This command takes the place of `rary-context-menu-open'.  On a day,
+the panel is next to it: Ouvrir le jour, Ajouter ce jour-là…, Mois
+courant and Aller à un mois….  On the rest of the month, only the last
+two.  RET or a double click runs the selected action."
+  (interactive (list last-nonmenu-event))
+  (let* ((board (current-buffer))
+         (abs (if (mouse-event-p event)
+                  ;; ponytail: rary has no public function for the canvas pixel of an event.
+                  (pcase-let ((`(,px . ,py) (rary--event-xy event)))
+                    (pcase (rary-hit px py)
+                      (`(node ,id . ,_) (tadidy-month--node-day id))))
+                (tadidy-month--abs)))
+         (anchor (and abs (format "d%d" abs))))
+    (rary-show-panel
+     (list :title (if abs (tadidy--date-text (calendar-gregorian-from-absolute abs))
+                    (tadidy-month--title tadidy-month--date))
+           :anchor (and anchor (rary-node anchor) anchor)
+           :width 320
+           :sections
+           `((:items ((:type choice :key do :radio nil :value ,(if abs 'open 'tadidy-month-this-month)
+                       :rows (,@(and abs
+                                     `((:value open :title "Ouvrir le jour"
+                                        :badge ,(tadidy--key 'tadidy-month-open tadidy-month-mode-map))
+                                       (:value add :title "Ajouter ce jour-là…")))
+                              (:value tadidy-month-this-month :title "Mois courant"
+                               :badge ,(tadidy--key 'tadidy-month-this-month tadidy-month-mode-map))
+                              (:value tadidy-month-goto-date :title "Aller à un mois…"
+                               :badge ,(tadidy--key 'tadidy-month-goto-date tadidy-month-mode-map)))))))
+           :buttons '((:key run :label "OK" :hint "RET" :primary t))
+           :footer "Double clic sur une action : la lancer")
+     (lambda (action values)
+       (when (and (eq action 'run) (buffer-live-p board))
+         (with-current-buffer board
+           (pcase (alist-get 'do values)
+             ('nil nil)
+             ('open (tadidy-month--open abs))
+             ('add (tadidy--add-panel nil (calendar-gregorian-from-absolute abs)))
+             (command (call-interactively command)))))))))
+
+(defconst tadidy-month--help-rows
+  '(("Choisir un jour")
+    (tadidy-month-left tadidy-month-right "jour précédent, suivant")
+    (tadidy-month-up tadidy-month-down "semaine précédente, suivante")
+    (tadidy-month-previous tadidy-month-next "jour avec des entrées, précédent, suivant")
+    ("Ouvrir")
+    (tadidy-month-open nil "ouvrir le jour dans le jeu" "\\<org-agenda-mode-map>\\[org-agenda-day-view]")
+    (tadidy-month-week nil "vue semaine du jour" "\\<org-agenda-mode-map>\\[org-agenda-week-view]")
+    (nil nil "clic, double clic : ouvrir le jour ; clic droit : menu")
+    ("Voir")
+    (tadidy-month-previous-month tadidy-month-next-month "mois précédent, suivant"
+                                 "\\<org-agenda-mode-map>\\[org-agenda-earlier] \\[org-agenda-later]")
+    (tadidy-month-this-month tadidy-month-goto-date "mois courant, aller à un mois"
+                             "\\<org-agenda-mode-map>\\[org-agenda-goto-today] \\[org-agenda-goto-date]")
+    (tadidy-month-refresh nil "relire le mois")
+    (tadidy-undo nil "annuler la dernière action sur Org" "\\<org-mode-map>\\[undo]")
+    (quit-window nil "quitter"))
+  "Rows of `tadidy-month-help', as in `tadidy--help-rows'.")
+
+(defun tadidy-month-help ()
+  "Show the panel of the keys of the month, in two columns.
+See `tadidy--help-panel'."
+  (interactive)
+  (tadidy--help-panel "Tadidy mois : les touches" tadidy-month--help-rows tadidy-month-mode-map))
 
 ;;;; Mode
 
@@ -718,7 +768,7 @@ On a day, the menu opens the day or adds an entry to it, without time."
   "." #'tadidy-month-this-month
   "j" #'tadidy-month-goto-date
   "g" #'tadidy-month-refresh
-  "?" #'describe-mode
+  "?" #'tadidy-month-help
   "q" #'quit-window
   ;; The keys of rary-text change nodes, not Org.
   "o" #'tadidy-refuse-edit
@@ -729,9 +779,15 @@ On a day, the menu opens the day or adds an entry to it, without time."
 ;; The edit commands of rary change the board only, not Org.
 (dolist (command '(rary-new-node rary-delete-selection rary-rename rary-set-color rary-link
                    rary-edit-edge-label rary-layout rary-duplicate rary-copy rary-cut
-                   rary-paste rary-undo rary-redo rary-nudge
-                   kill-ring-save kill-region yank undo undo-redo))
+                   rary-paste rary-redo rary-nudge
+                   kill-ring-save kill-region yank undo-redo))
   (keymap-set tadidy-month-mode-map (format "<remap> <%s>" command) #'tadidy-refuse-edit))
+
+;; The undo keys undo the last verb of Tadidy in Org (an entry made
+;; here), and the menu keys of rary show the menu panel of the month.
+(keymap-set tadidy-month-mode-map "<remap> <undo>" #'tadidy-undo)
+(keymap-set tadidy-month-mode-map "<remap> <rary-undo>" #'tadidy-undo)
+(keymap-set tadidy-month-mode-map "<remap> <rary-context-menu-open>" #'tadidy-month-context-menu)
 
 (define-derived-mode tadidy-month-mode rary-mode "Tadidy mois"
   "Major mode that shows a month of the Org agenda as a map of days.
@@ -750,9 +806,13 @@ Keys:
 - \\[tadidy-month-next-month] and \\[tadidy-month-previous-month] show the next and the previous month.
   \\[tadidy-month-this-month] shows the current month, \\[tadidy-month-goto-date] reads a date.
 - \\[tadidy-month-refresh] reads the month again.  \\[quit-window] closes the window.
+- \\[tadidy-month-help] shows the panel of the keys, with the keys of Org.
+- \\[tadidy-undo] undoes the last verb of Tadidy in Org, see `tadidy-undo'.
 
-Mouse: a click or a double click on a day opens it.  The popover of a
-day gives its date, the done entries, the appointments and the load.
+Mouse: a click or a double click on a day opens it.  The right button
+shows the menu panel of the day, see `tadidy-month-context-menu'.  The
+popover of a day gives its date, the done entries, the appointments
+and the load.
 
 \\{tadidy-month-mode-map}"
   (setq-local rary-inhibit-undo t)
@@ -760,7 +820,7 @@ day gives its date, the done entries, the appointments and the load.
   (rary-refresh-theme)
   ;; Without the global functions of rary-text.
   (setq-local rary-node-activate-functions (list #'tadidy-month--activate))
-  (setq-local rary-context-menu-functions (list #'tadidy-month--menu))
+  (setq-local rary-context-menu-functions nil)
   (add-hook 'rary-selection-changed-hook #'tadidy-month--selection-changed nil t)
   (add-hook 'rary-hover-functions #'tadidy-month--hover nil t)
   (add-hook 'rary-popover-functions #'tadidy-month--popover-click nil t)
