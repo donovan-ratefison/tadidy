@@ -745,7 +745,8 @@ more than 0.15 s, the tiles show empty, then fill in batches.
 
 `RET`, the double click on an entry, and « Ouvrir » (Open) of the
 popover and of the menu panel open the sheet of the entry: a panel
-next to the object. The title of the panel is the title of the entry.
+next to the object, in two columns. The title of the panel is the
+title of the entry.
 In the week view and in the month view, `RET` still opens the day.
 
 | Section | What it changes in Org |
@@ -756,7 +757,7 @@ In the week view and in the month view, `RET` still opens the day.
 | Lieu (Place) | The property `LOCATION`. An empty field removes it. |
 | Priorité (Priority) | A, B, C or Aucune (None), with `org-priority`. |
 | Étiquettes (Tags) | The tags, separated by spaces, with `org-set-tags`. `TAB` completes with the tags of your agenda files. A tag with a bad character shows an error. |
-| Dessin (Drawing) | Tiles in color: the drawing of now, the drawings of the types of the creation panel, up to 16 images of your library, and « Par défaut » (Default). The button « Gérer mes images… » (Manage my images) opens the [image library](#image-library). At its close, the sheet comes back. |
+| Dessin (Drawing) | Tiles in color: the drawing of now, the drawings of the types of the creation panel, up to 13 images of your library, and « Par défaut » (Default). The button « Gérer mes images… » (Manage my images) opens the [image library](#image-library). At its close, the sheet comes back. |
 | Taille (Size) | Petit, Normal, Grand, Très grand: the property `TADIDY_SCALE`. |
 | Marque (Mark) | Étoile, Important, Cœur, Urgent or Aucune: the property `TADIDY_MARK`. |
 
@@ -1347,7 +1348,7 @@ screenshots of `make shots`.
 - The first change to the week view reads the 7 days from Org: about
   50 ms. The next changes use the cache.
 - The types of the creation panel are text: the drawings show only in
-  the sheet. The sheet shows 16 images of the library at most:
+  the sheet. The sheet shows 13 images of the library at most:
   `M-x tadidy-images` shows all of them.
 - In the field « Étiquettes » (Tags) of the sheet, `TAB` completes the
   full text with one known tag: it does not complete the second tag.

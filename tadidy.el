@@ -3331,7 +3331,8 @@ HIT is the element under the pointer, as `rary-hit' returns it.  The
 player, the badges and the resize handle give their item.  A cloud of
 the sky gives its task, see `tadidy--sky-popover'.  The handle
 under the pointer has its image `handle-hover'.  The popover stays
-while the pointer is on it, and goes away on the rest of the board."
+while the pointer is on it, and goes away on the rest of the board.
+While a panel shows, no popover shows."
   (when-let* ((handle (rary-node "handle"))
               (file (tadidy-asset-file (if (equal (cadr hit) "handle") 'handle-hover 'handle)
                                        (tadidy--dark-p)))
@@ -3346,7 +3347,8 @@ while the pointer is on it, and goes away on the rest of the board."
        (tadidy--sky-popover (tadidy--sky-main id))))
     (_ (let ((id (and (eq (car hit) 'node) (tadidy--item-id (cadr hit)))))
          (tadidy--hover-item (and (not (equal (cadr hit) "player")) id))
-         (cond ((not id) (rary-hide-popover))
+         ;; No popover behind a panel, see `tadidy--panel-mode'.
+         (cond ((or (not id) (rary-panel)) (when (rary-popover) (rary-hide-popover)))
                ((not (equal id (rary-popover))) (tadidy--popover id)))))))
 
 (defun tadidy--popover-click (id key)
@@ -3688,13 +3690,16 @@ This is RET in a menu panel: see `tadidy--show-menu'."
 
 (defun tadidy--panel-mode ()
   "Follow the keys of the panels of Tadidy.  This is in `rary-panel--mode-hook'.
-A panel hides the toast that shows: the toast is on top of the panels.
-In a menu panel, RET runs the selected row: see `tadidy-menu-run'.  At
+A panel hides the toast that shows (the toast is on top of the panels)
+and the popover of the item (it would show behind the panel).  In a
+menu panel, RET runs the selected row: see `tadidy-menu-run'.  At
 the close of the panel, the toast of the guided tour shows again."
   (if (not rary-panel--mode)
       (when tadidy--tour
         (tadidy--tour-show))
     (rary-hide-toast)
+    (when (rary-popover)
+      (rary-hide-popover))
     (when-let* ((map (and (eq (car tadidy--menu-run) (rary-panel))
                           (alist-get 'rary-panel--mode minor-mode-overriding-map-alist))))
       ;; ponytail: rary has no key for the selected row of a menu; the
@@ -5034,6 +5039,11 @@ when it is non-nil."
 (defconst tadidy--durations '(15 30 60 120)
   "Durations of the chips Durée of the sheet, in minutes.")
 
+(defconst tadidy--sheet-tiles 30
+  "Maximum number of tiles of the section Dessin of the sheet.
+Five rows of six tiles: the sheet fits a canvas of 1600 x 950 pixels
+with no scroll.")
+
 (defun tadidy--parse-hhmm (text)
   "Return the time of TEXT in minutes after midnight, nil, or `bad'.
 TEXT is \"HH:MM\" or \"HHhMM\", for example \"9:30\" or \"14h05\".  An
@@ -5119,8 +5129,8 @@ nil when nothing changed."
 (defun tadidy--sheet-drawings (item)
   "Return the tiles of the section Dessin of the sheet of ITEM.
 The tiles are the drawing of now, the drawings of the kinds of the
-creation panel, the images of `tadidy-image-library' (16 at most) and
-the default drawing of the entry."
+creation panel, the images of `tadidy-image-library' and the default
+drawing of the entry: `tadidy--sheet-tiles' at most."
   (let ((file (lambda (asset) (tadidy-asset-file asset (tadidy--dark-p)))))
     (seq-filter
      (lambda (o) (plist-get o :image))
@@ -5128,9 +5138,10 @@ the default drawing of the entry."
       (list (list :value 'current :label "Actuel" :image (funcall file (tadidy-asset-for item))))
       (mapcar (lambda (k) (list :value k :label (car k) :image (funcall file (nth 1 k))))
               (append tadidy--kinds tadidy--habit-kinds))
-      ;; ponytail: 16 images of the library at most; tadidy-images shows all.
+      ;; ponytail: the first images of the library only; tadidy-images shows all.
       (mapcar (lambda (f) (list :value (list 'image f) :label (file-name-base f) :image f))
-              (seq-take (tadidy--library-images) 16))
+              (seq-take (tadidy--library-images)
+                        (- tadidy--sheet-tiles 2 (length tadidy--kinds) (length tadidy--habit-kinds))))
       (list (list :value 'default :label "Par défaut"
                   :image (funcall file (tadidy-asset-for (append '(:image nil :asset-name nil) item)))))))))
 
@@ -5152,10 +5163,11 @@ shows in a toast."
 
 (defun tadidy--sheet (id &optional focus values)
   "Show the sheet of the entry of item ID: a panel next to the item.
-The sections are Titre, Quand (the date, the field Heure and the
-button \"Changer la date…\"), Durée, Lieu (the property LOCATION),
-Priorité, Étiquettes, Dessin (tiles of the drawings), Taille and
-Marque.  An entry that Tadidy cannot move (see `tadidy--refusal') has
+The sections are in two columns.  At the left: Titre, Quand (the
+date, the field Heure and the button \"Changer la date…\"), Durée,
+Lieu (the property LOCATION), Priorité and Étiquettes.  At the right:
+Dessin (tiles of the drawings), Taille, Marque and the button \"Gérer
+mes images…\".  An entry that Tadidy cannot move (see `tadidy--refusal') has
 no field Heure and no Durée.  The buttons:
 - Fait (for an open entry) writes the changes and marks it as done;
 - Org brut opens the entry in the editor of rary, see `tadidy--show';
@@ -5188,7 +5200,8 @@ close, the sheet shows again with the values of the user."
               :title (plist-get item :title)
               :subtitle (buffer-name (marker-buffer marker))
               :anchor id
-              :width 560
+              ;; Two columns: the sheet fits a canvas of 1600 x 950 with no scroll.
+              :columns '(380 570)
               :sections
               `((:label "Titre"
                  :items ((:type field :key title :value ,(value 'title) :submit t
@@ -5229,24 +5242,25 @@ close, the sheet shows again with the values of the user."
                  :items ((:type field :key tags :value ,(value 'tags) :submit t :completions ,tags
                           :placeholder "travail appel" :detail "Séparées par des espaces"
                           :error ,(alist-get 'tags errors))))
-                (:label "Dessin"
+                (:label "Dessin" :column 2
                  :items ((:type chips :key drawing
                           :value ,(if (member drawing (mapcar (lambda (o) (plist-get o :value)) drawings))
                                       drawing
                                     'current)
-                          :options ,drawings)
-                         (:type buttons :buttons ((:key images :label "Gérer mes images…")))))
-                (:label "Taille"
+                          :options ,drawings)))
+                (:label "Taille" :column 2
                  :items ((:type chips :key size :value ,(value 'size)
                           :options ,(mapcar (pcase-lambda (`(,v ,label)) (list :value v :label label))
                                             tadidy--sizes))))
-                (:label "Marque"
+                (:label "Marque" :column 2
                  :items ((:type chips :key mark :value ,(value 'mark)
                           :options ,(append (mapcar (pcase-lambda (`(,v ,label ,color))
                                                       (list :value v :label label
                                                             :color (format "#%06x" color)))
                                                     tadidy--marks)
-                                            '((:value none :label "Aucune")))))))
+                                            '((:value none :label "Aucune"))))))
+                (:column 2
+                 :items ((:type buttons :buttons ((:key images :label "Gérer mes images…"))))))
               :buttons `(,@(unless (plist-get item :done) '((:key done :label "Fait")))
                          (:key raw :label "Org brut")
                          (:key back :label "Annuler" :hint "Échap")
