@@ -40,6 +40,10 @@ the branch feat/panel-image-tile, to merge in main).
   `C-/` after the close). The panel asks no question in the
   minibuffer.
 - In the week view and in the month view, `RET` still opens the day.
+- The sheet has two columns and fits a canvas of 1600 x 950 with no
+  scroll: 30 drawing tiles at most, « Gérer mes images… » last.
+- A panel of Tadidy hides the popover of the item: it showed behind
+  the panel.
 
 ### Fixed
 

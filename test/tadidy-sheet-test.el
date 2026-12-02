@@ -63,10 +63,29 @@ The panel stays, as for a button of a buttons item."
           (should (equal id (plist-get (rary-panel) :anchor)))
           (should (equal "Appeler Rado" (plist-get (rary-panel) :title)))
           (rary-hide-panel)))
+      ;; A panel hides the popover, and the hover shows none behind it.
+      (let ((id (tadidy-test--node-of "Appeler Rado"))
+            (hover (lambda (hit) (run-hook-with-args 'rary-hover-functions hit 1.0 1.0))))
+        (funcall hover (list 'node id 'body))
+        (should (equal id (rary-popover)))
+        (tadidy--sheet id)
+        (should-not (rary-popover))
+        (funcall hover (list 'node (tadidy-test--node-of "Lire RFC") 'body))
+        (should-not (rary-popover))
+        (rary-hide-panel)
+        (funcall hover (list 'node id 'body))
+        (should (equal id (rary-popover)))
+        (tadidy-help)
+        (should-not (rary-popover))
+        (rary-hide-panel))
       ;; The values of Org.
       (tadidy-sheet-test--open "Appeler Rado")
-      (should (equal '("Titre" "Quand" "Durée" "Lieu" "Priorité" "Étiquettes" "Dessin" "Taille" "Marque")
-                     (mapcar (lambda (s) (plist-get s :label)) (plist-get (rary-panel) :sections))))
+      ;; Two columns; Gérer mes images… is last at the right.
+      (should (equal '(("Titre" nil) ("Quand" nil) ("Durée" nil) ("Lieu" nil) ("Priorité" nil)
+                       ("Étiquettes" nil) ("Dessin" 2) ("Taille" 2) ("Marque" 2) (nil 2))
+                     (mapcar (lambda (s) (list (plist-get s :label) (plist-get s :column)))
+                             (plist-get (rary-panel) :sections))))
+      (should (plist-get (rary-panel) :columns))
       (should (equal '((title . "Appeler Rado") (time . "09:00") (duration . none) (location . "")
                        (priority . none) (tags . "") (drawing . current) (size . 1.0) (mark . none))
                      (mapcar (lambda (k) (cons k (tadidy-sheet-test--value k)))
@@ -77,6 +96,15 @@ The panel stays, as for a button of a buttons item."
       ;; The tiles of the drawings: in colors, the drawing of now first.
       (should (string-match-p "assets/phone\\(-dark\\)?\\.svg\\'"
                               (plist-get (tadidy-test--option 'drawing "Actuel") :image)))
+      (should (equal "Par défaut" (car (last (tadidy-test--labels 'drawing)))))
+      ;; A library of 16 images: 30 tiles at most, Par défaut last.
+      (rary-hide-panel)
+      (make-directory tadidy-image-library t)
+      (dotimes (i 16)
+        (tadidy-add-test--svg tadidy-image-library (format "img-%02d.svg" i) 10 10))
+      (tadidy-sheet-test--open "Appeler Rado")
+      (should (= tadidy--sheet-tiles (length (tadidy-test--labels 'drawing))))
+      (should (equal "img-12" (car (last (tadidy-test--labels 'drawing) 2))))
       (should (equal "Par défaut" (car (last (tadidy-test--labels 'drawing)))))
       (rary-hide-panel)
       ;; A duration, a priority, the tags, a done entry.

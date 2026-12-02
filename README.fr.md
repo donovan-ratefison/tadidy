@@ -647,7 +647,7 @@ lots.
 
 `RET`, le double clic sur une entrée, et « Ouvrir » de la bulle et du
 panneau de menu ouvrent la fiche de l'entrée : un panneau à côté de
-l'objet. Le titre du panneau est le titre de l'entrée. Dans la vue
+l'objet, sur deux colonnes. Le titre du panneau est le titre de l'entrée. Dans la vue
 semaine et dans la vue du mois, `RET` ouvre toujours le jour.
 
 | Section | Ce qu'elle change dans Org |
@@ -658,7 +658,7 @@ semaine et dans la vue du mois, `RET` ouvre toujours le jour.
 | Lieu | La propriété `LOCATION`. Un champ vide la retire. |
 | Priorité | A, B, C ou Aucune, avec `org-priority`. |
 | Étiquettes | Les étiquettes, séparées par des espaces, avec `org-set-tags`. `TAB` complète avec les étiquettes de vos fichiers d'agenda. Une étiquette avec un caractère interdit montre une erreur. |
-| Dessin | Des tuiles en couleur : le dessin actuel, les dessins des types du panneau de création, jusqu'à 16 images de votre bibliothèque, et « Par défaut ». Le bouton « Gérer mes images… » ouvre la [bibliothèque d'images](#bibliothèque-dimages). À sa fermeture, la fiche revient. |
+| Dessin | Des tuiles en couleur : le dessin actuel, les dessins des types du panneau de création, jusqu'à 13 images de votre bibliothèque, et « Par défaut ». Le bouton « Gérer mes images… » ouvre la [bibliothèque d'images](#bibliothèque-dimages). À sa fermeture, la fiche revient. |
 | Taille | Petit, Normal, Grand, Très grand : la propriété `TADIDY_SCALE`. |
 | Marque | Étoile, Important, Cœur, Urgent ou Aucune : la propriété `TADIDY_MARK`. |
 
@@ -1241,7 +1241,7 @@ des captures de `make shots`.
 - La première bascule vers la vue semaine lit les 7 jours dans Org :
   environ 50 ms. Les suivantes utilisent le cache.
 - Les types du panneau de création sont en texte : les dessins ne se
-  voient que dans la fiche. La fiche montre 16 images de la
+  voient que dans la fiche. La fiche montre 13 images de la
   bibliothèque au plus : `M-x tadidy-images` les montre toutes.
 - Dans le champ « Étiquettes » de la fiche, `TAB` complète tout le
   texte avec une étiquette connue : il ne complète pas la deuxième
