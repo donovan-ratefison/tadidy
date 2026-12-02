@@ -30,11 +30,14 @@
 (defmacro tadidy-rooms-test--with-game (&rest body)
   "Run BODY in the game of the fixture day, see `tadidy-test--with-game'.
 The entry Migration DB of the copy has `tadidy-rooms-test--inner'.
-`tadidy-rooms-directory' is the directory `rooms' of the copy.  There
-is no transition: see `tadidy-rooms-test-transition'."
+`tadidy-rooms-directory' is the directory `rooms' of the copy, and the
+state file is in the copy.  There is no transition: see
+`tadidy-rooms-test-transition'."
   (declare (indent 0))
   `(tadidy-test--with-game
      (let ((tadidy-rooms-directory (expand-file-name "rooms/" dir))
+           (tadidy--state-file (expand-file-name "state.eld" dir))
+           (tadidy--state-cache nil)
            (inhibit-message t))
        (cl-letf (((symbol-function 'rary-run-transition) nil))
          (with-current-buffer (find-buffer-visiting file)
@@ -84,7 +87,8 @@ is no transition: see `tadidy-rooms-test-transition'."
         (should it)
         (should (equal '(:kind sewer) (plist-get it :down)))
         (should-not (plist-get it :marker))
-        (should (= 0 (+ (plist-get it :y) (plist-get it :h))))))
+        (should (= 0 (+ (plist-get it :y) (plist-get it :h))))
+        (should (= 132 (plist-get it :w)))))
     (let ((sport (tadidy--item (tadidy-rooms-test--item "Sport")))
           (manhole (tadidy--item "d0:manhole")))
       (should (> (plist-get manhole :x) (+ (plist-get sport :x) (plist-get sport :w) 20))))
@@ -475,12 +479,191 @@ is no transition: see `tadidy-rooms-test-transition'."
           (should (equal (plist-get (gethash "d0:manhole" tadidy--nodes) :image)
                          (rary-node-image (rary-node "d0:manhole")))))))))
 
+;;;; Framing and breadcrumb
+
+(ert-deftest tadidy-rooms-test-framing ()
+  ;; A place fills the view: the view stays in its bounds, and a place
+  ;; is as wide as the view (the sewer 1.5 times) at least.
+  (should (= 0 (tadidy--place-bound -300 1600 0 2400)))
+  (should (= 800 (tadidy--place-bound 1500 1600 0 2400)))
+  (should (= 500 (tadidy--place-bound 500 1600 0 2400)))
+  (should (= -200 (tadidy--place-bound 100 1600 0 1200)))
+  (tadidy-rooms-test--with-game
+    (tadidy-rooms-test--stand "d0:manhole")
+    (tadidy-down)
+    (let* ((layout tadidy--place-layout)
+           (doors (seq-filter (lambda (it) (plist-get it :up)) (plist-get layout :items))))
+      (should (= tadidy--ceiling (plist-get layout :ceiling)))
+      (should (>= (plist-get layout :x1) (* 1.5 (tadidy--place-view-width tadidy--ceiling))))
+      (should (= 0 (mod (plist-get layout :x1) 600)))
+      ;; The doors at the centers of the arches, from the second one.
+      (should (equal '(900.0) (mapcar (lambda (it) (+ (plist-get it :x) (/ (plist-get it :w) 2.0))) doors)))
+      ;; Lamps, pipes and grates in each arch.
+      (dolist (name '("lamp" "pipe" "grate"))
+        (should (<= 3 (seq-count (lambda (n) (string-prefix-p (concat "d0:p-" name) (rary-node-id n)))
+                                 (rary-nodes)))))
+      ;; The camera: in the bounds, below the ceiling.
+      (when-let* ((view (tadidy--camera-target (or (tadidy--game-zoom) 1.0))))
+        (should (<= 0 (nth 0 view)))
+        (should (<= (plist-get layout :ceiling) (nth 1 view)))))
+    (tadidy-escape)
+    (tadidy-rooms-test--enter-workshop)
+    (should (>= (plist-get tadidy--place-layout :x1) (tadidy--place-view-width tadidy--ceiling)))
+    (should (<= (plist-get tadidy--place-layout :ceiling) tadidy--ceiling))))
+
+(ert-deftest tadidy-rooms-test-crumbs-cut ()
+  (let ((crumbs '("Mercredi 2 décembre" "Souterrain" "Préparer le déménagement")))
+    ;; It fits: no change.
+    (should (equal crumbs (tadidy--crumbs-cut crumbs 100)))
+    ;; The middle first, then the end of the last title.
+    (should (equal '("Mercredi 2 décembre" "…" "Préparer le déménagement")
+                   (tadidy--crumbs-cut crumbs 50)))
+    (should (equal '("Mercredi 2 décembre" "…" "Préparer le…")
+                   (tadidy--crumbs-cut crumbs 38)))
+    (should (<= (length (string-join (tadidy--crumbs-cut crumbs 38) " › ")) 38))
+    ;; The date stays: too short, the value is longer than MAX.
+    (should (> (length (string-join (tadidy--crumbs-cut crumbs 20) " › ")) 20))))
+
+;;;; Secret ways and the cave
+
+(defun tadidy-rooms-test--put (heading property value)
+  "Give the entry HEADING of the fixture copy the PROPERTY VALUE, save, draw."
+  (with-current-buffer (find-buffer-visiting (car org-agenda-files))
+    (goto-char (point-min))
+    (search-forward heading)
+    (org-entry-put nil property value)
+    (save-buffer))
+  (tadidy--build t))
+
+(defun tadidy-rooms-test--near (id)
+  "Put the player on the ground at the center of node ID, then run one step."
+  (let ((n (gethash id tadidy--nodes)))
+    (tadidy-test--walk-to (+ (plist-get n :x) (/ (plist-get n :w) 2.0)))
+    (tadidy--motion-update nil (float-time))))
+
+(ert-deftest tadidy-rooms-test-secret-value ()
+  (should (tadidy--secret-value "t"))
+  (should (tadidy--secret-value " oui "))
+  (dolist (no '(nil "" "nil" "NON" "no"))
+    (should-not (tadidy--secret-value no))))
+
+(ert-deftest tadidy-rooms-test-secret-hatch ()
+  (tadidy-rooms-test--with-game
+    (tadidy-rooms-test--put "* TODO Migration DB" "TADIDY_SECRET" "t")
+    (let* ((migration (tadidy-rooms-test--item "Migration DB"))
+           (hatch (seq-find (lambda (id) (string-prefix-p "d0:hatch" id)) (hash-table-keys tadidy--nodes)))
+           (key (format "%s::Migration DB" (abbreviate-file-name (car org-agenda-files)))))
+      ;; The entry has no visible way in: no sign, no workshop by itself.
+      (should (plist-get (tadidy--item migration) :secret))
+      (should-not (tadidy--opens (tadidy--item migration) 'down))
+      (tadidy--hover-item migration)
+      (should-not (rary-node "enter-sign"))
+      (tadidy--hover-item nil)
+      ;; The hatch is hidden: not an item, in the list of the secrets.
+      (should hatch)
+      (should-not (tadidy--item hatch))
+      (should (member hatch tadidy--secrets))
+      (should (plist-get (plist-get (gethash hatch tadidy--nodes) :data) :hidden))
+      ;; Far from it, nothing; at less than 120 units, it shows.
+      (tadidy-test--walk-to 40)
+      (tadidy--motion-update nil (float-time))
+      (should (member hatch tadidy--secrets))
+      (tadidy-rooms-test--near hatch)
+      (should (tadidy--item hatch))
+      (should-not tadidy--secrets)
+      (should (equal "Passage secret trouvé" (tadidy-test--toast)))
+      (should (member key (plist-get (tadidy--state) :found)))
+      (should (member key (with-temp-buffer (insert-file-contents tadidy--state-file)
+                                            (plist-get (read (current-buffer)) :found))))
+      ;; Found once, it stays: a new drawing shows it at once.
+      (tadidy--build t)
+      (let ((again (seq-find (lambda (id) (string-prefix-p "d0:hatch" id)) (hash-table-keys tadidy--nodes))))
+        (should (tadidy--item again))
+        (should-not tadidy--secrets)
+        ;; Down on the hatch: the workshop, in the cave.
+        (tadidy-rooms-test--near again)
+        (setq tadidy--at (tadidy--near-item))
+        (should (equal again tadidy--at))
+        (tadidy-down)))
+    (should (eq 'workshop (plist-get (car tadidy--places) :kind)))
+    (should (eq 'cave (tadidy--place-look (car tadidy--places))))
+    (should (equal "Jeudi 8 octobre › Migration DB" (car (nth 0 rary--hud))))
+    (should (= (tadidy--place-color 'cave :rock (tadidy--dark-p)) (nth 4 (car rary--backdrop))))
+    (should (eq 'firefly (car tadidy--place-life)))
+    (should (equal '("Sauvegarde" "Schéma" "Bascule") (tadidy-rooms-test--floors)))))
+
+(ert-deftest tadidy-rooms-test-secret-room ()
+  (tadidy-rooms-test--with-game
+    (make-directory tadidy-rooms-directory t)
+    (with-temp-file (expand-file-name "crypte.org" tadidy-rooms-directory)
+      (insert "#+TITLE: Crypte\n#+TADIDY_ROOM: district\n* TODO Trouver la clé\n* Carte\n"))
+    (tadidy-rooms-test--put "* TODO Appeler Rado" "TADIDY_ROOM" "crypte.org")
+    (tadidy-rooms-test--put "* TODO Appeler Rado" "TADIDY_SECRET" "t")
+    ;; No door beside the entry: the hatch only.
+    (let ((rado (tadidy-rooms-test--item "Appeler Rado"))
+          (hatch (seq-find (lambda (id) (string-prefix-p "d0:hatch" id)) (hash-table-keys tadidy--nodes))))
+      (should-not (rary-node (concat rado "-door")))
+      (tadidy-rooms-test--near hatch)
+      (let ((place (tadidy--opens (tadidy--item hatch) 'down)))
+        (should (eq 'district (plist-get place :kind)))
+        (should (eq 'cave (plist-get place :look)))
+        (should (tadidy--place-open-p place)))
+      (tadidy--use hatch))
+    ;; The cave with the district of the file: a sign for each keyword, a
+    ;; house for each TODO entry.
+    (should (equal "Jeudi 8 octobre › Crypte" (car (nth 0 rary--hud))))
+    (should (equal '("Sortie" "TODO" "Trouver la clé" "DONE")
+                   (mapcar (lambda (it) (plist-get it :title)) (plist-get tadidy--place-layout :items))))
+    (should (>= (plist-get tadidy--place-layout :x1) (tadidy--place-view-width tadidy--ceiling)))
+    ;; The objects are Org entries: t, and the undo.
+    (setq tadidy--at (tadidy-rooms-test--item "Trouver la clé"))
+    (tadidy-done)
+    (let ((file (expand-file-name "crypte.org" tadidy-rooms-directory)))
+      (should (string-search "* DONE Trouver la clé"
+                             (with-current-buffer (find-buffer-visiting file) (buffer-string))))
+      (should (plist-get (tadidy--item (tadidy-rooms-test--item "Trouver la clé")) :done))
+      (tadidy-undo)
+      (should (string-search "* TODO Trouver la clé"
+                             (with-current-buffer (find-buffer-visiting file) (buffer-string))))
+      (tadidy-escape)
+      (should-not tadidy--places)
+      (with-current-buffer (find-buffer-visiting file)
+        (set-buffer-modified-p nil)
+        (kill-buffer)))))
+
+(ert-deftest tadidy-rooms-test-secret-crack ()
+  (tadidy-rooms-test--with-game
+    (make-directory tadidy-rooms-directory t)
+    (with-temp-file (expand-file-name "cache.org" tadidy-rooms-directory)
+      (insert "#+TITLE: Cachette\n#+TADIDY_SECRET: t\n* Note\n"))
+    (with-temp-file (expand-file-name "atelier.org" tadidy-rooms-directory)
+      (insert "#+TITLE: Atelier\n"))
+    (tadidy-rooms-test--stand "d0:manhole")
+    (tadidy-down)
+    ;; The crack is hidden, with no sign; the other door shows.
+    (should (tadidy-rooms-test--item "Atelier"))
+    (should-not (tadidy-rooms-test--item "Cachette"))
+    (should (= 1 (length tadidy--secrets)))
+    (let ((crack (car tadidy--secrets)))
+      (should-not (rary-node (concat (string-remove-suffix (car (last (split-string crack "p"))) crack)
+                                     "-sign" (car (last (split-string crack "p"))))))
+      (tadidy-rooms-test--near crack)
+      (should (equal crack (tadidy-rooms-test--item "Cachette")))
+      (should (member (abbreviate-file-name (expand-file-name "cache.org" tadidy-rooms-directory))
+                      (plist-get (tadidy--state) :found)))
+      ;; Up in front of it: the secret room, in the cave.
+      (tadidy-rooms-test--stand crack)
+      (tadidy-up))
+    (should (eq 'cave (tadidy--place-look (car tadidy--places))))
+    (should (equal "Jeudi 8 octobre › Souterrain › Cachette" (car (nth 0 rary--hud))))
+    (should (tadidy-rooms-test--item "Note"))))
+
 ;;;; Help
 
 (ert-deftest tadidy-rooms-test-help ()
   (tadidy-rooms-test--with-game
     (let ((rows (cdr (seq-drop-while (lambda (r) (not (equal r '("Salles secrètes")))) tadidy--help-rows))))
-      (should (equal '(tadidy-down tadidy-escape tadidy-capture "glisser") (mapcar #'car rows)))
+      (should (equal '(tadidy-down tadidy-capture "glisser" "passage secret") (mapcar #'car rows)))
       ;; The key of Org is the 4th element.
       (should (nth 3 (car (last rows)))))
     (should (equal "Échap" (tadidy--key 'tadidy-escape)))))

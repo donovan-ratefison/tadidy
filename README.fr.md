@@ -686,14 +686,22 @@ de suite.
 
 Dans une salle, le titre en haut est un fil d'Ariane, par exemple
 « Jeudi 8 octobre › Migration DB › Bascule ». Un clic sur un titre
-remonte jusqu'à ce lieu.
+remonte jusqu'à ce lieu. Quand le titre toucherait la barre d'outils,
+les titres du milieu deviennent « … », puis le dernier est coupé. Le
+titre complet s'affiche dans la zone d'écho sous le pointeur.
 
 ### Le souterrain
 
-Une voûte de briques bleu-gris sur des piliers, un passage de pierre
-au-dessus de l'eau qui coule, des lampes et leur lumière, des tuyaux,
-des grilles, et des gouttes qui tombent de la voûte. Le souterrain
-est sombre dans les deux thèmes.
+Un couloir au moins 1,5 fois plus large que la vue : une voûte de
+briques bleu-gris aux arches régulières sur des piliers, une lampe sur
+chaque pilier, des canalisations et des grilles dans chaque arche, un
+quai de pierre au-dessus de l'eau qui coule, et des gouttes qui
+tombent de la voûte. Les portes sont au centre des arches. Le
+souterrain est sombre dans les deux thèmes.
+
+Une salle remplit le canevas : le sol et la voûte remplissent la
+hauteur de la fenêtre, et la caméra suit le personnage sans sortir de
+la salle.
 
 - Chaque fichier Org de `tadidy-rooms-directory` a une porte, avec une
   enseigne au-dessus. Son nom (`#+TITLE`, sinon le nom du fichier)
@@ -795,6 +803,26 @@ et des oiseaux traversent le ciel.
 | `RET` | La fiche de l'entrée | |
 | `c` | Nouvelle entrée TODO à la fin du fichier | `org-insert-todo-heading` |
 | `Suppr`, `C-/` | Supprimer, annuler | `org-cut-subtree` |
+
+### Passages secrets et grotte
+
+- Une entrée avec la propriété `TADIDY_SECRET: t` et avec
+  `TADIDY_ROOM` ou des sous-titres n'a ni porte ni signe. Son entrée
+  est une trappe à sa droite, invisible de loin. Quand le personnage
+  passe à moins de 120 unités, une brève lueur et quelques étincelles
+  la révèlent, avec le toast « Passage secret trouvé ». `↓` sur la
+  trappe y entre.
+- Un fichier de salle avec `#+TADIDY_SECRET: t` a, dans le souterrain,
+  une fissure dans le mur à la place d'une porte, révélée de la même
+  façon. `↑` devant elle y entre.
+- Un passage trouvé reste visible : Tadidy le note dans la liste
+  `:found` de son fichier d'état (`tadidy/state.eld` dans
+  `user-emacs-directory`).
+- Une salle secrète s'ouvre dans la grotte : roche violette et
+  turquoise, stalactites, cristaux animés avec leurs halos, rochers,
+  et lucioles à la place des gouttes. Un atelier garde sa tour. Un
+  fichier de salle garde la mise en page de sa sorte : le palais de
+  mémoire (ses objets au sol, sans socle) ou le quartier de projet.
 
 ### Mise à jour et limites
 
@@ -1535,8 +1563,7 @@ des captures de `make shots`.
 - Le panneau de recherche est au centre du canvas, sur un voile : les
   objets trouvés se voient à travers le voile.
 - Une propriété `TADIDY_ROOM` dont le fichier n'existe pas ouvre le
-  souterrain, avec un toast. La grotte s'ouvre dans une version
-  suivante.
+  souterrain, avec un toast.
 - Le palais et le quartier lisent l'heure quand ils se dessinent :
   l'aspect de nuit vient au prochain dessin de la salle.
 - Un objet du palais se pose sur le sol ou sur un socle. Une valeur de
@@ -1552,6 +1579,13 @@ des captures de `make shots`.
   suivant.
 - L'eau du souterrain ne bouge pas : seules les gouttes et la
   poussière sont animées.
+- La fissure d'une salle secrète montre l'image d'une porte du
+  souterrain tant que l'image `sewer-crack` n'existe pas. Les lucioles
+  de la grotte prennent l'image d'étincelle tant que l'image `firefly`
+  n'existe pas.
+- Un fichier de salle secrète n'est pas surveillé sur le disque : une
+  modification hors d'Emacs s'affiche à la prochaine modification dans
+  Emacs, ou avec `g`.
 - Seul GNU/Linux a été testé. Les tests de fenêtre tournent sous Xvfb.
 
 ## Licence

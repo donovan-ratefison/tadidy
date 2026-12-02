@@ -73,6 +73,27 @@ tiles, panels, toasts and the HUD).
   character during the scene.
 - A change of the Org file draws the room again. When its source goes
   away, Tadidy goes back to the place below, with a toast.
+- A room fills the canvas: the ground and the vault fill the height of
+  the window, the room is as wide as the view at least (the sewer 1.5
+  times), and the camera stays in the room. The sewer is a corridor
+  with regular arches, a lamp on each pillar, pipes and grates in each
+  arch, a quay and water; the doors stand at the center of the arches.
+- The manhole is twice as large. Its popover gives « Souterrain » and
+  the button « Entrer ».
+- When the breadcrumb would meet the toolbar, its middle titles become
+  « … », then the last title is cut. The full title shows under the
+  pointer.
+- Secret ways: an entry with `TADIDY_SECRET: t` (and `TADIDY_ROOM` or
+  subheadings) has a hidden hatch `room-hatch`; a room file with
+  `#+TADIDY_SECRET: t` has a hidden crack in the wall of the sewer. At
+  less than 120 units, a glow `cave-glow` and sparkles reveal it, with
+  the toast « Passage secret trouvé ». A found way stays visible: the
+  list `:found` of `tadidy/state.eld`.
+- A secret room opens in the cave: violet and turquoise rock,
+  stalactites, crystals `cave-crystal` that move, halos `cave-glow`,
+  rocks `cave-rock`, fireflies. A room file keeps the layout of its
+  kind: the memory palace (with its objects on the ground, no
+  pedestals) or the project district.
 - The help panel has the group « Salles secrètes ». It keeps 19 lines in
   each column: some rows of « Voir » are now one row for two keys, and
   the rows of the rooms are short.

@@ -684,13 +684,21 @@ changes at once.
 
 In a room, the title at the top is a breadcrumb, for example
 « Jeudi 8 octobre › Migration DB › Bascule ». A click on a title goes
-back to that place.
+back to that place. When the title would meet the toolbar, the titles
+of the middle become « … », then the last title is cut. The full
+title shows in the echo area under the pointer.
 
 ### The sewer
 
-A vault of blue-gray bricks on pillars, a walkway of stone above
-running water, lamps with their light, pipes and grates, and drops
-that fall from the vault. The sewer is dark in the two themes.
+A corridor at least 1.5 times as wide as the view: a vault of
+blue-gray bricks with regular arches on pillars, a lamp on each
+pillar, pipes and grates in each arch, a quay of stone above running
+water, and drops that fall from the vault. The doors stand at the
+center of the arches. The sewer is dark in the two themes.
+
+A room fills the canvas: the ground and the vault fill the height of
+the window, and the camera follows the character without going out
+of the room.
 
 - Each Org file of `tadidy-rooms-directory` has a door, with a sign
   above it. Its name (`#+TITLE`, else the file name) shows under the
@@ -790,6 +798,25 @@ light the sidewalk. Leaves fly, and birds cross the sky.
 | `RET` | The sheet of the entry | |
 | `c` | New TODO entry at the end of the file | `org-insert-todo-heading` |
 | `Suppr`, `C-/` | Delete, undo | `org-cut-subtree` |
+
+### Secret ways and the cave
+
+- An entry with the property `TADIDY_SECRET: t` and with
+  `TADIDY_ROOM` or subheadings has no door and no sign. Its way in is a
+  hatch on its right, invisible from far away. When the character
+  comes at less than 120 units, a short glow and a few sparkles reveal
+  it, with the toast « Passage secret trouvé » (secret passage found).
+  `↓` on the hatch enters.
+- A room file with `#+TADIDY_SECRET: t` has a crack in the wall of the
+  sewer in place of a door, revealed in the same way. `↑` in front of
+  it enters.
+- A found way stays visible: Tadidy keeps it in the list `:found` of
+  its state file (`tadidy/state.eld` in `user-emacs-directory`).
+- A secret room opens in the cave: violet and turquoise rock,
+  stalactites, crystals that move with their halos, rocks, and
+  fireflies in place of the drops. A workshop keeps its tower. A room
+  file keeps the layout of its kind: the memory palace (with its
+  objects on the ground, no pedestals) or the project district.
 
 ### Live update and limits
 
@@ -1523,7 +1550,7 @@ screenshots of `make shots`.
 - The search panel is at the center of the canvas, on a scrim: the
   objects found show through the scrim.
 - A property `TADIDY_ROOM` whose file does not exist opens the sewer,
-  with a toast. The cave opens in a later version.
+  with a toast.
 - The palace and the district read the hour when they draw: the night
   look comes at the next drawing of the room.
 - An object of the palace stands on the floor or on a pedestal. A
@@ -1538,6 +1565,11 @@ screenshots of `make shots`.
   the next title.
 - The water of the sewer does not move: only the drops and the dust
   are animated.
+- The crack of a secret room shows the image of a door of the sewer
+  until the image `sewer-crack` exists. The fireflies of the cave use
+  the sparkle image until the image `firefly` exists.
+- A secret room file is not watched on the disk: a change out of Emacs
+  shows at the next change in Emacs, or with `g`.
 - Only GNU/Linux was tested. The window tests run under Xvfb.
 
 ## License

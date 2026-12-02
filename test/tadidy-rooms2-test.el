@@ -237,6 +237,18 @@ See `tadidy-rooms-test--with-game'.  The variable `room' is the file."
       (when (tadidy-asset-file 'palace-frame)
         (should (equal id (tadidy--item-id (replace-regexp-in-string "p\\([0-9]+\\)\\'" "p-frame\\1" id))))))))
 
+;;;; A secret palace
+
+(ert-deftest tadidy-rooms2-test-palace-secret ()
+  (tadidy-rooms2-test--with-room "memoire.org" tadidy-rooms2-test--palace
+    ;; In the cave, the palace has no pedestals: the objects stand on the ground.
+    (tadidy--enter (list :kind 'palace :source room :title "Mémoire" :look 'cave))
+    (should (eq 'palace (plist-get (car tadidy--places) :kind)))
+    (should (= (tadidy--place-color 'cave :rock (tadidy--dark-p)) (nth 4 (car rary--backdrop))))
+    (should-not (plist-get tadidy--place-layout :platforms))
+    (should (= 0 (cdr (tadidy-rooms2-test--foot (tadidy-rooms-test--item "Clé de la cave")))))
+    (should (>= (plist-get tadidy--place-layout :x1) (tadidy--place-view-width tadidy--ceiling)))))
+
 ;;;; Project district
 
 (ert-deftest tadidy-rooms2-test-district-read ()
