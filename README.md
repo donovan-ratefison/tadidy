@@ -125,9 +125,9 @@ in parentheses the first time.
 | **A win and its sparkles** | **The confetti of a done entry** |
 | ![The done chest is larger, golden, with a pennant. The popover says « Fait à 06:38 » (Done at 06:38)](docs/victoire.png) | ![Stars and confetti burst from the chest that the character just marked as done](docs/confettis.png) |
 | **The hover popover** | **The floating editor of rary** |
-| ![The popover of the monster: « Migration base de données » (Database migration), 10:00-12:00, and the buttons Fait (Done), Replanifier (Reschedule) and Ouvrir (Open)](docs/survol.png) | ![The Org entry « Déjeuner » (Lunch) open in a floating window, with Save, Cancel and To right](docs/editeur.png) |
+| ![The popover of the monster: « Migration base de données » (Database migration), 10:00-12:00, and the buttons Fait (Done), Replanifier (Reschedule) and Ouvrir (Open)](docs/survol.png) | ![The sheet of the entry « Déjeuner » (Lunch): title, time, duration, place, priority, tags, the drawings in colour, size and mark, with the buttons Fait (Done), Org brut (Raw Org), Annuler (Cancel) and Enregistrer (Save)](docs/editeur.png) |
 | **The toolbar and its tooltip** | **The right click menu** |
-| ![The tooltip of the Agenda button: « Agenda du jour (a) · Dans Org : M-x org-agenda a » (Agenda of the day (a), in Org: M-x org-agenda a)](docs/barre.png) | ![The menu « Ajouter ici (18:40) » (Add here) open on the types: Tâche (Task), Rendez-vous (Meeting), Appel (Call), Courrier (Mail), Rappel (Reminder), Repas (Meal), Médecin (Doctor), Tâche lourde (Heavy task), Habitude (Habit), Image personnelle (Your own image)](docs/menu.png) |
+| ![The tooltip of the Agenda button: « Agenda du jour (a) · Dans Org : M-x org-agenda a » (Agenda of the day (a), in Org: M-x org-agenda a)](docs/barre.png) | ![The creation panel « Nouvelle entrée » (New entry): a title field, the types, the habits, your images and the time](docs/menu.png) |
 | **The week view** | **The month view** |
 | ![The 7 days of the week with their objects, the weather of their load, a gauge and the crown of a completed day](docs/semaine.png) | ![The month of December as tiles: each day shows its important objects, its weather and its gauge](docs/mois.png) |
 | **The dark theme** | **The completed day** |

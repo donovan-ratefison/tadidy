@@ -128,9 +128,9 @@ dessine la scène, en construit une.
 | **Une victoire et ses étincelles** | **Les confettis d'une entrée faite** |
 | ![Le coffre fait est plus grand, doré, avec un fanion. La bulle dit « Fait à 06:38 »](docs/victoire.png) | ![Des étoiles et des confettis jaillissent du coffre que le personnage vient de marquer comme fait](docs/confettis.png) |
 | **La bulle de survol** | **L'éditeur flottant de rary** |
-| ![La bulle du monstre : « Migration base de données », 10:00-12:00, et les boutons Fait, Replanifier et Ouvrir](docs/survol.png) | ![L'entrée Org « Déjeuner » ouverte dans une fenêtre flottante, avec Save, Cancel et To right](docs/editeur.png) |
+| ![La bulle du monstre : « Migration base de données », 10:00-12:00, et les boutons Fait, Replanifier et Ouvrir](docs/survol.png) | ![La fiche de l'entrée « Déjeuner » : titre, heure, durée, lieu, priorité, étiquettes, dessins en couleur, taille et marque, avec les boutons Fait, Org brut, Annuler et Enregistrer](docs/editeur.png) |
 | **La barre d'outils et son infobulle** | **Le menu du clic droit** |
-| ![L'infobulle du bouton Agenda : « Agenda du jour (a) · Dans Org : M-x org-agenda a »](docs/barre.png) | ![Le menu « Ajouter ici (18:40) » ouvert sur les types : Tâche, Rendez-vous, Appel, Courrier, Rappel, Repas, Médecin, Tâche lourde, Habitude, Image personnelle](docs/menu.png) |
+| ![L'infobulle du bouton Agenda : « Agenda du jour (a) · Dans Org : M-x org-agenda a »](docs/barre.png) | ![Le panneau de création « Nouvelle entrée » : un champ de titre, les types, les habitudes, vos images et l'heure](docs/menu.png) |
 | **La vue semaine** | **La vue du mois** |
 | ![Les 7 jours de la semaine avec leurs objets, la météo de leur charge, une jauge et la couronne d'une journée accomplie](docs/semaine.png) | ![Le mois de décembre en tuiles : chaque jour montre ses objets marquants, sa météo et sa jauge](docs/mois.png) |
 | **Le thème sombre** | **La journée accomplie** |

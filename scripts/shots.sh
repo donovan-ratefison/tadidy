@@ -37,25 +37,14 @@ hook=$(cat <<'ELISP'
   (set-frame-size nil 1600 1000 t)
   (add-hook 'tadidy-showcase-step-functions
             (lambda (name)
-              ;; The right click menu, open on "Ajouter ici": a process
-              ;; opens the submenu, takes the screenshot and closes the
-              ;; submenu (Left) and the menu (Escape).
+              ;; The menu panel of the right click on the ground, with
+              ;; "Ajouter ici" at the time of the point.
               (when (equal name "ajout")
-                (let* ((x (tadidy-showcase--free-x))
-                       (y -20)
-                       (v (rary-view)))
-                  ;; The menu is modal: show the new entry first.
-                  (sit-for 0.3)
-                  (start-process "shot" nil "sh" "-c"
-                                 (format "sleep 1; xdotool key Down; sleep 0.3; xdotool key Right; sleep 0.8; import -display %s -window root %s/17-ajout%s.png; xdotool key Left; sleep 0.3; xdotool key Escape"
-                                         (getenv "DISPLAY") (getenv "SHOTS_DIR") (getenv "SHOTS_SUFFIX")))
-                  ;; A menu closed without a choice signals a quit.
-                  (condition-case nil
-                      (popup-menu (rary-context-menu nil x y)
-                                  (list (list (round (* (- x (nth 0 v)) (nth 2 v)))
-                                              (round (* (- y (nth 1 v)) (nth 2 v))))
-                                        (selected-window)))
-                    (quit nil))))
+                (tadidy--menu nil (tadidy-showcase--free-x) -20)
+                (sit-for 0.8)
+                (call-process "import" nil nil nil "-display" (getenv "DISPLAY") "-window" "root"
+                              (format "%s/17-ajout%s.png" (getenv "SHOTS_DIR") (getenv "SHOTS_SUFFIX")))
+                (rary-hide-panel))
               (when-let* ((file (cdr (assoc name '(("ouverture" . "01-ouverture")
                                                    ("monstre-survol" . "02-monstre-survol")
                                                    ("plateforme" . "03-plateforme")
