@@ -124,8 +124,11 @@ panels with its action `month`, and `rary-appearance-changed-hook`).
   kind: the memory palace (with its objects on the ground, no
   pedestals) or the project district.
 - In a room, the texts of the HUD (the breadcrumb and the help line)
-  are light with a dark outline: the top and the bottom of each room
-  are dark. The road keeps its colors.
+  follow the light of the room: light with a thin outline in a dark
+  tone of the room, or dark with no outline in the light palace, as on
+  the road. The breadcrumb gives the `#+TITLE:` of the file of a room
+  (else its name without `.org`), and cuts its titles only when the
+  centered title would meet the toolbar.
 - The props of the ground (rocks, crystals, grates) keep 40 units away
   from the objects, the ladders, the platforms and the base of the
   tower. A workshop in the cave keeps its tower, its ladders, its

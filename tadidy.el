@@ -2321,7 +2321,7 @@ In a place, the title is the breadcrumb: the date, then the places
     (let ((outline (and place (tadidy--place-color (tadidy--place-look place) :outline dark))))
       (unless (eql outline tadidy--hud-outline)
         (setq tadidy--hud-outline outline)
-        (rary-set-hud-style outline (if outline 3 0))))
+        (rary-set-hud-style outline (if outline 1 0))))
     (if place
         (tadidy--crumbs-place (tadidy--crumbs-fit (tadidy--crumbs)) top)
       (setq tadidy--crumb-boxes nil)))
@@ -8774,49 +8774,50 @@ a decor only: a secret place has :look cave, see `tadidy--place-look'.")
      (light :rock #x2b3240 :wall #x4d5a6e :wall2 #x3c4759 :brick #x63728a :brick2 #x37414f
             :mortar #x343d4b :pillar #x414c5e :floor #x6b7484 :curb #x394150 :water #x2f5f74
             :deep #x1b3442 :foam #x9fc4d4 :lamp #xf3c77a :drop #x9cc3d6 :shade #x0d1118 :hud #xece4d4
-            :outline #x0d1118)
+            :outline #x2b3240)
      (dark :rock #x161b24 :wall #x2c3442 :wall2 #x222935 :brick #x3d4859 :brick2 #x1f2630
            :mortar #x1e252f :pillar #x262f3d :floor #x454d5b :curb #x20262f :water #x1d3d4c
            :deep #x0f2029 :foam #x6f97a8 :lamp #xf3b847 :drop #x7fa6b8 :shade #x05070b :hud #xece4d4
-           :outline #x05070b))
+           :outline #x161b24))
     (workshop
      (light :wall #xd9ac7a :wall2 #xc4915c :plank #x9c6a3e :beam #x6e4529 :post #x82552f
             :floor #xa8703f :floor2 #x7f5230 :window #xfff4d2 :frame #x5e3b22 :ray #xfff1c4
             :wood #x8a5a38 :cream #xfff7ea :shade #x3a2414 :dust #xfff4d2 :hud #xfff7ea
-            :outline #x3a2414)
+            :outline #x5e3b22)
      (dark :wall #x6e4a32 :wall2 #x553826 :plank #x3f2819 :beam #x2f1c10 :post #x3b2416
            :floor #x5a3a24 :floor2 #x3e2717 :window #xf6c76a :frame #x241509 :ray #xf3b847
            :wood #x5c3a24 :cream #xece4d4 :shade #x0c0703 :dust #xf6d58f :hud #xece4d4
-           :outline #x120a05))
+           :outline #x2f1c10))
     (palace
      (light :marble #xf6efe3 :marble2 #xe9dfcd :vein #xd8c9ae :ceiling #xe2d5bd :floor #xf1e8d8
             :floor2 #xd9c8a8 :carpet #xa8443c :gold #xe2b04a :sky #xd7ecf6 :night #x27335e
-            :frame #xcdbb98 :shade #x6b5a40 :lamp #xffd98a :dust #xf3c96a :hud #xfff7ea
-            :outline #x3a3852)
+            :frame #xcdbb98 :shade #x6b5a40 :lamp #xffd98a :dust #xf3c96a :hud #x3a3852
+            :outline nil)
      (dark :marble #x4b453a :marble2 #x3d382f :vein #x5d5646 :ceiling #x332f27 :floor #x4f483b
            :floor2 #x37312a :carpet #x6e2a26 :gold #xd9a53a :sky #x51657d :night #x161d38
            :frame #x6b604c :shade #x0d0b08 :lamp #xf6c46a :dust #xf6d58f :hud #xece4d4
-           :outline #x0d0b08))
+           :outline #x332f27))
     (district
      (light :sky #x5f6fae :sky2 #xf6b98c :night #x1b2148 :night2 #x4a3d6b :sun #xffd27a
             :far #xb48e98 :near #x96707e :window #xffe3a3 :walk #xd8cfc2 :curb #xa89d90
             :road #x847b78 :cobble #x968c87 :lamp #xffd27a :leaf #xd9822b :hud #xfff7ea
-            :outline #x1b2148)
+            :outline #x3a4270)
      (dark :sky #x283058 :sky2 #xa8606a :night #x0c1028 :night2 #x2a2442 :sun #xf3b847
            :far #x4b3d55 :near #x3c3046 :window #xf3c06a :walk #x6d665e :curb #x4f4943
            :road #x3d3936 :cobble #x47423f :lamp #xf6c46a :leaf #xc06a2a :hud #xece4d4
-           :outline #x0c1028))
+           :outline #x1b2148))
     (cave
      (light :rock #x2a1d45 :wall #x4b3470 :wall2 #x2e2148 :stone #x5d4688 :floor #x3d2c5e
             :floor2 #x221838 :crystal #x4fd1c5 :violet #xa78bfa :shade #x120b1f :fly #x8ff5e6
-            :hud #xece4d4 :outline #x120b1f)
+            :hud #xece4d4 :outline #x2a1d45)
      (dark :rock #x170f28 :wall #x31224d :wall2 #x1c1430 :stone #x43316a :floor #x2a1f44
            :floor2 #x140e24 :crystal #x3cb8ad :violet #x8b6fe0 :shade #x07040d :fly #x6fe0d2
-           :hud #xece4d4 :outline #x07040d)))
+           :hud #xece4d4 :outline #x1c1430)))
   "Colors #xRRGGBB of the places, for each kind, in the light and the dark theme.
 The sewer is dark in the two themes: lamps light it.  :hud is the color
-of the texts of the HUD and :outline their outline: the top and the
-bottom of the view are dark in each place, so the texts are light.")
+of the texts of the HUD and :outline their thin outline, a dark tone
+of the place.  A place with a light top (the light palace) has dark
+texts and no outline, as the road.")
 
 (defconst tadidy--room-assets
   '((room-manhole 132 36 panel) (room-door 60 60 panel) (room-exit 45 85 panel)
@@ -8846,9 +8847,10 @@ floor and BASE the height of its base, in world units.")
 (defconst tadidy--pass-time 0.3
   "Time in seconds of the player that goes into a place or comes out of it.")
 
-(defconst tadidy--crumb-char 11.0
+(defconst tadidy--crumb-char 10.5
   "Estimated width in pixels of one character of the title of the HUD.
-The title is in bold, 15 points.")
+The title is in bold, 15 points: 9.6 to 10.9 pixels a character on the
+screens of the film.")
 
 (defconst tadidy--ceiling -760
   "Y of the ceiling of a place: the view shows the place from the ground to it.")
@@ -9787,14 +9789,16 @@ a use for WAY."
 FROM nil is the player.  DY is as in `tadidy--pass' (default 1: the
 player goes down).  The place keeps the player and the camera, for
 the exit.  A room of the property TADIDY_ROOM (kind `room') gets the
-kind of its file, `palace' by default.  A place of a kind that is not
+kind of its file, `palace' by default, and the title of its file (see
+`tadidy--room-info').  A place of a kind that is not
 open yet (see `tadidy--place-open-p'), or a room without its file,
 shows a toast; from the road, it opens the sewer."
   ;; The room of a property TADIDY_ROOM has the kind of its file.
   (when-let* (((eq 'room (plist-get place :kind)))
               (file (plist-get place :source))
               ((file-readable-p file)))
-    (setq place (plist-put (copy-sequence place) :kind (or (cadr (tadidy--room-info file)) 'palace))))
+    (pcase-let ((`(,title ,kind) (tadidy--room-info file)))
+      (setq place (plist-put (plist-put (copy-sequence place) :kind (or kind 'palace)) :title title))))
   (if (not (tadidy--place-open-p place))
       (progn
         (unless tadidy--places
@@ -9884,7 +9888,8 @@ titles do not fit, return CRUMBS: the title goes below the toolbar,
 see `tadidy--hud-top'.  The full title shows under the pointer, see
 `tadidy--crumb-hover'."
   (if-let* ((win (get-buffer-window nil t))
-            (max (floor (- (window-body-width win t) (* 2 (tadidy--toolbar-px)) 24) tadidy--crumb-char))
+            ;; The centered title ends 8 pixels before the toolbar at most.
+            (max (floor (- (window-body-width win t) (* 2 (tadidy--toolbar-px)) 16) tadidy--crumb-char))
             (cut (tadidy--crumbs-cut crumbs max))
             ((<= (length (string-join cut " › ")) max)))
       cut

@@ -346,7 +346,8 @@ See `tadidy-rooms-test--with-game'.  The variable `room' is the file."
     (tadidy-rooms-test--stand (tadidy-rooms-test--item "Appeler Rado"))
     (tadidy-up)
     (should (equal '(district) (mapcar (lambda (p) (plist-get p :kind)) tadidy--places)))
-    (should (equal "Jeudi 8 octobre › Appeler Rado" (car (nth 0 rary--hud))))
+    ;; The breadcrumb gives the #+TITLE of the file of the room.
+    (should (equal "Jeudi 8 octobre › Atlas" (car (nth 0 rary--hud))))
     (should-not (equal "Salle bientôt disponible" (tadidy-test--toast)))
     ;; The help line of the district.
     (should (string-search "glisser : changer l'état" (tadidy--place-help-line)))))

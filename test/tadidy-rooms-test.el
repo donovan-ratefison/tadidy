@@ -710,6 +710,52 @@ units around them, see `tadidy--busy'."
     (should (= (tadidy--place-color 'cave :hud (tadidy--dark-p)) (nth 5 (nth 0 rary--hud))))
     (should (= (tadidy--place-color 'cave :outline (tadidy--dark-p)) tadidy--hud-outline))))
 
+;;;; Finish: texts of the HUD, titles of the rooms, cut of the breadcrumb
+
+(ert-deftest tadidy-rooms-test-hud-colors ()
+  ;; A light top (the light palace): dark texts, no outline, as the road.
+  ;; Elsewhere: light texts with a thin outline in a dark tone of the place.
+  (should-not (tadidy--place-color 'palace :outline nil))
+  (should (= #x3a3852 (tadidy--place-color 'palace :hud nil)))
+  (dolist (kind '(sewer workshop district cave))
+    (dolist (dark '(nil t))
+      (should (tadidy--place-color kind :outline dark))
+      (should-not (eql #x000000 (tadidy--place-color kind :outline dark)))))
+  (should (tadidy--place-color 'palace :outline t)))
+
+(ert-deftest tadidy-rooms-test-crumbs-fit ()
+  ;; A canvas of 1600 pixels and a toolbar of 554 pixels: the title cuts
+  ;; only when, centered, it would meet the toolbar.
+  (cl-letf (((symbol-function 'get-buffer-window) (lambda (&rest _) 'win))
+            ((symbol-function 'window-body-width) (lambda (&rest _) 1600))
+            ((symbol-function 'tadidy--toolbar-px) (lambda () 554)))
+    (let ((fits '("Mercredi 2 décembre" "Souterrain" "Palais")))
+      (should (equal fits (tadidy--crumbs-fit fits))))
+    (let ((long '("Mercredi 2 décembre" "Souterrain" "Préparer le déménagement de la cave")))
+      (should (equal "…" (nth 1 (tadidy--crumbs-fit long)))))))
+
+(ert-deftest tadidy-rooms-test-room-title ()
+  ;; The title of a room in the breadcrumb is the #+TITLE of its file,
+  ;; else the name of the file without .org.
+  (tadidy-rooms-test--with-game
+    (make-directory tadidy-rooms-directory t)
+    (with-temp-file (expand-file-name "palais.org" tadidy-rooms-directory)
+      (insert "#+TITLE: Palais\n#+TADIDY_ROOM: palace\n* Note\n"))
+    (with-temp-file (expand-file-name "projet.org" tadidy-rooms-directory)
+      (insert "#+TADIDY_ROOM: district\n* TODO Plan\n"))
+    (should (equal "projet" (car (tadidy--room-info (expand-file-name "projet.org" tadidy-rooms-directory)))))
+    (tadidy-rooms-test--put "* TODO Appeler Rado" "TADIDY_ROOM" "palais.org")
+    (let ((id (tadidy-rooms-test--item "Appeler Rado")))
+      (tadidy-rooms-test--stand id)
+      (tadidy-up))
+    (when (tadidy--place-open-p (car tadidy--places))
+      (should (equal "Palais" (car (last (tadidy--crumbs))))))
+    (dolist (buf (buffer-list))
+      (when (member (buffer-file-name buf)
+                    (mapcar (lambda (f) (expand-file-name f tadidy-rooms-directory)) '("palais.org" "projet.org")))
+        (with-current-buffer buf (set-buffer-modified-p nil))
+        (kill-buffer buf)))))
+
 ;;;; Help
 
 (ert-deftest tadidy-rooms-test-help ()
