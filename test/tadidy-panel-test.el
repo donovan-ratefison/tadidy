@@ -232,8 +232,8 @@
             (should (eq 'tadidy-month-help (key-binding "?")))
             (execute-kbd-macro "?")
             (should (equal "Tadidy mois : les touches" (plist-get (rary-panel) :title)))
-            (should (member '(:type keys :rows (("RET" . "ouvrir le jour dans le jeu")))
-                            (tadidy-test--items)))
+            (should (member '("RET" . "ouvrir le jour · Org : d")
+                            (apply #'append (mapcar (lambda (i) (plist-get i :rows)) (tadidy-test--items)))))
             (rary-hide-panel)
             (should (eq 'tadidy-month-context-menu (key-binding (kbd "<down-mouse-3>"))))
             (should (eq 'tadidy-undo (key-binding (kbd "C-/")))))
@@ -422,6 +422,71 @@
       ;; The watches go with the game buffer.
       (kill-buffer)
       (should-not tadidy--file-watches))))
+
+;;;; Menus and toasts under a panel
+
+(ert-deftest tadidy-panel-test-menu-click ()
+  (tadidy-test--with-game
+    (let ((inhibit-message t)
+          (click (lambda (key value)
+                   (let ((this-command 'rary-panel-click))
+                     (tadidy-test--set key value)))))
+      ;; The arrows select a row: nothing runs.
+      (tadidy--menu (list 'node (tadidy-test--node-of "Lire RFC") 'body) 0 0 nil)
+      (let ((this-command 'rary-panel-down))
+        (tadidy-test--set 'do 'done))
+      (should (rary-panel))
+      (should-not (plist-get (tadidy--item (tadidy-test--node-of "Lire RFC")) :done))
+      ;; RET in the panel runs the selected row.
+      (should (eq 'tadidy-menu-run (key-binding (kbd "RET"))))
+      (tadidy-menu-run)
+      (should-not (rary-panel))
+      (should (plist-get (tadidy--item (tadidy-test--node-of "Lire RFC")) :done))
+      ;; A click on a row runs it at once, and the panel closes.
+      (tadidy--menu (list 'node (tadidy-test--node-of "Appeler Rado") 'body) 0 0 nil)
+      (funcall click 'do 'done)
+      (should-not (rary-panel))
+      (should (plist-get (tadidy--item (tadidy-test--node-of "Appeler Rado")) :done))
+      ;; A click on a row that is off does nothing.
+      (tadidy--menu (list 'node (tadidy-test--node-of "Appeler Rado") 'body) 0 0 nil)
+      (funcall click 'do 'done)
+      (should (rary-panel))
+      (rary-hide-panel)
+      ;; A click on a size or a mark applies it at once.
+      (tadidy--menu (list 'node (tadidy-test--node-of "Déjeuner") 'body) 0 0 nil)
+      (funcall click 'size 1.4)
+      (should-not (rary-panel))
+      (should (= 1.4 (plist-get (tadidy--item (tadidy-test--node-of "Déjeuner")) :scale)))
+      (tadidy--menu (list 'node (tadidy-test--node-of "Déjeuner") 'body) 0 0 nil)
+      (funcall click 'mark 'star)
+      (should (eq 'star (plist-get (tadidy--item (tadidy-test--node-of "Déjeuner")) :mark)))
+      ;; RET in another panel is the RET of rary.
+      (tadidy-help)
+      (should (eq 'rary-panel-accept (key-binding (kbd "RET"))))
+      (rary-hide-panel))))
+
+(ert-deftest tadidy-panel-test-toast-under-panel ()
+  (tadidy-test--with-game
+    (let ((inhibit-message t))
+      ;; A panel hides the toast that shows.
+      (tadidy--done (tadidy-test--node-of "Lire RFC"))
+      (should (tadidy-test--toast))
+      (tadidy-help)
+      (should-not (tadidy-test--toast))
+      ;; While a panel shows, no toast: the text goes to the echo area.
+      (tadidy-refuse-edit)
+      (should-not (tadidy-test--toast))
+      (should (string-search "Tadidy modifie Org par ses verbes"
+                             (with-current-buffer (messages-buffer) (buffer-string))))
+      (rary-hide-panel)
+      ;; At the close of the panel, the toast of the tour comes back.
+      (tadidy-tour)
+      (tadidy-help)
+      (should-not (tadidy-test--toast))
+      (rary-hide-panel)
+      (should-not rary-panel--mode)
+      (should (string-prefix-p "Visite 1/4" (tadidy-test--toast)))
+      (setq tadidy--tour nil))))
 
 (provide 'tadidy-panel-test)
 ;;; tadidy-panel-test.el ends here

@@ -362,8 +362,9 @@ This is the menu panel of the background, then the creation panel.
 VALUES (KEY VALUE ...) are more values of the creation panel."
   (tadidy--menu nil x y nil)
   (tadidy-test--press 'run 'do 'add)
-  (apply #'tadidy-test--press 'create 'title title
-         'kind (plist-get (tadidy-test--option 'kind kind) :value) values))
+  (let ((key (seq-find (lambda (k) (tadidy-test--option k kind)) '(kind habit image))))
+    (apply #'tadidy-test--press 'create 'title title
+           key (plist-get (tadidy-test--option key kind) :value) values)))
 
 (defun tadidy-test--act (title action &rest values)
   "Run ACTION of the menu panel of the item TITLE, with VALUES (KEY VALUE ...)."
@@ -801,11 +802,13 @@ Call the function FN after each frame.  Use it in
                      (tadidy-test--labels 'do)))
       (should (plist-get (tadidy-test--option 'do "Fait") :disabled))
       (should-not (plist-get (tadidy-test--option 'do "Ouvrir") :disabled))
-      ;; The background: centered, the first action selected.
+      ;; A menu: no button, no footer.
+      (should-not (plist-get (rary-panel) :buttons))
+      (should-not (plist-get (rary-panel) :footer))
+      ;; The background: centered.
       (tadidy--menu nil 0 0 nil)
       (should (equal '("Ajouter ici (sans heure)" "Actualiser" "Aujourd'hui" "Aller à une date…")
                      (tadidy-test--labels 'do)))
-      (should (eq 'add (plist-get (tadidy-test--item 'do) :value)))
       (should-not (plist-get (rary-panel) :anchor))
       ;; Aller à une date…: the date panel.
       (tadidy-test--press 'run 'do 'tadidy-goto-date)

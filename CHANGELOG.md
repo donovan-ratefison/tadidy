@@ -47,6 +47,13 @@ Tadidy needs rary at commit `56bfd42` or later (panels and toasts).
   the Org keys. The month view has its own key panel. The side help
   buffer is gone.
 - The keys of the game do not move the character while a panel shows.
+- A menu panel acts at the click, as a menu: no OK button. With the
+  keyboard, the arrows select and `RET` runs. The chips Taille and
+  Marquer apply at the click too.
+- The key panel fits a window of 1600 x 1000 with no scroll: one line
+  for each action, with its Org key at the end.
+- The creation panel groups the kinds: Type, Habitude and Mes images.
+- A panel hides the toast that shows, and no toast covers a panel.
 
 ### First start
 

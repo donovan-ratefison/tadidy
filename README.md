@@ -358,8 +358,9 @@ Mouse:
   Replanifier… (Reschedule), Retirer l'heure (Remove the time, for an
   entry with a time), Changer l'image… (Change the image), Supprimer
   (Delete) and Archiver (Archive). Below them, the chips Taille (Size)
-  and Marquer (Mark). Select an action and press `RET` (or double
-  click it): the action runs, and a new size or mark applies too.
+  and Marquer (Mark). As in a menu, a click on an action, a size or a
+  mark runs it at once and closes the panel. With the keyboard, the
+  arrows select and `RET` runs.
   At other places, a centered panel: Ajouter ici (Add here), Actualiser
   (Refresh), Aujourd'hui (Today) and Aller à une date… (Go to a
   date). See [Add with a right click](#add-with-a-right-click).
@@ -486,7 +487,7 @@ key that you change shows.
 | Plus | New entry (`c`, `org-capture`) |
 | Eye | Review of the day (`r`) |
 | Progress | A ring and « 6/11 »: the done entries of the day. It follows each verb. A click starts the review of the day |
-| `?` | Key panel on the canvas, in two columns |
+| `?` | Key panel on the canvas, in two columns. The Org key is at the end of each line |
 
 In the week view, the previous day and next day buttons change the
 week, as their keys do.
@@ -666,8 +667,10 @@ The creation panel has:
 
 - the field « Titre » (Title). `RET` in the field adds the entry. An
   empty title shows an error, and nothing is added;
-- the chips of the type: the types below, the images of your library
-  and « Image personnelle… » (Your own image);
+- the chips of the kind, in three groups: « Type » (the types below),
+  « Habitude » (Habit) and « Mes images » (My images: the images of
+  your library, by their file name, and « Image personnelle… », Your
+  own image). One choice for all the groups;
 - the chips of the time: the time of the point, 30 minutes later, one
   hour later, or « Sans heure » (No time). In the week view and the
   month view, the entry has no time.

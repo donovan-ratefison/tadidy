@@ -364,9 +364,9 @@ Souris :
   menu de l'entrée, à côté d'elle. Les actions sont Ouvrir, Fait,
   Replanifier…, Retirer l'heure (pour une entrée avec une heure),
   Changer l'image…, Supprimer et Archiver. Dessous, les puces Taille
-  et Marquer. Choisissez une action et appuyez sur `RET` (ou double
-  clic dessus) : l'action se lance, et une nouvelle taille ou marque
-  s'applique aussi. Ailleurs, un panneau centré : Ajouter ici,
+  et Marquer. Comme dans un menu, un clic sur une action, une taille
+  ou une marque la lance tout de suite et ferme le panneau. Au clavier,
+  les flèches choisissent et `RET` lance. Ailleurs, un panneau centré : Ajouter ici,
   Actualiser, Aujourd'hui et Aller à une date…. Voir [Ajouter avec le
   clic droit](#ajouter-avec-le-clic-droit).
 - Les touches du jeu ne font pas bouger le personnage pendant qu'un
@@ -491,7 +491,7 @@ changez s'affiche.
 | Plus | Nouvelle entrée (`c`, `org-capture`) |
 | Œil | Revue du jour (`r`) |
 | Progression | Un anneau et « 6/11 » : les entrées faites du jour. Il suit chaque verbe. Un clic lance la revue du jour |
-| `?` | Panneau des touches sur le canevas, en deux colonnes |
+| `?` | Panneau des touches sur le canevas, en deux colonnes. La touche Org est en fin de ligne |
 
 Dans la vue semaine, les boutons jour précédent et suivant changent de
 semaine, comme leurs touches.
@@ -673,8 +673,10 @@ Le panneau de création a :
 
 - le champ « Titre ». `RET` dans le champ crée l'entrée. Un titre vide
   montre une erreur, et rien n'est créé ;
-- les puces du type : les types ci-dessous, les images de votre
-  bibliothèque et « Image personnelle… » ;
+- les puces du type, en trois groupes : « Type » (les types
+  ci-dessous), « Habitude » et « Mes images » (les images de votre
+  bibliothèque, par leur nom de fichier, et « Image personnelle… »).
+  Un seul choix pour tous les groupes ;
 - les puces de l'heure : l'heure du point, 30 minutes plus tard, une
   heure plus tard, ou « Sans heure ». Dans la vue semaine et la vue du
   mois, l'entrée n'a pas d'heure.
