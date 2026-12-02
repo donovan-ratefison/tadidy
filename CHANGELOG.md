@@ -37,6 +37,96 @@ panels with its action `month`, and `rary-appearance-changed-hook`).
   appearance. In the appearance `auto`, a new Emacs theme
   (`load-theme`) changes the look of the game too.
 
+### Rooms
+
+- A room is a view of Org under the road, never a separate base. The
+  stack of places is in the game buffer: entering puts a place on it,
+  leaving takes it off. A place gets its layout from a binding (a
+  function of the place, of the same form as `tadidy-layout`): the
+  motion, the popover, the bubble, the sheet, the verbs and the undo
+  work as on the road.
+- Each day has a manhole on the ground, after the habit pen. `↓` on it
+  goes down to the sewer: a vault of blue-gray bricks, running water,
+  lamps, pipes, grates and falling drops. The sewer has a door for
+  each Org file of the new option `tadidy-rooms-directory`, and the
+  door « Nouvelle salle… » (New room): a panel with a name and a kind
+  (memory palace or project district) makes the file with `#+TITLE:`
+  and `#+TADIDY_ROOM:`. Its door opens the room.
+- An entry with subheadings or check boxes shows a small sign under the
+  pointer. `↓` near it, or « Entrer » (Enter) in its bubble, its
+  popover or its menu, opens its workshop: warm wood, a window with a
+  ray of light and dust. A tower has a floor for each subheading, from
+  the bottom up; a done subtask has a lit floor, and the tower gets its
+  roof when all is done. The check boxes are small objects on the
+  workbench. `t` marks a floor as done (with confetti) or toggles a
+  box, `RET` opens its sheet, `Suppr` deletes it, `c` makes a subtask
+  (`org-insert-subheading`), a drag of a floor moves its subtask
+  (`org-move-subtree-up`, `org-move-subtree-down`). All have undo.
+- An entry with the property `TADIDY_ROOM` has a door beside it. `↑`
+  opens its room, of the kind of its file (`palace` by default). When
+  the file does not exist, `↑` opens the sewer, with the toast « Salle
+  bientôt disponible ».
+- The memory palace (`#+TADIDY_ROOM: palace`): the headings of level 1
+  are rooms side by side, with an arch between two rooms; the headings
+  of level 2 are their objects, drawn with the rules of the road. An
+  image of your own has a gold frame. An object stands at its place of
+  the properties `TADIDY_X` and `TADIDY_Y`, else on the next free
+  pedestal: Tadidy writes the place at the first move only. A drag
+  moves an object in its room, or to another room with its subtree,
+  in one undo step. `r` is the walk of memory: the camera stops 1.5
+  seconds on each object in the order of the file and shows its
+  popover. `c` makes an object at the place of the character; « Nouvelle
+  pièce… » (New room) in the menu of the background makes a heading of
+  level 1. Marble, columns, tall windows, chandeliers with a warm light
+  at night, a carpet, a floor of soft checks, and golden dust.
+- The project district (`#+TADIDY_ROOM: district`): each entry with a
+  TODO keyword, at any level, is a house on a street. The houses stand
+  in one block for each keyword of the file, with a sign. Four
+  drawings give the state: to build, in work (DOING, NEXT, STARTED,
+  EN-COURS or the second open keyword), waiting (WAIT, WAITING, HOLD,
+  ATTENTE) and finished. A drag to another block changes the state
+  with `org-todo`, with undo and the party of a done entry. `t` marks
+  done, `RET` opens the sheet, `c` makes a TODO entry at the end of
+  the file. A cobbled street at the end of the day, facades with a
+  parallax, street lamps lit at night, flying leaves and birds.
+- A room file of the palace or of the district is watched as the
+  agenda files: a change draws the room again.
+- `Échap` (Escape), or `↑` on the exit, goes back to the place of
+  before, with the character and the camera at their exact place. In
+  a room, the title is a breadcrumb; a click on a title goes back to
+  that place.
+- With `rary-run-transition` in rary, the way in is a short scene: the
+  manhole opens (`room-manhole-open`), the character sinks into it, an iris closes on it and opens on
+  the exit of the new place, and the character comes up. Without it,
+  the place changes at once. The keys of the game do not move the
+  character during the scene.
+- A change of the Org file draws the room again. When its source goes
+  away, Tadidy goes back to the place below, with a toast.
+- A room fills the canvas: the ground and the vault fill the height of
+  the window, the room is as wide as the view at least (the sewer 1.5
+  times), and the camera stays in the room. The sewer is a corridor
+  with regular arches, a lamp on each pillar, pipes and grates in each
+  arch, a quay and water; the doors stand at the center of the arches.
+- The manhole is twice as large. Its popover gives « Souterrain » and
+  the button « Entrer ».
+- When the breadcrumb would meet the toolbar, its middle titles become
+  « … », then the last title is cut. The full title shows under the
+  pointer.
+- Secret ways: an entry with `TADIDY_SECRET: t` (and `TADIDY_ROOM` or
+  subheadings) has a hidden hatch `room-hatch`; a room file with
+  `#+TADIDY_SECRET: t` has a hidden crack in the wall of the sewer. At
+  less than 120 units, a glow `cave-glow` and sparkles reveal it, with
+  the toast « Passage secret trouvé ». A found way stays visible: the
+  list `:found` of `tadidy/state.eld`.
+- A secret room opens in the cave: violet and turquoise rock,
+  stalactites, crystals `cave-crystal` that move, halos `cave-glow`,
+  rocks `cave-rock`, fireflies. A room file keeps the layout of its
+  kind: the memory palace (with its objects on the ground, no
+  pedestals) or the project district.
+- The help panel has the group « Salles secrètes ». It keeps 19 lines in
+  each column: some rows of « Voir » are now one row for two keys, and
+  the rows of the rooms are short.
+
 ### The entry sheet
 
 - `RET`, the double click on an entry, and « Ouvrir » (Open) of the

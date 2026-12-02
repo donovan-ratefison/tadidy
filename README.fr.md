@@ -69,6 +69,7 @@ dessine la scène, en construit une.
 - [Mouvement et clavier](#mouvement-et-clavier)
 - [Barre d'outils](#barre-doutils)
 - [Rituels et ciel des tâches](#rituels-et-ciel-des-tâches)
+- [Salles secrètes](#salles-secrètes)
 - [Vue semaine](#vue-semaine)
 - [Vue du mois](#vue-du-mois)
 - [Fiche d'entrée](#fiche-dentrée)
@@ -648,6 +649,187 @@ faite, un toast dit « Dans 10 min : TITRE » avec le bouton « Y aller » :
 la caméra et le personnage vont à l'objet. L'objet joue sa réaction,
 comme quand le personnage est proche. Un seul rappel par entrée et par
 jour. Avec nil, aucun rappel.
+
+## Salles secrètes
+
+Une salle est une vue de vos fichiers Org sous la route : jamais une
+base à part. Org reste la seule source de données. Chaque verbe d'une
+salle lance la vraie commande Org, avec le même toast et la même
+annulation que sur la route.
+
+### Entrer et sortir
+
+| Où | Touche | Mène à |
+|---|---|---|
+| La plaque d'égout de chaque jour, au sol après l'enclos des habitudes | `↓` | Le souterrain |
+| Une entrée avec des sous-titres ou des cases à cocher | `↓` près d'elle | Son atelier |
+| Une entrée avec la propriété `TADIDY_ROOM` (une porte à côté) | `↑` près d'elle | Sa salle : un palais de mémoire ou un quartier de projet |
+| Une porte du souterrain | `↑` | Sa salle |
+| La sortie d'une salle | `↑` | Le lieu d'avant |
+| Partout dans une salle | `Échap` | Le lieu d'avant |
+
+« Entrer » est aussi dans la bulle de l'objet près du personnage,
+dans son popover et dans son menu (clic droit). `RET` sur une porte ou
+sur la sortie l'utilise. Une entrée avec des sous-titres ou des cases
+à cocher montre un petit signe à son coin haut gauche sous le
+pointeur.
+
+Le passage est une petite scène : la plaque s'ouvre, le personnage
+s'y enfonce, un iris se ferme sur elle, le lieu change pendant le noir,
+l'iris s'ouvre sur la sortie du nouveau lieu, et le personnage en sort
+en montant. La sortie fait le chemin inverse (la plaque de la route s'ouvre sous
+le personnage, puis se referme) et rend le personnage et
+la caméra à leur place exacte sur la route. Pendant la scène, les
+touches du jeu ne bougent pas le personnage. Il faut un rary avec
+`rary-run-transition` : avec un rary plus ancien, le lieu change tout
+de suite.
+
+Dans une salle, le titre en haut est un fil d'Ariane, par exemple
+« Jeudi 8 octobre › Migration DB › Bascule ». Un clic sur un titre
+remonte jusqu'à ce lieu. Quand le titre toucherait la barre d'outils,
+les titres du milieu deviennent « … », puis le dernier est coupé. Le
+titre complet s'affiche dans la zone d'écho sous le pointeur.
+
+### Le souterrain
+
+Un couloir au moins 1,5 fois plus large que la vue : une voûte de
+briques bleu-gris aux arches régulières sur des piliers, une lampe sur
+chaque pilier, des canalisations et des grilles dans chaque arche, un
+quai de pierre au-dessus de l'eau qui coule, et des gouttes qui
+tombent de la voûte. Les portes sont au centre des arches. Le
+souterrain est sombre dans les deux thèmes.
+
+Une salle remplit le canevas : le sol et la voûte remplissent la
+hauteur de la fenêtre, et la caméra suit le personnage sans sortir de
+la salle.
+
+- Chaque fichier Org de `tadidy-rooms-directory` a une porte, avec une
+  enseigne au-dessus. Son nom (`#+TITLE`, sinon le nom du fichier)
+  s'affiche sous le pointeur.
+- La porte « Nouvelle salle… », ou `c`, ouvre un panneau : un nom et
+  une sorte, « Palais de mémoire » ou « Quartier de projet ».
+  « Créer » fait le fichier avec `#+TITLE:` et `#+TADIDY_ROOM: palace`
+  ou `district`. Tadidy crée le dossier s'il n'existe pas.
+
+### L'atelier d'une entrée
+
+Une pièce de bois chaud : des planches, des poutres, une fenêtre avec
+un rayon de lumière et de la poussière dedans.
+
+- Une tour se dresse au centre. Chaque sous-titre direct de l'entrée
+  est un étage, de bas en haut dans l'ordre du fichier. Une sous-tâche
+  faite a un étage éclairé. Quand tout est fait, la tour reçoit son
+  toit. Une échelle et une plateforme mènent à chaque étage : montez
+  avec `↑`.
+- Les cases à cocher `- [ ]` du corps de l'entrée sont de petits
+  objets sur l'établi, à droite. Sautez sur l'établi pour vous en
+  approcher.
+- Chaque étage et chaque case est un objet complet : popover, bulle,
+  `t`, `RET`, `Suppr`, annulation.
+
+| Touche ou geste | Sur un étage | Sur une case | Commande Org |
+|---|---|---|---|
+| `t` | Fait, avec des confettis | Cocher ou décocher | `org-todo`, `org-toggle-checkbox` |
+| `RET` | La fiche de la sous-tâche | Une petite fiche : texte, cocher, supprimer | |
+| `Suppr` | Supprimer le sous-arbre | Supprimer l'élément de la liste | `org-cut-subtree` |
+| `c` | Nouvelle sous-tâche à la fin des sous-titres | | `org-insert-subheading` |
+| Glisser un étage au-dessus ou au-dessous d'un autre | Déplacer la sous-tâche | | `org-move-subtree-up`, `org-move-subtree-down` |
+| `C-/` | Annuler | Annuler | |
+
+Un sous-titre qui a lui-même des sous-titres ou des cases ouvre aussi
+son atelier : `↓` près de son étage.
+
+### Le palais de mémoire
+
+Une salle de sorte `palace` (`#+TADIDY_ROOM: palace`, ou un fichier de
+`tadidy-rooms-directory` sans sorte). Des salles de marbre crème
+veiné, des colonnes, de grandes fenêtres, des lustres qui bougent, un
+tapis rouge et un sol en damier doux. Le jour, les fenêtres montrent
+le ciel et un rayon de lumière. La nuit, elles sont bleu sombre et les
+lustres donnent une lumière chaude. Une poussière dorée flotte dans la
+lumière.
+
+- Chaque titre de niveau 1 est une pièce. Les pièces sont côte à côte,
+  dans l'ordre du fichier, avec une arche entre deux pièces. Une pièce
+  sans objet reste visible, vide. L'enseigne sur son mur donne son
+  titre sous le pointeur.
+- Chaque titre de niveau 2 est un objet de sa pièce. Son dessin suit
+  les règles de la route (`TADIDY_IMAGE`, `TADIDY_ASSET`, les
+  étiquettes, les mots du titre). Une image personnelle a un cadre
+  doré derrière elle. Le popover donne le titre et la première ligne
+  du corps.
+- Les propriétés `TADIDY_X` et `TADIDY_Y` gardent la place d'un objet :
+  le x de son centre depuis la gauche de sa pièce, et le y de son bas
+  (0 est le sol, -80 le haut d'un socle). Un objet sans elles se pose
+  sur le prochain socle libre de sa pièce. Tadidy les écrit au premier
+  déplacement de l'objet seulement : lire le palais n'écrit rien.
+
+| Touche ou geste | Action | Commande Org |
+|---|---|---|
+| Glisser un objet dans sa pièce | Le déplacer : il se pose sur le sol ou sur le socle au-dessous | `org-set-property` |
+| Glisser un objet dans une autre pièce | Le déplacer, et déplacer son sous-arbre sous le titre de cette pièce. Une seule étape d'annulation | `org-cut-subtree`, `org-paste-subtree` |
+| `r` | La promenade de mémoire : la caméra parcourt les pièces, s'arrête 1,5 s sur chaque objet dans l'ordre du fichier et montre son popover. Une touche l'arrête | |
+| `c` | Nouvel objet à la place du personnage, dans sa pièce | `org-insert-subheading` |
+| Clic droit sur le fond, « Nouvelle pièce… » | Nouveau titre de niveau 1 à la fin du fichier | `org-insert-heading` |
+| `RET` | La fiche de l'entrée | |
+| `t`, `Suppr`, `C-/` | Fait, supprimer, annuler, comme sur la route | `org-todo`, `org-cut-subtree` |
+
+Sautez sur un socle pour vous approcher de son objet.
+
+### Le quartier de projet
+
+Une salle de sorte `district` (`#+TADIDY_ROOM: district`) : une rue
+pavée en fin de journée. Deux rangées de façades bougent moins vite
+que la rue (parallaxe). Le ciel du soir a un soleil bas ; la nuit, il
+est bleu sombre avec la lune et des étoiles, les fenêtres sont
+allumées et les réverbères éclairent le trottoir. Des feuilles volent
+et des oiseaux traversent le ciel.
+
+- Chaque entrée avec un mot TODO, à tout niveau, avec ou sans date,
+  est une maison. Un titre sans mot TODO n'est pas dans le quartier.
+- Les maisons sont groupées en pâtés : un pâté pour chaque mot du
+  fichier (`#+TODO:`, sinon `org-todo-keywords`), dans leur ordre. Un
+  panneau au début de chaque pâté donne le mot sous le pointeur. Un
+  pâté sans maison garde sa place.
+- Le dessin d'une maison donne son état : une maison à construire pour
+  un état ouvert, une maison en travaux pour DOING, NEXT, STARTED,
+  EN-COURS ou le deuxième état ouvert, une maison qui dort pour WAIT,
+  WAITING, HOLD ou ATTENTE, et une maison finie pour un état fini.
+
+| Touche ou geste | Action | Commande Org |
+|---|---|---|
+| Glisser une maison vers un autre pâté | Lui donner le mot de ce pâté, avec la fête d'une entrée faite pour un état fini | `org-todo` |
+| `t` | Fait | `org-todo` |
+| `RET` | La fiche de l'entrée | |
+| `c` | Nouvelle entrée TODO à la fin du fichier | `org-insert-todo-heading` |
+| `Suppr`, `C-/` | Supprimer, annuler | `org-cut-subtree` |
+
+### Passages secrets et grotte
+
+- Une entrée avec la propriété `TADIDY_SECRET: t` et avec
+  `TADIDY_ROOM` ou des sous-titres n'a ni porte ni signe. Son entrée
+  est une trappe à sa droite, invisible de loin. Quand le personnage
+  passe à moins de 120 unités, une brève lueur et quelques étincelles
+  la révèlent, avec le toast « Passage secret trouvé ». `↓` sur la
+  trappe y entre.
+- Un fichier de salle avec `#+TADIDY_SECRET: t` a, dans le souterrain,
+  une fissure dans le mur à la place d'une porte, révélée de la même
+  façon. `↑` devant elle y entre.
+- Un passage trouvé reste visible : Tadidy le note dans la liste
+  `:found` de son fichier d'état (`tadidy/state.eld` dans
+  `user-emacs-directory`).
+- Une salle secrète s'ouvre dans la grotte : roche violette et
+  turquoise, stalactites, cristaux animés avec leurs halos, rochers,
+  et lucioles à la place des gouttes. Un atelier garde sa tour. Un
+  fichier de salle garde la mise en page de sa sorte : le palais de
+  mémoire (ses objets au sol, sans socle) ou le quartier de projet.
+
+### Mise à jour et limites
+
+Une modification du fichier Org (dans son tampon, un enregistrement,
+ou une modification hors d'Emacs) redessine la salle, comme sur la
+route. Quand la source de la salle disparaît (l'entrée est supprimée
+ou change de titre), Tadidy remonte au lieu d'avant, avec un toast.
 
 ## Vue semaine
 
@@ -1261,6 +1443,7 @@ Formats SVG ou PNG. Pour le thème sombre, `NOM-dark.svg` remplace
 | `tadidy-morning-ritual` | t | Le premier `M-x tadidy` du jour ouvre le rituel du matin |
 | `tadidy-evening-hour` | 17 | À partir de cette heure, `r` ouvre le rituel du soir au lieu du rituel du matin |
 | `tadidy-reminder-minutes` | 10 | Minutes avant une entrée à heure où un toast la rappelle. Nil : aucun rappel |
+| `tadidy-rooms-directory` | `tadidy/` dans `org-directory` | Dossier des fichiers Org des salles : une porte pour chacun dans le souterrain, voir [Salles secrètes](#salles-secrètes) |
 | `tadidy-key-hold` | 0,12 | Sans le suivi des touches : secondes où une touche reste enfoncée après une répétition |
 | `tadidy-key-repeat-delay` | 0,45 | Sans le suivi des touches : délai de répétition du clavier en secondes, quand `xset` ne répond pas |
 | `rary-ambient-fps` | 12 | Option de rary : images par seconde au plus des objets animés au repos. 0 les arrête |
@@ -1394,6 +1577,30 @@ des captures de `make shots`.
   le même titre et la même heure, il déplace la première.
 - Le panneau de recherche est au centre du canvas, sur un voile : les
   objets trouvés se voient à travers le voile.
+- Une propriété `TADIDY_ROOM` dont le fichier n'existe pas ouvre le
+  souterrain, avec un toast.
+- Le palais et le quartier lisent l'heure quand ils se dessinent :
+  l'aspect de nuit vient au prochain dessin de la salle.
+- Un objet du palais se pose sur le sol ou sur un socle. Une valeur de
+  `TADIDY_Y` entre les deux le laisse en l'air, hors de portée du
+  personnage.
+- Un atelier retrouve son entrée par sa place et son titre : un
+  nouveau titre de l'entrée, depuis Org, ferme l'atelier.
+- Le souterrain lit son dossier quand il se dessine : un fichier créé
+  hors d'Emacs s'affiche à la prochaine modification du souterrain, ou
+  avec `g`.
+- Un clic sur le fil d'Ariane estime la largeur du titre à 8,5 pixels
+  par caractère : un clic près d'un « › » peut prendre le titre
+  suivant.
+- L'eau du souterrain ne bouge pas : seules les gouttes et la
+  poussière sont animées.
+- La fissure d'une salle secrète montre l'image d'une porte du
+  souterrain tant que l'image `sewer-crack` n'existe pas. Les lucioles
+  de la grotte prennent l'image d'étincelle tant que l'image `firefly`
+  n'existe pas.
+- Un fichier de salle secrète n'est pas surveillé sur le disque : une
+  modification hors d'Emacs s'affiche à la prochaine modification dans
+  Emacs, ou avec `g`.
 - Seul GNU/Linux a été testé. Les tests de fenêtre tournent sous Xvfb.
 
 ## Licence
