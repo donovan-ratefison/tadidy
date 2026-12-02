@@ -337,5 +337,42 @@
           (should (= (/ (1+ done) (float total)) (funcall ring)))
           (should-not (assoc 'tadidy-ring rary--anims)))))))
 
+;;;; Light and dark look
+
+(ert-deftest tadidy-juice-test-appearance ()
+  (unwind-protect
+      (tadidy-test--with-game
+        (let ((rado (lambda () (rary-node-image (rary-node (tadidy-test--node-of "Appeler Rado"))))))
+          ;; Out of a board: the background of the frame.
+          (with-temp-buffer
+            (should (eq (and (tadidy--dark-p) t) (eq (frame-parameter nil 'background-mode) 'dark))))
+          (rary-set-appearance 'light)
+          (should-not (tadidy--dark-p))
+          (should-not (string-search "-dark" (funcall rado)))
+          ;; The sun and moon button of rary (the key T): the dark look.
+          (rary-toggle-appearance)
+          (should (rary-dark-p))
+          (should (tadidy--dark-p))
+          ;; The hook made the days again: the -dark files and the colors
+          ;; of the night.
+          (should (string-match-p "/phone\\(-ring\\)?-dark\\(@0\\)?\\.svg\\'" (funcall rado)))
+          (should (= (tadidy--color :sky t) (nth 4 (car rary--backdrop))))
+          (should (= (tadidy--color :hud t) (nth 5 (car rary--hud))))
+          ;; The month view takes the dark look.
+          (with-current-buffer (tadidy-month '(10 8 2026))
+            (should (eq 'dark (rary-appearance)))
+            (should (tadidy--dark-p))
+            (should (= (plist-get (tadidy-month--colors t) :top) (nth 4 (car rary--backdrop))))
+            ;; T in the month view: the game goes back to the light look.
+            (rary-toggle-appearance)
+            (should (= (plist-get (tadidy-month--colors nil) :top) (nth 4 (car rary--backdrop)))))
+          (should (eq 'light (rary-appearance)))
+          (should-not (tadidy--dark-p))
+          (should-not (string-search "-dark" (funcall rado)))
+          (should (= (tadidy--color :sky nil) (nth 4 (car rary--backdrop))))))
+    (when (get-buffer tadidy-month--buffer)
+      (kill-buffer tadidy-month--buffer))
+    (setq tadidy--appearance nil)))
+
 (provide 'tadidy-juice-test)
 ;;; tadidy-juice-test.el ends here

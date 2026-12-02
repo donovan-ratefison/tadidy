@@ -21,6 +21,20 @@ panels and `rary-appearance-changed-hook`).
   shows it. A double click on a day chooses it at once. `RET` chooses
   the date that shows.
 
+### Fixed: the light and dark look
+
+- The sun and moon button of the bar of rary and `T` change the world
+  of the game too, not only the bar, the panels and the toasts. The
+  dark look gives the sky and the ground of the night, the `-dark`
+  images of the objects and of the decor, the HUD, the clouds of the
+  sky, the bands, the names and the bubble. The cause:
+  `tadidy--dark-p` read the background of the frame, not the look of
+  the board (`rary-dark-p`).
+- On `rary-appearance-changed-hook`, the game and the month view draw
+  again once, under the crossfade of rary. They always take the same
+  appearance. In the appearance `auto`, a new Emacs theme
+  (`load-theme`) changes the look of the game too.
+
 ### The entry sheet
 
 - `RET`, the double click on an entry, and « Ouvrir » (Open) of the

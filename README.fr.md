@@ -1150,6 +1150,14 @@ et qui n'est pas accompli, a une lune sous sa date.
   thème clair : les fenêtres du restaurant et du cabinet s'allument.
 - La nuit, le soleil de l'heure actuelle devient une lune. Avant 6 h,
   l'heure actuelle est dans l'enclos des habitudes, au début du jour.
+- Le bouton soleil et lune de la barre de rary (et `T`) passe de
+  l'apparence claire à l'apparence sombre. L'apparence sombre change
+  tout le monde : le ciel et le sol de la nuit, les images `-dark` des
+  objets et du décor, l'affichage fixe, les nuages du ciel, les bandes
+  et les noms. Le jeu et la vue mois ont toujours la même apparence.
+  Dans l'apparence `auto` de rary, le thème d'Emacs donne l'apparence :
+  un thème sombre (`load-theme`) passe aussi le jeu en nuit. Un court
+  fondu enchaîné de rary montre le changement.
 
 ## Mise à jour en direct
 

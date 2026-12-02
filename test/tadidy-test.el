@@ -867,7 +867,9 @@ Call the function FN after each frame.  Use it in
   (tadidy-test--with-game
     (should (memq #'tadidy--view-moved rary-view-changed-hook))
     (rary-set-view (- (* 2.5 (tadidy--day-width)) 500) 0 1.0)
+    ;; A graphic display in batch: no face colors, so a light look.
     (cl-letf (((symbol-function 'display-graphic-p) #'always)
+              ((symbol-function 'tadidy--dark-p) #'ignore)
               ((symbol-function 'tadidy--window-size) (lambda (&optional _) '(1000 . 600))))
       (tadidy--view-moved))
     (should (equal "Samedi 10 octobre" (car (nth 0 rary--hud))))

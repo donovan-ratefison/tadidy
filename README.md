@@ -1149,6 +1149,14 @@ closed, and that is not complete, has a moon below its date.
   light theme: the windows of the restaurant and the clinic light up.
 - At night, the sun of the current time becomes a moon. Before 06:00,
   the current time is in the habit pen, at the start of the day.
+- The sun and moon button of the bar of rary (and `T`) switches the
+  light and the dark look. The dark look changes all the world: the
+  sky and the ground of the night, the `-dark` images of the objects
+  and of the decor, the HUD, the clouds of the sky, the bands and the
+  names. The game and the month view always have the same look. In
+  the appearance `auto` of rary, the Emacs theme gives the look: a
+  dark theme (`load-theme`) puts the game at night too. A short
+  crossfade of rary shows the change.
 
 ## Live update
 

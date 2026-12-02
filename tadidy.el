@@ -1738,8 +1738,68 @@ Then the selection hook does not record a click.")
 (keymap-set tadidy-mode-map "<remap> <rary-delete-selection>" #'tadidy-delete)
 
 (defun tadidy--dark-p ()
-  "Return non-nil when the frame has a dark background."
-  (eq (frame-parameter nil 'background-mode) 'dark))
+  "Return non-nil when the scene has the dark look.
+In a board of rary, it is the look of the board (see `rary-dark-p'):
+the sun and moon button, the key \\`T' and, in the appearance `auto',
+the Emacs theme change it.  Out of a board, it is the background of
+the frame."
+  (if (derived-mode-p 'rary-mode)
+      (rary-dark-p)
+    (eq (frame-parameter nil 'background-mode) 'dark)))
+
+(defvar tadidy--appearance nil
+  "Appearance of the boards of Tadidy: `auto', `light' or `dark'.
+Nil before the first change.  See `tadidy--appearance-changed'.")
+
+(defun tadidy--appearance-follow ()
+  "Give the board the appearance of the boards of Tadidy, and follow its changes.
+This is in the body of `tadidy-mode' and of `tadidy-month-mode'."
+  (when (and tadidy--appearance (not (eq tadidy--appearance (rary-appearance))))
+    (rary-set-appearance tadidy--appearance))
+  (add-hook 'rary-appearance-changed-hook #'tadidy--appearance-changed nil t))
+
+(defun tadidy--appearance-changed ()
+  "Draw the board again in its new light or dark look.
+The other boards of Tadidy (the game and the month view) take the
+same appearance and draw again too.  The crossfade of rary hides the
+change.  This is in `rary-appearance-changed-hook'."
+  (setq tadidy--appearance (rary-appearance))
+  (dolist (buf (buffer-list))
+    (with-current-buffer buf
+      (when (and (derived-mode-p 'tadidy-mode 'tadidy-month-mode)
+                 (not (eq (rary-appearance) tadidy--appearance)))
+        (rary-set-appearance tadidy--appearance))))
+  (if (derived-mode-p 'tadidy-month-mode)
+      (tadidy-month-refresh)
+    (tadidy--restyle)))
+
+(defun tadidy--restyle ()
+  "Draw the game again in the look of `tadidy--dark-p'.
+Make all the loaded days again: the decor, the sky, the ground, the
+bands, the names and the -dark images.  Then the player, the toolbar,
+the labels, the HUD, the clouds of the sky and the bubble of the
+current item.  No effect of rary-fx and no fade: the crossfade of the
+appearance shows the change."
+  (when tadidy--days
+    (let ((dark (tadidy--dark-p))
+          (rary-fx nil)
+          (rary-animate nil))
+      (tadidy--toolbar-make)
+      (tadidy--text-style)
+      (when (and tadidy--week tadidy--screen-text)
+        (rary-set-caption-style :screen nil))
+      (setq tadidy--images (tadidy--player-images dark)
+            tadidy--shown nil
+            ;; A new place makes the clouds again, see `tadidy--sky-show'.
+            tadidy--sky-shown (cons nil (cdr tadidy--sky-shown)))
+      (when (and tadidy--shadow (tadidy-asset-file 'shadow dark))
+        (rary-update-node "shadow" :image (tadidy-asset-file 'shadow dark)))
+      (when (and tadidy--body (rary-node "player"))
+        (tadidy--place-player))
+      (tadidy--build t)
+      (tadidy--set-hud)
+      (when (and tadidy--at (not tadidy--week) (not (rary-popover)))
+        (tadidy--bubble tadidy--at)))))
 
 (defun tadidy--theme ()
   "Return the theme of `rary-theme' with `tadidy-font' and a gold selection.
@@ -8395,8 +8455,14 @@ Keys:
 - \\[tadidy-capture] makes a TODO entry at the time of the player, with `org-capture'.
 - \\[tadidy-next-day] and \\[tadidy-previous-day] take the player to the start of the next and the
   previous day.  \\[tadidy-today] goes to today, \\[tadidy-goto-date] reads a date in
-  the date panel (see `tadidy--read-date').  A far
+  the date panel (see `tadidy--read-date'): quick dates, a calendar of
+  the month and a field.  A far
   day starts the road again at that day.  \\[tadidy-refresh] reads the days again.
+- \\[rary-toggle-appearance] and the sun and moon button of the bar of rary switch the light
+  and the dark look.  The dark look is the night: its sky, its ground,
+  the -dark images of the items, the HUD and the month view.  In the
+  appearance `auto', the Emacs theme gives the look.  See
+  `tadidy--appearance-changed'.
 - \\`+' and \\`-' zoom in and out around the player, by steps of 1.15, from
   0.5 to 2.5 times the start zoom; \\`0' goes back to the start zoom.  The
   wheel (with or without Control) zooms around the pointer.  The camera
@@ -8524,6 +8590,7 @@ The edit commands of rary do nothing here.
   (setq-local rary-inhibit-undo t)
   (setq-local rary-theme-function #'tadidy--theme)
   (rary-refresh-theme)
+  (tadidy--appearance-follow)
   (setq tadidy--nodes (make-hash-table :test #'equal)
         tadidy--greeted (make-hash-table :test #'equal))
   ;; Without the global functions of rary-text: its node editor and its

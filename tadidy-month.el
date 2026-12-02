@@ -848,6 +848,7 @@ time.
   (setq-local rary-inhibit-undo t)
   (setq-local rary-theme-function #'tadidy--theme)
   (rary-refresh-theme)
+  (tadidy--appearance-follow)
   ;; Without the global functions of rary-text.
   (setq-local rary-node-activate-functions (list #'tadidy-month--activate))
   (setq-local rary-context-menu-functions nil)
