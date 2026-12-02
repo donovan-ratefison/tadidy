@@ -5,8 +5,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-Tadidy needs rary with `:image` in panel tiles (commit `ed8696b` on
-the branch feat/panel-image-tile, to merge in main).
+Tadidy needs rary at commit `327f705` or later (`:image` in panel
+tiles, panels, toasts and the HUD).
 
 ### The entry sheet
 
@@ -159,7 +159,7 @@ the branch feat/panel-image-tile, to merge in main).
 - `M` (`tadidy-sweep`): the panel « Grand ménage » moves all the late
   tasks to today or to tomorrow, in one undo step and one toast.
 - Below the date, the weather of the load of the day (sun, cloud,
-  storm), with the thresholds of the month view. The pointer on it
+  storm), with the images and the thresholds of the month view. The pointer on it
   gives « Charge : 6 h 30 sur 8 h libres » in the echo area.
 - `tadidy-reminder-minutes` (10) before an entry with a time, a toast
   « Dans 10 min : TITRE » with « Y aller », and the object reacts. One

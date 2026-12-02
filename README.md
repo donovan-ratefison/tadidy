@@ -185,8 +185,8 @@ Tadidy needs three things:
 
 - Emacs 32 built with the canvas image type;
 - the package [rary](https://github.com/donovan-ratefison/rary) with
-  `:image` in panel tiles (commit `ed8696b` on the branch
-  feat/panel-image-tile, to merge in main), with its compiled module
+  `:image` in panels, toasts and the HUD (commit `327f705` or
+  later), with its compiled module
   `rary-core`;
 - files in `org-agenda-files`.
 
@@ -632,8 +632,8 @@ them all back.
 
 ### Weather of the day
 
-Below the date at the top, a small sign gives the weather of the load
-of the day, with the thresholds of the month view: sun (less than half
+Below the date at the top, a small icon gives the weather of the load
+of the day, with the images and the thresholds of the month view: sun (less than half
 of the free hours), cloud, storm (more than the free hours). The
 pointer on it gives the load in the echo area, for example « Charge :
 6 h 30 sur 8 h libres » (Load: 6 h 30 of 8 free hours). Tadidy
@@ -1329,9 +1329,6 @@ screenshots of `make shots`.
   rary). The images stay complete. In a window less than 560 pixels
   high, the weather of a week with three rows of images goes out of
   the top of the view.
-- The HUD of rary shows text only: the weather and the moon below the
-  date are text signs in the colors of the month view, not its
-  images. The panels and the toast use the images.
 - The sky of tasks takes its height from the window when it shows: in
   a very low and wide window, it comes down near the platforms of
   level 3.
