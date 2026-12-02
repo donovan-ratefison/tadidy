@@ -72,6 +72,45 @@ Tadidy needs rary at commit `56bfd42` or later (panels and toasts).
 
 - The month view follows the changes of Org, as the road does.
 
+### Rituals and the sky of tasks
+
+- The sky of tasks: the open tasks with no date of all the agenda
+  files float as small clouds high in the sky, above the day at the
+  center of the view. 8 clouds at most, by priority, then a cloud
+  « +N » that opens the panel « À planifier ». The popover has
+  Planifier aujourd'hui, Choisir une date and Ouvrir.
+- Drag a cloud of the sky to the road: `SCHEDULED` on that day at that
+  time, or with no time at the height of the clouds of the day. Drag
+  an entry up into the sky: its `SCHEDULED` and its `DEADLINE` go
+  (`org-schedule` and `org-deadline` with `C-u`). An appointment with a
+  plain timestamp stays, with a toast that tells why.
+- `r` (and the Eye button) opens the ritual of the moment. Before
+  `tadidy-evening-hour` (17), the morning panel « Votre journée »: the
+  load of the day with its weather, the late tasks, the first 5 tasks
+  with no date, the buttons Aujourd'hui, Demain, Autre date… and
+  Abandonner, then « Commencer la journée » starts the review. The
+  first `M-x tadidy` of the day opens it (`tadidy-morning-ritual`).
+  After 17 h, the evening ritual: one card for each open entry of the
+  day, with Demain, Autre date…, Abandonner (the done keyword of a drop
+  of the file, else Archiver) and Garder. Then « Journée close », and a
+  moon below the date of a closed day that is not complete. The state
+  is in `~/.emacs.d/tadidy/state.eld`. The progress ring still starts
+  the review.
+- `M` (`tadidy-sweep`): the panel « Grand ménage » moves all the late
+  tasks to today or to tomorrow, in one undo step and one toast.
+- Below the date, the weather of the load of the day (sun, cloud,
+  storm), with the thresholds of the month view. The pointer on it
+  gives « Charge : 6 h 30 sur 8 h libres » in the echo area.
+- `tadidy-reminder-minutes` (10) before an entry with a time, a toast
+  « Dans 10 min : TITRE » with « Y aller », and the object reacts. One
+  reminder for each entry and each day.
+- The undo keeps a step of several entries (the sweep), and the undo of
+  two entries side by side no longer refuses the second one.
+- The load of a day takes the duration of an entry before its effort,
+  in the month view too. `tadidy-month-free-hours` is now in
+  `tadidy.el`.
+- New assets: `moon.svg` and `moon-dark.svg`.
+
 ## [0.1.0] - 2026-11-30
 
 The first version. Tadidy needs Emacs 32 with the canvas image type

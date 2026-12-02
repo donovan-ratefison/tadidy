@@ -20,15 +20,6 @@
 
 (require 'tadidy)
 
-(defcustom tadidy-month-free-hours 8
-  "Hours of work in one day, for the weather of the load.
-The load of a day is the sum of the minutes of its entries: the
-effort, else the duration, else `tadidy-default-duration'.  A load
-under half of these hours is light (sun), a load under these hours is
-medium (cloud), a larger load is heavy (storm)."
-  :type 'number
-  :group 'tadidy)
-
 (defconst tadidy-month--buffer "*tadidy mois*" "Name of the month buffer.")
 
 (defconst tadidy-month--tile '(200 . 150) "Size (W . H) of a tile in world units.")
@@ -135,18 +126,12 @@ The value has at least the first day."
 
 ;;;; Summary of a day
 
-(defun tadidy-month--minutes (entry)
-  "Return the load of ENTRY in minutes: its effort, its duration or a default."
-  (or (plist-get entry :effort)
-      (and (plist-get entry :end) (- (plist-get entry :end) (plist-get entry :start)))
-      tadidy-default-duration))
-
 (defun tadidy-month-summary (entries)
   "Return the summary of the ENTRIES of one day as a plist.
 Keys:
 - :total and :done, the number of entries and of done entries.
 - :meetings, the number of appointments (entries of kind timestamp).
-- :load, the sum of `tadidy-month--minutes'.
+- :load, the sum of `tadidy--minutes'.
 - :weather, `sun', `cloud' or `storm', see `tadidy-month-free-hours'.
   Nil without entries.
 - :images, up to 3 asset symbols: the entries with a mark first,
@@ -160,8 +145,7 @@ Keys:
   (let* ((open (seq-remove (lambda (e) (plist-get e :done)) entries))
          (marked (seq-filter (lambda (e) (plist-get e :mark)) entries))
          (rest (seq-remove (lambda (e) (plist-get e :mark)) entries))
-         (load (apply #'+ (mapcar #'tadidy-month--minutes entries)))
-         (ratio (/ load (* 60.0 tadidy-month-free-hours)))
+         (weather (tadidy--weather entries))
          (shown (take 3 (append
                          marked
                          (seq-filter (lambda (e) (plist-get e :done)) rest)
@@ -175,8 +159,8 @@ Keys:
           :done (- (length entries) (length open))
           :accomplished (tadidy--accomplished-p entries)
           :meetings (seq-count (lambda (e) (eq (plist-get e :kind) 'timestamp)) entries)
-          :load load
-          :weather (and entries (cond ((< ratio 0.5) 'sun) ((< ratio 1.0) 'cloud) (t 'storm)))
+          :load (car weather)
+          :weather (cdr weather)
           :mark (seq-find (lambda (mark) (seq-some (lambda (e) (eq (plist-get e :mark) mark)) marked))
                           '(fire important star heart))
           :images (mapcar #'tadidy-asset-for shown)

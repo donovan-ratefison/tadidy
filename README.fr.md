@@ -67,6 +67,7 @@ dessine la scène, en construit une.
 - [Lire le jour d'un coup d'œil](#lire-le-jour-dun-coup-dœil)
 - [Mouvement et clavier](#mouvement-et-clavier)
 - [Barre d'outils](#barre-doutils)
+- [Rituels et ciel des tâches](#rituels-et-ciel-des-tâches)
 - [Vue semaine](#vue-semaine)
 - [Vue du mois](#vue-du-mois)
 - [Éditeur d'entrée](#éditeur-dentrée)
@@ -113,6 +114,11 @@ dessine la scène, en construit une.
 - **Prendre du recul.** La vue semaine et la vue du mois montrent les
   objets marquants, la charge de chaque jour et les journées
   accomplies.
+- **Planifier le matin, clore le soir.** Les tâches sans date flottent
+  haut dans le ciel : glissez-en une sur la route pour la planifier.
+  `r` ouvre « Votre journée » le matin et passe en revue les entrées
+  ouvertes du jour le soir. `M` déplace d'un coup toutes les tâches en
+  retard.
 
 | La route du jour | La nuit |
 |---|---|
@@ -263,7 +269,8 @@ demande un cadre graphique. Dans un terminal, utilisez l'agenda Org
 | `m` | Vue du mois du jour du personnage |
 | `a` | Agenda Org du jour, dans une fenêtre à côté |
 | `p` | Plan des fichiers d'agenda, dans une fenêtre à côté |
-| `r` | Revue du jour |
+| `r` | Rituel du moment : « Votre journée » le matin, clore la journée le soir. Voir [Rituels et ciel des tâches](#rituels-et-ciel-des-tâches) |
+| `M` | « Grand ménage » : toutes les tâches en retard à aujourd'hui ou à demain, en une seule étape d'annulation |
 | `/` | Chercher une entrée dans tous les fichiers d'agenda, par titre ou étiquette. Voir [Lire le jour d'un coup d'œil](#lire-le-jour-dun-coup-dœil) |
 | `v` | Montrer ou cacher le titre de tous les objets. Sur un Emacs `pgtk`, tenir `Alt` les montre |
 | `?` | Panneau des touches sur le canevas, avec la touche Org de chaque commande |
@@ -323,6 +330,11 @@ Souris :
 - Glisser le bout droit d'une bande de durée (sous le sol) : l'heure de
   fin de l'entrée change. Voir
   [Lire le jour d'un coup d'œil](#lire-le-jour-dun-coup-dœil).
+- Glisser un nuage du ciel (une tâche sans date) sur la route : la
+  tâche reçoit un `SCHEDULED` ce jour à cette heure. Lâché à la hauteur
+  des nuages du jour : un `SCHEDULED` sans heure. Glisser une entrée
+  vers le haut du ciel : elle perd son `SCHEDULED` et son `DEADLINE`.
+  Voir [Rituels et ciel des tâches](#rituels-et-ciel-des-tâches).
 - Double clic sur le sol vide : le panneau de création à cette heure
   (voir [Ajouter avec le clic droit](#ajouter-avec-le-clic-droit)).
   Sur un nuage ou dans le ciel : entrée sans heure. Le modèle de capture est temporaire : vos
@@ -500,7 +512,7 @@ changez s'affiche.
 | Agenda | Le vrai agenda Org du jour affiché, dans une fenêtre à côté (`a`). Dans Org : `C-c a a` |
 | Plan | Les titres de niveau 1 et 2 des fichiers d'agenda, à côté (`p`). `RET` ou un clic ouvre le titre. Dans Org : `S-TAB` |
 | Plus | Nouvelle entrée (`c`, `org-capture`) |
-| Œil | Revue du jour (`r`) |
+| Œil | Rituel du moment (`r`), voir [Rituels et ciel des tâches](#rituels-et-ciel-des-tâches) |
 | Progression | Un anneau et « 6/11 » : les entrées faites du jour. Il suit chaque verbe. Un clic lance la revue du jour |
 | `?` | Panneau des touches sur le canevas, en deux colonnes |
 
@@ -509,10 +521,100 @@ semaine, comme leurs touches.
 
 ### Revue du jour
 
-`r` (ou le bouton Œil, ou l'anneau de progression) fait survoler la
-journée par la caméra, de 6 h à 23 h en 6 secondes environ. Elle
+L'anneau de progression (et « Commencer la journée » du rituel du
+matin) fait survoler la journée par la caméra, de 6 h à 23 h en 6 secondes environ. Elle
 s'arrête 0,6 s sur chaque entrée et montre sa bulle. Une touche
 arrête la revue, et la caméra revient au personnage.
+
+## Rituels et ciel des tâches
+
+### Ciel des tâches
+
+Les tâches ouvertes sans date (ni `SCHEDULED`, ni `DEADLINE`, ni
+horodatage actif) de tous les fichiers d'agenda flottent en petits
+nuages haut dans le ciel, au-dessus du jour au centre de la vue. Le
+ciel suit la date affichée en haut. Chaque nuage porte l'image de sa
+tâche, un peu plus petite, et respire doucement. L'ordre est la
+priorité, puis l'ordre des fichiers. Au-delà de 8 tâches, un nuage
+« +N » ouvre le panneau « À planifier » : choisissez une tâche, puis
+Aujourd'hui, Demain ou Choisir une date…. Les nuages du ciel ne sont
+pas des plateformes.
+
+- Pointeur sur un nuage : la bulle donne le titre et les boutons
+  Planifier aujourd'hui, Choisir une date et Ouvrir.
+- Glisser un nuage sur la route : `SCHEDULED` ce jour à cette heure.
+  Lâché à la hauteur des nuages du jour (les entrées sans heure) :
+  `SCHEDULED` sans heure.
+- Glisser un objet de la route, ou un nuage du jour, vers le haut du
+  ciel : `org-schedule` et `org-deadline` avec `C-u` retirent son
+  `SCHEDULED` et son `DEADLINE`. Un rendez-vous à horodatage simple,
+  une habitude, une entrée sexp et une entrée qui n'est pas une tâche
+  ouverte restent en place : un toast dit pourquoi.
+
+Chaque changement a un toast avec « Annuler ».
+
+### Rituel du matin
+
+`r` avant `tadidy-evening-hour` (17 h) ouvre le panneau « Votre
+journée ». Le premier `M-x tadidy` du jour l'ouvre aussi, quand
+`tadidy-morning-ritual` vaut t (par défaut). La date du dernier rituel
+du matin est dans `~/.emacs.d/tadidy/state.eld`.
+
+- En tête, la charge du jour : la somme des durées (fin moins début,
+  sinon l'`Effort`, sinon `tadidy-default-duration`) sur les heures
+  libres (`tadidy-month-free-hours`), avec l'icône de météo de la vue
+  du mois.
+- « En retard » : les entrées ouvertes avec un `SCHEDULED` ou un
+  `DEADLINE` avant aujourd'hui, sans les habitudes.
+- « À planifier » : les 5 premières tâches sans date.
+- Pour la ligne choisie : Aujourd'hui (`a`), Demain (`d`), Autre date…
+  (`o`) et Abandonner (`x`). Une entrée replanifiée garde son heure et
+  sa répétition.
+- « Commencer la journée » (`RET`) ferme le panneau et lance la revue
+  du jour.
+
+### Rituel du soir
+
+`r` après `tadidy-evening-hour` montre les entrées ouvertes du jour
+(sans les habitudes), une carte à la fois : le titre, l'heure,
+« 2 sur 5 », et quatre boutons :
+
+| Bouton | Touche | Action |
+|---|---|---|
+| Demain | `d` | L'entrée passe à demain, à la même heure |
+| Autre date… | `o` | Le panneau de date, puis l'entrée passe à cette date |
+| Abandonner | `x` | L'entrée prend le mot-clé fini d'abandon de son fichier : le premier mot-clé fini autre que DONE dans `org-todo-keywords` (CANCELLED, CANCELED, ANNULÉ...). Sans ce mot-clé, le bouton s'appelle Archiver et archive l'entrée |
+| Garder | `RET` | Rien ne change |
+
+Après la dernière carte, le toast dit « Journée close » et le jour est
+noté clos dans le fichier d'état. Un jour clos non accompli a une lune
+sous sa date. Une journée accomplie garde son étoile. `Échap` arrête le
+rituel.
+
+### Grand ménage
+
+`M` (`M-x tadidy-sweep`) ouvre le panneau « Grand ménage » : le nombre
+d'entrées en retard, et les boutons « Tout à aujourd'hui » et « Tout à
+demain ». Tous les changements forment une seule étape d'annulation :
+un seul toast, et « Annuler » (ou `C-/`) les remet tous.
+
+### Météo du jour
+
+Sous la date en haut, un petit signe donne la météo de la charge du
+jour, avec les seuils de la vue du mois : soleil (moins de la moitié
+des heures libres), nuage, orage (plus que les heures libres). Le
+pointeur dessus donne la charge dans la zone d'écho, par exemple
+« Charge : 6 h 30 sur 8 h libres ». Tadidy la calcule à la
+construction du jour, jamais à chaque image.
+
+### Rappel
+
+Tant qu'une fenêtre montre le jeu, une minuterie tourne à chaque
+minute. `tadidy-reminder-minutes` (10) avant une entrée à heure non
+faite, un toast dit « Dans 10 min : TITRE » avec le bouton « Y aller » :
+la caméra et le personnage vont à l'objet. L'objet joue sa réaction,
+comme quand le personnage est proche. Un seul rappel par entrée et par
+jour. Avec nil, aucun rappel.
 
 ## Vue semaine
 
@@ -910,7 +1012,8 @@ mot-clé ne compte pas. Quand la dernière passe à faite :
   la vue du mois, sa tuile porte une couronne.
 
 Une journée déjà accomplie à l'ouverture garde sa lueur, son étoile et
-sa couronne, sans feu d'artifice.
+sa couronne, sans feu d'artifice. Un jour que le rituel du soir a clos,
+et qui n'est pas accompli, a une lune sous sa date.
 
 ## Monde vivant
 
@@ -1041,7 +1144,10 @@ Formats SVG ou PNG. Pour le thème sombre, `NOM-dark.svg` remplace
 | `tadidy-asset-directories` | aucun | Dossiers des images personnelles |
 | `tadidy-image-library` | `~/.emacs.d/tadidy/images/` | Bibliothèque de vos images pour les menus, voir [Bibliothèque d'images](#bibliothèque-dimages) |
 | `tadidy-capture-target` | nil | Cible des entrées créées, au format de `org-capture-templates`. Avec nil : `org-default-notes-file` s'il est un fichier d'agenda, sinon le premier fichier d'agenda |
-| `tadidy-month-free-hours` | 8 | Heures de travail d'une journée, pour la météo de la charge |
+| `tadidy-month-free-hours` | 8 | Heures de travail d'une journée, pour la météo de la charge (vue du mois et sous la date) |
+| `tadidy-morning-ritual` | t | Le premier `M-x tadidy` du jour ouvre le rituel du matin |
+| `tadidy-evening-hour` | 17 | À partir de cette heure, `r` ouvre le rituel du soir au lieu du rituel du matin |
+| `tadidy-reminder-minutes` | 10 | Minutes avant une entrée à heure où un toast la rappelle. Nil : aucun rappel |
 | `tadidy-key-hold` | 0,12 | Sans le suivi des touches : secondes où une touche reste enfoncée après une répétition |
 | `tadidy-key-repeat-delay` | 0,45 | Sans le suivi des touches : délai de répétition du clavier en secondes, quand `xset` ne répond pas |
 | `rary-ambient-fps` | 12 | Option de rary : images par seconde au plus des objets animés au repos. 0 les arrête |
@@ -1131,6 +1237,12 @@ des captures de `make shots`.
   minimal de rary). Les images restent entières. Dans une fenêtre de
   moins de 560 pixels de haut, la météo d'une semaine à trois rangées
   d'images sort du haut de la vue.
+- L'affichage fixe (HUD) de rary ne montre que du texte : la météo et
+  la lune sous la date sont des signes texte aux couleurs de la vue du
+  mois, pas ses images. Les panneaux et le toast utilisent les images.
+- Le ciel des tâches prend sa hauteur dans la fenêtre au moment où il
+  s'affiche : dans une fenêtre très basse et large, il descend près des
+  plateformes de niveau 3.
 - Le suivi des touches demande un Emacs `pgtk`. Sans lui, une touche
   tenue est devinée par la répétition du clavier, et le saut a
   toujours sa hauteur maximale.

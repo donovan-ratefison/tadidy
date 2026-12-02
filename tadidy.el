@@ -386,35 +386,45 @@ DAY is done.  Return nil if ITEM has no heading."
            (duration (get-text-property 0 'duration item))
            (effort (get-text-property 0 'effort-minutes item)))
       (org-with-point-at hd
-        (let ((habit (org-is-habit-p)))
-          (list :marker (copy-marker hd)
-                :title (substring-no-properties
-                        (org-link-display-format (org-get-heading t t t t)))
-                :start start
-                :end (and start duration (+ start (round duration)))
-                :tags (mapcar (lambda (tag) (downcase (substring-no-properties tag)))
-                              (org-get-tags))
-                :todo (get-text-property 0 'todo-state item)
-                :done (and (or (org-entry-is-done-p)
-                               (and habit day
-                                    (memq day (nth 4 (ignore-errors (org-habit-parse-todo))))))
-                           t)
-                :effort (and effort (round effort))
-                :priority (org-element-property :priority (org-element-at-point))
-                :habit habit
-                :location (org-entry-get nil "LOCATION")
-                :person (org-entry-get nil "PERSON")
-                :links (tadidy--links)
-                :image (when-let* ((file (org-entry-get nil "TADIDY_IMAGE"))
-                                   (file (expand-file-name (string-trim file)))
-                                   ((file-readable-p file)))
-                         file)
-                :asset-name (when-let* ((name (org-entry-get nil "TADIDY_ASSET"))
-                                        ((not (string-blank-p name))))
-                              (intern (string-trim name)))
-                :scale (tadidy--parse-scale (org-entry-get nil "TADIDY_SCALE"))
-                :mark (tadidy--parse-mark (org-entry-get nil "TADIDY_MARK"))
-                :kind (tadidy--kind (get-text-property 0 'type item))))))))
+        (tadidy--entry-here start (and start duration (+ start (round duration)))
+                            (get-text-property 0 'todo-state item) (and effort (round effort))
+                            (tadidy--kind (get-text-property 0 'type item)) day)))))
+
+(defun tadidy--entry-here (start end todo effort kind &optional day)
+  "Return the entry plist of the heading at point.
+START and END are minutes after midnight or nil, TODO the keyword,
+EFFORT minutes or nil, KIND a symbol of `tadidy--kind' (or `sky' for a
+task without a date).  A habit with a done date on the absolute day
+DAY is done."
+  (let ((habit (org-is-habit-p)))
+    (list :marker (point-marker)
+          :title (substring-no-properties
+                  (org-link-display-format (org-get-heading t t t t)))
+          :start start
+          :end end
+          :tags (mapcar (lambda (tag) (downcase (substring-no-properties tag)))
+                        (org-get-tags))
+          :todo todo
+          :done (and (or (org-entry-is-done-p)
+                         (and habit day
+                              (memq day (nth 4 (ignore-errors (org-habit-parse-todo))))))
+                     t)
+          :effort effort
+          :priority (org-element-property :priority (org-element-at-point))
+          :habit habit
+          :location (org-entry-get nil "LOCATION")
+          :person (org-entry-get nil "PERSON")
+          :links (tadidy--links)
+          :image (when-let* ((file (org-entry-get nil "TADIDY_IMAGE"))
+                             (file (expand-file-name (string-trim file)))
+                             ((file-readable-p file)))
+                   file)
+          :asset-name (when-let* ((name (org-entry-get nil "TADIDY_ASSET"))
+                                  ((not (string-blank-p name))))
+                        (intern (string-trim name)))
+          :scale (tadidy--parse-scale (org-entry-get nil "TADIDY_SCALE"))
+          :mark (tadidy--parse-mark (org-entry-get nil "TADIDY_MARK"))
+          :kind kind)))
 
 (defvar tadidy--cache (make-hash-table :test #'equal)
   "Entries of one agenda file on one day, with their markers.
@@ -484,6 +494,86 @@ it again."
 This keeps the markers of the cache few."
   (maphash (lambda (key _) (unless (<= lo (cdr key) hi) (remhash key tadidy--cache)))
            tadidy--cache))
+
+(defvar tadidy--tasks-cache (make-hash-table :test #'equal)
+  "Open tasks of one agenda file: FILE to (STAMP SKY . LATE).
+STAMP is as in `tadidy--cache'.  See `tadidy--read-tasks'.")
+
+(defun tadidy--read-tasks (file)
+  "Return (SKY . LATE), the open tasks of FILE in the order of the file.
+A task is a heading with a TODO keyword that is not done, and not a
+habit.  SKY are the tasks without a date: no SCHEDULED, no DEADLINE
+and no active timestamp; their :kind is `sky'.  LATE are the tasks with
+a SCHEDULED or a DEADLINE before `org-today'; their :kind is
+`scheduled' or `deadline', and :abs is the absolute day of that date."
+  (with-current-buffer (org-get-agenda-file-buffer file)
+    (let ((today (org-today))
+          sky late)
+      (org-with-wide-buffer
+       (org-map-entries
+       (lambda ()
+         (when-let* ((todo (org-get-todo-state))
+                     ((not (or (org-entry-is-done-p) (org-is-habit-p)))))
+           (let* ((stamps (list (cons 'scheduled (org-entry-get nil "SCHEDULED"))
+                                (cons 'deadline (org-entry-get nil "DEADLINE"))))
+                  (past (seq-find (lambda (s) (and (cdr s) (< (org-time-string-to-absolute (cdr s)) today)))
+                                  stamps))
+                  (effort (when-let* ((text (org-entry-get nil org-effort-property)))
+                            (ignore-errors (round (org-duration-to-minutes text))))))
+             (cond ((not (or (cdar stamps) (cdadr stamps) (org-entry-get nil "TIMESTAMP")))
+                    (push (tadidy--entry-here nil nil todo effort 'sky) sky))
+                   (past
+                    (push (append (tadidy--entry-here nil nil todo effort (car past))
+                                  (list :abs (org-time-string-to-absolute (cdr past))))
+                          late))))))))
+      (cons (nreverse sky) (nreverse late)))))
+
+(defun tadidy--tasks (&optional files)
+  "Return (SKY . LATE), the open tasks of FILES, see `tadidy--read-tasks'.
+FILES defaults to the value of the function `org-agenda-files'.  SKY
+sorts by priority, then in the order of the files.  LATE sorts by
+date, the oldest first.  A file that did not change since the last
+read comes from `tadidy--tasks-cache'."
+  (let (sky late)
+    (dolist (file (or files (org-agenda-files)))
+      (let ((hit (gethash file tadidy--tasks-cache)))
+        (unless (and hit (equal (car hit) (tadidy--stamp file)))
+          (let ((tasks (tadidy--read-tasks file)))
+            (setq hit (puthash file (cons (tadidy--stamp file) tasks) tadidy--tasks-cache))))
+        (setq sky (append sky (cadr hit))
+              late (append late (cddr hit)))))
+    (cons (sort sky :key (lambda (e) (or (plist-get e :priority) org-priority-default)))
+          (sort late :key (lambda (e) (plist-get e :abs))))))
+
+(defcustom tadidy-month-free-hours 8
+  "Hours of work in one day, for the weather of the load.
+The load of a day is the sum of the minutes of its entries, see
+`tadidy--minutes'.  A load under half of these hours is light (sun),
+a load under these hours is medium (cloud), a larger load is heavy
+\(storm).  The month view and the date of the game show it."
+  :type 'number)
+
+(defun tadidy--minutes (entry)
+  "Return the load of ENTRY in minutes: its duration, its effort or a default.
+The duration is the end minus the start.  The default is
+`tadidy-default-duration'."
+  (or (and (plist-get entry :end) (plist-get entry :start)
+           (- (plist-get entry :end) (plist-get entry :start)))
+      (plist-get entry :effort)
+      tadidy-default-duration))
+
+(defun tadidy--weather (entries)
+  "Return (LOAD . WEATHER) for the ENTRIES of one day.
+LOAD is the sum of `tadidy--minutes'.  WEATHER is `sun', `cloud' or
+`storm' (see `tadidy-month-free-hours'), or nil without entries."
+  (let* ((load (apply #'+ (mapcar #'tadidy--minutes entries)))
+         (ratio (/ load (* 60.0 tadidy-month-free-hours))))
+    (cons load (and entries (cond ((< ratio 0.5) 'sun) ((< ratio 1.0) 'cloud) (t 'storm))))))
+
+(defun tadidy--load-text (load)
+  "Return the text of the load LOAD in minutes: \"Charge : 6 h 30 sur 8 h libres\"."
+  (format "Charge : %s sur %s libres" (tadidy--duration-text load)
+          (tadidy--duration-text (round (* 60 tadidy-month-free-hours)))))
 
 ;;;; Asset and label
 
@@ -1498,6 +1588,12 @@ the control in seconds, :limit the maximum time.")
 (defvar-local tadidy--dust-count 0 "Count of the puffs of dust, for their IDs.")
 (defvar-local tadidy--look 0.0 "Distance in x from the player to the look point of the view.")
 
+(defvar-local tadidy--sky-shown nil
+  "(K TASKS PLACE IDS): the day index, the tasks, the place and the node
+IDs of the sky.  PLACE is the value of `tadidy--sky-place'.")
+
+(defvar-local tadidy--reminder-timer nil "Timer of `tadidy--remind', or nil.")
+
 (defvar tadidy--life-enabled (not noninteractive)
   "Non-nil means that the timer of the ambient life can run.
 Emacs in batch mode has no screen: the tests set it.")
@@ -1602,7 +1698,8 @@ Then the selection hook does not record a click.")
   "*" #'tadidy-mark
   "a" #'tadidy-agenda
   "p" #'tadidy-outline
-  "r" #'tadidy-review
+  "r" #'tadidy-ritual
+  "M" #'tadidy-sweep
   "?" #'tadidy-help
   "q" #'quit-window
   "<double-mouse-1>" #'tadidy-mouse-open
@@ -1779,7 +1876,8 @@ the day before the previous one."
   "Add the nodes of day K with its ENTRIES, at the level of detail of the game.
 Keep the record of the day in `tadidy--days': a plist with :lod
 `game', :entries, :ids (the node IDs), :total and :done (the counts of
-the entries and of the done entries), :sparkles (the IDs of the
+the entries and of the done entries), :weather (the load and the
+weather of `tadidy--weather'), :sparkles (the IDs of the
 sparkles), :passes and :backdrop (of `tadidy-scene'), :bands (of
 `tadidy-layout') and :world (of `tadidy--world-of').  The faded nodes
 of a past day fade in 0.3 seconds.  The nodes go on top: call
@@ -1798,6 +1896,7 @@ of a past day fade in 0.3 seconds.  The nodes go on top: call
     (puthash k (list :lod 'game :entries entries :ids (mapcar (lambda (n) (plist-get n :id)) nodes)
                      :total (length entries)
                      :done (seq-count (lambda (e) (plist-get e :done)) entries)
+                     :weather (tadidy--weather entries)
                      :sparkles (mapcan (lambda (n) (and (plist-get (plist-get n :data) :sparkle)
                                                         (list (plist-get n :id))))
                                        nodes)
@@ -1907,8 +2006,9 @@ the game.  Then put the player on top."
 
 (defun tadidy--set-hud ()
   "Show the title and the help line of the game, or of the week view.
-An accomplished day of the player has a gold star below its date: see
-`tadidy--accomplished-p'.  The help line hides while a toast shows,
+Below the date of the game: the signs of `tadidy--hud-signs'.  Then
+show the tasks without a date in the sky, see `tadidy--sky-show'.
+The help line hides while a toast shows,
 see `tadidy--toast'.  Then update the toolbar: see
 `tadidy--update-toolbar'.  The title goes below the toolbar when the
 window is too narrow for the two side by side: see `tadidy--hud-top'."
@@ -1926,9 +2026,57 @@ window is too narrow for the two side by side: see `tadidy--hud-top'."
                    (unless (tadidy--toast-p)
                      (list (list (if tadidy--week (tadidy--week-help-line) (tadidy--help-line))
                                  0.5 -12 'center 10 (tadidy--color :cream dark))))
-                   (and (not tadidy--week)
-                        (tadidy--accomplished-p (plist-get (gethash tadidy--seen tadidy--days) :entries))
-                        (list (list "★" 0.5 (+ top 24) 'center 16 (tadidy--color :gold dark))))))))
+                   (and (not tadidy--week) (tadidy--hud-signs top dark)))))
+  (tadidy--sky-show))
+
+(defconst tadidy--weather-signs '((sun "☀" :gold) (cloud "☁" :slate) (storm "☈" :coral))
+  "Text and color key of each weather of the load, below the date.")
+
+(defvar-local tadidy--weather-box nil
+  "(X0 X1 Y0 Y1), the box in canvas pixels of the weather below the date, or nil.
+See `tadidy--weather-hover'.")
+
+(defvar-local tadidy--weather-shown nil "Non-nil when the echo area gives the load.")
+
+(defun tadidy--hud-signs (top dark)
+  "Return the HUD items below the date, at TOP + 24 pixels, for the theme DARK.
+They are the weather of the load of the day at the center of the view
+\(see `tadidy--weather'), and a gold star for an accomplished day (see
+`tadidy--accomplished-p'), else a moon for a day that the evening
+ritual closed (see `tadidy--closed-p').  With the two signs, the
+weather is at the left of the center.  Set `tadidy--weather-box'."
+  ;; ponytail: the HUD of rary takes texts only, so the signs are text
+  ;; glyphs in the colors of the month view, not the SVG images of the
+  ;; month view.  Use the images when the HUD of rary takes images.
+  (let* ((day (gethash tadidy--seen tadidy--days))
+         (weather (assq (cdr (plist-get day :weather)) tadidy--weather-signs))
+         (sign (cond ((tadidy--accomplished-p (plist-get day :entries)) (cons "★" :gold))
+                     ((tadidy--closed-p (tadidy--k-abs tadidy--seen)) (cons "☾" :muted))))
+         (y (+ top 24))
+         (win (get-buffer-window nil t))
+         (w (if win (window-body-width win t) 0))
+         ;; With the two signs, each one is 5 pixels from the center.
+         (gap (if (and weather sign (> w 0)) (/ 5.0 w) 0)))
+    (setq tadidy--weather-box
+          (and weather (> w 0)
+               (list (- (/ w 2) (if sign 28 14)) (+ (/ w 2) (if sign 0 14)) (+ top 20) (+ top 48))))
+    (delq nil (list (and weather
+                         (list (nth 1 weather) (- 0.5 gap) y (if sign 'right 'center) 15
+                               (tadidy--color (nth 2 weather) dark)))
+                    (and sign
+                         (list (car sign) (+ 0.5 gap) y (if weather 'left 'center) 16
+                               (tadidy--color (cdr sign) dark)))))))
+
+(defun tadidy--weather-hover (px py)
+  "Give the load of the day in the echo area while the pointer is on its weather.
+PX, PY is the canvas pixel of the pointer.  This is in
+`rary-pointer-move-functions'.  See `tadidy--hud-signs'."
+  (let ((on (pcase (and (not tadidy--week) tadidy--weather-box)
+              (`(,x0 ,x1 ,y0 ,y1) (and (<= x0 px x1) (<= y0 py y1))))))
+    (unless (eq on tadidy--weather-shown)
+      (setq tadidy--weather-shown on)
+      (when on
+        (message "%s" (tadidy--load-text (car (plist-get (gethash tadidy--seen tadidy--days) :weather))))))))
 
 (defun tadidy--resized (_window)
   "Place the HUD again for the new window size.
@@ -2025,9 +2173,9 @@ of a day from an end, plan `tadidy--sync-window' after this frame."
       (tadidy--sync-later))))
 
 (defun tadidy--cancel-timers ()
-  "Cancel the timers of the road, the week view, the life and the toast."
+  "Cancel the timers of the road, the week view, the life, the toast, the reminder."
   (dolist (sym '(tadidy--live-timer tadidy--sync-timer tadidy--week-timer tadidy--life-timer
-                 tadidy--toast-timer))
+                 tadidy--toast-timer tadidy--reminder-timer))
     (when (timerp (symbol-value sym))
       (cancel-timer (symbol-value sym)))
     (set sym nil)))
@@ -2089,6 +2237,7 @@ and show the start view.  The next day loads after the first frame."
   ;; No outline: the title is on the sky and the help line on the ground.
   (rary-set-hud-style nil 0)
   (tadidy--life-forget)
+  (setq tadidy--sky-shown nil)
   (setq tadidy--days (make-hash-table)
         tadidy--origin (calendar-absolute-from-gregorian date)
         tadidy--week nil
@@ -2110,6 +2259,7 @@ and show the start view.  The next day loads after the first frame."
   (tadidy--set-hud)
   (tadidy--sync-later)
   (tadidy--start-view 0)
+  (tadidy--reminder-start)
   (tadidy--life-wake t))
 
 (defun tadidy--put-player (k)
@@ -2159,8 +2309,9 @@ Keep its selected item and the item of the player, by their markers."
 (defun tadidy--build (&optional force)
   "Read the loaded days from Org and draw the days that changed.
 FORCE non-nil draws all the loaded days again.  The other days keep
-their nodes.  The player keeps its place.  In the week view, draw the
-week again."
+their nodes.  The player keeps its place.  The sky shows the tasks
+without a date again, see `tadidy--sky-show'.  In the week view, draw
+the week again."
   (when (timerp tadidy--live-timer)
     (cancel-timer tadidy--live-timer)
     (setq tadidy--live-timer nil))
@@ -2187,7 +2338,8 @@ week again."
         (tadidy--set-hud)
         (tadidy--hover (rary-hovered) nil nil)
         (tadidy--place-handle))
-      (mapc #'tadidy--day-accomplished accomplished))
+      (mapc #'tadidy--day-accomplished accomplished)
+      (tadidy--sky-show))
     (tadidy--sync-later)))
 
 (defun tadidy--window-size (&optional zoom)
@@ -2925,7 +3077,8 @@ on the item: the popover covers the mark above the item.  A press on
 the cloud of an entry without time acts as a press on the entry, see
 `tadidy--cloud-item'.  A drag of the resize handle changes the size of
 the item.  A drag of the right end of a duration band changes the end
-of its entry: see `tadidy--band-drag'.  The player does not move."
+of its entry: see `tadidy--band-drag'.  A drag of a cloud of the sky
+plans its task: see `tadidy--sky-drag'.  The player does not move."
   (interactive "e")
   (setq tadidy--dragging t
         tadidy--fixed nil
@@ -2938,7 +3091,7 @@ of its entry: see `tadidy--band-drag'.  The player does not move."
                          ('nil (let ((w (rary-pixel-to-world px py)))
                                  (tadidy--cloud-item (car w) (cdr w)))))))
         (if (not id)
-            (or (tadidy--band-drag event) (rary-mouse-down event))
+            (or (tadidy--band-drag event) (tadidy--sky-drag event) (rary-mouse-down event))
           (rary-hide-popover)
           ;; ponytail: rary has no public way to start the drag of a node.
           (cl-letf (((symbol-function 'rary-hit) (lambda (&rest _) (list 'node id 'body))))
@@ -3025,7 +3178,8 @@ ID, TITLE, SUBTITLE and ACCENT are as in `rary-show-popover'."
 (defun tadidy--hover (hit _px _py)
   "Show the popover of the item under the pointer.
 HIT is the element under the pointer, as `rary-hit' returns it.  The
-player, the badges and the resize handle give their item.  The handle
+player, the badges and the resize handle give their item.  A cloud of
+the sky gives its task, see `tadidy--sky-popover'.  The handle
 under the pointer has its image `handle-hover'.  The popover stays
 while the pointer is on it, and goes away on the rest of the board."
   (when-let* ((handle (rary-node "handle"))
@@ -3036,6 +3190,10 @@ while the pointer is on it, and goes away on the rest of the board."
       (rary-update-node "handle" :image file)))
   (pcase hit
     (`(popover . ,_) nil)
+    (`(node ,(and id (guard (tadidy--sky-main id))) . ,_)
+     (tadidy--hover-item nil)
+     (unless (equal (tadidy--sky-main id) (rary-popover))
+       (tadidy--sky-popover (tadidy--sky-main id))))
     (_ (let ((id (and (eq (car hit) 'node) (tadidy--item-id (cadr hit)))))
          (tadidy--hover-item (and (not (equal (cadr hit) "player")) id))
          (cond ((not id) (rary-hide-popover))
@@ -3043,8 +3201,9 @@ while the pointer is on it, and goes away on the rest of the board."
 
 (defun tadidy--popover-click (id key)
   "Run the button KEY of the popover of item ID.
-This is in `rary-popover-functions'."
-  (when (tadidy--item id)
+This is in `rary-popover-functions'.  A task of the sky has its own
+buttons, see `tadidy--sky-click'."
+  (when (and (not (tadidy--sky-click id key)) (tadidy--item id))
     (pcase key
       ('done (tadidy--done id))
       ('reschedule (tadidy--reschedule id))
@@ -3078,6 +3237,16 @@ when the x is in the routines zone of a day.  See `tadidy--target'."
          (minutes (tadidy--target x 0 k)))
     (if (numberp minutes) (cons k minutes) 'out)))
 
+(defun tadidy--sky-line ()
+  "Return the y above which a drop is in the sky: the entry loses its dates.
+It is 50 units below the clouds of the sky, see `tadidy--sky-place'."
+  (+ (cdr (or (nth 2 tadidy--sky-shown) (tadidy--sky-place nil))) 50))
+
+(defun tadidy--in-sky-p (id)
+  "Return non-nil when the center of node ID is above `tadidy--sky-line'."
+  (let ((n (rary-node id)))
+    (< (+ (rary-node-y n) (/ (rary-node-h n) 2.0)) (tadidy--sky-line))))
+
 (defun tadidy--drag-text (x y text)
   "Show TEXT in bold centered on the world point X, Y, in the caption \"drag\"."
   (let ((markup (format "<span size=\"10pt\" weight=\"bold\" foreground=\"#%06x\">%s</span>"
@@ -3089,8 +3258,9 @@ when the x is in the routines zone of a day.  See `tadidy--target'."
 
 (defun tadidy--moved (op type id)
   "Follow the drag of item ID.  This is in `rary-change-functions'.
-Show the target day and time above the sprite, or \"sans heure\" for
-a habit above the pen, and hide the popover.  When the drag started on
+Show the target day and time above the sprite, \"sans heure\" for
+a habit above the pen, or \"À planifier\" in the sky (see
+`tadidy--in-sky-p'), and hide the popover.  When the drag started on
 the player, keep the item at its place.  A drag of the resize handle
 changes the size of its item: see `tadidy--resize-preview'.  OP and
 TYPE are the change."
@@ -3109,7 +3279,8 @@ TYPE are the change."
             (rary-hide-popover))
           (tadidy--drag-text (+ (rary-node-x node) (/ (rary-node-w node) 2.0))
                              (- (rary-node-y node) 24)
-                             (pcase (tadidy--node-target id)
+                             (pcase (if (tadidy--in-sky-p id) 'sky (tadidy--node-target id))
+                               ('sky "À planifier")
                                ('out (if (plist-get (tadidy--item id) :habit)
                                          "sans heure"
                                        "hors de la journée"))
@@ -3275,13 +3446,15 @@ see `tadidy--node-target'.  An entry without a time gets one.  A habit
 dropped in the pen loses its time.  Another entry dropped in the pen
 changes nothing.  A sexp entry and a habit without SCHEDULED change
 nothing.  The rules are in `tadidy--retime'.  The menu item \"Retirer
-l'heure\" removes the time."
+l'heure\" removes the time.  An entry dropped in the sky loses its
+dates: see `tadidy--in-sky-p' and `tadidy--unplan'."
   (let* ((item (tadidy--item id))
          (habit (plist-get item :habit))
          (start (plist-get item :start))
          (kind (plist-get item :kind))
          (target (tadidy--node-target id)))
-    (cond ((or (equal target (cons (tadidy--id-day id) start))
+    (cond ((tadidy--in-sky-p id) (tadidy--unplan id))
+          ((or (equal target (cons (tadidy--id-day id) start))
                (and (eq target 'out) habit (not start)))
            (tadidy--put-back id))
           ((and (eq target 'out) (not habit) (not (eq kind 'sexp)))
@@ -3471,20 +3644,30 @@ Return the editor buffer."
 The function of `tadidy--change' sets it.  The value `none' means no
 undo step for this verb.")
 
+(defvar tadidy--group nil
+  "Nil, or a cons (group . STEPS) while `tadidy--grouped' runs.
+Then `tadidy--undo-push' puts the steps in STEPS, and
+`tadidy--change-at' does not draw and shows no toast.")
+
 (defun tadidy--change (id fn label)
   "Call FN at the entry of item ID, save, and draw the days that changed.
+See `tadidy--change-at'."
+  (tadidy--change-at (plist-get (tadidy--item id) :marker) fn label))
+
+(defun tadidy--change-at (marker fn label)
+  "Call FN at the Org heading MARKER, save, and draw the days that changed.
 This is the single point of the verbs that write in Org.  Save the Org
 buffer only when it had no changes before.  Only the days with other
 entries get new nodes: see `tadidy--build'.  Keep the subtree of the
 entry for `tadidy-undo' (see `tadidy--undo-steps'), and show LABEL in a
-toast with the button Annuler.  FN can set `tadidy--undo-extra'."
-  (let* ((m (plist-get (tadidy--item id) :marker))
-         (buf (marker-buffer m))
+toast with the button Annuler.  FN can set `tadidy--undo-extra'.  In
+`tadidy--grouped', only call FN, save and keep the subtree."
+  (let* ((buf (marker-buffer marker))
          (modified (buffer-modified-p buf))
          (tadidy--undo-extra nil)
-         (region (org-with-point-at m (tadidy--subtree-region)))
+         (region (org-with-point-at marker (tadidy--subtree-region)))
          (before (tadidy--region-text region)))
-    (org-with-point-at m
+    (org-with-point-at marker
       (funcall fn))
     (unless modified
       (with-current-buffer buf
@@ -3494,8 +3677,22 @@ toast with the button Annuler.  FN can set `tadidy--undo-extra'."
           (tadidy--undo-push label region before)
         (set-marker (car region) nil)
         (set-marker (cdr region) nil))
-      (tadidy--build)
-      (tadidy--toast label undo))))
+      (unless tadidy--group
+        (tadidy--build)
+        (tadidy--toast label undo)))))
+
+(defun tadidy--grouped (label fn)
+  "Call FN, which runs verbs of `tadidy--change-at', as one undo step LABEL.
+Then draw the days that changed and show LABEL in one toast, with the
+button Annuler when a verb changed Org.  `tadidy-undo' undoes all the
+verbs together."
+  (let ((group (list 'group)))
+    (let ((tadidy--group group))
+      (funcall fn))
+    (when (cdr group)
+      (tadidy--undo-add (list :label label :group (cdr group))))
+    (tadidy--build)
+    (tadidy--toast label (and (cdr group) t))))
 
 (defun tadidy--done (id)
   "Mark the entry of item ID as done with `org-todo'.
@@ -3620,20 +3817,22 @@ the button Annuler of the toast puts the entry back and removes its
 copy from the archive file: see `tadidy--archive-undo'.  The other
 archive commands have no undo."
   (tadidy--vanish id)
-  (tadidy--change id
-                  (lambda ()
-                    (if (not (eq org-archive-default-command 'org-archive-subtree))
-                        (progn (org-archive-subtree-default)
-                               ;; ponytail: the undo knows the archive file only.
-                               (setq tadidy--undo-extra 'none))
-                      (let ((file (car (org-archive--compute-location
-                                        (or (org-entry-get nil "ARCHIVE" 'inherit) org-archive-location))))
-                            (title (org-get-heading t t t t)))
-                        (org-archive-subtree-default)
-                        (setq tadidy--undo-extra (tadidy--archive-undo file title)))))
-                  (concat "Archivé : " (plist-get (tadidy--item id) :title)))
+  (tadidy--change id #'tadidy--archive-here (concat "Archivé : " (plist-get (tadidy--item id) :title)))
   (message "Archivé. Dans Org : %s"
            (substitute-command-keys "\\<org-mode-map>\\[org-archive-subtree-default]")))
+
+(defun tadidy--archive-here ()
+  "Archive the entry at point with `org-archive-subtree-default'.
+Set `tadidy--undo-extra' for `tadidy--change-at', see `tadidy--archive'."
+  (if (not (eq org-archive-default-command 'org-archive-subtree))
+      (progn (org-archive-subtree-default)
+             ;; ponytail: the undo knows the archive file only.
+             (setq tadidy--undo-extra 'none))
+    (let ((file (car (org-archive--compute-location
+                      (or (org-entry-get nil "ARCHIVE" 'inherit) org-archive-location))))
+          (title (org-get-heading t t t t)))
+      (org-archive-subtree-default)
+      (setq tadidy--undo-extra (tadidy--archive-undo file title)))))
 
 (defun tadidy--archived (title)
   "Return a marker on the last heading TITLE with an ARCHIVE_TIME, or nil.
@@ -4218,16 +4417,18 @@ the road starts again at DATE: it becomes the day index 0."
 (defvar-local tadidy--toast-timer nil
   "Timer that shows the help line of the HUD again after a toast, or nil.")
 
-(defun tadidy--toast (text &optional undo)
+(defun tadidy--toast (text &optional undo &rest props)
   "Show TEXT in a toast of rary at the bottom of the current board.
 With UNDO non-nil, the toast has the button \"Annuler\" (hint C-/),
-which runs `tadidy-undo'.  Out of a board of rary, show TEXT in the
-echo area.  In the game, the help line of the HUD hides while the
-toast shows: the two are at the bottom center."
+which runs `tadidy-undo'.  PROPS are more keys of `rary-show-toast',
+for example :action, :callback and :icon.  Out of a board of rary,
+show TEXT in the echo area.  In the game, the help line of the HUD
+hides while the toast shows: the two are at the bottom center."
   (if (not (derived-mode-p 'rary-mode))
       (message "%s" text)
     (apply #'rary-show-toast text
-           (and undo (list :action "Annuler" :hint "C-/" :callback #'tadidy-undo)))
+           (append (and undo (list :action "Annuler" :hint "C-/" :callback #'tadidy-undo))
+                   props))
     (when (derived-mode-p 'tadidy-mode)
       (tadidy--set-hud)
       (unless (timerp tadidy--toast-timer)
@@ -4262,6 +4463,8 @@ A step is a plist:
 - :extra, nil or a function that `tadidy-undo' calls before it puts
   :before back.  It undoes a change in another place (the copy of an
   archived entry) and returns nil, or a text that tells why it cannot.
+A grouped step is a plist (:label LABEL :group STEPS): STEPS are steps
+as above, the last step first.  `tadidy--grouped' makes it.
 `tadidy--undo-push' adds a step, `tadidy-undo' takes the first step.")
 
 (defconst tadidy--undo-limit 50 "Maximum number of steps in `tadidy--undo-steps'.")
@@ -4285,28 +4488,53 @@ end of the subtree after a verb that adds text."
 (defun tadidy--undo-push (label region before)
   "Add the undo step LABEL for REGION (START . END), with the text BEFORE.
 The text of REGION now is the text :after of the step.  Keep
-`tadidy--undo-limit' steps at most."
-  (push (list :label label :start (car region) :end (cdr region) :before before
-              :after (tadidy--region-text region) :extra tadidy--undo-extra)
-        tadidy--undo-steps)
+`tadidy--undo-limit' steps at most.  From now on, a text that comes at
+START or at END is out of REGION: the undo of a step next to it does
+not change REGION."
+  (set-marker-insertion-type (car region) t)
+  (set-marker-insertion-type (cdr region) nil)
+  (let ((step (list :label label :start (car region) :end (cdr region) :before before
+                    :after (tadidy--region-text region) :extra tadidy--undo-extra)))
+    (if tadidy--group
+        (push step (cdr tadidy--group))
+      (tadidy--undo-add step))))
+
+(defun tadidy--undo-add (step)
+  "Put STEP first in `tadidy--undo-steps'.
+Keep `tadidy--undo-limit' steps at most: free the markers of the others."
+  (push step tadidy--undo-steps)
   (when-let* ((old (nthcdr (1- tadidy--undo-limit) tadidy--undo-steps)))
     (dolist (step (cdr old))
-      (set-marker (plist-get step :start) nil)
-      (set-marker (plist-get step :end) nil))
+      (dolist (s (or (plist-get step :group) (list step)))
+        (set-marker (plist-get s :start) nil)
+        (set-marker (plist-get s :end) nil)))
     (setcdr old nil)))
+
+(defun tadidy--undo-refusal (step)
+  "Return why the simple STEP cannot be undone, or nil.
+The buffer is closed, or the text changed since the verb."
+  (let ((start (plist-get step :start)))
+    (cond ((not (buffer-live-p (marker-buffer start)))
+           "Le fichier de l'entrée est fermé : rien n'est annulé")
+          ((not (equal (plist-get step :after) (tadidy--region-text (cons start (plist-get step :end)))))
+           "L'entrée a changé depuis : rien n'est annulé"))))
 
 (defun tadidy--undo-step (step)
   "Put the text :before of STEP back in its Org buffer, and save it.
 Save only when the buffer had no changes before.  Return nil, or a
 text that tells why nothing changes: the buffer is closed, the text
-changed since the verb, or the :extra function refuses."
+changed since the verb, or the :extra function refuses.  A grouped
+step undoes its steps one by one, the last step first, and stops at
+the first step that cannot be undone.  So a step in the subtree of
+another step goes back first."
+  (seq-some (lambda (s) (or (tadidy--undo-refusal s) (tadidy--undo-put s)))
+            (or (plist-get step :group) (list step))))
+
+(defun tadidy--undo-put (step)
+  "Undo the simple STEP, see `tadidy--undo-step'."
   (let ((start (plist-get step :start))
         (end (plist-get step :end)))
-    (cond ((not (buffer-live-p (marker-buffer start)))
-           "Le fichier de l'entrée est fermé : rien n'est annulé")
-          ((not (equal (plist-get step :after) (tadidy--region-text (cons start end))))
-           "L'entrée a changé depuis : rien n'est annulé")
-          ((and (plist-get step :extra) (funcall (plist-get step :extra))))
+    (cond ((and (plist-get step :extra) (funcall (plist-get step :extra))))
           (t (with-current-buffer (marker-buffer start)
                (let ((modified (buffer-modified-p)))
                  (save-excursion
@@ -4661,7 +4889,7 @@ non-nil while particles, salvos or the banner stay."
     (agenda tb-agenda tadidy-agenda "Agenda du jour" "\\[org-agenda] a")
     (outline tb-outline tadidy-outline "Plan des fichiers" "\\<org-mode-map>\\[org-shifttab]")
     (capture tb-capture tadidy-capture "Nouvelle entrée" "\\[org-capture]")
-    (review tb-review tadidy-review "Revue du jour" nil)
+    (review tb-review tadidy-ritual "Rituel du jour" nil)
     nil
     (progress icon-done tadidy-review nil nil)
     (help tb-help tadidy-help "Aide" nil))
@@ -4841,6 +5069,8 @@ RET or a click on a heading shows it in its Org buffer.  In Org,
                  "\\<org-mode-map>\\[org-set-property] TADIDY_MARK")
     (nil nil "glisser : replanifier à l'heure du point ; enclos : sans heure" "\\<org-mode-map>\\[org-schedule]")
     (nil nil "glisser le bout droit d'une bande de durée : heure de fin" "\\<org-mode-map>\\[org-schedule]")
+    (nil nil "glisser une entrée en haut du ciel : retirer ses dates" "C-u \\<org-mode-map>\\[org-schedule]")
+    (nil nil "glisser un nuage du ciel sur la route : planifier à cette heure" "\\<org-mode-map>\\[org-schedule]")
     (nil nil "vues semaine et mois : glisser une image sur un autre jour, même heure"
          "\\<org-mode-map>\\[org-schedule]")
     (nil nil "clic droit : ajouter ici, image, taille, marque, retirer l'heure" "\\[org-capture]")
@@ -4856,7 +5086,9 @@ RET or a click on a heading shows it in its Org buffer.  In Org,
                  "\\<org-agenda-mode-map>\\[org-agenda-week-view] \\[org-agenda-month-view]")
     (tadidy-agenda nil "agenda du jour" "\\[org-agenda] a")
     (tadidy-outline nil "plan des fichiers" "\\<org-mode-map>\\[org-shifttab]")
-    (tadidy-review nil "revue du jour")
+    (tadidy-ritual nil "rituel : votre journée le matin, clore la journée le soir")
+    (tadidy-sweep nil "grand ménage : tout le retard à aujourd'hui ou demain")
+    (nil nil "anneau de progression : survol du jour")
     (tadidy-search nil "chercher une entrée par titre ou étiquette")
     (tadidy-names nil "montrer ou cacher les noms ; Alt tenu (pgtk) : les montrer")
     (nil nil "bande rouge : conflit ; au survol, les deux titres et l'heure")
@@ -6117,6 +6349,633 @@ move: then the press selects a day."
               (tadidy--put-back id)))
           t)))))
 
+;;;;; Rituals and the sky of tasks
+
+;; The open tasks without a date float as small clouds high in the sky,
+;; above the day at the center of the view.  A drag gives them a date,
+;; and a drag of an entry up into the sky takes its dates away.  The
+;; morning ritual shows the load of the day, the late tasks and the
+;; tasks to plan.  The evening ritual goes through the open entries of
+;; the day, one card at a time, and closes the day.  `tadidy-sweep'
+;; moves all the late tasks at once, and a toast reminds an entry a few
+;; minutes before its start.
+
+(defcustom tadidy-morning-ritual t
+  "Non-nil means the morning ritual at the first \\[tadidy] of the day.
+The morning ritual is the panel \"Votre journée\", see `tadidy-ritual'.
+The day of the last morning ritual is in `tadidy--state-file'."
+  :type 'boolean)
+
+(defcustom tadidy-evening-hour 17
+  "Hour from which `tadidy-ritual' shows the evening ritual.
+Before this hour, it shows the morning ritual."
+  :type 'natnum)
+
+(defcustom tadidy-reminder-minutes 10
+  "Minutes before the start of an entry when a toast reminds it.
+Nil means no reminder.  See `tadidy--remind'."
+  :type '(choice (const :tag "Aucun rappel" nil) natnum))
+
+(defvar tadidy--state-file (locate-user-emacs-file "tadidy/state.eld")
+  "File of the state of the rituals, a plist (:morning ABS :closed DAYS).
+:morning is the absolute day of the last morning ritual, :closed the
+absolute days that the evening ritual closed.")
+
+(defvar tadidy--state-cache nil "(FILE . PLIST): the last read of `tadidy--state-file'.")
+
+(defun tadidy--state ()
+  "Return the plist of `tadidy--state-file', or nil without a file.
+Read the file only when it is not the file of `tadidy--state-cache'."
+  (unless (equal (car tadidy--state-cache) tadidy--state-file)
+    (setq tadidy--state-cache
+          (cons tadidy--state-file
+                (ignore-errors (with-temp-buffer
+                                 (insert-file-contents tadidy--state-file)
+                                 (read (current-buffer)))))))
+  (cdr tadidy--state-cache))
+
+(defun tadidy--state-put (key value)
+  "Give KEY the VALUE in the state of the rituals, and write `tadidy--state-file'."
+  (let ((state (plist-put (copy-sequence (tadidy--state)) key value))
+        (print-length nil)
+        (print-level nil))
+    (make-directory (file-name-directory tadidy--state-file) t)
+    (with-temp-file tadidy--state-file
+      (prin1 state (current-buffer)))
+    (setcdr tadidy--state-cache state)))
+
+(defun tadidy--closed-p (abs)
+  "Return non-nil when the evening ritual closed the absolute day ABS."
+  (memq abs (plist-get (tadidy--state) :closed)))
+
+(defun tadidy--today (&optional n)
+  "Return the date (MONTH DAY YEAR) of `org-today', plus N days."
+  (calendar-gregorian-from-absolute (+ (org-today) (or n 0))))
+
+;;;;;; Sky of tasks
+
+(defconst tadidy--sky-count 8
+  "Most tasks with a cloud in the sky.  A cloud \"+N\" gives the others.")
+
+(defconst tadidy--sky-step 84 "Horizontal step between two clouds of the sky.")
+
+(defun tadidy--sky-place (k)
+  "Return (CX . BOTTOM), the center x and the bottom of the sky of day K.
+CX and BOTTOM are for the clouds of the tasks without a date.  They
+are at the top of the start view of day K (see
+`tadidy--start-view-of'), 170 pixels below its top: below the date and
+its weather, above the clouds of the decor and the platforms, from
+y = -1100 to y = -430.  Without a graphic window, or for K nil, they
+are above 13:30 at y = -790."
+  ;; ponytail: the place comes from the window size when the sky shows:
+  ;; a low window puts the sky lower, near the platforms of level 3.
+  (pcase (and k (display-graphic-p) (tadidy--start-view-of k))
+    (`(,x ,y ,zoom) (cons (+ x (/ (car (tadidy--window-size zoom)) 2.0))
+                          (max -1100.0 (min -430.0 (+ y (/ 170.0 zoom))))))
+    (_ (cons (tadidy-time-x 810 (or k 0)) -790))))
+
+(defun tadidy--sky-nodes (place tasks)
+  "Return the node plists of the sky at PLACE with TASKS.
+PLACE is (CX . BOTTOM), see `tadidy--sky-place'.  The first
+`tadidy--sky-count' TASKS have a cloud with their image (see
+`tadidy-asset-for') at 0.75 of its size, and the others one cloud
+\"+N\".  The clouds are in a row centered on CX, one up and one down.
+They breathe with the frames of `cloud-puff'.  A node has :data (:sky
+INDEX :main ID): INDEX in TASKS, or `more' for the cloud \"+N\", and
+ID the node of its popover."
+  (let* ((dark (tadidy--dark-p))
+         (shown (take tadidy--sky-count tasks))
+         (more (- (length tasks) (length shown)))
+         (n (+ (length shown) (if (> more 0) 1 0)))
+         (cx (car place))
+         (bottom (cdr place))
+         (place (lambda (i) (+ cx (* tadidy--sky-step (- i (/ (1- n) 2.0))))))
+         (cloud (lambda (id x b data)
+                  (append (list :id id :kind 'image :x (- x 34) :y (- b 34) :w 68 :h 34 :title ""
+                                :image (tadidy-asset-file 'cloud-puff dark) :data data)
+                          (tadidy--frame-keys 'cloud-puff dark id))))
+         nodes)
+    (cl-loop for e in shown
+             for i from 0
+             do (let* ((x (funcall place i))
+                       (b (- bottom (* 14 (% i 2))))
+                       (id (format "sky%d" i))
+                       (data (list :sky i :main id))
+                       (asset (tadidy-asset-for e))
+                       (size (tadidy--size asset nil (* 0.75 (tadidy--factor e)))))
+                  (push (funcall cloud (concat id "-c") x b data) nodes)
+                  (push (append (list :id id :kind 'image :x (- x (/ (car size) 2.0))
+                                      :y (- b 14 (cdr size)) :w (car size) :h (cdr size) :title ""
+                                      :image (tadidy-asset-file asset dark) :data data)
+                                (tadidy--frame-keys asset dark id))
+                        nodes)))
+    (when (> more 0)
+      (let ((x (funcall place (length shown))))
+        (push (funcall cloud "sky-more" x bottom (list :sky 'more :main "sky-more")) nodes)
+        (push (tadidy--caption "sky-more-n" x (- bottom 28) 20
+                               (format "<span size=\"11pt\" weight=\"bold\" foreground=\"#%06x\">+%d</span>"
+                                       (tadidy--color :ink) more)
+                               60)
+              nodes)))
+    (nreverse nodes)))
+
+(defun tadidy--sky-show ()
+  "Show the open tasks without a date as clouds high in the sky.
+See `tadidy--tasks' and `tadidy--sky-nodes'.  The sky is above the day
+at the center of the view (`tadidy--seen'): it follows the date at the
+top.  Its place is `tadidy--sky-place'.  The clouds are not platforms.
+The week view has no sky.  Do nothing when the day, the tasks and the
+place did not change."
+  (let* ((k (and (not tadidy--week) tadidy--days (or tadidy--seen tadidy--day)))
+         (tasks (and k (car (tadidy--tasks))))
+         (place (and k (tadidy--sky-place k))))
+    (unless (equal (list k tasks place) (take 3 tadidy--sky-shown))
+      (let ((old (nth 3 tadidy--sky-shown))
+            (nodes (and tasks (tadidy--sky-nodes place tasks)))
+            (rary-inhibit-change-hooks t)
+            (rary-fx nil))
+        (when (member (rary-popover) old)
+          (rary-hide-popover))
+        (dolist (id old)
+          (remhash id tadidy--nodes))
+        (rary-delete-nodes (seq-filter #'rary-node old))
+        (dolist (n nodes)
+          (puthash (plist-get n :id) n tadidy--nodes))
+        (rary-add-nodes nodes)
+        (setq tadidy--sky-shown (list k tasks place (mapcar (lambda (n) (plist-get n :id)) nodes)))
+        (tadidy--raise)))))
+
+(defun tadidy--sky-main (id)
+  "Return the node ID of the popover of the sky node ID, or nil for another node."
+  (plist-get (plist-get (gethash id tadidy--nodes) :data) :main))
+
+(defun tadidy--sky-entry (id)
+  "Return the task of the sky node ID, or nil."
+  (let ((i (plist-get (plist-get (gethash id tadidy--nodes) :data) :sky)))
+    (and (integerp i) (nth i (nth 1 tadidy--sky-shown)))))
+
+(defun tadidy--sky-popover (id)
+  "Show the popover of the sky node ID.
+A task has its title and the buttons Planifier aujourd'hui, Choisir
+une date and Ouvrir.  The cloud \"+N\" tells that a click lists them."
+  (let ((dark (tadidy--dark-p)))
+    (if-let* ((e (tadidy--sky-entry id)))
+        (tadidy--show-popover
+         id (plist-get e :title) "À planifier"
+         (tadidy--color (cond ((eq (plist-get e :priority) ?A) :gold)
+                              ((eq (tadidy-asset-for e) 'monster) :coral)
+                              (t :slate))
+                        dark)
+         (list (list 'sky-today (tadidy-asset-file 'tb-today dark)
+                     (tadidy--tip "Planifier aujourd'hui" nil "\\<org-mode-map>\\[org-schedule]"))
+               (list 'sky-date (tadidy-asset-file 'tb-calendar dark) "Choisir une date")
+               (list 'sky-open (tadidy-asset-file 'icon-open dark) "Ouvrir")))
+      (rary-show-popover id (format "%d autres tâches à planifier"
+                                    (- (length (nth 1 tadidy--sky-shown)) tadidy--sky-count))
+                         "Clic : les choisir" (tadidy--color :slate dark) nil))))
+
+(defun tadidy--sky-click (id key)
+  "Run the button KEY of the popover of the sky node ID.
+Return non-nil when ID is a task of the sky."
+  (when-let* ((e (tadidy--sky-entry id)))
+    (pcase key
+      ('sky-today (tadidy--plan e (tadidy--today)))
+      ('sky-date (tadidy--triage e 'other #'ignore))
+      ('sky-open (rary-text-edit-entry (plist-get e :marker) nil (plist-get e :title) id)))
+    t))
+
+(defun tadidy--sky-target (x y)
+  "Return the drop target of a task at the world point X, Y.
+The value is `sky' above `tadidy--sky-line'; (K) for the day index K
+without a time, above the ground zone of `tadidy--target'; (K
+. MINUTES) on the road; `out' out of the hours of a day."
+  (let ((k (floor x (tadidy--day-width))))
+    (cond ((< y (tadidy--sky-line)) 'sky)
+          ((< y (- 25 tadidy-float-height)) (list k))
+          ((numberp (tadidy--target x y k)) (cons k (tadidy--target x y k)))
+          (t 'out))))
+
+(defun tadidy--sky-text (target)
+  "Return the text of the drop TARGET of `tadidy--sky-target', for the drag."
+  (pcase target
+    ('sky "À planifier")
+    ('out "hors de la journée")
+    (`(,k . ,m) (concat (tadidy--short-date (tadidy--k-date k)) " · "
+                        (if m (tadidy--hhmm m) "sans heure")))))
+
+(defun tadidy--sky-drag (event)
+  "Drag the cloud of a task of the sky under the press EVENT.
+Return nil when the press is not on the sky.  The image and its cloud
+follow the pointer, with the target above them (see
+`tadidy--sky-target').  A release on the road gives the task a
+SCHEDULED on that day at that time; on the zone of the clouds of the
+day, a SCHEDULED without a time (see `tadidy--plan').  A release in the
+sky, out of the hours or after a key changes nothing.  A click on the
+cloud \"+N\" shows the panel of all the tasks, see `tadidy--sky-panel'."
+  (pcase-let* ((`(,px . ,py) (rary--event-xy event))
+               (`(,kind ,hit . ,_) (rary-hit px py))
+               (main (and (eq kind 'node) (tadidy--sky-main hit))))
+    (when main
+      (select-window (posn-window (event-start event)))
+      (rary-hide-popover)
+      (let* ((entry (tadidy--sky-entry main))
+             (ids (list main (concat main "-c")))
+             (n (gethash main tadidy--nodes))
+             (w0 (rary-pixel-to-world px py))
+             (center (lambda (p) (cons (+ (plist-get n :x) (/ (plist-get n :w) 2.0) (- (car p) (car w0)))
+                                       (+ (plist-get n :y) (/ (plist-get n :h) 2.0) (- (cdr p) (cdr w0))))))
+             (rary-inhibit-change-hooks t)
+             (tadidy--dragging t)
+             (at (tadidy--track-mouse
+                  event
+                  (lambda (p)
+                    (when entry
+                      (dolist (id ids)
+                        (let ((m (gethash id tadidy--nodes)))
+                          (rary-move-node id (+ (plist-get m :x) (- (car p) (car w0)))
+                                          (+ (plist-get m :y) (- (cdr p) (cdr w0))))))
+                      (pcase-let ((`(,x . ,y) (funcall center p)))
+                        (tadidy--drag-text x (- y 40) (tadidy--sky-text (tadidy--sky-target x y)))))))))
+        (when (rary-node "drag")
+          (rary-delete-node "drag"))
+        (cond ((eq at 'click)
+               (if entry (tadidy--sky-popover main) (tadidy--sky-panel)))
+              ((and entry (consp at))
+               (pcase (pcase-let ((`(,x . ,y) (funcall center at))) (tadidy--sky-target x y))
+                 (`(,k . ,m) (tadidy--plan entry (tadidy--k-date k) m))
+                 ('out (tadidy--toast "Hors des heures de la journée : rien ne change")))))
+        ;; The nodes go back to the sky; a planned task left it.
+        (dolist (id ids)
+          (when (rary-node id)
+            (tadidy--put-back id)))
+        t))))
+
+(defun tadidy--sky-panel ()
+  "Show the panel \"À planifier\" of all the tasks without a date.
+See `tadidy--pick-panel'."
+  (tadidy--pick-panel
+   (lambda ()
+     (list "À planifier" "Les tâches sans date" nil
+           (list (list 'sky "Tâches" (car (tadidy--tasks))))))
+   '((today "Aujourd'hui" "a") (tomorrow "Demain" "d") (other "Choisir une date…" "o"))
+   (cons "Fermer" #'ignore)))
+
+(defun tadidy--unplan (id)
+  "Take the dates of the entry of item ID away: it goes to the sky.
+`org-schedule' and `org-deadline' with a prefix argument remove
+SCHEDULED and DEADLINE.  A sexp entry, a habit, an entry with an active
+timestamp (an appointment) and an entry that is not an open task stay
+where they are: a toast tells why.  See `tadidy--change'."
+  (let* ((item (tadidy--item id))
+         (why (cond ((eq (plist-get item :kind) 'sexp)
+                     "Date calculée par une expression : modifiez-la dans Org")
+                    ((plist-get item :habit) "Une habitude garde sa date")
+                    ((org-entry-get (plist-get item :marker) "TIMESTAMP")
+                     "Rendez-vous à date fixe : son horodatage reste, modifiez-le dans Org")
+                    ((or (not (plist-get item :todo)) (plist-get item :done))
+                     "Seule une tâche ouverte va dans le ciel"))))
+    (if why
+        (progn (tadidy--put-back id)
+               (tadidy--toast why))
+      (tadidy--change id (lambda () (org-schedule '(4)) (org-deadline '(4)))
+                      (concat "À planifier : " (plist-get item :title)))
+      (message "À planifier. Dans Org : C-u %s"
+               (substitute-command-keys "\\<org-mode-map>\\[org-schedule]")))))
+
+;;;;;; Plan, drop and pick
+
+(defun tadidy--stamp-minutes (stamp)
+  "Return (START . END) of the Org timestamp STAMP, minutes after midnight or nil."
+  (if (string-match "\\([0-9]\\{1,2\\}\\):\\([0-9]\\{2\\}\\)\\(?:-\\([0-9]\\{1,2\\}\\):\\([0-9]\\{2\\}\\)\\)?"
+                    stamp)
+      (let ((minutes (lambda (h m) (+ (* 60 (string-to-number (match-string h stamp)))
+                                      (string-to-number (match-string m stamp))))))
+        (cons (funcall minutes 1 2) (and (match-beginning 3) (funcall minutes 3 4))))
+    (list nil)))
+
+(defun tadidy--move-here (date &optional minutes)
+  "Give the entry at point the DATE (MONTH DAY YEAR).
+Each SCHEDULED and DEADLINE on or before `org-today' gets DATE, with
+its time and its repeater (see `tadidy--write-time').  Without them,
+the first active timestamp gets DATE and keeps its time.  Without a
+timestamp, the entry gets a SCHEDULED on DATE at MINUTES (minutes after
+midnight, or nil for no time)."
+  (let ((moved nil))
+    (dolist (kind '(scheduled deadline))
+      (when-let* ((stamp (org-entry-get nil (if (eq kind 'scheduled) "SCHEDULED" "DEADLINE")))
+                  ((<= (org-time-string-to-absolute stamp) (org-today))))
+        (pcase-let ((`(,start . ,end) (tadidy--stamp-minutes stamp)))
+          (tadidy--write-time kind start end date))
+        (setq moved t)))
+    (cond (moved)
+          ((org-entry-get nil "TIMESTAMP")
+           (pcase-let ((`(,start . ,end) (tadidy--stamp-minutes (org-entry-get nil "TIMESTAMP"))))
+             (tadidy--retime-stamp start end date)))
+          (t (org-schedule nil (tadidy--org-date date minutes))))))
+
+(defun tadidy--plan (entry date &optional minutes)
+  "Give the task ENTRY the DATE, see `tadidy--move-here', with undo and toast.
+MINUTES is the time of a task without a date.  An error shows in a
+toast."
+  (condition-case err
+      (let ((m (plist-get entry :marker)))
+        (unless (and (markerp m) (buffer-live-p (marker-buffer m)))
+          (user-error "L'entrée a changé : rien n'est replanifié"))
+        (tadidy--change-at m (lambda () (tadidy--move-here date minutes))
+                           (concat (format "Planifié au %s" (tadidy--short-date date))
+                                   (and minutes (concat " à " (tadidy--hhmm minutes)))
+                                   " : " (plist-get entry :title))))
+    (error (tadidy--toast (error-message-string err)))))
+
+(defun tadidy--cancel-word (marker)
+  "Return the keyword of a dropped task in the file of MARKER, or nil.
+It is the first done keyword of `org-todo-keywords' in that file that
+is not DONE, for example CANCELLED, CANCELED or ANNULÉ."
+  (and (markerp marker) (buffer-live-p (marker-buffer marker))
+       (with-current-buffer (marker-buffer marker)
+         (seq-find (lambda (k) (not (equal k "DONE"))) org-done-keywords))))
+
+(defun tadidy--drop-task (entry)
+  "Drop the task ENTRY: it gets the keyword of `tadidy--cancel-word'.
+Without that keyword in its file, archive it (see
+`tadidy--archive-here').  With undo and toast."
+  (condition-case err
+      (let ((m (plist-get entry :marker))
+            (title (plist-get entry :title)))
+        (unless (and (markerp m) (buffer-live-p (marker-buffer m)))
+          (user-error "L'entrée a changé : rien ne change"))
+        (if-let* ((word (tadidy--cancel-word m)))
+            (tadidy--change-at m (lambda () (org-todo word)) (concat "Abandonné : " title))
+          (tadidy--change-at m #'tadidy--archive-here (concat "Archivé : " title))))
+    (error (tadidy--toast (error-message-string err)))))
+
+(defun tadidy--triage (entry action then)
+  "Run ACTION on the task ENTRY, then call THEN with no argument.
+ACTION is `today' or `tomorrow' (see `tadidy--plan'), `other' (a date
+of the date panel, see `tadidy--read-date'; a cancel calls nothing),
+`drop' (see `tadidy--drop-task') or `keep' (no change)."
+  (pcase action
+    ('today (tadidy--plan entry (tadidy--today)))
+    ('tomorrow (tadidy--plan entry (tadidy--today 1)))
+    ('drop (tadidy--drop-task entry)))
+  (if (eq action 'other)
+      (tadidy--read-date (format "Replanifier « %s »" (plist-get entry :title)) (tadidy--today 1)
+                         (lambda (date)
+                           (tadidy--plan entry date)
+                           (funcall then)))
+    (funcall then)))
+
+(defun tadidy--pick-detail (task)
+  "Return the detail of the row of TASK in a panel of `tadidy--pick-panel'."
+  (pcase (plist-get task :kind)
+    ('sky "Sans date")
+    (kind (format "%s le %s" (if (eq kind 'deadline) "Échéance" "Prévue")
+                  (tadidy--short-date (calendar-gregorian-from-absolute (plist-get task :abs)))))))
+
+(defun tadidy--pick-panel (make actions primary)
+  "Show a panel of lists of tasks, with buttons that act on the chosen task.
+MAKE returns (TITLE SUBTITLE ICON GROUPS).  GROUPS is a list of (KEY
+LABEL TASKS): a section LABEL with the list KEY of the TASKS, or a dim
+text without TASKS.  One task of all the lists is chosen: a choice in
+a list clears the choice of the other lists.  ACTIONS are the buttons
+below the lists, (ACTION LABEL HINT): see `tadidy--triage'.  The label
+of `drop' is Archiver when the file of the task has no keyword of
+`tadidy--cancel-word'.  The HINT is also a key.  After an action, the
+panel shows the lists of MAKE again.  PRIMARY is (LABEL . FUNCTION):
+the primary button (RET) closes the panel and calls FUNCTION in the
+board."
+  (let ((board (current-buffer))
+        (cur 0)
+        groups tasks)
+    (cl-labels
+        ((choice (key es base)
+           (if (not es)
+               (list :type 'text :face 'dim :text "Rien.")
+             (list :type 'choice :key key :radio nil
+                   :value (and cur (<= base cur) (< cur (+ base (length es))) cur)
+                   :rows (seq-map-indexed (lambda (e i) (list :value (+ base i) :title (plist-get e :title)
+                                                              :detail (tadidy--pick-detail e)))
+                                          es))))
+         (spec ()
+           (pcase-let ((`(,title ,subtitle ,icon ,gs) (funcall make))
+                       (base 0))
+             (setq groups gs
+                   tasks (mapcan (lambda (g) (copy-sequence (nth 2 g))) gs)
+                   cur (and tasks (min (or cur 0) (1- (length tasks)))))
+             (let ((task (and cur (nth cur tasks))))
+               (list :title title :subtitle subtitle :icon icon :width 520
+                     :sections
+                     (append
+                      (mapcar (pcase-lambda (`(,key ,label ,es))
+                                (prog1 (list :label label :items (list (choice key es base)))
+                                  (setq base (+ base (length es)))))
+                              gs)
+                      (list (list :items
+                                  (list (list :type 'buttons
+                                              :buttons
+                                              (mapcar (pcase-lambda (`(,key ,label ,hint))
+                                                        (list :key key :hint hint :disabled (not task)
+                                                              :label (if (and (eq key 'drop) task
+                                                                              (not (tadidy--cancel-word
+                                                                                    (plist-get task :marker))))
+                                                                         "Archiver"
+                                                                       label)))
+                                                      actions))))))
+                     :buttons (list (list :key 'primary :label (car primary) :hint "RET" :primary t))))))
+         (again ()
+           (when (buffer-live-p board)
+             (with-current-buffer board
+               (if (rary-panel)
+                   (rary-panel-update (spec))
+                 (rary-show-panel (spec) #'answer)))))
+         (answer (action values)
+           (when (buffer-live-p board)
+             (with-current-buffer board
+               (pcase action
+                 ('change
+                  (when-let* ((new (seq-find (lambda (v) (and v (not (eql v cur))))
+                                             (mapcar (lambda (g) (alist-get (car g) values)) groups))))
+                    (setq cur new)
+                    (rary-panel-update (spec))))
+                 ('primary (funcall (cdr primary)))
+                 ('cancel nil)
+                 (_ (when-let* ((task (and cur (nth cur tasks))))
+                      (tadidy--triage task action #'again))))))))
+      (rary-show-panel (spec) #'answer))))
+
+;;;;;; Morning and evening
+
+(defun tadidy--morning ()
+  "Show the morning ritual: the panel \"Votre journée\".
+At the top, the load of today and its weather, see `tadidy--weather'.
+Then the late tasks and the first 5 tasks without a date (see
+`tadidy--tasks'), with the buttons Aujourd'hui, Demain, Autre date… and
+Abandonner for the chosen task (see `tadidy--pick-panel').  The button
+« Commencer la journée » closes the panel and starts `tadidy-review'."
+  (tadidy--pick-panel
+   (lambda ()
+     (let* ((today (tadidy--today))
+            (weather (tadidy--weather (tadidy-day-entries today)))
+            (tasks (tadidy--tasks)))
+       (list "Votre journée"
+             (concat (tadidy--date-text today) " · " (tadidy--load-text (car weather)))
+             (and (cdr weather)
+                  (tadidy-asset-file (intern (format "weather-%s" (cdr weather))) (tadidy--dark-p)))
+             (list (list 'late "En retard" (cdr tasks))
+                   (list 'sky "À planifier" (take 5 (car tasks)))))))
+   '((today "Aujourd'hui" "a") (tomorrow "Demain" "d") (other "Autre date…" "o") (drop "Abandonner" "x"))
+   (cons "Commencer la journée" #'tadidy-review)))
+
+(defun tadidy--morning-auto ()
+  "Show the morning ritual once a day, when `tadidy-morning-ritual' is non-nil.
+Note the day in `tadidy--state-file'."
+  (when (and tadidy-morning-ritual (not (eql (plist-get (tadidy--state) :morning) (org-today))))
+    (tadidy--state-put :morning (org-today))
+    (tadidy--morning)))
+
+(defun tadidy--evening ()
+  "Show the evening ritual: the open entries of today, one card at a time.
+The entries have a TODO keyword, are not done and are not habits.  A
+card gives the title, the time and the place in the list (\"2 sur 5\"),
+and the buttons Demain, Autre date…, Abandonner (or Archiver, see
+`tadidy--drop-task') and Garder.  After the last card, the day is
+closed: see `tadidy--close-day'.  Escape stops the ritual."
+  (let* ((board (current-buffer))
+         (entries (seq-filter (lambda (e) (and (plist-get e :todo) (not (plist-get e :done))
+                                               (not (plist-get e :habit))))
+                              (tadidy-day-entries (tadidy--today))))
+         (n (length entries))
+         (i 0))
+    (cl-labels
+        ((card ()
+           (when (buffer-live-p board)
+             (with-current-buffer board
+               (if (>= i n)
+                   (tadidy--close-day)
+                 (let ((e (nth i entries)))
+                   (rary-show-panel
+                    (list :title (plist-get e :title)
+                          :subtitle (format "%s · %d sur %d" (or (tadidy--when e) "sans heure") (1+ i) n)
+                          :icon (tadidy-asset-file 'moon (tadidy--dark-p))
+                          :width 460
+                          :buttons `((:key tomorrow :label "Demain" :hint "d")
+                                     (:key other :label "Autre date…" :hint "o")
+                                     (:key drop :label ,(if (tadidy--cancel-word (plist-get e :marker))
+                                                            "Abandonner"
+                                                          "Archiver")
+                                           :hint "x")
+                                     (:key keep :label "Garder" :hint "RET" :primary t))
+                          :footer "Échap : arrêter")
+                    #'answer))))))
+         (answer (action _values)
+           (when (and (memq action '(tomorrow other drop keep)) (buffer-live-p board))
+             (with-current-buffer board
+               (let ((e (nth i entries)))
+                 (setq i (1+ i))
+                 (tadidy--triage e action #'card))))))
+      (card))))
+
+(defun tadidy--close-day ()
+  "Close today: note it in `tadidy--state-file', show « Journée close ».
+A closed day that is not accomplished has a moon below its date, see
+`tadidy--hud-signs'."
+  (let ((today (org-today)))
+    (tadidy--state-put :closed (cons today (take 365 (remq today (plist-get (tadidy--state) :closed))))))
+  (tadidy--set-hud)
+  (apply #'tadidy--toast "Journée close" nil
+         (and (tadidy-asset-file 'moon) (list :icon (tadidy-asset-file 'moon (tadidy--dark-p))))))
+
+(defun tadidy-ritual ()
+  "Show the ritual of the moment of the day.
+Before `tadidy-evening-hour', the morning ritual: the load of the day,
+the late tasks and the tasks to plan, see `tadidy--morning'.  After
+it, the evening ritual: the open entries of today, one card at a time,
+see `tadidy--evening'."
+  (interactive)
+  (if (< (decoded-time-hour (decode-time)) tadidy-evening-hour)
+      (tadidy--morning)
+    (tadidy--evening)))
+
+;;;;;; Sweep
+
+(defun tadidy-sweep ()
+  "Show the panel « Grand ménage » with the number of late tasks.
+The buttons « Tout à aujourd'hui » and « Tout à demain » move all the
+late tasks (see `tadidy--tasks' and `tadidy--move-here'), in one undo
+step: one toast, and \\[tadidy-undo] puts them all back."
+  (interactive)
+  (let* ((board (current-buffer))
+         (late (cdr (tadidy--tasks)))
+         (n (length late))
+         (s (if (= n 1) "" "s")))
+    (rary-show-panel
+     (list :title "Grand ménage"
+           :sections `((:items ((:type text
+                                 :text ,(if late (format "%d entrée%s en retard." n s)
+                                          "Aucune entrée en retard.")))))
+           :buttons (append (and late '((:key today :label "Tout à aujourd'hui" :hint "a")
+                                        (:key tomorrow :label "Tout à demain" :hint "d")))
+                            '((:key close :label "Fermer" :hint "RET" :primary t))))
+     (lambda (action _values)
+       (when (and (memq action '(today tomorrow)) (buffer-live-p board))
+         (with-current-buffer board
+           (let ((date (tadidy--today (if (eq action 'today) 0 1))))
+             (tadidy--grouped (format "%d entrée%s replanifiée%s au %s" n s s (tadidy--short-date date))
+                              (lambda ()
+                                (dolist (task late)
+                                  (tadidy--plan task date)))))))))))
+
+;;;;;; Reminder
+
+(defvar-local tadidy--reminded nil
+  "Hash table of the entries that had their reminder: (ABS TITLE START) to t.")
+
+(defun tadidy--reminder-start ()
+  "Start the timer of `tadidy--remind' at each minute.
+Do nothing when `tadidy-reminder-minutes' is nil or the timer runs."
+  (when (and tadidy-reminder-minutes (not (timerp tadidy--reminder-timer)))
+    (setq tadidy--reminder-timer
+          (run-with-timer (- 60 (mod (float-time) 60)) 60 #'tadidy--remind (current-buffer)))))
+
+(defun tadidy--entry-id (entry abs)
+  "Return the item ID of ENTRY on the absolute day ABS.
+Return nil when the day is not loaded."
+  (seq-find (lambda (id) (equal (plist-get (tadidy--item id) :marker) (plist-get entry :marker)))
+            (plist-get (gethash (- abs tadidy--origin) tadidy--days) :ids)))
+
+(defun tadidy--reach (entry date)
+  "Show DATE and move the player to the item of ENTRY, see `tadidy--go'."
+  (let ((abs (calendar-absolute-from-gregorian date)))
+    (unless (and (not tadidy--week) (tadidy--entry-id entry abs))
+      (tadidy-goto date))
+    (when-let* ((id (tadidy--entry-id entry abs)))
+      (tadidy--go id))))
+
+(defun tadidy--remind (buf)
+  "Remind the next entry of today in the game BUF, when a window shows it.
+An entry with a time that is not done, and starts in
+`tadidy-reminder-minutes' or less, gets a toast « Dans 10 min : TITRE »
+with the button « Y aller » (see `tadidy--reach'), and its item reacts
+as when the player is near (see `tadidy--react').  An entry gets one
+reminder a day.  This is the function of `tadidy--reminder-timer'."
+  (when (and (buffer-live-p buf) tadidy-reminder-minutes (get-buffer-window buf 'visible))
+    (with-current-buffer buf
+      (pcase-let* ((`(,date . ,now) (tadidy--now))
+                   (abs (calendar-absolute-from-gregorian date))
+                   (key (lambda (e) (list abs (plist-get e :title) (plist-get e :start)))))
+        (unless tadidy--reminded
+          (setq tadidy--reminded (make-hash-table :test #'equal)))
+        (when-let* ((e (seq-find (lambda (e)
+                                   (and (plist-get e :start) (not (plist-get e :done))
+                                        (<= 0 (- (plist-get e :start) now) tadidy-reminder-minutes)
+                                        (not (gethash (funcall key e) tadidy--reminded))))
+                                 (tadidy-day-entries date))))
+          (puthash (funcall key e) t tadidy--reminded)
+          (tadidy--toast (format "Dans %d min : %s" (- (plist-get e :start) now) (plist-get e :title))
+                         nil :action "Y aller" :callback (lambda () (tadidy--reach e date)))
+          (when-let* ((id (and (not tadidy--week) (tadidy--entry-id e abs))))
+            (tadidy--react id)))))))
+
 ;;;;; Week view
 
 ;; The week view is a semantic zoom of the road: the camera goes back
@@ -6633,6 +7492,8 @@ game."
   "<remap> <tadidy-done>" #'tadidy-week-ignore
   "<remap> <tadidy-capture>" #'tadidy-week-ignore
   "<remap> <tadidy-review>" #'tadidy-week-ignore
+  "<remap> <tadidy-ritual>" #'tadidy-week-ignore
+  "<remap> <tadidy-sweep>" #'tadidy-week-ignore
   "<remap> <tadidy-delete>" #'tadidy-week-ignore
   "<remap> <tadidy-smaller>" #'tadidy-week-ignore
   "<remap> <tadidy-larger>" #'tadidy-week-ignore
@@ -6717,8 +7578,17 @@ Keys:
   the game on the selected day.
 - \\[tadidy-month-open-from-road] shows the month of the day, see `tadidy-month'.
 - \\[tadidy-agenda] shows the Org agenda of the day beside the game, \\[tadidy-outline] the
-  headings of the agenda files, \\[tadidy-review] flies the camera over the day,
-  \\[tadidy-help] shows the panel of the keys with the keys of Org.
+  headings of the agenda files, \\[tadidy-help] shows the panel of the keys with
+  the keys of Org.
+- \\[tadidy-ritual] shows the ritual of the moment: before `tadidy-evening-hour',
+  the morning panel « Votre journée » (the load of the day, the late
+  tasks and the tasks to plan), then a flight of the camera over the
+  day (`tadidy-review'); after it, the open entries of the day one by
+  one (tomorrow, other date, drop or keep), then the day is closed.
+  The first \\[tadidy] of the day shows the morning panel, see
+  `tadidy-morning-ritual'.
+- \\[tadidy-sweep] moves all the late tasks to today or to tomorrow, in one undo
+  step.
 - \\[tadidy-search] searches the entries of all the agenda files by title or tag,
   in a panel: see `tadidy-search'.
 - \\[tadidy-names] shows or hides the titles of all the items.  On a pgtk Emacs,
@@ -6727,7 +7597,8 @@ Keys:
 
 Toolbar: at the top right, a button for each command.  The tip of a
 button gives its key and the Org command that it teaches.  The ring
-\"6/11\" gives the done entries of the day; a click starts the review.
+\"6/11\" gives the done entries of the day; a click flies the camera over
+the day.  The button of the review shows the ritual of the moment.
 
 World:
 - Each entry has an image: see `tadidy-asset-for'.  The property
@@ -6763,7 +7634,16 @@ World:
 - When the last entry of a day (2 entries with a keyword at least) is
   done, the day is accomplished: fireworks and a banner, then a gold
   sky, a gold star below the date, and a crown in the week and the
-  month views.
+  month views.  A day that the evening ritual closed, and that is not
+  accomplished, has a moon below its date.
+- Below the date, the weather of the load of the day: sun, cloud or
+  storm, as in the month view (see `tadidy-month-free-hours').  The
+  pointer on it gives the load in the echo area.
+- The open tasks without a date are small clouds high in the sky, above
+  the day at the center of the view: 8 at most, then a cloud \"+N\"
+  that lists them all.  They are not platforms.
+- `tadidy-reminder-minutes' before an entry with a time, a toast
+  reminds it, with the button « Y aller », and its item reacts.
 
 Mouse:
 - Click an item: the player goes to it.  Double click an item to open
@@ -6802,6 +7682,11 @@ Mouse:
   `tadidy--band-drag'.
 - In the week view and in the month view, drag an image to another day:
   its entry gets that day and keeps its time.
+- Drag a cloud of the sky to the road: its task gets a SCHEDULED on
+  that day at that time; to the zone of the clouds of the day, a
+  SCHEDULED without a time.  Drag an entry up into the sky: it loses
+  its SCHEDULED and its DEADLINE.  An appointment (an active timestamp)
+  stays.
 
 The edit commands of rary do nothing here.
 
@@ -6823,6 +7708,7 @@ The edit commands of rary do nothing here.
   (add-hook 'rary-drop-functions #'tadidy--drop nil t)
   (add-hook 'rary-change-functions #'tadidy--moved nil t)
   (add-hook 'rary-view-changed-hook #'tadidy--view-moved nil t)
+  (add-hook 'rary-pointer-move-functions #'tadidy--weather-hover nil t)
   (add-hook 'window-size-change-functions #'tadidy--resized nil t)
   ;; A drop gives the time of the pointer: no snap to the other nodes.
   (setq-local rary-snap nil)
@@ -6844,10 +7730,12 @@ in `kill-buffer-hook' of the game buffer."
   (remove-function after-focus-change-function #'tadidy--focus-changed))
 
 ;;;###autoload
-(defun tadidy (&optional date)
+(defun tadidy (&optional date ritual)
   "Show the Org agenda of DATE as a platform game.
-DATE is (MONTH DAY YEAR).  The default is today.  Return the buffer."
-  (interactive)
+DATE is (MONTH DAY YEAR).  The default is today.  RITUAL non-nil (the
+interactive call) shows the morning ritual at the first call of the
+day, see `tadidy-morning-ritual'.  Return the buffer."
+  (interactive (list nil t))
   (when (and tadidy--need-graphic (not (display-graphic-p)))
     (user-error "Tadidy demande un cadre graphique. Ici, utilisez l'agenda : %s"
                 (substitute-command-keys "\\[org-agenda]")))
@@ -6857,7 +7745,9 @@ DATE is (MONTH DAY YEAR).  The default is today.  Return the buffer."
         (tadidy-mode)))
     (pop-to-buffer-same-window buf)
     (with-current-buffer buf
-      (tadidy-goto (or date (calendar-current-date))))
+      (tadidy-goto (or date (calendar-current-date)))
+      (when ritual
+        (tadidy--morning-auto)))
     buf))
 
 (provide 'tadidy)

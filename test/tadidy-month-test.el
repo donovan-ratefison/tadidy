@@ -146,8 +146,9 @@ The variable `file' is the copy, in `org-agenda-files'.  The cache is empty."
                                    '((:title "a" :start 600 :end 900) (:title "b" :effort 200)))
                                   :weather))))
   (tadidy-month-test--with-demo
-    ;; Today: 690 minutes for 8 hours.  Tomorrow: 150 minutes.
-    (should (= 690 (plist-get (tadidy-month-test--summary 11 18 2026) :load)))
+    ;; Today: 630 minutes for 8 hours (the duration of an entry wins
+    ;; over its effort).  Tomorrow: 150 minutes.
+    (should (= 630 (plist-get (tadidy-month-test--summary 11 18 2026) :load)))
     (should (eq 'storm (plist-get (tadidy-month-test--summary 11 18 2026) :weather)))
     (should (eq 'sun (plist-get (tadidy-month-test--summary 11 19 2026) :weather)))))
 

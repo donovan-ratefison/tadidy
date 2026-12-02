@@ -66,6 +66,7 @@ in parentheses the first time.
 - [Read the day at a glance](#read-the-day-at-a-glance)
 - [Movement and keyboard](#movement-and-keyboard)
 - [Toolbar](#toolbar)
+- [Rituals and the sky of tasks](#rituals-and-the-sky-of-tasks)
 - [Week view](#week-view)
 - [Month view](#month-view)
 - [Entry editor](#entry-editor)
@@ -110,6 +111,11 @@ in parentheses the first time.
   complete.
 - **See the large picture.** The week view and the month view show the
   important objects, the load of each day and the completed days.
+- **Plan in the morning, close in the evening.** The tasks with no date
+  float high in the sky: drag one to the road to plan it. `r` opens
+  « Votre journée » (Your day) in the morning and goes through the
+  open entries of the day in the evening. `M` moves all the late
+  tasks at once.
 
 | The road of the day | The night |
 |---|---|
@@ -257,7 +263,8 @@ the key is bound).
 | `m` | Month view of the day of the character |
 | `a` | Org agenda of the day, in a window next to the game |
 | `p` | Outline of the agenda files, in a window next to the game |
-| `r` | Review of the day |
+| `r` | Ritual of the moment: « Votre journée » (Your day) in the morning, close the day in the evening. See [Rituals and the sky of tasks](#rituals-and-the-sky-of-tasks) |
+| `M` | « Grand ménage » (Big sweep): all the late tasks to today or to tomorrow, in one undo step |
 | `/` | Search an entry in all the agenda files, by title or tag. See [Read the day at a glance](#read-the-day-at-a-glance) |
 | `v` | Show or hide the titles of all the objects. On a `pgtk` Emacs, hold `Alt` to show them |
 | `?` | Key panel on the canvas, with the Org key of each command |
@@ -313,6 +320,11 @@ Mouse:
 - Drag the right end of a duration band (below the ground): the end
   time of the entry changes. See
   [Read the day at a glance](#read-the-day-at-a-glance).
+- Drag a cloud of the sky (a task with no date) to the road: the task
+  gets a `SCHEDULED` on that day at that time. Released at the height
+  of the clouds of the day: a `SCHEDULED` with no time. Drag an entry
+  up into the sky: it loses its `SCHEDULED` and its `DEADLINE`. See
+  [Rituals and the sky of tasks](#rituals-and-the-sky-of-tasks).
 - Double click on the empty ground: the creation panel at this time
   (see [Add with a right click](#add-with-a-right-click)). On a cloud
   or in the sky: an entry with no time. The capture template is
@@ -492,7 +504,7 @@ key that you change shows.
 | Agenda | The real Org agenda of the day on the screen, in a window next to the game (`a`). In Org: `C-c a a` |
 | Outline | The level 1 and level 2 headings of the agenda files, next to the game (`p`). `RET` or a click opens the heading. In Org: `S-TAB` |
 | Plus | New entry (`c`, `org-capture`) |
-| Eye | Review of the day (`r`) |
+| Eye | Ritual of the moment (`r`), see [Rituals and the sky of tasks](#rituals-and-the-sky-of-tasks) |
 | Progress | A ring and « 6/11 »: the done entries of the day. It follows each verb. A click starts the review of the day |
 | `?` | Key panel on the canvas, in two columns |
 
@@ -501,10 +513,102 @@ week, as their keys do.
 
 ### Review of the day
 
-`r` (or the Eye button, or the progress ring) moves the camera over
-the day, from 06:00 to 23:00 in about 6 seconds. It stops 0.6 s on
+The progress ring (and « Commencer la journée », Start the day, of the
+morning ritual) moves the camera over the day, from 06:00 to 23:00 in about 6 seconds. It stops 0.6 s on
 each entry and shows its popover. A key stops the review, and the
 camera goes back to the character.
+
+## Rituals and the sky of tasks
+
+### Sky of tasks
+
+The open tasks with no date (no `SCHEDULED`, no `DEADLINE`, no active
+timestamp) of all the agenda files float as small clouds high in the
+sky, above the day at the center of the view. The sky follows the date
+at the top. Each cloud carries the image of its task, a little
+smaller, and breathes slowly. The order is the priority, then the
+order of the files. With more than 8 tasks, a cloud « +N » opens the
+panel « À planifier » (To plan): choose a task, then Aujourd'hui
+(Today), Demain (Tomorrow) or Choisir une date… (Choose a date). The
+clouds of the sky are not platforms.
+
+- Pointer on a cloud: the popover gives the title and the buttons
+  Planifier aujourd'hui (Plan today), Choisir une date (Choose a date)
+  and Ouvrir (Open).
+- Drag a cloud to the road: `SCHEDULED` on that day at that time.
+  Release it at the height of the clouds of the day (the entries with
+  no time): `SCHEDULED` with no time.
+- Drag an object of the road, or a cloud of the day, up into the sky:
+  `org-schedule` and `org-deadline` with `C-u` remove its `SCHEDULED`
+  and its `DEADLINE`. An appointment with a plain timestamp, a habit,
+  a sexp entry and an entry that is not an open task stay: a toast
+  tells why.
+
+Each change has a toast with « Annuler » (Undo).
+
+### Morning ritual
+
+`r` before `tadidy-evening-hour` (17 h) opens the panel « Votre
+journée » (Your day). The first `M-x tadidy` of the day opens it too,
+when `tadidy-morning-ritual` is t (the default). The date of the last
+morning ritual is in `~/.emacs.d/tadidy/state.eld`.
+
+- At the top, the load of the day: the sum of the durations (the end
+  minus the start, else the `Effort`, else `tadidy-default-duration`)
+  on the free hours (`tadidy-month-free-hours`), with the weather icon
+  of the month view.
+- « En retard » (Late): the open entries with a `SCHEDULED` or a
+  `DEADLINE` before today, with no habit.
+- « À planifier » (To plan): the first 5 tasks with no date.
+- For the chosen row: Aujourd'hui (`a`), Demain (`d`), Autre date…
+  (`o`, Other date) and Abandonner (`x`, Drop). A rescheduled entry
+  keeps its time and its repeater.
+- « Commencer la journée » (Start the day, `RET`) closes the panel and
+  starts the review of the day.
+
+### Evening ritual
+
+`r` after `tadidy-evening-hour` shows the open entries of the day
+(with no habit), one card at a time: the title, the time, « 2 sur 5 »
+(2 of 5), and four buttons:
+
+| Button | Key | Action |
+|---|---|---|
+| Demain (Tomorrow) | `d` | The entry goes to tomorrow, at the same time |
+| Autre date… (Other date) | `o` | The date panel, then the entry goes to that date |
+| Abandonner (Drop) | `x` | The entry gets the done keyword of a drop of its file: the first done keyword that is not DONE in `org-todo-keywords` (CANCELLED, CANCELED, ANNULÉ...). With no such keyword, the button is Archiver (Archive) and archives the entry |
+| Garder (Keep) | `RET` | No change |
+
+After the last card, the toast says « Journée close » (Day closed) and
+the day is noted as closed in the state file. A closed day that is not
+complete has a moon below its date. A complete day keeps its star.
+`Échap` (Escape) stops the ritual.
+
+### Big sweep
+
+`M` (`M-x tadidy-sweep`) opens the panel « Grand ménage » (Big sweep):
+the number of late entries, and the buttons « Tout à aujourd'hui »
+(All to today) and « Tout à demain » (All to tomorrow). All the
+changes are one undo step: one toast, and « Annuler » (or `C-/`) puts
+them all back.
+
+### Weather of the day
+
+Below the date at the top, a small sign gives the weather of the load
+of the day, with the thresholds of the month view: sun (less than half
+of the free hours), cloud, storm (more than the free hours). The
+pointer on it gives the load in the echo area, for example « Charge :
+6 h 30 sur 8 h libres » (Load: 6 h 30 of 8 free hours). Tadidy
+calculates it when it builds the day, never at each frame.
+
+### Reminder
+
+While a window shows the game, a timer runs at each minute.
+`tadidy-reminder-minutes` (10) before an entry with a time that is not
+done, a toast says « Dans 10 min : TITRE » (In 10 min: TITLE) with the
+button « Y aller » (Go there): the camera and the character go to the
+object. The object plays its reaction, as when the character is near.
+One reminder for each entry and each day. Nil stops the reminders.
 
 ## Week view
 
@@ -904,7 +1008,8 @@ does not count. When the last entry becomes done:
   month view, its tile has a crown.
 
 A day that is already complete when Tadidy opens keeps its glow, its
-star and its crown, with no fireworks.
+star and its crown, with no fireworks. A day that the evening ritual
+closed, and that is not complete, has a moon below its date.
 
 ## Living world
 
@@ -1032,7 +1137,10 @@ SVG or PNG formats. For the dark theme, `NAME-dark.svg` replaces
 | `tadidy-asset-directories` | none | Directories of your own images |
 | `tadidy-image-library` | `~/.emacs.d/tadidy/images/` | Library of your images for the menus, see [Image library](#image-library) |
 | `tadidy-capture-target` | nil | Target of the new entries, in the format of `org-capture-templates`. With nil: `org-default-notes-file` when it is an agenda file, else the first agenda file |
-| `tadidy-month-free-hours` | 8 | Work hours of a day, for the weather of the load |
+| `tadidy-month-free-hours` | 8 | Work hours of a day, for the weather of the load (month view and below the date) |
+| `tadidy-morning-ritual` | t | The first `M-x tadidy` of the day opens the morning ritual |
+| `tadidy-evening-hour` | 17 | From this hour, `r` opens the evening ritual in place of the morning ritual |
+| `tadidy-reminder-minutes` | 10 | Minutes before an entry with a time when a toast reminds it. Nil: no reminder |
 | `tadidy-key-hold` | 0.12 | With no key tracking: seconds that a key stays held after a repeat |
 | `tadidy-key-repeat-delay` | 0.45 | With no key tracking: repeat delay of the keyboard in seconds, when `xset` does not answer |
 | `rary-ambient-fps` | 12 | rary option: maximum frames per second of the animated objects at rest. 0 stops them |
@@ -1121,6 +1229,12 @@ screenshots of `make shots`.
   rary). The images stay complete. In a window less than 560 pixels
   high, the weather of a week with three rows of images goes out of
   the top of the view.
+- The HUD of rary shows text only: the weather and the moon below the
+  date are text signs in the colors of the month view, not its
+  images. The panels and the toast use the images.
+- The sky of tasks takes its height from the window when it shows: in
+  a very low and wide window, it comes down near the platforms of
+  level 3.
 - The key tracking needs a `pgtk` Emacs. With no key tracking, Tadidy
   guesses a held key from the keyboard repeat, and the jump always has
   its maximum height.
