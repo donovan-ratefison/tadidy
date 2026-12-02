@@ -123,6 +123,13 @@ panels with its action `month`, and `rary-appearance-changed-hook`).
   rocks `cave-rock`, fireflies. A room file keeps the layout of its
   kind: the memory palace (with its objects on the ground, no
   pedestals) or the project district.
+- In a room, the texts of the HUD (the breadcrumb and the help line)
+  are light with a dark outline: the top and the bottom of each room
+  are dark. The road keeps its colors.
+- The props of the ground (rocks, crystals, grates) keep 40 units away
+  from the objects, the ladders, the platforms and the base of the
+  tower. A workshop in the cave keeps its tower, its ladders, its
+  platforms and its workbench.
 - The help panel has the group « Salles secrètes ». It keeps 19 lines in
   each column: some rows of « Voir » are now one row for two keys, and
   the rows of the rooms are short.
