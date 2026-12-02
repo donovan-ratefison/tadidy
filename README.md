@@ -264,7 +264,8 @@ goes out of sight.
 
 At the first start, a guided tour shows in four toasts: walk with the
 arrows, open an entry (`RET`), mark it as done (`t`), drag an entry.
-Each step ends when you do its gesture. `Échap` (Escape) or the button
+Each toast also gives the Org key of the same gesture: « t (Org :
+C-c C-t) ». Each step ends when you do its gesture. `Échap` (Escape) or the button
 « Passer » (Skip) of the toast ends the tour for good
 (`tadidy-tour-done`). The button « Revoir la visite » (See the tour
 again) of the key panel (`?`) shows it again. The film of

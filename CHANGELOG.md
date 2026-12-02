@@ -10,6 +10,8 @@ panels with its action `month`, and `rary-appearance-changed-hook`).
 
 ### Org keys in Tadidy
 
+- The guided tour gives the Org key of each gesture: « t (Org : C-c C-t) »,
+  « RET ouvre l'entrée, comme dans l'agenda d'Org », « (Org : C-c C-s) » for the drag.
 - The keys of Org work in the game and in the month view, with the
   keys of Tadidy: `t` and `C-c C-t` mark the entry as done. Tadidy
   reads the keys of the Org commands when the board starts, from

@@ -5859,13 +5859,24 @@ close, the sheet shows again with the values of the user."
 ;;;;; Guided tour
 
 (defconst tadidy--tour-steps
-  '((walk "Visite 1/4 : tenez %s ou %s pour marcher" tadidy-left tadidy-right)
-    (open "Visite 2/4 : %s ouvre l'entrée près du personnage" rary-activate)
-    (done "Visite 3/4 : %s marque l'entrée comme faite" tadidy-done)
-    (drag "Visite 4/4 : glissez une entrée vers une autre heure pour la replanifier"))
-  "Steps of the guided tour: (GESTURE FORMAT COMMAND...).
-The toast of a step is FORMAT with the keys of the COMMANDs.  The step
-ends when the user makes GESTURE: see `tadidy--tour-step'.")
+  '((walk "Visite 1/4 : tenez %s ou %s pour marcher" nil tadidy-left tadidy-right)
+    (open "Visite 2/4 : %s ouvre l'entrée%s"
+          "\\<org-agenda-mode-map>\\[org-agenda-switch-to]" rary-activate)
+    (done "Visite 3/4 : %s%s marque l'entrée comme faite" "\\<org-mode-map>\\[org-todo]" tadidy-done)
+    (drag "Visite 4/4 : glissez pour replanifier%s" "\\<org-mode-map>\\[org-schedule]"))
+  "Steps of the guided tour: (GESTURE FORMAT ORG COMMAND...).
+The toast of a step is FORMAT with the keys of the COMMANDs, then the
+Org key of ORG, a spec for `substitute-command-keys' (see
+`tadidy--tour-org').  The step ends when the user makes GESTURE: see
+`tadidy--tour-step'.")
+
+(defun tadidy--tour-org (org short)
+  "Return the text of the Org key of ORG for a toast of the tour.
+SHORT is the key of Tadidy for the same verb.  The same key as SHORT
+gives \", comme dans l'agenda d'Org\", another key \" (Org : KEY)\".
+A toast holds about 60 characters: keep the steps short."
+  (let ((key (tadidy--keys org)))
+    (if (equal key short) ", comme dans l'agenda d'Org" (format " (Org : %s)" key))))
 
 (defconst tadidy--tour-pause 1.5
   "Seconds between the end of a step of the tour and the next step.
@@ -5885,9 +5896,10 @@ again."
 (defun tadidy--tour-show ()
   "Show the toast of the current step of the tour, with the button Passer."
   (pcase (car tadidy--tour)
-    (`(,_ ,text . ,commands)
-     (tadidy--show-toast (apply #'format text (mapcar #'tadidy--key commands))
-                         (list :action "Passer" :callback #'tadidy-tour-skip :timeout nil)))))
+    (`(,_ ,text ,org . ,commands)
+     (let ((keys (mapcar #'tadidy--key commands)))
+       (tadidy--show-toast (apply #'format text (append keys (and org (list (tadidy--tour-org org (car keys))))))
+                           (list :action "Passer" :callback #'tadidy-tour-skip :timeout nil))))))
 
 (defun tadidy--tour-step (gesture)
   "End the current step of the tour when GESTURE is its gesture.

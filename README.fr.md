@@ -267,7 +267,8 @@ Aucune entrée créée ne disparaît sans avertissement.
 
 Au premier lancement, une visite guidée passe en quatre toasts :
 marcher avec les flèches, ouvrir une entrée (`RET`), la marquer comme
-faite (`t`), glisser une entrée. Chaque étape se termine quand vous
+faite (`t`), glisser une entrée. Chaque toast donne aussi la touche
+Org du même geste : « t (Org : C-c C-t) ». Chaque étape se termine quand vous
 faites son geste. `Échap` ou le bouton « Passer » du toast termine la
 visite pour toujours (`tadidy-tour-done`). Le bouton « Revoir la
 visite » du panneau des touches (`?`) la relance. Le film de
