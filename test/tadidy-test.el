@@ -1595,7 +1595,7 @@ Return the item ID."
 
 (ert-deftest tadidy-test-showcase ()
   (let* ((read (lambda (file) (with-temp-buffer (insert-file-contents file) (buffer-string))))
-         (demo (funcall read tadidy-showcase--demo))
+         (demo (funcall read tadidy--demo))
          (org-agenda-files nil)
          (org-log-done nil)
          (log-done org-log-done)
@@ -1615,9 +1615,14 @@ Return the item ID."
               (accept-process-output nil 0.01)))
           ;; Each step ran: an error stops the film before the end.
           (should (equal (mapcar #'car (tadidy-showcase--script)) (nreverse names)))
-          ;; The film gives back the values of the session.
+          ;; The film does not change the options of the session: the game
+          ;; reads the copy of the demo, and Org logs the close in its buffer.
           (should-not org-agenda-files)
           (should (eq log-done org-log-done))
+          (should (equal (list tadidy-showcase--file)
+                         (buffer-local-value 'tadidy--local-files (get-buffer tadidy--buffer))))
+          (should (eq 'time (buffer-local-value 'org-log-done (find-buffer-visiting tadidy-showcase--file))))
+          (should-not (buffer-local-value 'tadidy--tour (get-buffer tadidy--buffer)))
           (should (string-match-p "^\\* DONE Lire la RFC 9110"
                                   (funcall read tadidy-showcase--file)))
           ;; The last entry of the day after tomorrow: an accomplished day.
@@ -1633,7 +1638,7 @@ Return the item ID."
             (should (string-match-p "^\\* Réunion avec Zoé.*\n\\(?:.*\n\\)*?:TADIDY_MARK: star" text))
             (should (string-match-p "^\\* Déjeuner\n:PROPERTIES:\n\\(?:.*\n\\)*?:TADIDY_SCALE: 1.6" text))
             (should-not (string-search "* Dentiste" text)))
-          (should (equal demo (funcall read tadidy-showcase--demo))))
+          (should (equal demo (funcall read tadidy--demo))))
       (tadidy-showcase-stop)
       (when (get-buffer tadidy--buffer)
         (kill-buffer tadidy--buffer))

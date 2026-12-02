@@ -103,7 +103,7 @@ entry, as in `tadidy-day-entries'."
 (defun tadidy-month-entries (days &optional files deadline)
   "Return the agenda entries of DAYS as an alist (ABS . ENTRIES).
 DAYS is a list of absolute days.  FILES is a list of Org files, the
-default is the value of the function `org-agenda-files'.  The files
+default is `tadidy--files'.  The files
 are prepared one time for all DAYS.  The entries of a day sort as in
 `tadidy-day-entries', and have no :marker.  DEADLINE is a time from
 `float-time', or nil: after it, the reading stops at the end of a day.
@@ -114,7 +114,7 @@ The value has at least the first day."
   ;; `tadidy-month--build' hide this cost.  Upgrade path: skip the days
   ;; that no active timestamp of the file names, when the file has no
   ;; repeater and no sexp.
-  (let ((files (or files (org-agenda-files)))
+  (let ((files (or files (tadidy--files)))
         (org-habit-show-all-today t)
         (org-agenda-buffer nil)
         (org-agenda-markers nil)

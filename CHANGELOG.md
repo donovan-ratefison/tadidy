@@ -13,8 +13,8 @@ Tadidy needs rary at commit `56bfd42` or later (panels and toasts).
   kind. An appointment with a plain timestamp gets a new date in its
   timestamp. It does not get a `SCHEDULED` line and does not show two
   times.
-- The film (`make showcase`) gives back `org-agenda-files` and
-  `org-log-done` at its end and when you stop it.
+- The film (`make showcase`) no longer leaves its values of
+  `org-agenda-files` and `org-log-done` in the session.
 - The editor of an entry draws the day again at its close, also after
   `M-x org-mode` in the editor.
 - `make elc` compiles all the Lisp files of rary that Tadidy loads,
@@ -47,6 +47,25 @@ Tadidy needs rary at commit `56bfd42` or later (panels and toasts).
   the Org keys. The month view has its own key panel. The side help
   buffer is gone.
 - The keys of the game do not move the character while a panel shows.
+
+### First start
+
+- All the reads go through one list of files (`tadidy--files`). A file
+  that does not exist does not stop the read: no question from Org,
+  and a toast « Fichier introuvable » one time in the session.
+- With no file to read, `M-x tadidy` shows a welcome panel: choose your
+  Org file (saved in `org-agenda-files`), or try a copy of the demo
+  with no change to your settings.
+- A new entry that would go to a file that Tadidy does not read: a
+  panel asks for one of the files that Tadidy reads, and saves it in
+  `tadidy-capture-target`.
+- A guided tour of four toasts at the first start: walk, open, done,
+  drag. `Échap` or « Passer » ends it for good (`tadidy-tour-done`),
+  the key panel shows it again.
+- Files changed out of Emacs: a buffer with no changes reverts, a
+  buffer with changes keeps them and a toast tells it.
+- The film no longer changes `org-agenda-files` or `org-log-done`: it
+  reads the copy of the demo in the game buffer only.
 
 ## [0.1.0] - 2026-11-30
 
