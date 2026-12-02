@@ -858,13 +858,42 @@ lumière.
   (0 est le sol, -80 le haut d'un socle). Un objet sans elles se pose
   sur le prochain socle libre de sa pièce. Tadidy les écrit au premier
   déplacement de l'objet seulement : lire le palais n'écrit rien.
+- Un objet va où vous le lâchez, même au plafond, mais rien ne flotte.
+  Tadidy choisit son accroche quand il dessine la pièce, d'après
+  `TADIDY_Y` seulement :
+  - le bas de l'objet est à moins de 40 unités au-dessus du sol ou d'un
+    socle : il se pose dessus, et `TADIDY_Y` reçoit la hauteur de cette
+    surface ;
+  - sinon, le haut de l'objet est à moins de 160 unités du plafond : il
+    pend du plafond par une chaîne dorée ;
+  - sinon, il est accroché au mur comme un tableau : un clou et un fil
+    en V.
+- Le panneau d'objet a deux colonnes. À gauche : Titre (obligatoire)
+  et Note (facultative : la première ligne du corps, sous le titre dans
+  le popover). À droite : Dessin, Taille (`TADIDY_SCALE`) et le bouton
+  « Gérer mes images… ». Le Dessin propose douze objets du palais
+  (Buste, Vase, Plante, Livres, Horloge, Clé, Coffre, Globe, Tableau,
+  Bougeoir, Miroir, Lanterne, dans `TADIDY_ASSET`), les images de votre
+  bibliothèque, « Image personnelle… » (avec l'interrupteur « Garder
+  l'image dans ma bibliothèque », dans `TADIDY_IMAGE`) et « Par
+  défaut ». Créer écrit tout en une seule étape d'annulation.
+- Le menu d'un objet (clic droit) a « Modifier l'objet… » : le même
+  panneau, avec les valeurs de l'objet et le bouton Enregistrer. Il a
+  aussi les puces Taille, comme le menu d'une entrée sur la route.
+- Déposez un fichier image (SVG ou PNG) depuis le gestionnaire de
+  fichiers sur une pièce : un objet apparaît sous le pointeur. Son
+  titre est le nom du fichier, son image une copie dans votre
+  bibliothèque.
 
 | Touche ou geste | Action | Commande Org |
 |---|---|---|
-| Glisser un objet dans sa pièce | Le déplacer : il se pose sur le sol ou sur le socle au-dessous | `org-set-property` |
+| Glisser un objet dans sa pièce | Le déplacer : il se pose sur le sol ou sur le socle juste au-dessous, sinon il reste à sa hauteur, pendu au plafond ou accroché au mur | `org-set-property` |
 | Glisser un objet dans une autre pièce | Le déplacer, et déplacer son sous-arbre sous le titre de cette pièce. Une seule étape d'annulation | `org-cut-subtree`, `org-paste-subtree` |
 | `r` | La promenade de mémoire : la caméra parcourt les pièces, s'arrête 1,5 s sur chaque objet dans l'ordre du fichier et montre son popover. Une touche l'arrête | |
-| `c` | Nouvel objet à la place du personnage, dans sa pièce | `org-insert-subheading` |
+| `c` | Nouvel objet à la place du personnage, dans sa pièce : le panneau d'objet | `org-insert-subheading` |
+| Double clic sur le fond, ou clic droit sur le fond puis « Nouvel objet… » | Nouvel objet à ce point, avec la même règle d'accroche | `org-insert-subheading` |
+| Clic droit sur un objet, « Modifier l'objet… » | Le panneau d'objet : titre, note, dessin et taille | `org-edit-headline`, `org-set-property` |
+| Déposer un fichier image sur une pièce | Nouvel objet sous le pointeur, avec cette image | `org-insert-subheading` |
 | Clic droit sur le fond, « Nouvelle pièce… » | Nouveau titre de niveau 1 à la fin du fichier | `org-insert-heading` |
 | `RET` | La fiche de l'entrée | |
 | `t`, `Suppr`, `C-/` | Fait, supprimer, annuler, comme sur la route | `org-todo`, `org-cut-subtree` |
@@ -1679,9 +1708,8 @@ des captures de `make shots`.
   souterrain, avec un toast.
 - Le palais et le quartier lisent l'heure quand ils se dessinent :
   l'aspect de nuit vient au prochain dessin de la salle.
-- Un objet du palais se pose sur le sol ou sur un socle. Une valeur de
-  `TADIDY_Y` entre les deux le laisse en l'air, hors de portée du
-  personnage.
+- Dans un palais secret (le décor de la grotte), les objets n'ont ni
+  socle ni accroche : ils se posent tous sur le sol.
 - Un atelier retrouve son entrée par sa place et son titre : un
   nouveau titre de l'entrée, depuis Org, ferme l'atelier.
 - Le souterrain lit son dossier quand il se dessine : un fichier créé

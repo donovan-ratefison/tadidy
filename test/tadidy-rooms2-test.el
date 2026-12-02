@@ -134,16 +134,16 @@ See `tadidy-rooms-test--with-game'.  The variable `room' is the file."
   (tadidy-rooms2-test--with-room "memoire.org" tadidy-rooms2-test--palace
     (tadidy-rooms2-test--enter room 'palace)
     (let ((entree (car (tadidy-rooms2-test--room "Entrée"))))
-      ;; A drop in the air of the same room: the object goes down to the floor.
+      ;; A drop a little above the floor of the same room: the object stands on it.
       (should (tadidy--movable-p (tadidy-rooms-test--item "Clé de la cave")))
-      (tadidy-rooms2-test--drag (tadidy-rooms-test--item "Clé de la cave") (+ entree 260) -300)
+      (tadidy-rooms2-test--drag (tadidy-rooms-test--item "Clé de la cave") (+ entree 260) -30)
       (should (string-search "** Clé de la cave\n:PROPERTIES:\n:TADIDY_X: 260\n:TADIDY_Y: 0\n:END:"
                              (tadidy-rooms2-test--text room)))
       (should (equal "Objet déplacé : Clé de la cave" (tadidy-test--toast)))
       (should (equal (cons (+ entree 260) 0)
                      (tadidy-rooms2-test--foot (tadidy-rooms-test--item "Clé de la cave"))))
-      ;; A drop above a pedestal: the object stands on it.
-      (tadidy-rooms2-test--drag (tadidy-rooms-test--item "Clé de la cave") (+ entree 350) -150)
+      ;; A drop a little above a pedestal: the object stands on it.
+      (tadidy-rooms2-test--drag (tadidy-rooms-test--item "Clé de la cave") (+ entree 350) -110)
       (should (string-search ":TADIDY_X: 350\n:TADIDY_Y: -80" (tadidy-rooms2-test--text room)))
       ;; The undo gives back the places of before.
       (tadidy-undo)
@@ -363,8 +363,9 @@ See `tadidy-rooms-test--with-game'.  The variable `room' is the file."
 (defun tadidy-rooms2-test--grounded ()
   "Check the props of the current place: each one on the ground stands on it.
 Its bottom is on the line of the ground, at 1 unit at most.  A check
-box of the workshop stands on the top of the workbench.  Return the
-number of the props on the ground."
+box of the workshop stands on the top of the workbench.  An object of
+the palace stands on a surface, or it has a hold: see
+`tadidy--palace-hold'.  Return the number of the props on the ground."
   (let ((n 0)
         (bench (nth 1 (plist-get tadidy--place-layout :bench))))
     (maphash (lambda (id node)
@@ -376,7 +377,12 @@ number of the props on the ground."
                    (cl-incf n)
                    (should (equal (list id 0) (list id (round bottom)))))
                  (when (plist-get (plist-get (plist-get node :data) :entry) :check)
-                   (should (equal (list id bench) (list id (round bottom)))))))
+                   (should (equal (list id bench) (list id (round bottom)))))
+                 (when-let* ((item (and (plist-get (plist-get (plist-get node :data) :entry) :object)
+                                        (tadidy--item id))))
+                   (should (or (plist-get item :hang)
+                               (tadidy-motion-surface-at tadidy--world (+ (plist-get node :x) (/ (plist-get node :w) 2.0))
+                                                         (round bottom)))))))
              tadidy--nodes)
     n))
 
