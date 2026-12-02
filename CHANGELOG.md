@@ -8,6 +8,48 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Tadidy needs rary at commit `327f705` or later (`:image` in panel
 tiles, panels, toasts and the HUD).
 
+### Rooms
+
+- A room is a view of Org under the road, never a separate base. The
+  stack of places is in the game buffer: entering puts a place on it,
+  leaving takes it off. A place gets its layout from a binding (a
+  function of the place, of the same form as `tadidy-layout`): the
+  motion, the popover, the bubble, the sheet, the verbs and the undo
+  work as on the road.
+- Each day has a manhole on the ground, after the habit pen. `↓` on it
+  goes down to the sewer: a vault of blue-gray bricks, running water,
+  lamps, pipes, grates and falling drops. The sewer has a door for
+  each Org file of the new option `tadidy-rooms-directory`, and the
+  door « Nouvelle salle… » (New room): a panel with a name and a kind
+  (memory palace or project district) makes the file with `#+TITLE:`
+  and `#+TADIDY_ROOM:`. The rooms themselves open in a later version.
+- An entry with subheadings or check boxes shows a small sign under the
+  pointer. `↓` near it, or « Entrer » (Enter) in its bubble, its
+  popover or its menu, opens its workshop: warm wood, a window with a
+  ray of light and dust. A tower has a floor for each subheading, from
+  the bottom up; a done subtask has a lit floor, and the tower gets its
+  roof when all is done. The check boxes are small objects on the
+  workbench. `t` marks a floor as done (with confetti) or toggles a
+  box, `RET` opens its sheet, `Suppr` deletes it, `c` makes a subtask
+  (`org-insert-subheading`), a drag of a floor moves its subtask
+  (`org-move-subtree-up`, `org-move-subtree-down`). All have undo.
+- An entry with the property `TADIDY_ROOM` has a door beside it. `↑`
+  opens its room: for now, the sewer, with the toast « Salle bientôt
+  disponible ».
+- `Échap` (Escape), or `↑` on the exit, goes back to the place of
+  before, with the character and the camera at their exact place. In
+  a room, the title is a breadcrumb; a click on a title goes back to
+  that place.
+- With `rary-run-transition` in rary, the way in is a short scene: the
+  character sinks into the manhole, an iris closes on it and opens on
+  the exit of the new place, and the character comes up. Without it,
+  the place changes at once. The keys of the game do not move the
+  character during the scene.
+- A change of the Org file draws the room again. When its source goes
+  away, Tadidy goes back to the place below, with a toast.
+- The help panel has the group « Salles secrètes ». It keeps 19 lines in
+  each column: some rows of « Voir » are now one row for two keys.
+
 ### The entry sheet
 
 - `RET`, the double click on an entry, and « Ouvrir » (Open) of the

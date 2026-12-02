@@ -396,7 +396,8 @@ DAY is done.  Return nil if ITEM has no heading."
 START and END are minutes after midnight or nil, TODO the keyword,
 EFFORT minutes or nil, KIND a symbol of `tadidy--kind' (or `sky' for a
 task without a date).  A habit with a done date on the absolute day
-DAY is done."
+DAY is done.  :inner is non-nil when the heading has subheadings or
+check boxes: it opens a workshop.  :room is the property TADIDY_ROOM."
   (let ((habit (org-is-habit-p)))
     (list :marker (point-marker)
           :title (substring-no-properties
@@ -425,6 +426,8 @@ DAY is done."
                         (intern (string-trim name)))
           :scale (tadidy--parse-scale (org-entry-get nil "TADIDY_SCALE"))
           :mark (tadidy--parse-mark (org-entry-get nil "TADIDY_MARK"))
+          :inner (and (tadidy--inner-p) t)
+          :room (org-entry-get nil "TADIDY_ROOM")
           :kind kind)))
 
 (defvar tadidy--cache (make-hash-table :test #'equal)
@@ -1009,7 +1012,8 @@ frames has the keys :frames, :fps and :phase (see `tadidy--frame-keys').
 A badge node has :data (:of ID), with ID the node of its
 item.  An item with a mark has the nodes of `tadidy--mark-nodes'.  A
 done item has 3 sparkle nodes with :data (:of ID :sparkle PHASE).
-The smoke above an open restaurant or clinic has :data (:of ID).
+The smoke above an open restaurant or clinic has :data (:of ID), and
+the door `room-door' beside an entry with the property TADIDY_ROOM too.
 Three clouds in the sky are nodes without data.  The night after
 `tadidy--dusk' and before `tadidy--dawn' has a blue veil above the
 nodes and stars; at night, the sun of now is a moon.  An accomplished
@@ -1280,6 +1284,11 @@ next."
                                 :data (list :of id))
                           (tadidy--frame-keys 'smoke look sid))
                   nodes)))
+        ;; The door of the room of the entry, beside it.
+        (when-let* ((door (and (plist-get it :room)
+                               (tadidy--room-node (concat id "-door") 'room-door (+ x w 4) (+ y h -60) look
+                                                  :data (list :of id)))))
+          (push door nodes))
         (dolist (badge badges)
           (push (list :id (format "%s-%s" id badge) :kind 'image
                       :x (- (+ x w) (* 0.7 bw) (* (setq k (1+ k)) (+ bw 2)))
@@ -1603,6 +1612,33 @@ IDs of the sky.  PLACE is the value of `tadidy--sky-place'.")
 
 (defvar-local tadidy--reminder-timer nil "Timer of `tadidy--remind', or nil.")
 
+(defvar-local tadidy--places nil
+  "Stack of the places that the player entered, the current place first.
+Nil on the road.  A place is a plist (:kind KIND :source SOURCE :title
+TITLE :back BACK).  KIND is a key of `tadidy--place-kinds'.  SOURCE is
+the marker of the entry of a workshop, the file of a room, or nil.
+BACK is (:body BODY :view VIEW :cam CAM), the player, the view of rary
+and the camera below this place, to give back at the exit: see
+`tadidy--set-back-view'.")
+
+(defvar-local tadidy--place-layout nil "The layout of the current place, or nil.")
+
+(defvar-local tadidy--place-life nil
+  "The ambient life of the current place: a list of `tadidy--motes-step', or nil.")
+
+(defvar-local tadidy--passing nil
+  "Time of the start of the pass to another place, or nil.
+See `tadidy--pass' and `tadidy--passing-p'.")
+
+(defvar-local tadidy--motes nil
+  "The drops or the motes of dust of the place: vectors [ID X Y VX VY END].")
+
+(defvar-local tadidy--next-mote 1.0 "Time of the life when the next mote comes.")
+
+(defvar-local tadidy--crumb-boxes nil
+  "((Y0 Y1) (X0 X1 DEPTH)...): the boxes in canvas pixels of the breadcrumb.
+See `tadidy--crumbs-place'.")
+
 (defvar tadidy--life-enabled (not noninteractive)
   "Non-nil means that the timer of the ambient life can run.
 Emacs in batch mode has no screen: the tests set it.")
@@ -1760,10 +1796,12 @@ This is the value of `rary-theme-function' in the game buffer."
 
 (defun tadidy--selected-or-error ()
   "Return the ID of the single selected item, else of the item near the player.
-Without such an item, signal a `user-error'."
-  (or (tadidy--selected)
-      (and tadidy--at (tadidy--item tadidy--at) tadidy--at)
-      (user-error "Choisissez d'abord une entrée")))
+Without such an item, or when it is not an Org entry (a door, the
+manhole), signal a `user-error'."
+  (let ((id (or (tadidy--selected) (and tadidy--at (tadidy--item tadidy--at) tadidy--at))))
+    (if (and id (plist-get (tadidy--item id) :marker))
+        id
+      (user-error "Choisissez d'abord une entrée"))))
 
 (defun tadidy--hhmm (minutes)
   "Return MINUTES after midnight as \"HH:MM\"."
@@ -1781,7 +1819,7 @@ Without such an item, signal a `user-error'."
 
 (defconst tadidy--key-names
   '(("<left>" . "←") ("<right>" . "→") ("<up>" . "↑") ("<down>" . "↓")
-    ("<delete>" . "Suppr") ("<deletechar>" . "Suppr") ("<backtab>" . "S-TAB")
+    ("<delete>" . "Suppr") ("<deletechar>" . "Suppr") ("<backtab>" . "S-TAB") ("<escape>" . "Échap")
     ("+" . "+") ("C-/" . "C-/"))
   "Names of keys for the help, the tips and the messages.
 A key with a name comes before the other keys of its command: + comes
@@ -2028,12 +2066,13 @@ the entries and of the done entries), :weather (the load and the
 weather of `tadidy--weather'), :sparkles (the IDs of the
 sparkles), :passes and :backdrop (of `tadidy-scene'), :bands (of
 `tadidy-layout') and :world (of `tadidy--world-of').  The faded nodes
-of a past day fade in 0.3 seconds.  The nodes go on top: call
+of a past day fade in 0.3 seconds.  The day has a manhole to the
+sewer, see `tadidy--manhole'.  The nodes go on top: call
 `tadidy--refresh-scene' after it."
   (let* ((layout (tadidy-layout entries k))
          (scene (tadidy-scene layout (tadidy--k-date k) (tadidy--dark-p) (tadidy--now)
                               (tadidy--prefix k)))
-         (nodes (plist-get scene :nodes)))
+         (nodes (append (plist-get scene :nodes) (tadidy--manhole layout k))))
     (dolist (n nodes)
       (puthash (plist-get n :id) n tadidy--nodes))
     (let ((rary-inhibit-change-hooks t))
@@ -2052,6 +2091,21 @@ of a past day fade in 0.3 seconds.  The nodes go on top: call
                      :bands (plist-get layout :bands)
                      :world (tadidy--world-of layout))
              tadidy--days)))
+
+(defun tadidy--manhole (layout k)
+  "Return the node of the manhole of day K with LAYOUT, in a list.
+The manhole lies on the ground just after the pen of the habits: an
+item that is not an Org entry.  \\<tadidy-mode-map>\\[tadidy-down] on it opens the sewer."
+  (let* ((x0 (plist-get layout :x0))
+         (pen (seq-filter #'tadidy--penned-p (plist-get layout :items)))
+         (x (if pen
+                (+ (apply #'max (mapcar (lambda (it) (+ (plist-get it :x) (plist-get it :w))) pen)) 60)
+              (+ x0 110)))
+         (item (tadidy--room-item 'room-manhole x 0 :title "Souterrain" :subtitle "Plaque d'égout"
+                                   :down (list :kind 'sewer))))
+    (when-let* ((node (tadidy--room-node (concat (tadidy--prefix k) "manhole") 'room-manhole
+                                         x (plist-get item :y) (tadidy--dark-p) :data (list :entry item))))
+      (list node))))
 
 (defun tadidy--unload-day (k)
   "Delete the nodes of day K and forget its record.
@@ -2159,22 +2213,35 @@ show the tasks without a date in the sky, see `tadidy--sky-show'.
 The help line hides while a toast shows,
 see `tadidy--toast'.  Then update the toolbar: see
 `tadidy--update-toolbar'.  The title goes below the toolbar when the
-window is too narrow for the two side by side: see `tadidy--hud-top'."
+window is too narrow for the two side by side: see `tadidy--hud-top'.
+In a place, the title is the breadcrumb: the date, then the places
+\(see `tadidy--crumbs'), and the help line is the line of the place."
   (tadidy--update-toolbar)
-  (pcase-let ((`(,k . ,night) (tadidy--seen-now)))
-    (setq tadidy--seen k
-          tadidy--hud-night night))
+  (unless tadidy--places
+    (pcase-let ((`(,k . ,night) (tadidy--seen-now)))
+      (setq tadidy--seen k
+            tadidy--hud-night night)))
   (let* ((dark (tadidy--dark-p))
-         (title (if tadidy--week (tadidy--week-title) (tadidy--date-text (tadidy--seen-date))))
+         (place (car tadidy--places))
+         (title (cond (tadidy--week (tadidy--week-title))
+                      (place (string-join (tadidy--crumbs) " › "))
+                      (t (tadidy--date-text (tadidy--seen-date)))))
          (top (tadidy--hud-top title)))
     (rary-set-hud (append
                    (list (list title 0.5 top 'center 15
-                               (tadidy--color (if (and tadidy--hud-night (not tadidy--week)) :cream :hud) dark)))
+                               (cond (place (tadidy--place-color (plist-get place :kind) :hud dark))
+                                     ((and tadidy--hud-night (not tadidy--week)) (tadidy--color :cream dark))
+                                     (t (tadidy--color :hud dark)))))
                    ;; A toast shows at the bottom center: no help line under it.
                    (unless (tadidy--toast-p)
-                     (list (list (if tadidy--week (tadidy--week-help-line) (tadidy--help-line))
+                     (list (list (cond (tadidy--week (tadidy--week-help-line))
+                                       (place (tadidy--place-help-line))
+                                       (t (tadidy--help-line)))
                                  0.5 -12 'center 10 (tadidy--color :cream dark))))
-                   (and (not tadidy--week) (tadidy--hud-signs top dark)))))
+                   (and (not tadidy--week) (not place) (tadidy--hud-signs top dark))))
+    (if place
+        (tadidy--crumbs-place top)
+      (setq tadidy--crumb-boxes nil)))
   (tadidy--sky-show))
 
 (defvar-local tadidy--weather-box nil
@@ -2217,7 +2284,7 @@ Set `tadidy--weather-box'."
   "Give the load of the day in the echo area while the pointer is on its weather.
 PX, PY is the canvas pixel of the pointer.  This is in
 `rary-pointer-move-functions'.  See `tadidy--hud-signs'."
-  (let ((on (pcase (and (not tadidy--week) tadidy--weather-box)
+  (let ((on (pcase (and (not (or tadidy--week tadidy--places)) tadidy--weather-box)
               (`(,x0 ,x1 ,y0 ,y1) (and (<= x0 px x1) (<= y0 py y1))))))
     (unless (eq on tadidy--weather-shown)
       (setq tadidy--weather-shown on)
@@ -2261,8 +2328,8 @@ Before the first HUD, it is the date of the player."
 A pan with the mouse, the wheel or the keys can show another day than
 the day of the player: the date of the HUD changes with the view, and
 the road loads the days around the view.  The date is cream over the
-night.  The week view keeps its title."
-  (unless tadidy--week
+night.  The week view keeps its title, and a place its breadcrumb."
+  (unless (or tadidy--week tadidy--places)
     (let ((seen (tadidy--seen-now)))
       (unless (equal seen (cons tadidy--seen tadidy--hud-night))
         (unless (eql (car seen) tadidy--seen)
@@ -2287,7 +2354,7 @@ does not change."
         (when (timerp tadidy--sync-timer)
           (cancel-timer tadidy--sync-timer))
         (setq tadidy--sync-timer nil)
-        (unless tadidy--week
+        (unless (or tadidy--week tadidy--places)
           (let* ((k (car tadidy--focus))
                  (s (or tadidy--seen k))
                  (gone (seq-filter (lambda (d) (and (> (abs (- d k)) 2) (> (abs (- d s)) 2)))
@@ -2306,17 +2373,19 @@ does not change."
   "Follow the day of the player after a step of the motion.
 When the player passes midnight, set `tadidy--date' and the date of
 the HUD at once.  When the player gets to another day, or to a third
-of a day from an end, plan `tadidy--sync-window' after this frame."
-  (let* ((x (tadidy-motion-state-x tadidy--body))
-         (focus (tadidy--focus-of x)))
-    (tadidy--view-moved)
-    (unless (equal focus tadidy--focus)
-      (setq tadidy--focus focus)
-      (unless (= (car focus) tadidy--day)
-        (setq tadidy--day (car focus)
-              tadidy--date (tadidy--k-date tadidy--day))
-        (tadidy--set-hud))
-      (tadidy--sync-later))))
+of a day from an end, plan `tadidy--sync-window' after this frame.
+In a place, do nothing: see `tadidy--places'."
+  (unless tadidy--places
+    (let* ((x (tadidy-motion-state-x tadidy--body))
+           (focus (tadidy--focus-of x)))
+      (tadidy--view-moved)
+      (unless (equal focus tadidy--focus)
+        (setq tadidy--focus focus)
+        (unless (= (car focus) tadidy--day)
+          (setq tadidy--day (car focus)
+                tadidy--date (tadidy--k-date tadidy--day))
+          (tadidy--set-hud))
+        (tadidy--sync-later)))))
 
 (defun tadidy--cancel-timers ()
   "Cancel the timers of the road, the week view, the life, the toast, the reminder."
@@ -2384,8 +2453,12 @@ and show the start view.  The next day loads after the first frame."
   (rary-set-hud-style nil 0)
   (tadidy--life-forget)
   (setq tadidy--sky-shown nil)
+  (tadidy--motes-clear)
   (setq tadidy--days (make-hash-table)
         tadidy--origin (calendar-absolute-from-gregorian date)
+        tadidy--places nil
+        tadidy--place-layout nil
+        tadidy--place-life nil
         tadidy--week nil
         tadidy--at nil
         tadidy--goal nil
@@ -2457,14 +2530,18 @@ Keep its selected item and the item of the player, by their markers."
 FORCE non-nil draws all the loaded days again.  The other days keep
 their nodes.  The player keeps its place.  The sky shows the tasks
 without a date again, see `tadidy--sky-show'.  In the week view, draw
-the week again."
+the week again.  In a place, draw the place again: see
+`tadidy--place-build'."
   (when (timerp tadidy--live-timer)
     (cancel-timer tadidy--live-timer)
     (setq tadidy--live-timer nil))
   (tadidy--watch)
-  (if tadidy--week
-      (when (eq tadidy--week 'open)
-        (tadidy--week-show tadidy--week-first))
+  (cond
+   (tadidy--places (tadidy--place-build force))
+   (tadidy--week
+    (when (eq tadidy--week 'open)
+      (tadidy--week-show tadidy--week-first)))
+   (t
     ;; ponytail: a change of a file reads all the loaded days of that file
     ;; again (up to 5 reads, about 30 ms each for 400 headings), to find
     ;; the days that changed.  Upgrade path: read only the days that the
@@ -2485,8 +2562,8 @@ the week again."
         (tadidy--hover (rary-hovered) nil nil)
         (tadidy--place-handle))
       (mapc #'tadidy--day-accomplished accomplished)
-      (tadidy--sky-show))
-    (tadidy--sync-later)))
+      (tadidy--sky-show)
+      (tadidy--sync-later)))))
 
 (defun tadidy--window-size (&optional zoom)
   "Return the size (W . H) of the board window in world units at ZOOM, or nil.
@@ -2830,9 +2907,9 @@ Else the key events give the input."
   "Return the keys of the game that are down, or `none'.
 The keys are `left', `right', `jump', `up' and `down'.  The source is
 `tadidy--intent-function', else the key tracking of rary.  Return
-`none' without a source, and while a panel shows: its keys do not move
-the player."
-  (cond ((rary-panel) 'none)
+`none' without a source, while a panel shows (its keys do not move
+the player) and during a pass to another place (see `tadidy--pass')."
+  (cond ((or (rary-panel) (tadidy--passing-p)) 'none)
         (tadidy--intent-function (funcall tadidy--intent-function))
         ((tadidy--keys-seen-p) (tadidy-motion-keys-of (rary-keys-down)))
         (t 'none)))
@@ -2950,8 +3027,16 @@ view.  DT nil is a step without a view on the screen: the view goes
 to its end at once.  Return non-nil when the view must move again."
   (let ((before tadidy--body)
         (step (or dt (/ 1.0 60))))
-    (setq tadidy--body (tadidy-motion-step before (tadidy--input now) step tadidy--world)
-          tadidy--anim (tadidy-motion-animate tadidy--anim before tadidy--body step))
+    (setq tadidy--body (tadidy-motion-step before (tadidy--input now) step tadidy--world))
+    ;; A place has walls at its ends.
+    (when-let* ((layout tadidy--place-layout)
+                (x (tadidy-motion-state-x tadidy--body))
+                (x0 (+ (plist-get layout :x0) 20))
+                (x1 (- (plist-get layout :x1) 20))
+                ((not (<= x0 x x1))))
+      (setf (tadidy-motion-state-x tadidy--body) (float (max x0 (min x1 x)))
+            (tadidy-motion-state-vx tadidy--body) 0.0))
+    (setq tadidy--anim (tadidy-motion-animate tadidy--anim before tadidy--body step))
     (tadidy--move-dust step)
     (let ((x (tadidy-motion-state-x tadidy--body))
           (y (tadidy-motion-state-y tadidy--body)))
@@ -3038,8 +3123,9 @@ delay."
         (tadidy--hold-gc nil)))))
 
 (defun tadidy--motion-start ()
-  "Start the motion loop when it does not run.  The week view has no motion."
-  (unless (or tadidy--running tadidy--week)
+  "Start the motion loop when it does not run.
+The week view and a pass to another place have no motion."
+  (unless (or tadidy--running tadidy--week (tadidy--passing-p))
     (when (timerp tadidy--life-timer)
       (cancel-timer tadidy--life-timer))
     (setq tadidy--running t
@@ -3063,8 +3149,9 @@ When a source gives the keys that are down (see
 `tadidy--keys-seen-p'), only start the motion loop: the loop reads
 the keys.  Else an event in the time where KEY is down is a repeat.
 A jump starts only on the first event of a press, and keeps the
-direction of the run.  The event stops the automatic control."
-  (unless (tadidy--keys-seen-p)
+direction of the run.  The event stops the automatic control.  During
+a pass to another place, do nothing."
+  (unless (or (tadidy--keys-seen-p) (tadidy--passing-p))
     (let* ((now (float-time))
            (old (alist-get key tadidy--keys))
            (repeat (and old (tadidy--held-p key now))))
@@ -3094,20 +3181,26 @@ direction of the run.  The event stops the automatic control."
   (tadidy--press 'jump))
 
 (defun tadidy-up ()
-  "Climb the ladder at the player.  Without a ladder, jump."
+  "Climb the ladder at the player.  Without a ladder, jump.
+In front of a door, enter its place; on the exit of a place, leave it:
+see `tadidy--use-at'."
   (interactive)
-  (let ((b tadidy--body))
-    (tadidy--press (if (or (eq (tadidy-motion-state-mode b) 'ladder)
-                           (tadidy--held-p 'up (float-time))
-                           (tadidy-motion-ladder-up tadidy--world (tadidy-motion-state-x b)
-                                                    (tadidy-motion-state-y b)))
-                       'up
-                     'jump))))
+  (unless (tadidy--use-at 'up)
+    (let ((b tadidy--body))
+      (tadidy--press (if (or (eq (tadidy-motion-state-mode b) 'ladder)
+                             (tadidy--held-p 'up (float-time))
+                             (tadidy-motion-ladder-up tadidy--world (tadidy-motion-state-x b)
+                                                      (tadidy-motion-state-y b)))
+                         'up
+                       'jump)))))
 
 (defun tadidy-down ()
-  "Go down the ladder, or go down through the platform or the cloud."
+  "Go down the ladder, or go down through the platform or the cloud.
+On a manhole, or near an entry with subheadings or check boxes, enter
+its place: see `tadidy--use-at'."
   (interactive)
-  (tadidy--press 'down))
+  (unless (tadidy--use-at 'down)
+    (tadidy--press 'down)))
 
 ;;;;; Move to an item
 
@@ -3139,10 +3232,15 @@ comes from, and looks at the item."
 
 (defun tadidy--step (dir)
   "Move to the next item in direction DIR, 1 or -1, by center x.
-Start from the current item, else from the player."
+Start from the current item, else from the player.  On the road, the
+items are the Org entries: the manholes do not count.  In a place, all
+the items count."
   (let* ((cx (lambda (id) (let ((it (tadidy--item id)))
                             (+ (plist-get it :x) (/ (plist-get it :w) 2.0)))))
-         (ids (sort (seq-filter #'tadidy--item (hash-table-keys tadidy--nodes))
+         (ids (sort (seq-filter (lambda (id)
+                                  (when-let* ((it (tadidy--item id)))
+                                    (or tadidy--places (plist-get it :marker))))
+                                (hash-table-keys tadidy--nodes))
                     :key (lambda (id) (list (funcall cx id) id))))
          (pos (seq-position ids tadidy--at))
          (px (tadidy-motion-state-x tadidy--body))
@@ -3173,7 +3271,7 @@ A badge, a sparkle, the smoke or a node of a mark gives the item of
 its entry."
   (cond ((equal id "player") tadidy--at)
         ((equal id "handle") tadidy--handle)
-        ((equal id "glow") tadidy--hovered)
+        ((member id '("glow" "enter-sign")) tadidy--hovered)
         ((tadidy--item id) id)
         (t (plist-get (plist-get (gethash id tadidy--nodes) :data) :of))))
 
@@ -3226,8 +3324,16 @@ the cloud of an entry without time acts as a press on the entry, see
 `tadidy--cloud-item'.  A drag of the resize handle changes the size of
 the item.  A drag of the right end of a duration band changes the end
 of its entry: see `tadidy--band-drag'.  A drag of a cloud of the sky
-plans its task: see `tadidy--sky-drag'.  The player does not move."
+plans its task: see `tadidy--sky-drag'.  The player does not move.
+In a place, a click on a title of the breadcrumb goes back to that
+place: see `tadidy--crumb-depth'."
   (interactive "e")
+  (if-let* ((depth (tadidy--crumb-depth event)))
+      (tadidy--leave depth)
+    (tadidy--mouse-press event)))
+
+(defun tadidy--mouse-press (event)
+  "Take the mouse press EVENT on the board, see `tadidy-mouse-down'."
   (setq tadidy--dragging t
         tadidy--fixed nil
         tadidy--click nil
@@ -3255,38 +3361,58 @@ plans its task: see `tadidy--sky-drag'.  The player does not move."
 
 (defun tadidy--activate (id)
   "Open the sheet of the entry of item ID, see `tadidy--sheet'.
-This is the only function of `rary-node-activate-functions' in the
-game buffer: the node editor of rary-text does not open."
-  (when (tadidy--item id)
-    (tadidy--sheet id)))
+A check box of a workshop has its own sheet, see `tadidy--check-sheet'.
+An item that is not an Org entry (a door, the exit, the manhole) is
+used: see `tadidy--use'.  This is the only function of
+`rary-node-activate-functions' in the game buffer: the node editor of
+rary-text does not open."
+  (when-let* ((item (tadidy--item id)))
+    (cond ((not (plist-get item :marker)) (tadidy--use id))
+          ((plist-get item :check) (tadidy--check-sheet id))
+          (t (tadidy--sheet id)))))
 
 (defun tadidy-mouse-open (event)
   "Act on the double click EVENT.
 On an item, open its entry.  On the background, show the creation
 panel at the time of the point: see `tadidy--add-panel' and
-`tadidy--target'."
+`tadidy--target'.  In a place, see `tadidy-capture'."
   (interactive "e")
   ;; ponytail: rary has no public function for the canvas pixel of an event.
   (pcase-let ((`(,px . ,py) (rary--event-xy event)))
     (cond ((rary--minimap-map px py) nil)
           ((rary-hit px py) (rary-activate event))
+          (tadidy--places (tadidy-capture))
           (t (let ((w (rary-pixel-to-world px py)))
                (tadidy--add-panel (tadidy--target (car w) (cdr w))
                                   (tadidy--k-date (floor (car w) (tadidy--day-width)))))))))
 
+(defun tadidy--enter-button (item dark)
+  "Return the button Entrer of a popover of ITEM in the theme DARK, or nil.
+It is Sortir for the exit of a place.  See `tadidy--opens'."
+  (when-let* ((opens (tadidy--opens item)))
+    (list 'enter (or (tadidy-asset-file 'icon-enter dark) (tadidy-asset-file 'icon-open dark))
+          (if (eq opens 'exit)
+              (tadidy--tip "Sortir" 'tadidy-escape nil)
+            (tadidy--tip "Entrer" (if (tadidy--opens item 'down) 'tadidy-down 'tadidy-up) nil)))))
+
 (defun tadidy--popover (id)
   "Show the popover of item ID: its full title, time, place and buttons.
 The buttons are done (for an open entry), reschedule, open and
-delete.  The tip of a button gives its key and the key in Org."
+delete, and Entrer for an item that opens a place (see
+`tadidy--opens').  An item that is not an Org entry (a door, the
+manhole) has only Entrer.  In a place, there is no reschedule.  The
+tip of a button gives its key and the key in Org."
   (let* ((node (gethash id tadidy--nodes))
          (item (tadidy--item id))
          (dark (tadidy--dark-p))
-         (done (plist-get item :done)))
+         (done (and (not (plist-get item :check)) (plist-get item :done)))
+         (enter (tadidy--enter-button item dark)))
     (tadidy--show-popover
      id (plist-get item :title)
-     (string-join (delq nil (list (or (tadidy--when item) "sans heure")
-                                  (plist-get item :location) (plist-get item :person)))
-                  " · ")
+     (or (plist-get item :subtitle)
+         (string-join (delq nil (list (or (tadidy--when item) "sans heure")
+                                      (plist-get item :location) (plist-get item :person)))
+                      " · "))
      (tadidy--color (cond (done :done)
                           ((or (eq (plist-get item :asset) 'monster)
                                (plist-get (plist-get node :data) :late))
@@ -3294,16 +3420,23 @@ delete.  The tip of a button gives its key and the key in Org."
                           ((eq (plist-get item :priority) ?A) :gold)
                           (t :slate))
                     dark)
-     (append (unless done
-               (list (list 'done (tadidy-asset-file 'icon-done dark)
-                           (tadidy--tip "Fait" 'tadidy-done "\\<org-mode-map>\\[org-todo]"))))
-             (list (list 'reschedule (tadidy-asset-file 'icon-reschedule dark)
-                         (tadidy--tip "Replanifier" nil "\\<org-mode-map>\\[org-schedule]"))
-                   (list 'open (tadidy-asset-file 'icon-open dark) (tadidy--tip "Ouvrir" 'rary-activate nil))
-                   (list 'delete (tadidy-asset-file 'icon-delete dark)
-                         ;; org-cut-special runs org-cut-subtree on a heading.
-                         (tadidy--tip "Supprimer" 'tadidy-delete
-                                      "\\<org-mode-map>\\[org-cut-special]")))))))
+     (if (not (plist-get item :marker))
+         (delq nil (list enter))
+       (append (unless done
+                 (list (list 'done (tadidy-asset-file 'icon-done dark)
+                             (if (plist-get item :check)
+                                 (tadidy--tip (if (plist-get item :done) "Décocher" "Cocher") 'tadidy-done
+                                              "\\<org-mode-map>\\[org-toggle-checkbox]")
+                               (tadidy--tip "Fait" 'tadidy-done "\\<org-mode-map>\\[org-todo]")))))
+               (unless tadidy--places
+                 (list (list 'reschedule (tadidy-asset-file 'icon-reschedule dark)
+                             (tadidy--tip "Replanifier" nil "\\<org-mode-map>\\[org-schedule]"))))
+               (list (list 'open (tadidy-asset-file 'icon-open dark) (tadidy--tip "Ouvrir" 'rary-activate nil))
+                     (list 'delete (tadidy-asset-file 'icon-delete dark)
+                           ;; org-cut-special runs org-cut-subtree on a heading.
+                           (tadidy--tip "Supprimer" 'tadidy-delete
+                                        "\\<org-mode-map>\\[org-cut-special]")))
+               (and enter (list enter)))))))
 
 (defvar tadidy--popover-tips 'unknown
   "Non-nil when `rary-show-popover' takes buttons (KEY ICON TIP).
@@ -3357,8 +3490,9 @@ buttons, see `tadidy--sky-click'."
     (pcase key
       ('done (tadidy--done id))
       ('reschedule (tadidy--reschedule id))
-      ('open (tadidy--sheet id))
-      ('delete (tadidy--delete id)))))
+      ('open (tadidy--activate id))
+      ('delete (tadidy--delete id))
+      ('enter (tadidy--use id)))))
 
 (defun tadidy--put-back (id)
   "Put node ID back to its place in the scene."
@@ -3411,9 +3545,10 @@ It is 50 units below the clouds of the sky, see `tadidy--sky-place'."
 Show the target day and time above the sprite, \"sans heure\" for
 a habit above the pen, or \"À planifier\" in the sky (see
 `tadidy--in-sky-p'), and hide the popover.  When the drag started on
-the player, keep the item at its place.  A drag of the resize handle
-changes the size of its item: see `tadidy--resize-preview'.  OP and
-TYPE are the change."
+the player, keep the item at its place, as an item that does not move
+\(see `tadidy--movable-p').  In a place, show the floor of the
+target.  A drag of the resize handle changes the size of its item:
+see `tadidy--resize-preview'.  OP and TYPE are the change."
   (when (and tadidy--dragging (eq op 'update) (eq type 'node))
     (if (equal id "handle")
         (when tadidy--resizing
@@ -3422,8 +3557,15 @@ TYPE are the change."
                   (node (rary-node id))
                   ((not (and (= (rary-node-x node) (plist-get n :x))
                              (= (rary-node-y node) (plist-get n :y))))))
-        (if tadidy--fixed
-            (tadidy--put-back id)
+        (cond
+         ((or tadidy--fixed (not (tadidy--movable-p id)))
+          (tadidy--put-back id))
+         (tadidy--places
+          (when (rary-popover)
+            (rary-hide-popover))
+          (tadidy--drag-text (+ (rary-node-x node) (/ (rary-node-w node) 2.0)) (- (rary-node-y node) 24)
+                             (format "Étage %d" (1+ (tadidy--floor-target id)))))
+         (t
           ;; The popover would cover the target time.
           (when (rary-popover)
             (rary-hide-popover))
@@ -3435,7 +3577,7 @@ TYPE are the change."
                                          "sans heure"
                                        "hors de la journée"))
                                (`(,k . ,m) (concat (tadidy--short-date (tadidy--k-date k))
-                                                   " · " (tadidy--hhmm m))))))))))
+                                                   " · " (tadidy--hhmm m)))))))))))
 
 ;;;;; Size and resize handle
 
@@ -3453,11 +3595,11 @@ center is 8 units to the right and 8 units above the corner."
   "Show the resize handle on the item under the pointer, else on the selected item.
 The handle is the node \"handle\" (image `handle', else `dust' in the
 color of the selection) at the top right corner of the sprite.
-Without such an item, or in the week view, remove the handle.  During
-a drag of the handle, do nothing."
+Without such an Org entry, in the week view or in a place, remove the
+handle.  During a drag of the handle, do nothing."
   (unless tadidy--resizing
-    (let* ((id (and (not tadidy--week) (or tadidy--hovered (tadidy--selected))))
-           (item (and id (tadidy--item id)))
+    (let* ((id (and (not (or tadidy--week tadidy--places)) (or tadidy--hovered (tadidy--selected))))
+           (item (and id (plist-get (tadidy--item id) :marker) (tadidy--item id)))
            (rary-inhibit-change-hooks t)
            (rary-fx nil))
       (if (not item)
@@ -3584,16 +3726,26 @@ See `tadidy--marks'."
 This is in `rary-drop-functions'.  A key during the drag (for example
 \`<escape>'), a drag from the player and a drag of several nodes
 change nothing.  The drop of the resize handle writes the new
-size: see `tadidy--resize-end'."
+size: see `tadidy--resize-end'.  An item that does not move (see
+`tadidy--movable-p') goes back.  In a place, see `tadidy--place-drop'."
   (setq tadidy--dropped t)
   (cond ((and (equal ids '("handle")) tadidy--resizing)
          (tadidy--resize-end (not (mouse-event-p last-input-event))))
-        ((or tadidy--fixed (cdr ids) (not (tadidy--item (car ids))))
+        ((or tadidy--fixed (cdr ids) (not (tadidy--movable-p (car ids))))
          (mapc #'tadidy--put-back ids))
         ((not (mouse-event-p last-input-event))
          (tadidy--put-back (car ids))
-         (tadidy--toast "Replanification annulée"))
+         (tadidy--toast (if tadidy--places "Déplacement annulé" "Replanification annulée")))
+        (tadidy--places (tadidy--place-drop (car ids)))
         (t (tadidy--drop-entry (car ids)))))
+
+(defun tadidy--movable-p (id)
+  "Return non-nil when a drag moves the item ID.
+An item that is not an Org entry (a door, the manhole) stays, and in a
+place, only a floor of the workshop moves: see `tadidy--place-drop'."
+  (when-let* ((item (tadidy--item id)))
+    (and (plist-get item :marker)
+         (or (not tadidy--places) (plist-get item :floor)))))
 
 (defun tadidy--drop-entry (id)
   "Reschedule the entry of item ID to the place of its node.
@@ -3720,62 +3872,72 @@ centered: Ajouter ici with the time of the point (see
 `tadidy--target'), or \"Ajouter ce jour-là…\" in the week view, then
 Actualiser, Aujourd'hui and Aller à une date….  A click on an action,
 a size or a mark runs it at once, as in a menu; the arrows select and
-RET runs: see `tadidy--show-menu'."
+RET runs: see `tadidy--show-menu'.  An item that opens a place has
+Entrer.  In a place, and for an item that is not an Org entry, see
+`tadidy--place-item-menu' and `tadidy--place-menu'."
   (let* ((board (current-buffer))
          (id (and (memq (car hit) '(node popover)) (tadidy--item-id (cadr hit))))
          (item (and id (tadidy--item id))))
-    (if item
-        (let* ((marker (plist-get item :marker))
-               (scale (or (plist-get item :scale) 1.0))
-               (mark (or (plist-get item :mark) 'none))
-               (fixed (or (eq (plist-get item :kind) 'sexp)
-                          (and (plist-get item :habit) (not (eq (plist-get item :kind) 'scheduled))))))
-          (tadidy--show-menu
-           (list :title (plist-get item :title)
-                 :subtitle (or (tadidy--when item) "sans heure")
-                 :anchor id
-                 :width 340
-                 :sections
-                 `((:items ((:type choice :key do :radio nil :value nil
-                             :rows ((:value open :title "Ouvrir" :badge ,(tadidy--key 'rary-activate))
-                                    (:value done :title "Fait" :badge ,(tadidy--key 'tadidy-done)
-                                     :disabled ,(and (plist-get item :done) t))
-                                    (:value reschedule :title "Replanifier…" :disabled ,fixed)
-                                    ,@(and (plist-get item :start)
-                                           `((:value untime :title "Retirer l'heure" :disabled ,fixed)))
-                                    (:value image :title "Changer l'image…")
-                                    (:value delete :title "Supprimer" :badge ,(tadidy--key 'tadidy-delete))
-                                    (:value archive :title "Archiver")))))
-                   (:label "Taille"
-                    :items ((:type chips :key size :value ,(car (assoc scale tadidy--sizes))
-                             :options ,(mapcar (pcase-lambda (`(,v ,label)) (list :value v :label label))
-                                               tadidy--sizes))))
-                   (:label "Marquer"
-                    :items ((:type chips :key mark :value ,mark
-                             :options ,(append (mapcar (pcase-lambda (`(,v ,label ,color))
-                                                         (list :value v :label label
-                                                               :color (format "#%06x" color)))
-                                                       tadidy--marks)
-                                               '((:value none :label "Aucune"))))))))
-           (lambda (values)
-             (when (buffer-live-p board)
-               (with-current-buffer board
-                 (let ((size (alist-get 'size values))
-                       (new-mark (alist-get 'mark values))
-                       (same (lambda () (equal marker (plist-get (tadidy--item id) :marker)))))
-                   (when (and size (/= size scale) (funcall same))
-                     (tadidy--set-scale id size))
-                   (when (and new-mark (not (eq new-mark mark)) (funcall same))
-                     (tadidy--set-mark id (and (not (eq new-mark 'none)) new-mark)))
-                   (when (funcall same)
-                     (pcase (alist-get 'do values)
-                       ('open (tadidy--sheet id))
-                       ('done (tadidy--done id))
-                       ('reschedule (tadidy--reschedule id))
-                       ('untime (tadidy--retime id nil))
-                       ('image (tadidy--sheet id 'drawing))
-                       ('delete (tadidy--delete id))
-                       ('archive (tadidy--archive id))))))))))
+    (cond
+     ((and item (or tadidy--places (not (plist-get item :marker))))
+      (tadidy--place-item-menu id item))
+     ((and (not item) tadidy--places)
+      (tadidy--place-menu))
+     (item
+      (let* ((marker (plist-get item :marker))
+             (scale (or (plist-get item :scale) 1.0))
+             (mark (or (plist-get item :mark) 'none))
+             (fixed (or (eq (plist-get item :kind) 'sexp)
+                        (and (plist-get item :habit) (not (eq (plist-get item :kind) 'scheduled))))))
+        (tadidy--show-menu
+         (list :title (plist-get item :title)
+               :subtitle (or (tadidy--when item) "sans heure")
+               :anchor id
+               :width 340
+               :sections
+               `((:items ((:type choice :key do :radio nil :value nil
+                                 :rows (,@(and (tadidy--opens item) '((:value enter :title "Entrer")))
+                                        (:value open :title "Ouvrir" :badge ,(tadidy--key 'rary-activate))
+                                        (:value done :title "Fait" :badge ,(tadidy--key 'tadidy-done)
+                                                :disabled ,(and (plist-get item :done) t))
+                                        (:value reschedule :title "Replanifier…" :disabled ,fixed)
+                                        ,@(and (plist-get item :start)
+                                               `((:value untime :title "Retirer l'heure" :disabled ,fixed)))
+                                        (:value image :title "Changer l'image…")
+                                        (:value delete :title "Supprimer" :badge ,(tadidy--key 'tadidy-delete))
+                                        (:value archive :title "Archiver")))))
+                 (:label "Taille"
+                         :items ((:type chips :key size :value ,(car (assoc scale tadidy--sizes))
+                                        :options ,(mapcar (pcase-lambda (`(,v ,label)) (list :value v :label label))
+                                                          tadidy--sizes))))
+                 (:label "Marquer"
+                         :items ((:type chips :key mark :value ,mark
+                                        :options ,(append (mapcar (pcase-lambda (`(,v ,label ,color))
+                                                                    (list :value v :label label
+                                                                          :color (format "#%06x" color)))
+                                                                  tadidy--marks)
+                                                          '((:value none :label "Aucune"))))))))
+         (lambda (values)
+           (when (buffer-live-p board)
+             (with-current-buffer board
+               (let ((size (alist-get 'size values))
+                     (new-mark (alist-get 'mark values))
+                     (same (lambda () (equal marker (plist-get (tadidy--item id) :marker)))))
+                 (when (and size (/= size scale) (funcall same))
+                   (tadidy--set-scale id size))
+                 (when (and new-mark (not (eq new-mark mark)) (funcall same))
+                   (tadidy--set-mark id (and (not (eq new-mark 'none)) new-mark)))
+                 (when (funcall same)
+                   (pcase (alist-get 'do values)
+                     ('enter (tadidy--use id))
+                     ('open (tadidy--sheet id))
+                     ('done (tadidy--done id))
+                     ('reschedule (tadidy--reschedule id))
+                     ('untime (tadidy--retime id nil))
+                     ('image (tadidy--sheet id 'drawing))
+                     ('delete (tadidy--delete id))
+                     ('archive (tadidy--archive id)))))))))))
+     (t
       (let* ((k (floor x (tadidy--day-width)))
              (date (tadidy--k-date k))
              (minutes (and (not tadidy--week) (tadidy--target x y k)))
@@ -3785,16 +3947,16 @@ RET runs: see `tadidy--show-menu'."
                :width 340
                :sections
                `((:items ((:type choice :key do :radio nil :value nil
-                           :rows ((:value add
-                                   :title ,(cond (tadidy--week "Ajouter ce jour-là…")
-                                                 (minutes (format "Ajouter ici (%s)" (tadidy--hhmm minutes)))
-                                                 (t "Ajouter ici (sans heure)")))
-                                  (:value tadidy-refresh :title "Actualiser"
-                                   :badge ,(tadidy--key 'tadidy-refresh))
-                                  (:value tadidy-today :title "Aujourd'hui"
-                                   :badge ,(tadidy--key 'tadidy-today))
-                                  (:value tadidy-goto-date :title "Aller à une date…"
-                                   :badge ,(tadidy--key 'tadidy-goto-date))))))))
+                                 :rows ((:value add
+                                                :title ,(cond (tadidy--week "Ajouter ce jour-là…")
+                                                              (minutes (format "Ajouter ici (%s)" (tadidy--hhmm minutes)))
+                                                              (t "Ajouter ici (sans heure)")))
+                                        (:value tadidy-refresh :title "Actualiser"
+                                                :badge ,(tadidy--key 'tadidy-refresh))
+                                        (:value tadidy-today :title "Aujourd'hui"
+                                                :badge ,(tadidy--key 'tadidy-today))
+                                        (:value tadidy-goto-date :title "Aller à une date…"
+                                                :badge ,(tadidy--key 'tadidy-goto-date))))))))
          (lambda (values)
            (when (buffer-live-p board)
              (with-current-buffer board
@@ -3802,7 +3964,42 @@ RET runs: see `tadidy--show-menu'."
                  ('nil nil)
                  ('add (tadidy--add-panel minutes date))
                  ;; In the week view, a command of the week view runs, as for its key.
-                 (command (call-interactively (or (command-remapping command) command))))))))))))
+                 (command (call-interactively (or (command-remapping command) command)))))))))))))
+
+(defun tadidy--place-item-menu (id item)
+  "Show the menu panel of item ID of a place, or of ITEM that is not an Org entry.
+The actions are Entrer (or Sortir), then for an Org entry Ouvrir,
+Fait (Cocher for a check box) and Supprimer."
+  (let ((board (current-buffer))
+        (marker (plist-get item :marker)))
+    (tadidy--show-menu
+     (list :title (plist-get item :title)
+           :subtitle (plist-get item :subtitle)
+           :anchor id
+           :width 340
+           :sections
+           `((:items ((:type choice :key do :radio nil :value nil
+                       :rows (,@(pcase (tadidy--opens item)
+                                  ('nil nil)
+                                  ('exit `((:value enter :title "Sortir" :badge ,(tadidy--key 'tadidy-escape))))
+                                  (_ '((:value enter :title "Entrer"))))
+                              ,@(and marker
+                                     `((:value open :title "Ouvrir" :badge ,(tadidy--key 'rary-activate))
+                                       (:value done :title ,(cond ((not (plist-get item :check)) "Fait")
+                                                                  ((plist-get item :done) "Décocher")
+                                                                  (t "Cocher"))
+                                        :badge ,(tadidy--key 'tadidy-done)
+                                        :disabled ,(and (plist-get item :done) (not (plist-get item :check)) t))
+                                       (:value delete :title "Supprimer" :badge ,(tadidy--key 'tadidy-delete))))))))))
+     (lambda (values)
+       (when (buffer-live-p board)
+         (with-current-buffer board
+           (when (equal marker (plist-get (tadidy--item id) :marker))
+             (pcase (alist-get 'do values)
+               ('enter (tadidy--use id))
+               ('open (tadidy--activate id))
+               ('done (tadidy--done id))
+               ('delete (tadidy--delete id))))))))))
 
 ;;;;; Verbs
 
@@ -3902,21 +4099,28 @@ verbs together."
 FN, when non-nil, runs first at the entry, in the same undo step: the
 sheet gives its changes.  Then celebrate: a burst of confetti from
 the item, a hop of the player and, when `tadidy-sound' is non-nil, a
-short sound."
+short sound.  A check box of a workshop toggles with
+`org-toggle-checkbox': a check celebrates, an uncheck does not."
   (let* ((item (tadidy--item id))
+         (check (plist-get item :check))
+         (party (not (and check (plist-get item :done))))
          (x (+ (plist-get item :x) (/ (plist-get item :w) 2.0)))
          (y (+ (plist-get item :y) (* 0.3 (plist-get item :h)))))
     ;; The burst says it: no second burst when the player passes it.
     (puthash (cons (tadidy--k-abs (tadidy--id-day id)) (plist-get item :title)) t tadidy--greeted)
     (tadidy--change id (lambda ()
                          (when fn (funcall fn))
-                         (org-todo 'done))
-                    (concat "Fait : " (plist-get item :title)))
-    (tadidy--celebrate x y)
-    (tadidy--hop)
-    (tadidy--sound)
-    (tadidy--tour-step 'done))
-  (message "Fait. Dans Org : %s" (substitute-command-keys "\\<org-mode-map>\\[org-todo]")))
+                         (if check (org-toggle-checkbox) (org-todo 'done)))
+                    (concat (cond ((not check) "Fait : ") (party "Cochée : ") (t "Décochée : "))
+                            (plist-get item :title)))
+    (when party
+      (tadidy--celebrate x y)
+      (tadidy--hop)
+      (tadidy--sound))
+    (tadidy--tour-step 'done)
+    (message "%s. Dans Org : %s" (if check "Case" "Fait")
+             (substitute-command-keys (if check "\\<org-mode-map>\\[org-toggle-checkbox]"
+                                        "\\<org-mode-map>\\[org-todo]")))))
 
 (defun tadidy--reschedule (id)
   "Read a date in the date panel and move the entry of item ID to it.
@@ -4009,10 +4213,12 @@ changed, and show the key in Org."
 
 (defun tadidy--delete-now (id)
   "Delete the entry of item ID with `org-cut-subtree', with no question.
-See `tadidy--delete'."
+A check box of a workshop loses its item of the list.  See
+`tadidy--delete'."
   (let ((title (plist-get (tadidy--item id) :title)))
     (tadidy--vanish id)
-    (tadidy--change id #'org-cut-subtree (concat "Supprimé : " title))
+    (tadidy--change id (if (plist-get (tadidy--item id) :check) #'tadidy--cut-item #'org-cut-subtree)
+                    (concat "Supprimé : " title))
     ;; org-cut-subtree has no key: C-c C-x C-w is org-cut-special.
     (message "Supprimé (%s dans Org pour le remettre). Dans Org : %s"
              (substitute-command-keys "\\<org-mode-map>\\[org-yank]")
@@ -4700,10 +4906,15 @@ removes the two properties: the entry gets its default image."
 
 (defun tadidy-capture ()
   "Make a TODO entry at the time of the player with `org-capture'.
-On a cloud, or out of the hours of the day, the entry has no time."
+On a cloud, or out of the hours of the day, the entry has no time.
+In a workshop, make a subtask (see `tadidy--subtask-panel'); in the
+sewer, a room (see `tadidy--new-room-panel')."
   (interactive)
-  (tadidy--create (tadidy--target (tadidy-motion-state-x tadidy--body)
-                                  (tadidy-motion-state-y tadidy--body))))
+  (pcase (plist-get (car tadidy--places) :kind)
+    ('workshop (tadidy--subtask-panel))
+    ('sewer (tadidy--new-room-panel))
+    (_ (tadidy--create (tadidy--target (tadidy-motion-state-x tadidy--body)
+                                       (tadidy-motion-state-y tadidy--body))))))
 
 (defun tadidy-done ()
   "Mark the entry of the selected item as done with `org-todo'.
@@ -5356,11 +5567,12 @@ GESTURE is `walk', `open', `done' or `drag'.  The next step shows after
     (tadidy--tour-end)))
 
 (defun tadidy-escape ()
-  "End the guided tour when it shows, else unselect all, as `rary-select-none'."
+  "End the guided tour when it shows, else leave the place, else unselect all.
+See `tadidy-leave' and `rary-select-none'."
   (interactive)
-  (if tadidy--tour
-      (tadidy-tour-skip)
-    (call-interactively #'rary-select-none)))
+  (cond (tadidy--tour (tadidy-tour-skip))
+        (tadidy--places (tadidy-leave))
+        (t (call-interactively #'rary-select-none))))
 
 ;;;;; Celebration
 
@@ -5774,26 +5986,28 @@ RET or a click on a heading shows it in its Org buffer.  In Org,
     (tadidy-today tadidy-goto-date "aujourd'hui, aller à une date"
                   "\\<org-agenda-mode-map>\\[org-agenda-goto-today] \\[org-agenda-goto-date]")
     (tadidy-zoom-in tadidy-zoom-out "zoom (molette : au pointeur)")
-    (tadidy-zoom-reset nil "zoom de départ")
+    (tadidy-zoom-reset quit-window "zoom de départ, quitter")
     (tadidy-week tadidy-month-open-from-road "semaine, mois"
                  "\\<org-agenda-mode-map>\\[org-agenda-week-view]")
-    (tadidy-agenda nil "agenda du jour" "\\[org-agenda] a")
-    (tadidy-outline nil "plan des fichiers" "\\<org-mode-map>\\[org-shifttab]")
-    ("anneau" nil "survol du jour")
-    (tadidy-search nil "chercher une entrée")
-    (tadidy-names nil "noms (Alt tenu : les montrer)")
-    ("bande rouge" nil "conflit d'horaires")
-    (quit-window nil "quitter")
+    (tadidy-agenda tadidy-outline "agenda du jour, plan des fichiers" "\\[org-agenda] a")
+    ("anneau, bande rouge" nil "survol du jour, conflit d'horaires")
+    (tadidy-search tadidy-names "chercher, noms (Alt tenu : les montrer)")
     ("Planifier")
     (tadidy-ritual nil "rituel du matin ou du soir")
     (tadidy-sweep nil "grand ménage du retard")
     ("nuage du ciel" nil "glisser sur la route : planifier" "\\<org-mode-map>\\[org-schedule]")
-    ("vers le ciel" nil "glisser : retirer les dates" "C-u \\<org-mode-map>\\[org-schedule]"))
+    ("vers le ciel" nil "glisser : retirer les dates" "C-u \\<org-mode-map>\\[org-schedule]")
+    ("Salles secrètes")
+    (tadidy-down tadidy-up "entrer : plaque, atelier ; porte")
+    (tadidy-escape nil "sortir (ou ↑ sur la sortie)")
+    (tadidy-capture nil "atelier : nouvelle sous-tâche" "M-x org-insert-subheading")
+    ("glisser un étage" nil "réordonner" "\\<org-mode-map>\\[org-metaup] \\[org-metadown]"))
   "Rows of `tadidy-help': (COMMAND COMMAND2 TEXT ORG), or (TITLE).
 COMMAND and COMMAND2 give the keys in `tadidy-mode-map'.  COMMAND can
 be a string, the name of a gesture of the mouse; nil is \"souris\".
 ORG is a string for `substitute-command-keys': the key in Org.  Keep
-TEXT and ORG short: the row is one line of the help panel.")
+TEXT and ORG short: the row is one line of the help panel.  The panel
+fits a canvas of 1600 x 1000 with no scroll: 19 lines in each column.")
 
 (defun tadidy--help-panel (title rows map &optional buttons callback)
   "Show the help panel TITLE: the ROWS with the keys of MAP, in two columns.
@@ -5859,8 +6073,10 @@ time left of the stop, :clock the time of the last frame.")
 (defun tadidy-review ()
   "Fly the camera over the day of the player, from the morning to the night.
 The camera stops `tadidy--review-stop' seconds on each entry and shows
-its popover.  Any key stops the review."
+its popover.  Any key stops the review.  In a place, go back to the
+road first."
   (interactive)
+  (tadidy--to-road)
   (unless tadidy--week
     (let* ((k tadidy--day)
            (x0 (+ (* k (tadidy--day-width)) 60))
@@ -5970,18 +6186,21 @@ timestamps.  Return nil without such a line."
   "Show the small popover of item ID near the player.
 It gives the full title and the time; for a done entry, \"Fait\" and
 the time of the close when Org knows it; for a reminder, the first
-lines of its body.  Do nothing when the mouse points at an item."
+lines of its body; for an item of a place, its :subtitle.  An item
+that opens a place has the button Entrer, see `tadidy--enter-button'.
+Do nothing when the mouse points at an item."
   (unless (tadidy--hovered-item)
     (let* ((item (tadidy--item id))
            (done (plist-get item :done)))
-      (rary-show-popover
+      (tadidy--show-popover
        id (plist-get item :title)
-       (cond (done (concat "Fait" (when-let* ((time (tadidy--closed item))) (concat " à " time))))
+       (cond ((plist-get item :subtitle))
+             (done (concat "Fait" (when-let* ((time (tadidy--closed item))) (concat " à " time))))
              ((eq (tadidy--base-asset item) 'panel) (or (tadidy--panel-text item) "Rappel"))
              (t (or (tadidy--when item) (if (plist-get item :habit) "Habitude" "sans heure"))))
        (tadidy--color (cond (done :done) ((eq (plist-get item :asset) 'monster) :coral) (t :slate))
                       (tadidy--dark-p))
-       nil))))
+       (delq nil (list (tadidy--enter-button item (tadidy--dark-p))))))))
 
 ;; The node of an item has one place: `tadidy--place-item' puts it
 ;; there with its growth under the pointer and the offset of its
@@ -6017,11 +6236,23 @@ under the pointer."
 (defun tadidy--glow (id)
   "Show a gold glow on the ground below item ID.  ID nil removes the glow.
 The glow is the node \"glow\", below the item: the item and its
-badges go on top, then the player."
+badges go on top, then the player.  An entry with subheadings or check
+boxes also gets the sign \"enter-sign\" (the image `badge-enter'): it
+opens a workshop."
   (let ((rary-inhibit-change-hooks t)
         (rary-fx nil))
-    (when (rary-node "glow")
-      (rary-delete-node "glow"))
+    (dolist (old '("glow" "enter-sign"))
+      (when (rary-node old)
+        (rary-delete-node old)))
+    ;; The sign of an entry with a workshop: a small badge at its top left.
+    (when-let* ((it (and id (tadidy--item id)))
+                ((plist-get it :inner))
+                (file (or (tadidy-asset-file 'badge-enter (tadidy--dark-p)) (tadidy-asset-file 'icon-open))))
+      ;; Without its image, the sign is the icon Ouvrir in gold.
+      (rary-add-node :id "enter-sign" :kind 'image :x (- (plist-get it :x) 9) :y (- (plist-get it :y) 9)
+                     :w 18 :h 18 :title "" :image file
+                     :tint (and (not (tadidy-asset-file 'badge-enter)) (tadidy--color :gold)))
+      (rary-fade-node "enter-sign" 0.0 1.0 tadidy--hover-time))
     (when-let* ((it (and id (tadidy--item id)))
                 (file (tadidy-asset-file 'shadow)))
       (let* ((w (* 2.0 (plist-get it :w)))
@@ -6110,7 +6341,7 @@ nil only ends the last reaction."
   (tadidy--react-end)
   (when-let* ((item (and id (tadidy--item id))))
     (pcase-let* ((done (plist-get item :done))
-                 (`(,image ,motion) (and (not done)
+                 (`(,image ,motion) (and (not done) (not (plist-get item :place))
                                          (alist-get (tadidy--base-asset item) tadidy--reactions)))
                  (look (or (tadidy--dark-p)
                            (plist-get (plist-get (gethash id tadidy--nodes) :data) :night)))
@@ -6269,15 +6500,17 @@ Return non-nil when a sparkle is in the view."
 
 (defun tadidy--life-step (dt)
   "Move the ambient life and the reaction for a step of DT seconds.
-Return the time to the next step: `tadidy--life-fast' while something
-moves, `tadidy--life-slow' for the sparkles, else
-`tadidy-motion-idle-time'."
+In a place, the drops or the dust of `tadidy--motes-step' take the
+place of the birds and the butterflies.  Return the time to the next
+step: `tadidy--life-fast' while something moves, `tadidy--life-slow'
+for the sparkles, else `tadidy-motion-idle-time'."
   (setq tadidy--life-time (+ tadidy--life-time dt))
   (let* ((rary-inhibit-change-hooks t)
          (rary-fx nil)
          (view (tadidy--view-box))
-         (birds (tadidy--birds-step dt view))
-         (flies (tadidy--flies-step view))
+         ;; A place has its own life in place of the birds and the butterflies.
+         (birds (if tadidy--places (tadidy--motes-step dt view) (tadidy--birds-step dt view)))
+         (flies (and (not tadidy--places) (tadidy--flies-step view)))
          (react (tadidy--react-step dt))
          (sparkles (tadidy--sparkles-step view)))
     (cond ((or birds flies react) tadidy--life-fast)
@@ -6293,6 +6526,7 @@ moves, `tadidy--life-slow' for the sparkles, else
         (rary-delete-node (aref v 0)))))
   (when tadidy--reacting
     (tadidy--react-end))
+  (tadidy--motes-clear)
   (setq tadidy--birds nil
         tadidy--flies nil))
 
@@ -6300,6 +6534,7 @@ moves, `tadidy--life-slow' for the sparkles, else
   "Forget the life without a change of the board: after `rary-clear'."
   (setq tadidy--birds nil
         tadidy--flies nil
+        tadidy--motes nil
         tadidy--reacting nil
         tadidy--hovered nil
         tadidy--grow nil
@@ -6348,7 +6583,8 @@ loop moves the life."
                (setq tadidy--life-delay delay)
                (setq tadidy--life-clock now
                      tadidy--idle-acc (+ tadidy--idle-acc dt))
-               (when (and tadidy--anim (>= tadidy--idle-acc tadidy-motion-idle-time))
+               ;; During a pass, the player node is not at its place.
+               (when (and tadidy--anim (not tadidy--passing) (>= tadidy--idle-acc tadidy-motion-idle-time))
                  (setq tadidy--idle-acc 0.0)
                  (cl-incf (tadidy-motion-anim-idle tadidy--anim) tadidy-motion-idle-time)
                  (let ((rary-inhibit-change-hooks t))
@@ -7261,9 +7497,9 @@ ID the node of its popover."
 See `tadidy--tasks' and `tadidy--sky-nodes'.  The sky is above the day
 at the center of the view (`tadidy--seen'): it follows the date at the
 top.  Its place is `tadidy--sky-place'.  The clouds are not platforms.
-The week view has no sky.  Do nothing when the day, the tasks and the
-place did not change."
-  (let* ((k (and (not tadidy--week) tadidy--days (or tadidy--seen tadidy--day)))
+The week view and the places have no sky.  Do nothing when the day,
+the tasks and the place did not change."
+  (let* ((k (and (not (or tadidy--week tadidy--places)) tadidy--days (or tadidy--seen tadidy--day)))
          (tasks (and k (car (tadidy--tasks))))
          (place (and k (tadidy--sky-place k))))
     (unless (equal (list k tasks place) (take 3 tadidy--sky-shown))
@@ -7669,8 +7905,9 @@ A closed day that is not accomplished has a moon below its date, see
 Before `tadidy-evening-hour', the morning ritual: the load of the day,
 the late tasks and the tasks to plan, see `tadidy--morning'.  After
 it, the evening ritual: the open entries of today, one card at a time,
-see `tadidy--evening'."
+see `tadidy--evening'.  In a place, go back to the road first."
   (interactive)
+  (tadidy--to-road)
   (if (< (decoded-time-hour (decode-time)) tadidy-evening-hour)
       (tadidy--morning)
     (tadidy--evening)))
@@ -8037,8 +8274,10 @@ month view: `tadidy-month-entries'."
 
 (defun tadidy--week-open ()
   "Show the week view of the day of the player, with a zoom out.
-The level of detail changes at the start of the zoom."
+The level of detail changes at the start of the zoom.  In a place, go
+back to the road first: see `tadidy--to-road'."
   (require 'tadidy-month)
+  (tadidy--to-road)
   (rary-stop-animation 'tadidy-motion)
   (rary-stop-animation 'tadidy-review)
   (rary-stop-animation 'tadidy-burst)
@@ -8303,6 +8542,1015 @@ Keys:
 The game buffer turns this mode on and off itself."
   :lighter " Semaine")
 
+;;;;; Rooms
+
+;; A place is a view of Org under the road, never a base of its own.
+;; The player enters a place from an item: the manhole of each day
+;; opens the sewer, an entry with subheadings or check boxes opens its
+;; workshop.  `tadidy--places' is the stack of the places, the current
+;; place first; nil is the road.  A place has a binding: a function
+;; from the place to a layout of the same form as `tadidy-layout', so
+;; the motion, the popover, the bubble, the sheet, the verbs and the
+;; undo work as on the road.  The decor of the place has its own
+;; backdrop, ground, colors, objects, light and ambient life.
+
+(defcustom tadidy-rooms-directory (expand-file-name "tadidy/" org-directory)
+  "Directory of the Org files of the rooms.
+The sewer under the road has a door for each Org file of this
+directory.  Tadidy makes the directory when it makes a room."
+  :type 'directory)
+
+(defconst tadidy--place-kinds
+  '((sewer tadidy--sewer-layout tadidy--sewer-decor "Souterrain")
+    (workshop tadidy--workshop-layout tadidy--workshop-decor nil))
+  "The kinds of places: (KIND LAYOUT DECOR TITLE).
+LAYOUT is a function of the place that returns its layout: a plist
+\(:items ITEMS :platforms PLATFORMS :ladders LADDERS :x0 X0 :x1 X1 ...)
+as `tadidy-layout', or nil when the source of the place is gone.  An
+item without :marker is not an Org entry: a door or the exit.  DECOR
+is a function of the layout, the theme and the start of the node IDs
+that returns (:backdrop RECTS :decor ITEMS :nodes NODES :life LIFE),
+see `tadidy--place-scene'.  TITLE is the title of the
+place in the breadcrumb, nil for the title of its source.  The kinds
+`palace', `district' and `cave' have no row yet: they are not open.")
+
+(defconst tadidy--place-palettes
+  '((sewer
+     (light :rock #x2b3240 :wall #x4d5a6e :wall2 #x3c4759 :brick #x63728a :brick2 #x37414f
+            :mortar #x343d4b :pillar #x414c5e :floor #x6b7484 :curb #x394150 :water #x2f5f74
+            :deep #x1b3442 :foam #x9fc4d4 :lamp #xf3c77a :drop #x9cc3d6 :shade #x0d1118 :hud #xece4d4)
+     (dark :rock #x161b24 :wall #x2c3442 :wall2 #x222935 :brick #x3d4859 :brick2 #x1f2630
+           :mortar #x1e252f :pillar #x262f3d :floor #x454d5b :curb #x20262f :water #x1d3d4c
+           :deep #x0f2029 :foam #x6f97a8 :lamp #xf3b847 :drop #x7fa6b8 :shade #x05070b :hud #xece4d4))
+    (workshop
+     (light :wall #xd9ac7a :wall2 #xc4915c :plank #x9c6a3e :beam #x6e4529 :post #x82552f
+            :floor #xa8703f :floor2 #x7f5230 :window #xfff4d2 :frame #x5e3b22 :ray #xfff1c4
+            :wood #x8a5a38 :cream #xfff7ea :shade #x3a2414 :dust #xfff4d2 :hud #x3a3852)
+     (dark :wall #x6e4a32 :wall2 #x553826 :plank #x3f2819 :beam #x2f1c10 :post #x3b2416
+           :floor #x5a3a24 :floor2 #x3e2717 :window #xf6c76a :frame #x241509 :ray #xf3b847
+           :wood #x5c3a24 :cream #xece4d4 :shade #x0c0703 :dust #xf6d58f :hud #xece4d4)))
+  "Colors #xRRGGBB of the places, for each kind, in the light and the dark theme.
+The sewer is dark in the two themes: lamps light it.")
+
+(defconst tadidy--room-assets
+  '((room-manhole 66 18 panel) (room-door 60 60 panel) (room-exit 45 85 panel)
+    (sewer-door 72 90 panel) (sewer-lamp 30 35 nil) (sewer-pipe 60 87 nil)
+    (sewer-grate 80 21 nil) (room-sign 64 40 nil) (tower-base 180 48 nil)
+    (tower-floor 180 72 task) (tower-floor-done 180 72 task-done) (tower-roof 180 77 nil)
+    (workbench 120 80 nil) (badge-enter 18 18 nil) (sewer-drop 5 8 fx-sparkle)
+    (dust-mote 7 7 fx-sparkle))
+  "Assets of the places: (ASSET W H FALLBACK).
+W and H are the size in world units, with the proportions of the
+viewBox of the SVG file: rary keeps the proportions of an image.
+While the file of ASSET is missing, the node shows FALLBACK; FALLBACK
+nil gives no node.")
+
+(defconst tadidy--tower '(560 180 72 48)
+  "The tower of a workshop: (CENTER WIDTH FLOOR BASE).
+CENTER is its x, WIDTH the width of a floor, FLOOR the height of a
+floor and BASE the height of its base, in world units.")
+
+(defconst tadidy--pass-time 0.3
+  "Time in seconds of the player that goes into a place or comes out of it.")
+
+(defconst tadidy--crumb-char 8.5
+  "Estimated width in pixels of one character of the title of the HUD.")
+
+(defconst tadidy--checkbox-re
+  "^[ \t]*\\(?:[-+*]\\|[0-9]+[.)]\\)[ \t]+\\[\\([ X-]\\)\\][ \t]*\\(.*\\)$"
+  "Regexp of an item of a list with a check box.
+Group 1 is the state of the box, group 2 the text.")
+
+(defun tadidy--place-color (kind key dark)
+  "Return the color KEY of the place KIND in the theme DARK."
+  (plist-get (alist-get (if dark 'dark 'light) (alist-get kind tadidy--place-palettes)) key))
+
+(defun tadidy--room-size (asset)
+  "Return the size (W . H) of the place ASSET, see `tadidy--room-assets'."
+  (let ((spec (alist-get asset tadidy--room-assets)))
+    (cons (nth 0 spec) (nth 1 spec))))
+
+(defun tadidy--room-node (id asset x y dark &rest more)
+  "Return the node plist ID of the place ASSET at X, Y in the theme DARK, or nil.
+X, Y is the top left corner.  The size comes from `tadidy--room-assets'.
+A missing file of ASSET gives its fallback, or no node.  MORE are more
+keys of the node."
+  (pcase-let* ((`(,w ,h ,fallback) (alist-get asset tadidy--room-assets))
+               (shown (if (tadidy-asset-file asset) asset fallback)))
+    (when-let* ((file (and shown (tadidy-asset-file shown dark))))
+      (append (list :id id :kind 'image :x x :y y :w w :h h :title "" :image file)
+              more (tadidy--frame-keys shown dark id)))))
+
+(defun tadidy--room-item (asset x bottom &rest props)
+  "Return an item of a place: ASSET at X, on the surface BOTTOM, with PROPS.
+The item has :asset, :x, :y, :w, :h and :place t."
+  (pcase-let ((`(,w . ,h) (tadidy--room-size asset)))
+    (append (list :asset asset :x x :y (- bottom h) :w w :h h :place t) props)))
+
+;;;;;; Read the rooms and the workshops
+
+(defun tadidy--room-files ()
+  "Return the Org files of `tadidy-rooms-directory', sorted by name."
+  (and (file-directory-p tadidy-rooms-directory)
+       (directory-files tadidy-rooms-directory t "\\`[^.#].*\\.org\\'")))
+
+(defun tadidy--room-info (file)
+  "Return (TITLE KIND) of the room FILE.
+TITLE is its #+TITLE, else the name of the file.  KIND is the symbol
+of its #+TADIDY_ROOM, or nil."
+  (with-temp-buffer
+    (insert-file-contents file nil 0 4096)
+    (let ((case-fold-search t))
+      (list (if (re-search-forward "^#\\+TITLE:[ \t]*\\(.*[^ \t\n]\\)" nil t)
+                (match-string 1)
+              (file-name-base file))
+            (progn (goto-char (point-min))
+                   (and (re-search-forward "^#\\+TADIDY_ROOM:[ \t]*\\([[:alpha:]]+\\)" nil t)
+                        (intern (downcase (match-string 1)))))))))
+
+(defun tadidy--room-file (path marker)
+  "Return the file of the property TADIDY_ROOM PATH of the entry at MARKER.
+PATH is relative to the directory of the file of the entry when that
+file exists, else to `tadidy-rooms-directory'."
+  (let* ((path (string-trim path))
+         (own (and marker (buffer-file-name (marker-buffer marker))))
+         (here (and own (expand-file-name path (file-name-directory own)))))
+    (if (and here (file-exists-p here)) here (expand-file-name path tadidy-rooms-directory))))
+
+(defun tadidy--inner-p ()
+  "Return non-nil when the heading at point has a subheading or a check box."
+  (save-excursion
+    (or (save-excursion (org-goto-first-child))
+        (let ((end (save-excursion (outline-next-heading) (point))))
+          (forward-line 1)
+          (re-search-forward tadidy--checkbox-re end t)))))
+
+(defun tadidy--workshop-read (marker title)
+  "Return (FLOORS . CHECKS) of the entry at MARKER, or nil when it is gone.
+The entry is gone when its buffer is dead, or when MARKER is not on a
+heading with TITLE.  FLOORS are the entries of the direct subheadings,
+in the order of the file.  CHECKS are the items with a check box in
+the body of the entry: plists with :marker (the start of the line),
+:title (the text) and :done (the box is checked)."
+  (when (buffer-live-p (marker-buffer marker))
+    (org-with-point-at marker
+      (when (and (org-at-heading-p)
+                 (equal title (substring-no-properties
+                               (org-link-display-format (org-get-heading t t t t)))))
+        (let ((end (save-excursion (outline-next-heading) (point)))
+              (floor (lambda ()
+                       (tadidy--entry-here nil nil (org-get-todo-state) nil
+                                           (cond ((org-entry-get nil "SCHEDULED") 'scheduled)
+                                                 ((org-entry-get nil "DEADLINE") 'deadline)
+                                                 (t 'sky)))))
+              floors checks)
+          (save-excursion
+            (forward-line 1)
+            (while (re-search-forward tadidy--checkbox-re end t)
+              (push (list :marker (copy-marker (line-beginning-position))
+                          :title (org-link-display-format (match-string-no-properties 2))
+                          :done (equal (match-string 1) "X"))
+                    checks)))
+          (save-excursion
+            (when (org-goto-first-child)
+              (push (funcall floor) floors)
+              (while (org-get-next-sibling)
+                (push (funcall floor) floors))))
+          (cons (nreverse floors) (nreverse checks)))))))
+
+;;;;;; Bindings: the layouts of the places
+
+(defun tadidy--exit-item (x)
+  "Return the exit of a place at X: the item `room-exit'."
+  (tadidy--room-item 'room-exit x 0 :title "Sortie" :exit t
+                      :subtitle (format "%s ou %s : retour" (tadidy--key 'tadidy-up)
+                                        (tadidy--key 'tadidy-escape))))
+
+(defun tadidy--sewer-layout (_place)
+  "Return the layout of the sewer: the exit, a door for each room, and a new door.
+The rooms are the Org files of `tadidy-rooms-directory'.  The last
+door makes a new room: see `tadidy--new-room-panel'."
+  (let ((x 240)
+        (items (list (tadidy--exit-item 40))))
+    (dolist (file (tadidy--room-files))
+      (pcase-let ((`(,title ,kind) (tadidy--room-info file)))
+        (push (tadidy--room-item 'sewer-door x 0 :title title :subtitle "Salle"
+                                  :up (list :kind (or kind 'palace) :source file :title title))
+              items)
+        (setq x (+ x 240))))
+    (push (tadidy--room-item 'sewer-door x 0 :title "Nouvelle salle…" :subtitle "Créer une salle"
+                              :up 'new-room)
+          items)
+    (list :items (nreverse items) :platforms nil :ladders nil :x0 0 :x1 (+ x 300))))
+
+(defun tadidy--workshop-layout (place)
+  "Return the layout of the workshop of PLACE, or nil when its entry is gone.
+A tower stands at the center: its base, then a floor for each direct
+subheading, from the bottom to the top in the order of the file,
+`tower-floor-done' for a done subtask.  Each floor has a platform, and
+a ladder goes up to it.  The check boxes of the body are small objects
+on the workbench, at the right: its top is a platform.  The layout
+also has :tower (CENTER TOP DONE), the center x of the tower, the y
+of its top and non-nil when all is done, and :bench (X Y W)."
+  (when-let* ((parts (tadidy--workshop-read (plist-get place :source) (plist-get place :title))))
+    (pcase-let* ((floors (car parts))
+                 (checks (cdr parts))
+                 (`(,tc ,tw ,fh ,base) tadidy--tower)
+                 (left (- tc (/ tw 2)))
+                 (bx (+ left tw 200))
+                 ;; The workbench: images of 120 units, two boxes on each.
+                 (bw (* 120 (max 2 (ceiling (+ 60 (* 60 (length checks))) 120.0))))
+                 (items (list (tadidy--exit-item 40)))
+                 (platforms nil)
+                 (ladders nil))
+      (cl-loop for f in floors
+               for i from 0
+               for yb = (- (+ base (* i fh)))
+               do (push (append f (list :asset (if (plist-get f :done) 'tower-floor-done 'tower-floor)
+                                        :x left :y (- yb fh) :w tw :h fh :index i :floor t :place t
+                                        :subtitle (if (plist-get f :done) "Sous-tâche faite" "Sous-tâche")))
+                        items)
+               (push (list (- left 70) yb (+ tw 140)) platforms)
+               (push (list (- left 66) yb (if (= i 0) 0 (+ yb fh))) ladders))
+      ;; A check box is a small task on the workbench.
+      (cl-loop for c in checks
+               for j from 0
+               do (push (append c (list :asset (if (plist-get c :done) 'task-done 'task)
+                                        :x (+ bx 46 (* j 60)) :y -104 :w 28 :h 32 :check t :place t
+                                        :subtitle (if (plist-get c :done) "Case cochée" "Case à cocher")))
+                        items))
+      (when checks
+        (push (list bx -72 bw) platforms))
+      (list :items (reverse items)
+            :platforms (nreverse platforms)
+            :ladders (nreverse ladders)
+            :x0 0
+            :x1 (if checks (+ bx bw 220) (+ left tw 320))
+            :tower (list tc (- (+ base (* (length floors) fh)))
+                         (and floors (cl-every (lambda (it) (plist-get it :done)) (append floors checks))
+                              t))
+            :bench (and checks (list bx -72 bw))))))
+
+(defun tadidy--place-read (place)
+  "Return the layout of PLACE with its binding, or nil when its source is gone."
+  (funcall (nth 1 (assq (plist-get place :kind) tadidy--place-kinds)) place))
+
+;;;;;; Environments: the decor of the places
+
+(defun tadidy--sewer-decor (layout dark prefix)
+  "Return the decor of the sewer of LAYOUT in the theme DARK.
+See `tadidy--place-kinds'.  A vault of blue-gray bricks on pillars, a
+walkway of stone above the water that runs, lamps with their light,
+pipes and grates on the walls, a shade below the vault, and drops
+that fall.  The node IDs start with PREFIX.  Each door has a sign
+above it."
+  (let* ((c (lambda (key) (tadidy--place-color 'sewer key dark)))
+         (x0 (plist-get layout :x0))
+         (x1 (plist-get layout :x1))
+         (a (- x0 1500))
+         (b (+ x1 1500))
+         (top -900)
+         (rand (tadidy--random 4241))
+         (between (lambda (lo hi) (+ lo (* (- hi lo) (funcall rand)))))
+         items nodes)
+    (cl-flet ((add (kind coords fill &optional (layer 'back))
+                (push (list layer kind coords fill 1.0 'over) items))
+              (node (name asset x y &rest more)
+                (when-let* ((n (apply #'tadidy--room-node (concat prefix "-" name) asset x y dark more)))
+                  (push n nodes))))
+      ;; Bricks: the mortar lines, and some bricks of another tone.
+      (cl-loop for y from (+ top 40) below -30 by 34
+               for row from 0
+               do (add 'rect (list a y b (+ y 2) 0) (list (funcall c :mortar) 0.8))
+               (cl-loop for x from (+ a (* 45 (% row 2))) below b by 90
+                        when (< (funcall rand) 0.18)
+                        do (add 'rect (list (+ x 2) (+ y 3) (+ x 88) (+ y 33) 3)
+                                (list (funcall c (if (< (funcall rand) 0.5) :brick :brick2)) 0.75))))
+      ;; Pillars and the arches of the vault between them, with a lamp
+      ;; and its light on each pillar.
+      (cl-loop for px from (* 600 (floor a 600)) to b by 600
+               for n from 0
+               do (add 'rect (list (- px 30) top (+ px 30) 0 0) (list (funcall c :pillar) 1.0))
+               (add 'rect (list (- px 30) top (- px 24) 0 0) (list (funcall c :brick) 0.5))
+               (add 'path (append (list (+ px 30) (- top 300) (+ px 570) (- top 300))
+                                  (mapcan (lambda (i)
+                                            (let ((u (/ i 16.0)))
+                                              (list (- (+ px 570) (* 540 u))
+                                                    (+ top 70 (* -110 (sin (* float-pi u)))))))
+                                          (number-sequence 0 16)))
+                    (list (funcall c :wall2) 1.0))
+               (add 'ellipse (list px -540 260 260)
+                    (list 'radial px -540 260 (funcall c :lamp) 0.3 (funcall c :lamp) 0.0))
+               (add 'ellipse (list px 6 220 22)
+                    (list 'radial px 6 220 (funcall c :lamp) 0.35 (funcall c :lamp) 0.0))
+               (node (format "lamp%d" n) 'sewer-lamp (- px 15) -575)
+               (when (cl-oddp n)
+                 (node (format "pipe%d" n) 'sewer-pipe (+ px 160) -760)
+                 (node (format "grate%d" n) 'sewer-grate (+ px 260) -60)))
+      ;; The walkway, its edge and its curb, then the water with streaks.
+      (add 'rect (list a 0 b 26 0) (list (funcall c :floor) 1.0))
+      (add 'rect (list a 0 b 3 0) (list (funcall c :foam) 0.3))
+      (add 'rect (list a 26 b 34 0) (list (funcall c :curb) 1.0))
+      (add 'rect (list a 34 b 300 0) (list 'linear 0 34 0 300 (funcall c :water) 1.0 (funcall c :deep) 1.0))
+      (dotimes (_ (round (- b a) 160))
+        (let ((x (funcall between a b))
+              (y (funcall between 44 200)))
+          (add 'rect (list x y (+ x (funcall between 40 140)) (+ y 2) 1) (list (funcall c :foam) 0.22))))
+      ;; Above the vault, rock; the shade of the vault and the walls at the ends.
+      (add 'rect (list a -1e6 b (- top 300) 0) (list (funcall c :rock) 1.0))
+      (add 'rect (list a (- top 300) b (+ top 260) 0)
+           (list 'linear 0 top 0 (+ top 260) (funcall c :shade) 0.6 (funcall c :shade) 0.0) 'front)
+      (add 'rect (list a -1e6 (- x0 10) 1e6 0) (list (funcall c :wall2) 1.0) 'front)
+      (add 'rect (list (+ x1 10) -1e6 b 1e6 0) (list (funcall c :wall2) 1.0) 'front)
+      ;; A sign above each door.
+      (cl-loop for door in (plist-get layout :items)
+               for n from 0
+               when (plist-get door :up)
+               do (node (format "sign%d" n) 'room-sign (- (+ (plist-get door :x) (/ (plist-get door :w) 2.0)) 32)
+                        (- (plist-get door :y) 46) :data (list :of (format "%s%d" prefix n)))))
+    (list :backdrop (list (list a -1e6 b top (funcall c :rock) (funcall c :rock))
+                          (list a top b 0 (funcall c :wall) (funcall c :wall2))
+                          (list a 0 b 1e6 (funcall c :deep) (funcall c :deep)))
+          :decor (nreverse items)
+          :nodes (nreverse nodes)
+          :life (list 'sewer-drop 0.0 620.0 1.4 1.6 (list x0 (+ top 40) x1 (+ top 41)) (funcall c :drop)))))
+
+(defun tadidy--workshop-decor (layout dark prefix)
+  "Return the decor of the workshop of LAYOUT in the theme DARK.
+See `tadidy--place-kinds'.  A room of warm wood: planks on the walls,
+beams and posts, a window with a ray of light and dust in it, a floor
+of planks.  The tower has its base, and its roof when all is done;
+the check boxes stand on the workbench.  The platforms and the
+ladders are of wood.  The node IDs start with PREFIX."
+  (pcase-let* ((c (lambda (key) (tadidy--place-color 'workshop key dark)))
+               (x0 (plist-get layout :x0))
+               (x1 (plist-get layout :x1))
+               (a (- x0 1500))
+               (b (+ x1 1500))
+               (`(,tc ,ttop ,all) (plist-get layout :tower))
+               (bench (plist-get layout :bench))
+               (wx (+ x0 300))
+               (rand (tadidy--random 7907))
+               (items nil) (nodes nil))
+    (cl-flet ((add (kind coords fill &optional (layer 'back))
+                (push (list layer kind coords fill 1.0 'over) items))
+              (node (name asset x y &rest more)
+                (when-let* ((n (apply #'tadidy--room-node (concat prefix "-" name) asset x y dark more)))
+                  (push n nodes))))
+      ;; Planks on the walls, with a few knots.
+      (cl-loop for x from a below b by 64
+               do (add 'rect (list x -860 (+ x 3) 0 0) (list (funcall c :plank) 0.35))
+               (when (< (funcall rand) 0.25)
+                 (add 'ellipse (list (+ x 30) (+ -800 (* 700 (funcall rand))) 6 4)
+                      (list (funcall c :plank) 0.5))))
+      ;; Beams, posts and braces.
+      (add 'rect (list a -900 b -860 0) (list (funcall c :beam) 1.0))
+      (cl-loop for px from (* 700 (floor a 700)) to b by 700
+               do (add 'rect (list (- px 18) -860 (+ px 18) 0 0) (list (funcall c :post) 1.0))
+               (add 'path (list (+ px 18) -860 (+ px 130) -860 (+ px 18) -748) (list (funcall c :beam) 1.0))
+               (add 'path (list (- px 18) -860 (- px 130) -860 (- px 18) -748) (list (funcall c :beam) 1.0)))
+      ;; The window, its ray of light down to the floor.
+      (add 'path (list (- wx 90) -510 (+ wx 90) -510 (+ wx 610) 0 (+ wx 250) 0)
+           (list 'linear wx -510 (+ wx 330) 0 (funcall c :ray) 0.4 (funcall c :ray) 0.04))
+      (add 'rect (list (- wx 100) -760 (+ wx 100) -500 6) (list (funcall c :frame) 1.0))
+      (add 'rect (list (- wx 90) -750 (+ wx 90) -510 3) (list (funcall c :window) 1.0))
+      (add 'rect (list (- wx 3) -750 (+ wx 3) -510 0) (list (funcall c :frame) 1.0))
+      (add 'rect (list (- wx 90) -633 (+ wx 90) -627 0) (list (funcall c :frame) 1.0))
+      (add 'ellipse (list wx -630 260 200)
+           (list 'radial wx -630 260 (funcall c :window) 0.35 (funcall c :window) 0.0))
+      ;; The floor of planks.
+      (add 'rect (list a 0 b 3 0) (list (funcall c :cream) 0.3))
+      (dolist (y '(22 48))
+        (add 'rect (list a y b (+ y 2) 0) (list (funcall c :floor2) 0.8)))
+      (cl-loop for x from a below b by 160
+               for row from 0
+               do (add 'rect (list (+ x (* 80 (% row 2))) 3 (+ x (* 80 (% row 2)) 2) 22 0)
+                       (list (funcall c :floor2) 0.6)))
+      ;; Platforms of wood, as on the road, and the ladders.
+      (pcase-dolist (`(,x ,y ,w) (plist-get layout :platforms))
+        (unless (equal (list x y w) bench)
+          (add 'rect (list x y (+ x w) (+ y 15) 4) (list (funcall c :wood) 1.0))
+          (add 'rect (list (+ x 2) (+ y 1) (+ x w -2) (+ y 4) 1.5) (list (funcall c :cream) 0.35))
+          (add 'rect (list (+ x 1) (+ y 10) (+ x w -1) (+ y 15) 2.5) (list (funcall c :shade) 0.3))))
+      (pcase-dolist (`(,x ,ltop ,bottom) (plist-get layout :ladders))
+        (dolist (rx (list x (+ x 14)))
+          (add 'rect (list rx (+ ltop 10) (+ rx 4) bottom 2) (list (funcall c :wood) 1.0)))
+        (dolist (y (number-sequence (+ ltop 28) (- bottom 6) 22))
+          (add 'rect (list (+ x 1) y (+ x 17) (+ y 3.5) 1.5) (list (funcall c :wood) 1.0))))
+      ;; A shade below the beams, and the walls at the ends.
+      (add 'rect (list a -900 b -600 0)
+           (list 'linear 0 -900 0 -600 (funcall c :shade) 0.35 (funcall c :shade) 0.0) 'front)
+      (add 'rect (list a -1e6 (- x0 10) 1e6 0) (list (funcall c :wall2) 1.0) 'front)
+      (add 'rect (list (+ x1 10) -1e6 b 1e6 0) (list (funcall c :wall2) 1.0) 'front)
+      ;; The tower, and the workbench under the check boxes.
+      (node "base" 'tower-base (- tc 90) -48)
+      (when all
+        (node "roof" 'tower-roof (- tc 90) (- ttop 77)))
+      (when bench
+        (dotimes (i (/ (nth 2 bench) 120))
+          (node (format "bench%d" i) 'workbench (+ (nth 0 bench) (* i 120)) -80))))
+    (list :backdrop (list (list a -1e6 b -900 (funcall c :beam) (funcall c :beam))
+                          (list a -900 b 0 (funcall c :wall) (funcall c :wall2))
+                          (list a 0 b 1e6 (funcall c :floor) (funcall c :floor2)))
+          :decor (nreverse items)
+          :nodes (nreverse nodes)
+          :life (list 'dust-mote 14.0 -8.0 4.0 2.5 (list wx -480 (+ wx 420) -40) (funcall c :dust)))))
+
+(defun tadidy--place-scene (place layout dark)
+  "Return the scene of PLACE with LAYOUT in the theme DARK.
+The value is (:nodes NODES :backdrop RECTS :decor ITEMS :life LIFE).
+NODES are the nodes of the decor of the kind of PLACE, then a node
+for each item, with :data (:entry ITEM).  The ID of item N
+of the layout is PREFIX followed by N, with PREFIX \"dK:p\" and K the
+day of the player: the sheet and the verbs give it the date of that
+day.  An item has no label: its title shows in its popover."
+  (let* ((prefix (concat (tadidy--prefix tadidy--day) "p"))
+         (decor (funcall (nth 2 (assq (plist-get place :kind) tadidy--place-kinds)) layout dark prefix))
+         (items (cl-loop for it in (plist-get layout :items)
+                         for n from 0
+                         for id = (format "%s%d" prefix n)
+                         for asset = (plist-get it :asset)
+                         for spec = (alist-get asset tadidy--room-assets)
+                         for shown = (if (or (not spec) (tadidy-asset-file asset)) asset (nth 2 spec))
+                         collect (append (list :id id :kind 'image :x (plist-get it :x) :y (plist-get it :y)
+                                               :w (plist-get it :w) :h (plist-get it :h) :title ""
+                                               :image (tadidy-asset-file shown dark)
+                                               :data (list :entry it))
+                                         (tadidy--frame-keys shown dark id)))))
+    (list :nodes (append (plist-get decor :nodes) items)
+          :backdrop (plist-get decor :backdrop)
+          :decor (plist-get decor :decor)
+          :life (plist-get decor :life))))
+
+;;;;;; Draw a place
+
+(defun tadidy--board-clear ()
+  "Delete all the nodes of the board and forget the items, the days and the life."
+  (rary-hide-popover)
+  (tadidy--life-clear)
+  (tadidy--motes-clear)
+  (let ((rary-inhibit-change-hooks t)
+        (rary-fx nil))
+    (rary-clear))
+  (clrhash tadidy--nodes)
+  (tadidy--life-forget)
+  (setq tadidy--days (make-hash-table)
+        tadidy--sky-shown nil
+        tadidy--names-ids nil
+        tadidy--at nil
+        tadidy--goal nil
+        tadidy--handle nil
+        tadidy--resizing nil))
+
+(defun tadidy--place-draw (layout &optional back keep)
+  "Draw the current place with its LAYOUT on the board.
+BACK is the state of `tadidy--places' to give back, else the player
+comes out of the exit of LAYOUT and the camera follows it.  KEEP
+non-nil keeps the player and the view: a new drawing of the same
+place.  Then the current item and the selection stay on their entries."
+  (let* ((place (car tadidy--places))
+         (dark (tadidy--dark-p))
+         (scene (tadidy--place-scene place layout dark))
+         (nodes (plist-get scene :nodes))
+         (marker (lambda (id) (and id (plist-get (tadidy--item id) :marker))))
+         (at (and keep (funcall marker tadidy--at)))
+         (selected (and keep (funcall marker (tadidy--selected))))
+         (exit (seq-find (lambda (it) (plist-get it :exit)) (plist-get layout :items))))
+    (tadidy--board-clear)
+    (dolist (n nodes)
+      (puthash (plist-get n :id) n tadidy--nodes))
+    (let ((rary-inhibit-change-hooks t))
+      (rary-add-nodes nodes)
+      (rary-set-backdrop (plist-get scene :backdrop))
+      (rary-set-decor (plist-get scene :decor)))
+    (setq tadidy--place-layout layout
+          tadidy--place-life (plist-get scene :life)
+          tadidy--world (tadidy--world-of layout))
+    (cond (keep)
+          (back (setq tadidy--body (tadidy-motion-state-copy (plist-get back :body))))
+          (t (setq tadidy--body (tadidy-motion-state-make
+                                 :x (+ (plist-get exit :x) (/ (plist-get exit :w) 2.0)))
+                   tadidy--look 0.0)))
+    (setq tadidy--keys nil tadidy--latch nil)
+    (tadidy--fix-body)
+    (let ((rary-inhibit-change-hooks t))
+      (tadidy--add-player))
+    (tadidy--names-apply)
+    (tadidy--raise)
+    (setq tadidy--at (or (and at (tadidy--marker-id at)) (tadidy--near-item)))
+    (when-let* ((id (and selected (tadidy--marker-id selected))))
+      (let ((tadidy--quiet t))
+        (rary-select (list id))))
+    (cond (keep)
+          (back (tadidy--set-back-view back))
+          ((tadidy--game-zoom)
+           (apply #'tadidy--set-view (tadidy--camera-target (* (tadidy--game-zoom) tadidy--zoom-factor)))))
+    (tadidy--set-hud)
+    (tadidy--life-wake)))
+
+(defun tadidy--place-build (force)
+  "Draw the current place again when its layout changed, or when FORCE is non-nil.
+When the source of the place is gone, go back to the place below it,
+with a toast."
+  (let* ((place (car tadidy--places))
+         (layout (tadidy--place-read place)))
+    (cond ((not layout)
+           (tadidy--toast (format "« %s » n'existe plus : retour au lieu précédent"
+                                  (plist-get place :title)))
+           (tadidy--leave (1- (length tadidy--places))))
+          ((or force (not (equal layout tadidy--place-layout)))
+           (tadidy--place-draw layout nil t)
+           (tadidy--hover (rary-hovered) nil nil)))))
+
+(defun tadidy--set-back-view (back)
+  "Give back the view and the camera of BACK, see `tadidy--places'.
+The view is the same view of rary as before, not rounded again."
+  (rary-stop-animation 'tadidy-view)
+  (apply #'rary-set-view (plist-get back :view))
+  (setq tadidy--cam (plist-get back :cam)))
+
+(defun tadidy--road-back (back)
+  "Draw the road again, with the player and the camera of BACK.
+BACK is as in `tadidy--places'.  The origin of
+the road does not change: the player gets its place on its day."
+  (tadidy--reset (tadidy--k-date 0))
+  (let ((x (tadidy-motion-state-x (plist-get back :body))))
+    (setq tadidy--body (tadidy-motion-state-copy (plist-get back :body))
+          tadidy--focus (tadidy--focus-of x)
+          tadidy--day (car tadidy--focus)
+          tadidy--date (tadidy--k-date tadidy--day)))
+  (tadidy--set-back-view back)
+  (tadidy--set-hud)
+  (tadidy--sync-window)
+  (let ((rary-inhibit-change-hooks t))
+    (tadidy--place-player))
+  (setq tadidy--at (tadidy--near-item)))
+
+;;;;;; Enter and leave
+
+(defun tadidy--passing-p ()
+  "Return non-nil while the player passes to another place.
+A pass lasts 3 seconds at most: a transition that never ends does not
+keep the keys."
+  (and tadidy--passing (< (- (float-time) tadidy--passing) 3.0)))
+
+(defun tadidy--player-at (dy)
+  "Put the node of the player DY units below its place.
+The next `tadidy--place-player' sends all its keys again."
+  (when-let* ((node (rary-node "player")))
+    (rary-move-node "player" (- (tadidy-motion-state-x tadidy--body) (/ (rary-node-w node) 2.0))
+                    (+ (- (tadidy-motion-state-y tadidy--body) (rary-node-h node)) dy))
+    (setq tadidy--shown nil)))
+
+(defun tadidy--slide (dy0 dy1 a0 a1 key then)
+  "Move the player from DY0 to DY1 units below its place.
+Fade it from A0 to A1, and the shadow too.  It takes
+`tadidy--pass-time' seconds, in the animation KEY.  Then call THEN."
+  (let ((start nil)
+        (rary-inhibit-change-hooks t))
+    (dolist (id '("player" "shadow"))
+      (when (rary-node id)
+        (rary-fade-node id a0 a1 tadidy--pass-time)))
+    (rary-run-animation
+     key
+     (lambda (now)
+       (when now
+         (let ((u (if (= now 1.0e+INF)
+                      1.0
+                    (min 1.0 (/ (- now (or start (setq start now))) tadidy--pass-time))))
+               (rary-inhibit-change-hooks t))
+           (tadidy--player-at (+ dy0 (* u (- dy1 dy0))))
+           (or (< u 1.0) (progn (funcall then) nil))))))))
+
+(declare-function rary-run-transition "rary" (kind &rest props))
+
+(defun tadidy--pass (from to dy switch)
+  "Change the place with SWITCH, a function that draws the new place.
+With `rary-run-transition', the player goes out at the world point
+FROM (X . Y): it goes DY times its height down (a negative DY goes up)
+and fades in `tadidy--pass-time' seconds.  Then an iris closes on FROM,
+SWITCH draws the new place while the screen is covered, the iris
+opens on the world point TO, and the player comes up out of the
+ground.  During the pass, the keys of the game do not move the
+player.  Without `rary-run-transition', call SWITCH at once."
+  (if (not (fboundp 'rary-run-transition))
+      (funcall switch)
+    (let ((buf (current-buffer))
+          (h (cdr (tadidy--player-size))))
+      (rary-stop-animation 'tadidy-motion)
+      (rary-hide-popover)
+      (setq tadidy--passing (float-time)
+            tadidy--goal nil
+            tadidy--keys nil)
+      (tadidy--slide
+       0 (* dy h) 1.0 0.0 'tadidy-pass-out
+       (lambda ()
+         (rary-run-transition
+          'iris :x (car from) :y (cdr from) :x2 (car to) :y2 (cdr to)
+          :midpoint (lambda ()
+                      (when (buffer-live-p buf)
+                        (with-current-buffer buf
+                          (funcall switch)
+                          (dolist (id '("player" "shadow"))
+                            (when (rary-node id)
+                              (rary-fade-node id 0.0 0.0)))
+                          (tadidy--player-at (* 0.8 h)))))
+          :done (lambda ()
+                  (when (buffer-live-p buf)
+                    (with-current-buffer buf
+                      (tadidy--slide (* 0.8 h) 0 0.0 1.0 'tadidy-pass-in
+                                     (lambda ()
+                                       (setq tadidy--passing nil)
+                                       (let ((rary-inhibit-change-hooks t))
+                                         (tadidy--place-player)))))))))))))
+
+(defun tadidy--item-point (id)
+  "Return the center (X . Y) of item ID, else of the player."
+  (if-let* ((it (and id (tadidy--item id))))
+      (cons (+ (plist-get it :x) (/ (plist-get it :w) 2.0)) (+ (plist-get it :y) (/ (plist-get it :h) 2.0)))
+    (cons (tadidy-motion-state-x tadidy--body) (- (tadidy-motion-state-y tadidy--body) 30))))
+
+(defun tadidy--opens (item &optional way)
+  "Return what ITEM opens with the key WAY, `down' or `up', or nil.
+WAY nil takes the place of `down', else of `up': RET, the bubble and
+the menu.  The value is a place (see `tadidy--places'), `exit' for the
+exit of a place, or `new-room' for the door of a new room.  With
+`down': the place of :down (the manhole), else the workshop of an
+entry with subheadings or check boxes.  With `up': the place of :up (a
+door), the exit, else the room of the property TADIDY_ROOM."
+  (let ((down (or (plist-get item :down)
+                  (and (plist-get item :inner) (plist-get item :marker)
+                       (list :kind 'workshop :source (plist-get item :marker)
+                             :title (plist-get item :title)))))
+        (up (or (plist-get item :up)
+                (and (plist-get item :exit) 'exit)
+                (when-let* ((room (plist-get item :room)))
+                  (list :kind 'room :source (tadidy--room-file room (plist-get item :marker))
+                        :title (plist-get item :title))))))
+    (pcase way
+      ('down down)
+      ('up up)
+      (_ (or down up)))))
+
+(defun tadidy--use (id &optional way)
+  "Use item ID with the key WAY: enter its place, leave, or make a room.
+See `tadidy--opens'.  Return non-nil when the item has a use."
+  (pcase (tadidy--opens (tadidy--item id) way)
+    ('nil nil)
+    ('exit (tadidy-leave) t)
+    ('new-room (tadidy--new-room-panel) t)
+    ;; A door opens with up: the player goes in with no move down.
+    (place (tadidy--enter place id (if (equal place (tadidy--opens (tadidy--item id) 'up)) 0 1))
+           t)))
+
+(defun tadidy--use-at (way)
+  "Use the item near the player with the key WAY, see `tadidy--use'.
+Return non-nil when the player stands on the ground near an item with
+a use for WAY."
+  (and tadidy--at (not (tadidy--passing-p))
+       (eq (tadidy-motion-state-mode tadidy--body) 'ground)
+       (tadidy--item tadidy--at)
+       (tadidy--use tadidy--at way)))
+
+(defun tadidy--enter (place &optional from dy)
+  "Enter PLACE from item FROM: put it on top of `tadidy--places' and draw it.
+FROM nil is the player.  DY is as in `tadidy--pass' (default 1: the
+player goes down).  The place keeps the player and the camera, for
+the exit.  A place of a kind that is not open yet (see
+`tadidy--place-kinds') shows a toast; from the road, it opens the
+sewer."
+  (if (not (assq (plist-get place :kind) tadidy--place-kinds))
+      (progn
+        (unless tadidy--places
+          (tadidy--enter (list :kind 'sewer) from dy))
+        (tadidy--toast "Salle bientôt disponible"))
+    (let* ((place (append (list :title (or (plist-get place :title)
+                                           (nth 3 (assq (plist-get place :kind) tadidy--place-kinds))))
+                          place
+                          (list :back (list :body (tadidy-motion-state-copy tadidy--body)
+                                            :view (rary-view) :cam tadidy--cam))))
+           (layout (tadidy--place-read place))
+           (exit (seq-find (lambda (it) (plist-get it :exit)) (plist-get layout :items))))
+      (when layout
+        (tadidy--pass (tadidy--item-point from)
+                      (cons (+ (plist-get exit :x) (/ (plist-get exit :w) 2.0))
+                            (+ (plist-get exit :y) (/ (plist-get exit :h) 2.0)))
+                      (or dy 1)
+                      (lambda ()
+                        (push place tadidy--places)
+                        (tadidy--place-draw layout)))))))
+
+(defun tadidy--leave (depth &optional now)
+  "Leave the places down to DEPTH places on the stack: 0 is the road.
+The player and the camera get their places of before.  NOW non-nil
+changes the place at once, with no transition."
+  (let ((n (length tadidy--places)))
+    (when (< -1 depth n)
+      (let* ((back (plist-get (nth (- n depth 1) tadidy--places) :back))
+             (body (plist-get back :body))
+             (switch (lambda ()
+                       (setq tadidy--places (nthcdr (- n depth) tadidy--places))
+                       (let ((layout (and tadidy--places (tadidy--place-read (car tadidy--places)))))
+                         (cond (layout (tadidy--place-draw layout back))
+                               ;; The source of the place below is gone too: the road.
+                               (tadidy--places
+                                (let ((first (car (last tadidy--places))))
+                                  (setq tadidy--places nil)
+                                  (tadidy--road-back (plist-get first :back))))
+                               (t (tadidy--road-back back)))))))
+        (if now
+            (funcall switch)
+          (tadidy--pass (tadidy--item-point nil)
+                        (cons (tadidy-motion-state-x body) (- (tadidy-motion-state-y body) 30))
+                        -0.6 switch))))))
+
+(defun tadidy-leave ()
+  "Leave the current place: go back to the place below it, or to the road."
+  (interactive)
+  (if tadidy--places
+      (tadidy--leave (1- (length tadidy--places)))
+    (message "Vous êtes sur la route")))
+
+(defun tadidy--to-road ()
+  "Go back to the road at once, with no transition, when the player is in a place."
+  (when tadidy--places
+    (tadidy--leave 0 t)))
+
+;;;;;; Breadcrumb and help
+
+(defun tadidy--crumbs ()
+  "Return the titles of the breadcrumb: the date of the road, then the places."
+  (cons (tadidy--date-text (tadidy--seen-date))
+        (mapcar (lambda (p) (plist-get p :title)) (reverse tadidy--places))))
+
+(defun tadidy--crumbs-place (top)
+  "Set `tadidy--crumb-boxes' for the breadcrumb of the HUD at TOP pixels.
+The breadcrumb is centered, with \" › \" between the titles."
+  ;; ponytail: the widths are estimates of `tadidy--crumb-char' pixels
+  ;; per character; a click near a separator can take the next title.
+  ;; Measure the text when rary gives the size of a HUD text.
+  (let* ((crumbs (tadidy--crumbs))
+         (win (get-buffer-window nil t))
+         (w (if win (window-body-width win t) 0))
+         (x (- (/ w 2.0) (/ (* tadidy--crumb-char (length (string-join crumbs " › "))) 2)))
+         (depth -1)
+         boxes)
+    (dolist (crumb crumbs)
+      (let ((cw (* tadidy--crumb-char (length crumb))))
+        (push (list x (+ x cw) (cl-incf depth)) boxes)
+        (setq x (+ x cw (* 3 tadidy--crumb-char)))))
+    (setq tadidy--crumb-boxes (cons (list top (+ top 24)) (nreverse boxes)))))
+
+(defun tadidy--crumb-depth (event)
+  "Return the depth of the title of the breadcrumb under the mouse EVENT, or nil.
+See `tadidy--leave'.  The title of the current place gives nil."
+  (when tadidy--places
+    ;; ponytail: rary has no public function for the canvas pixel of an event.
+    (pcase-let ((`(,px . ,py) (rary--event-xy event)))
+      (pcase tadidy--crumb-boxes
+        (`((,y0 ,y1) . ,boxes)
+         (when-let* (((<= y0 py y1))
+                     (depth (nth 2 (seq-find (lambda (b) (<= (car b) px (cadr b))) boxes)))
+                     ((< depth (length tadidy--places))))
+           depth))))))
+
+(defun tadidy--place-help-line ()
+  "Return the help line of the HUD in the current place."
+  (concat (format "%s%s marcher · " (tadidy--key 'tadidy-left) (tadidy--key 'tadidy-right))
+          (pcase (plist-get (car tadidy--places) :kind)
+            ('workshop (format "%s%s monter, descendre · %s fait · %s sous-tâche · "
+                               (tadidy--key 'tadidy-up) (tadidy--key 'tadidy-down)
+                               (tadidy--key 'tadidy-done) (tadidy--key 'tadidy-capture)))
+            ('sewer (format "%s entrer · %s nouvelle salle · "
+                            (tadidy--key 'tadidy-up) (tadidy--key 'tadidy-capture))))
+          (format "%s ouvrir · %s sortir" (tadidy--key 'rary-activate) (tadidy--key 'tadidy-escape))))
+
+;;;;;; Ambient life of the places
+
+(defun tadidy--motes-step (dt view)
+  "Move the drops or the motes of dust of the place for a step of DT seconds.
+VIEW is the box of the view.  `tadidy--place-life' gives (ASSET VX VY
+SECONDS EVERY BOX TINT): a mote of ASSET goes at the speed VX, VY
+for SECONDS, from a random point of BOX (X0 Y0 X1 Y1) in the view;
+one comes every EVERY seconds or so, three at most.  The motes have
+the color TINT.  Return non-nil while a mote moves."
+  (pcase-let ((`(,asset ,vx ,vy ,seconds ,every (,bx0 ,by0 ,bx1 ,by1) ,tint) tadidy--place-life))
+    (when-let* (((and asset view (>= tadidy--life-time tadidy--next-mote) (< (length tadidy--motes) 3)))
+                (x0 (max bx0 (nth 0 view)))
+                (x1 (min bx1 (nth 2 view)))
+                ((< x0 x1)))
+      (let* ((id (format "mote-%d" (cl-incf tadidy--life-count)))
+             (x (+ x0 (* (- x1 x0) (/ (random 1000) 1000.0))))
+             (y (+ by0 (* (- by1 by0) (/ (random 1000) 1000.0))))
+             ;; The tint gives its color to the fallback image only.
+             (node (apply #'tadidy--room-node id asset x y (tadidy--dark-p)
+                          (unless (tadidy-asset-file asset) (list :tint tint)))))
+        (when node
+          (apply #'rary-add-node node)
+          (rary-fade-node id 0.0 0.8 0.3)
+          (push (vector id x y vx vy (+ tadidy--life-time seconds)) tadidy--motes))
+        (setq tadidy--next-mote (+ tadidy--life-time (* every (+ 0.5 (/ (random 100) 100.0))))))))
+  (when tadidy--motes
+    (dolist (m tadidy--motes)
+      (if (>= tadidy--life-time (aref m 5))
+          (progn (rary-delete-node (aref m 0))
+                 (setq tadidy--motes (delq m tadidy--motes)))
+        (aset m 1 (+ (aref m 1) (* dt (aref m 3)) (* 0.3 (sin (* 2.0 tadidy--life-time)))))
+        (aset m 2 (+ (aref m 2) (* dt (aref m 4))))
+        (rary-move-node (aref m 0) (aref m 1) (aref m 2))))
+    t))
+
+(defun tadidy--motes-clear ()
+  "Delete the motes of the place."
+  (let ((rary-inhibit-change-hooks t)
+        (rary-fx nil))
+    (dolist (m tadidy--motes)
+      (when (rary-node (aref m 0))
+        (rary-delete-node (aref m 0)))))
+  (setq tadidy--motes nil))
+
+;;;;;; Verbs of the places
+
+(defun tadidy--cut-item ()
+  "Delete the item of the list at point, with its text."
+  (let ((start (line-beginning-position)))
+    (delete-region start (org-list-get-item-end start (org-list-struct)))))
+
+(defun tadidy--add-subtask (title)
+  "Add the subtask TODO TITLE at the end of the subheadings of the workshop.
+The subtask is a subheading made by `org-insert-subheading'.  One
+undo step."
+  (tadidy--change-at (plist-get (car tadidy--places) :source)
+                     (lambda ()
+                       (let ((org-insert-heading-respect-content t))
+                         (org-insert-subheading nil)
+                         (insert "TODO " title)))
+                     (concat "Sous-tâche créée : " title)))
+
+(defun tadidy--subtask-panel ()
+  "Show the panel of a new subtask of the workshop: a field for its title.
+RET makes it: see `tadidy--add-subtask'."
+  (let ((board (current-buffer))
+        (title (plist-get (car tadidy--places) :title)))
+    (cl-labels ((spec (value &optional error)
+                  (list :title "Nouvelle sous-tâche"
+                        :subtitle title
+                        :width 460
+                        :sections `((:items ((:type field :key title :label "Titre" :value ,value
+                                              :placeholder "Écrire le plan" :submit t :error ,error))))
+                        :buttons '((:key back :label "Annuler")
+                                   (:key create :label "Créer" :hint "RET" :primary t))
+                        :footer (concat "Dans Org : " (tadidy--keys "\\<org-mode-map>\\[org-insert-subheading]"))
+                        :focus 'title))
+                (answer (action values)
+                  (when (eq action 'create)
+                    (let ((value (string-trim (or (alist-get 'title values) ""))))
+                      (cond ((string-empty-p value) (rary-show-panel (spec "" "Écrivez un titre") #'answer))
+                            ((buffer-live-p board)
+                             (with-current-buffer board
+                               (tadidy--add-subtask value))))))))
+      (rary-show-panel (spec "") #'answer))))
+
+(defun tadidy--reorder (id target)
+  "Move the subtask of the floor ID to the floor TARGET, an index from 0.
+The subtree moves with `org-move-subtree-down' or `org-move-subtree-up'.
+The undo step keeps the subtree of the workshop entry."
+  (let* ((item (tadidy--item id))
+         (steps (- target (plist-get item :index)))
+         (marker (plist-get item :marker)))
+    (if (= steps 0)
+        (tadidy--put-back id)
+      (tadidy--change-at (plist-get (car tadidy--places) :source)
+                         (lambda ()
+                           (goto-char marker)
+                           (if (> steps 0) (org-move-subtree-down steps) (org-move-subtree-up (- steps))))
+                         (format "Sous-tâche déplacée : %s" (plist-get item :title)))
+      (message "Dans Org : %s" (tadidy--keys "\\<org-mode-map>\\[org-metaup] \\[org-metadown]")))))
+
+(defun tadidy--floor-target (id)
+  "Return the index of the floor at the center of the node ID, in the floors."
+  (pcase-let* ((n (rary-node id))
+               (count (seq-count (lambda (it) (plist-get it :floor)) (plist-get tadidy--place-layout :items)))
+               (cy (+ (rary-node-y n) (/ (rary-node-h n) 2.0)))
+               (`(,_ ,_ ,fh ,base) tadidy--tower))
+    (max 0 (min (1- count) (floor (- (- cy) base) fh)))))
+
+(defun tadidy--place-drop (id)
+  "Drop the item ID in a place.
+A floor moves to the floor under it, see `tadidy--reorder'.  Another
+item goes back."
+  (if (plist-get (tadidy--item id) :floor)
+      (tadidy--reorder id (tadidy--floor-target id))
+    (tadidy--put-back id)))
+
+(defun tadidy--check-sheet (id)
+  "Show the sheet of the check box of item ID: its text, and the buttons.
+Cocher or Décocher toggles the box, Supprimer deletes the item of the
+list, Enregistrer writes the new text."
+  (let* ((board (current-buffer))
+         (item (tadidy--item id))
+         (marker (plist-get item :marker))
+         (done (plist-get item :done)))
+    (rary-show-panel
+     (list :title (plist-get item :title)
+           :subtitle "Case à cocher"
+           :anchor id
+           :width 420
+           :sections `((:label "Texte"
+                        :items ((:type field :key title :value ,(plist-get item :title) :submit t))))
+           :buttons `((:key toggle :label ,(if done "Décocher" "Cocher"))
+                      (:key delete :label "Supprimer")
+                      (:key back :label "Annuler" :hint "Échap")
+                      (:key save :label "Enregistrer" :hint "RET" :primary t)))
+     (lambda (action values)
+       (when (buffer-live-p board)
+         (with-current-buffer board
+           (when-let* ((now (tadidy--marker-id marker)))
+             (pcase action
+               ('toggle (tadidy--done now))
+               ('delete (tadidy--delete now))
+               ('save
+                (let ((text (string-trim (or (alist-get 'title values) ""))))
+                  (unless (or (string-empty-p text) (equal text (plist-get item :title)))
+                    (tadidy--change now
+                                    (lambda ()
+                                      (when (re-search-forward "\\[[ X-]\\][ \t]*" (line-end-position) t)
+                                        (delete-region (point) (line-end-position))
+                                        (insert text)))
+                                    (concat "Case modifiée : " text)))))))))))))
+
+;;;;;; Create a room
+
+(defun tadidy--room-path (name)
+  "Return the file of the new room NAME in `tadidy-rooms-directory', or nil.
+The name of the file is NAME in lower case, with dashes."
+  (let ((base (string-trim (replace-regexp-in-string "[^[:alnum:]]+" "-" (downcase name)) "-+" "-+")))
+    (and (not (string-empty-p base))
+         (expand-file-name (concat base ".org") tadidy-rooms-directory))))
+
+(defun tadidy--create-room (name kind)
+  "Make the Org file of the room NAME of KIND, `palace' or `district'.
+The file has #+TITLE and #+TADIDY_ROOM.  Make the directory first.
+Then draw the sewer again and return the file."
+  (let ((file (tadidy--room-path name)))
+    (make-directory (file-name-directory file) t)
+    (with-temp-file file
+      (insert (format "#+TITLE: %s\n#+TADIDY_ROOM: %s\n" name kind)))
+    (tadidy--build t)
+    (tadidy--toast (concat "Salle créée : " name))
+    file))
+
+(defun tadidy--new-room-panel ()
+  "Show the panel of a new room: its name, and its kind.
+The kinds are Palais de mémoire and Quartier de projet.  Créer makes
+the Org file in `tadidy-rooms-directory': see `tadidy--create-room'."
+  (let ((board (current-buffer)))
+    (cl-labels ((spec (name kind &optional error)
+                  (list :title "Nouvelle salle"
+                        :width 480
+                        :sections `((:items ((:type field :key name :label "Nom" :value ,name
+                                              :placeholder "Projet Atlas" :submit t :error ,error)))
+                                    (:label "Sorte"
+                                     :items ((:type chips :key kind :value ,kind
+                                              :options ((:value palace :label "Palais de mémoire")
+                                                        (:value district :label "Quartier de projet"))))))
+                        :buttons '((:key back :label "Annuler")
+                                   (:key create :label "Créer" :hint "RET" :primary t))
+                        :footer (abbreviate-file-name tadidy-rooms-directory)
+                        :focus 'name))
+                (answer (action values)
+                  (when (eq action 'create)
+                    (let* ((name (string-trim (or (alist-get 'name values) "")))
+                           (kind (or (alist-get 'kind values) 'palace))
+                           (file (tadidy--room-path name))
+                           (problem (cond ((not file) "Écrivez un nom")
+                                          ((file-exists-p file) "Une salle porte déjà ce nom"))))
+                      (cond (problem (rary-show-panel (spec name kind problem) #'answer))
+                            ((buffer-live-p board)
+                             (with-current-buffer board
+                               (tadidy--create-room name kind))))))))
+      (rary-show-panel (spec "" 'palace) #'answer))))
+
+(defun tadidy--place-menu ()
+  "Show the menu panel of the current place: create, then leave."
+  (let ((board (current-buffer))
+        (kind (plist-get (car tadidy--places) :kind)))
+    (tadidy--show-menu
+     (list :title (plist-get (car tadidy--places) :title)
+           :width 340
+           :sections `((:items ((:type choice :key do :radio nil :value nil
+                                 :rows (,@(pcase kind
+                                            ('workshop '((:value create :title "Nouvelle sous-tâche…")))
+                                            ('sewer '((:value create :title "Nouvelle salle…"))))
+                                        (:value leave :title "Sortir"
+                                         :badge ,(tadidy--key 'tadidy-escape))))))))
+     (lambda (values)
+       (when (buffer-live-p board)
+         (with-current-buffer board
+           (pcase (alist-get 'do values)
+             ('create (tadidy-capture))
+             ('leave (tadidy-leave)))))))))
+
 ;;;;; Mode
 
 (define-derived-mode tadidy-mode rary-mode "Tadidy"
@@ -8434,6 +9682,27 @@ World:
   that lists them all.  They are not platforms.
 - `tadidy-reminder-minutes' before an entry with a time, a toast
   reminds it, with the button « Y aller », and its item reacts.
+
+Rooms (see `tadidy--places'): a place is a view of Org under the road.
+- Each day has a manhole on the ground, after the pen of the habits.
+  \\[tadidy-down] on it goes down to the sewer: a vault of bricks, water,
+  lamps and drops.  The sewer has a door for each Org file of
+  `tadidy-rooms-directory', and the door « Nouvelle salle… » that
+  makes one.  The rooms open in a later version.
+- An entry with subheadings or check boxes has a small sign under the
+  pointer.  \\[tadidy-down] near it (or Entrer in its bubble or its menu)
+  opens its workshop: a tower with a floor for each subheading, from
+  the bottom up in the order of the file, and the check boxes on the
+  workbench.  \\[tadidy-done] marks a floor as done or toggles a box, \\[rary-activate] opens
+  its sheet, \\[tadidy-delete] deletes it, \\[tadidy-capture] makes a subtask.  Drag a floor
+  above or below another floor to move its subtask.  The tower gets
+  its roof when all is done.
+- An entry with the property TADIDY_ROOM has a door beside it:
+  \\[tadidy-up] near it opens its room (for now, the sewer).
+- \\[tadidy-escape], or \\[tadidy-up] on the exit, goes back to the place of before, at
+  the same place.  The title is a breadcrumb: a click on a title goes
+  back to that place.  With `rary-run-transition', an iris closes on
+  the door and opens on the new place.
 
 Mouse:
 - Click an item: the player goes to it.  Double click an item to open

@@ -296,8 +296,9 @@ directory `dir'.  Animations are off."
             (hash-table-keys tadidy--nodes)))
 
 (defun tadidy-test--items-by-x ()
-  "Return the item node IDs sorted by center x."
-  (sort (seq-filter #'tadidy--item (hash-table-keys tadidy--nodes))
+  "Return the item node IDs of the Org entries sorted by center x.
+The manholes of the days are items without an entry: they do not count."
+  (sort (seq-filter (lambda (id) (plist-get (tadidy--item id) :marker)) (hash-table-keys tadidy--nodes))
         :key (lambda (id) (let ((it (tadidy--item id)))
                             (list (+ (plist-get it :x) (/ (plist-get it :w) 2.0)) id)))))
 
@@ -381,16 +382,17 @@ VALUES (KEY VALUE ...) are more values of the creation panel."
     (should rary-inhibit-undo)
     ;; Day 0: 9 entries, 2 badges, the hour labels, 3 clouds and the
     ;; smoke of the restaurant.  The days -1 and 1 have their hour
-    ;; labels and 3 clouds, and day 1 the entry "Autre jour".
+    ;; labels and 3 clouds, and day 1 the entry "Autre jour".  Each
+    ;; day has its manhole.
     (let ((hours (1+ (- tadidy-day-end tadidy-day-start)))
           (of-day (lambda (k) (seq-count (lambda (n) (eql k (tadidy--id-day (rary-node-id n))))
                                          (rary-nodes)))))
       (should (equal '(-1 0 1) (tadidy--loaded)))
       ;; Rapport is done: a check and 3 sparkles.
-      (should (= (funcall of-day 0) (+ 9 2 3 hours 3 1)))
-      (should (= (funcall of-day -1) (+ hours 3)))
-      (should (= (funcall of-day 1) (+ 1 hours 3)))
-      (should (= (length (rary-nodes)) (+ (* 3 hours) 9 2 3 1 2 9 1))))
+      (should (= (funcall of-day 0) (+ 9 2 3 hours 3 1 1)))
+      (should (= (funcall of-day -1) (+ hours 3 1)))
+      (should (= (funcall of-day 1) (+ 1 hours 3 1)))
+      (should (= (length (rary-nodes)) (+ (* 3 hours) 9 2 3 1 2 9 1 3))))
     (should (rary-node "d0:e0"))
     (should (rary-node "d0:h9"))
     (should (eq 'image (rary-node-kind (rary-node "shadow"))))
@@ -1592,7 +1594,7 @@ Return the item ID."
                  loads (/ (* 1000 (- (float-time) start)) (max 1 loads)) most-nodes most-days most-cache))
       (should (= 7 tadidy--day))
       (should (<= most-days 5))
-      (should (<= most-nodes (+ (* 5 (+ 3 (1+ (- tadidy-day-end tadidy-day-start)))) 9 2 3 1 2 1)))
+      (should (<= most-nodes (+ (* 5 (+ 3 1 (1+ (- tadidy-day-end tadidy-day-start)))) 9 2 3 1 2 1)))
       (should (<= most-cache 20))
       (should (equal (tadidy--loaded) '(5 6 7 8)))
       (tadidy-test--check-ids))))

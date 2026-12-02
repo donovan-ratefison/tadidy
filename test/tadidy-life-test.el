@@ -333,11 +333,19 @@ as a real click: `rary-hit' gives the button."
       (tadidy-help)
       (should (eq board (current-buffer)))
       (should (= 1 (length (window-list))))
-      (should (equal '("Se déplacer" "Agir sur l'entrée" "Voir" "Planifier")
+      (should (equal '("Se déplacer" "Agir sur l'entrée" "Voir" "Planifier" "Salles secrètes")
                      (mapcar (lambda (sec) (plist-get sec :label)) (plist-get (rary-panel) :sections))))
       ;; A group goes in the column with the fewer rows.
-      (should (equal '(1 2 1 2)
+      (should (equal '(1 2 1 1 2)
                      (mapcar (lambda (sec) (plist-get sec :column)) (plist-get (rary-panel) :sections))))
+      ;; 19 lines at most in a column (a title and its rows): no scroll at 1600 x 1000.
+      (dolist (column '(1 2))
+        (should (<= (apply #'+ (mapcar (lambda (sec)
+                                         (if (eql column (plist-get sec :column))
+                                             (1+ (length (plist-get (car (plist-get sec :items)) :rows)))
+                                           0))
+                                       (plist-get (rary-panel) :sections)))
+                    19)))
       (should (equal '(440 440) (plist-get (rary-panel) :columns)))
       ;; One keys item for each group, the key of Org on the line of its action.
       (should (cl-every (lambda (i) (eq 'keys (plist-get i :type))) (tadidy-test--items)))

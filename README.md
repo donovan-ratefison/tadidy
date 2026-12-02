@@ -68,6 +68,7 @@ in parentheses the first time.
 - [Movement and keyboard](#movement-and-keyboard)
 - [Toolbar](#toolbar)
 - [Rituals and the sky of tasks](#rituals-and-the-sky-of-tasks)
+- [Secret rooms](#secret-rooms)
 - [Week view](#week-view)
 - [Month view](#month-view)
 - [Entry sheet](#entry-sheet)
@@ -647,6 +648,91 @@ done, a toast says « Dans 10 min : TITRE » (In 10 min: TITLE) with the
 button « Y aller » (Go there): the camera and the character go to the
 object. The object plays its reaction, as when the character is near.
 One reminder for each entry and each day. Nil stops the reminders.
+
+## Secret rooms
+
+A room is a view of your Org files under the road: it is never a
+separate base. Org stays the only source of data. Each verb in a room
+runs the real Org command, with the same toast and the same undo as
+on the road.
+
+### Ways in and out
+
+| Where | Key | Goes to |
+|---|---|---|
+| The manhole of each day, on the ground after the habit pen | `↓` | The sewer |
+| An entry with subheadings or check boxes | `↓` near it | Its workshop |
+| An entry with the property `TADIDY_ROOM` (a door beside it) | `↑` near it | Its room (for now, the sewer) |
+| A door of the sewer | `↑` | Its room (not open yet: a toast) |
+| The exit of a room | `↑` | Back to the place of before |
+| Anywhere in a room | `Échap` (Escape) | Back to the place of before |
+
+« Entrer » (Enter) is also in the bubble of the object near the
+character, in its popover, and in its menu (right click). `RET` on a
+door or on the exit uses it. An entry with subheadings or check boxes
+shows a small sign at its top left corner when the pointer is on it.
+
+The way in is a short scene: the character sinks into the manhole,
+an iris closes on it, the place changes while the screen is black,
+the iris opens on the exit of the new place, and the character comes
+up out of it. The way out does the same in reverse and gives back
+the character and the camera at their exact place on the road. During
+the scene, the keys of the game do not move the character. This
+needs a rary with `rary-run-transition`: with an older rary, the place
+changes at once.
+
+In a room, the title at the top is a breadcrumb, for example
+« Jeudi 8 octobre › Migration DB › Bascule ». A click on a title goes
+back to that place.
+
+### The sewer
+
+A vault of blue-gray bricks on pillars, a walkway of stone above
+running water, lamps with their light, pipes and grates, and drops
+that fall from the vault. The sewer is dark in the two themes.
+
+- Each Org file of `tadidy-rooms-directory` has a door, with a sign
+  above it. Its name (`#+TITLE`, else the file name) shows under the
+  pointer.
+- The door « Nouvelle salle… » (New room), or `c`, opens a panel: a
+  name and a kind, « Palais de mémoire » (memory palace) or
+  « Quartier de projet » (project district). « Créer » (Create) makes
+  the file with `#+TITLE:` and `#+TADIDY_ROOM: palace` or `district`.
+  Tadidy makes the directory when it does not exist.
+
+### The workshop of an entry
+
+A room of warm wood: planks, beams, a window with a ray of light and
+dust in it.
+
+- A tower stands at the center. Each direct subheading of the entry is
+  a floor, from the bottom up in the order of the file. A done
+  subtask has a lit floor. When all is done, the tower gets its roof.
+  A ladder and a platform go to each floor: climb with `↑`.
+- The check boxes `- [ ]` of the body of the entry are small objects
+  on the workbench, at the right. Jump on the workbench to get near
+  them.
+- Each floor and each check box is a full object: popover, bubble,
+  `t`, `RET`, `Suppr` (Delete), undo.
+
+| Key or gesture | On a floor | On a check box | Org command |
+|---|---|---|---|
+| `t` | Done, with confetti | Check or uncheck | `org-todo`, `org-toggle-checkbox` |
+| `RET` | The sheet of the subtask | A small sheet: text, check, delete | |
+| `Suppr` | Delete the subtree | Delete the item of the list | `org-cut-subtree` |
+| `c` | New subtask at the end of the subheadings | | `org-insert-subheading` |
+| Drag a floor above or below another one | Move the subtask | | `org-move-subtree-up`, `org-move-subtree-down` |
+| `C-/` | Undo | Undo | |
+
+A subheading with its own subheadings or check boxes opens its
+workshop too: `↓` near its floor.
+
+### Live update and limits
+
+A change of the Org file (in its buffer, a save, or a change out of
+Emacs) draws the room again, as on the road. When the source of the
+room goes away (the entry is deleted or gets another title), Tadidy
+goes back to the place below it, with a toast.
 
 ## Week view
 
@@ -1242,6 +1328,7 @@ SVG or PNG formats. For the dark theme, `NAME-dark.svg` replaces
 | `tadidy-morning-ritual` | t | The first `M-x tadidy` of the day opens the morning ritual |
 | `tadidy-evening-hour` | 17 | From this hour, `r` opens the evening ritual in place of the morning ritual |
 | `tadidy-reminder-minutes` | 10 | Minutes before an entry with a time when a toast reminds it. Nil: no reminder |
+| `tadidy-rooms-directory` | `tadidy/` in `org-directory` | Directory of the Org files of the rooms: a door for each one in the sewer, see [Secret rooms](#secret-rooms) |
 | `tadidy-key-hold` | 0.12 | With no key tracking: seconds that a key stays held after a repeat |
 | `tadidy-key-repeat-delay` | 0.45 | With no key tracking: repeat delay of the keyboard in seconds, when `xset` does not answer |
 | `rary-ambient-fps` | 12 | rary option: maximum frames per second of the animated objects at rest. 0 stops them |
@@ -1371,6 +1458,17 @@ screenshots of `make shots`.
   title and the same time, it moves the first one.
 - The search panel is at the center of the canvas, on a scrim: the
   objects found show through the scrim.
+- The rooms of the sewer and of `TADIDY_ROOM` (memory palace, project
+  district) open in a later version: their door shows a toast.
+- A workshop finds its entry by its place and its title: a new title
+  of the entry, from Org, closes the workshop.
+- The sewer reads its directory when it draws: a new file made out of
+  Emacs shows at the next change of the sewer, or with `g`.
+- A click on the breadcrumb takes the width of the title from an
+  estimate of 8.5 pixels a character: a click near a « › » can take
+  the next title.
+- The water of the sewer does not move: only the drops and the dust
+  are animated.
 - Only GNU/Linux was tested. The window tests run under Xvfb.
 
 ## License

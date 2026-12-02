@@ -1,0 +1,460 @@
+;;; tadidy-rooms-test.el --- Tests of the places under the road  -*- lexical-binding: t; -*-
+
+;; SPDX-License-Identifier: GPL-3.0-or-later
+
+;;; Commentary:
+
+;; ERT tests of the places: the stack of the places, the way in and the
+;; way out with the place of the player, the breadcrumb, the manhole of
+;; each day, the workshop of an entry (its floors, its check boxes, the
+;; verbs and the undo), the sewer and its rooms, the live update and
+;; the transition.  Run with "make test", after test/tadidy-test.el:
+;; the tests use its macros on the fixture.
+
+;;; Code:
+
+(require 'ert)
+(require 'cl-lib)
+(require 'tadidy)
+
+(defconst tadidy-rooms-test--inner
+  "- [ ] Prévenir l'équipe
+- [X] Réserver le créneau
+** TODO Sauvegarde
+** DONE Schéma
+** TODO Bascule
+*** TODO Couper le trafic
+"
+  "Check boxes and subheadings added to the entry Migration DB of the fixture.")
+
+(defmacro tadidy-rooms-test--with-game (&rest body)
+  "Run BODY in the game of the fixture day, see `tadidy-test--with-game'.
+The entry Migration DB of the copy has `tadidy-rooms-test--inner'.
+`tadidy-rooms-directory' is the directory `rooms' of the copy.  There
+is no transition: see `tadidy-rooms-test-transition'."
+  (declare (indent 0))
+  `(tadidy-test--with-game
+     (let ((tadidy-rooms-directory (expand-file-name "rooms/" dir))
+           (inhibit-message t))
+       (cl-letf (((symbol-function 'rary-run-transition) nil))
+         (with-current-buffer (find-buffer-visiting file)
+           (goto-char (point-min))
+           (search-forward ":Effort: 3:00\n:END:\n")
+           (insert tadidy-rooms-test--inner)
+           (save-buffer))
+         (tadidy--build t)
+         ,@body))))
+
+(defun tadidy-rooms-test--item (title)
+  "Return the node ID of the item TITLE, in the road or in the place."
+  (seq-find (lambda (id) (equal title (plist-get (tadidy--item id) :title)))
+            (hash-table-keys tadidy--nodes)))
+
+(defun tadidy-rooms-test--stand (id)
+  "Put the player on the ground just left of item ID, and make it the current item."
+  (let ((it (tadidy--item id)))
+    (tadidy-test--walk-to (- (plist-get it :x) 25))
+    (setq tadidy--at (tadidy--near-item))
+    (should (equal id tadidy--at))))
+
+(defun tadidy-rooms-test--floors ()
+  "Return the titles of the floors of the workshop, from the bottom up."
+  (mapcar (lambda (it) (plist-get it :title))
+          (sort (seq-filter (lambda (it) (plist-get it :floor)) (plist-get tadidy--place-layout :items))
+                :key (lambda (it) (plist-get it :index)))))
+
+(defun tadidy-rooms-test--org ()
+  "Return the text of the Org buffer of the fixture copy."
+  (with-current-buffer (find-buffer-visiting (car org-agenda-files))
+    (buffer-substring-no-properties (point-min) (point-max))))
+
+(defun tadidy-rooms-test--enter-workshop ()
+  "Enter the workshop of Migration DB with the key down, from the road."
+  (tadidy-rooms-test--stand (tadidy-rooms-test--item "Migration DB"))
+  (tadidy-down)
+  (should (eq 'workshop (plist-get (car tadidy--places) :kind))))
+
+;;;; Manhole
+
+(ert-deftest tadidy-rooms-test-manhole ()
+  (tadidy-rooms-test--with-game
+    ;; One manhole each loaded day, after the pen of the habits.
+    (dolist (k (tadidy--loaded))
+      (let ((it (tadidy--item (format "d%d:manhole" k))))
+        (should it)
+        (should (equal '(:kind sewer) (plist-get it :down)))
+        (should-not (plist-get it :marker))
+        (should (= 0 (+ (plist-get it :y) (plist-get it :h))))))
+    (let ((sport (tadidy--item (tadidy-rooms-test--item "Sport")))
+          (manhole (tadidy--item "d0:manhole")))
+      (should (> (plist-get manhole :x) (+ (plist-get sport :x) (plist-get sport :w) 20))))
+    ;; Not an Org entry: the verbs refuse it, a drag puts it back.
+    (setq tadidy--at "d0:manhole")
+    (should-error (tadidy-done) :type 'user-error)
+    (should-not (tadidy--movable-p "d0:manhole"))
+    ;; Its popover has the button Entrer only; RET enters.
+    (cl-letf (((symbol-function 'rary-show-popover)
+               (lambda (_id title _sub _accent buttons) (should (equal "Souterrain" title))
+                 (should (equal '(enter) (mapcar #'car buttons))))))
+      (tadidy--popover "d0:manhole"))
+    (tadidy--activate "d0:manhole")
+    (should (eq 'sewer (plist-get (car tadidy--places) :kind)))))
+
+(ert-deftest tadidy-rooms-test-manhole-demo ()
+  ;; The demo has a pen of habits: the manhole is after it, each day.
+  (let* ((demo (tadidy--demo-copy))
+         (tadidy--need-graphic nil)
+         (rary-animate nil)
+         (inhibit-message t))
+    (unwind-protect
+        (with-current-buffer (tadidy--with-files (list demo))
+          (tadidy-goto (calendar-current-date))
+          (dolist (k (tadidy--loaded))
+            (let* ((items (mapcar #'tadidy--item (plist-get (gethash k tadidy--days) :ids)))
+                   (pen (seq-filter (lambda (it) (and it (tadidy--penned-p it))) items))
+                   (manhole (tadidy--item (format "d%d:manhole" k))))
+              (should manhole)
+              (dolist (it pen)
+                (should (> (plist-get manhole :x) (+ (plist-get it :x) (plist-get it :w))))))))
+      (when (get-buffer tadidy--buffer)
+        (kill-buffer tadidy--buffer))
+      (when-let* ((buf (find-buffer-visiting demo)))
+        (kill-buffer buf))
+      (delete-directory (file-name-directory demo) t))))
+
+;;;; Stack, way in, way out
+
+(ert-deftest tadidy-rooms-test-enter-leave ()
+  (tadidy-rooms-test--with-game
+    (tadidy-rooms-test--stand "d0:manhole")
+    (let ((x (tadidy-motion-state-x tadidy--body))
+          (view (rary-view))
+          (days (tadidy--loaded)))
+      (should (equal "Jeudi 8 octobre" (car (nth 0 rary--hud))))
+      ;; Down on the manhole: the sewer.
+      (tadidy-down)
+      (should (= 1 (length tadidy--places)))
+      (should (eq 'sewer (plist-get (car tadidy--places) :kind)))
+      (should (equal "Jeudi 8 octobre › Souterrain" (car (nth 0 rary--hud))))
+      (should (string-search "nouvelle salle" (car (nth 1 rary--hud))))
+      (should (= 0 (hash-table-count tadidy--days)))
+      ;; Another place: other backdrop, decor and nodes.
+      (should-not (rary-node "d0:h9"))
+      (should (= (tadidy--place-color 'sewer :rock (tadidy--dark-p)) (nth 4 (car rary--backdrop))))
+      ;; The player comes out of the exit, and stands near it.
+      (let ((exit (tadidy--item tadidy--at)))
+        (should (plist-get exit :exit))
+        (should (= (tadidy-motion-state-x tadidy--body) (+ (plist-get exit :x) (/ (plist-get exit :w) 2.0)))))
+      ;; Walls at the ends of the place: the motion stays in it.
+      (let ((b (tadidy-motion-state-copy tadidy--body)))
+        (setf (tadidy-motion-state-x b) -500.0)
+        (setq tadidy--body b)
+        (tadidy--motion-update nil (float-time))
+        (should (= 20 (tadidy-motion-state-x tadidy--body)))
+        (tadidy-test--walk-to 40))
+      ;; The road does not load days while in the place.
+      (tadidy--sync-window)
+      (should (= 0 (hash-table-count tadidy--days)))
+      ;; Escape: back on the road, at the same place, with the same view.
+      (tadidy-escape)
+      (should-not tadidy--places)
+      (should (= x (tadidy-motion-state-x tadidy--body)))
+      (should (= 0 (tadidy-motion-state-y tadidy--body)))
+      (should (equal view (rary-view)))
+      (should (equal days (tadidy--loaded)))
+      (should (rary-node "d0:h9"))
+      (should (equal "Jeudi 8 octobre" (car (nth 0 rary--hud))))
+      (should (equal "d0:manhole" tadidy--at))
+      (should (equal (plist-get (gethash 0 tadidy--days) :ids)
+                     (seq-filter (lambda (id) (eql 0 (tadidy--id-day id))) (mapcar #'rary-node-id (rary-nodes))))))))
+
+(ert-deftest tadidy-rooms-test-up-on-exit ()
+  (tadidy-rooms-test--with-game
+    (tadidy-rooms-test--stand "d0:manhole")
+    (tadidy-down)
+    ;; Up on the exit leaves; up with no place does nothing special.
+    (should (plist-get (tadidy--item tadidy--at) :exit))
+    (tadidy-up)
+    (should-not tadidy--places)
+    (tadidy-leave)
+    (should-not tadidy--places)))
+
+(ert-deftest tadidy-rooms-test-breadcrumb ()
+  (tadidy-rooms-test--with-game
+    (tadidy-rooms-test--enter-workshop)
+    ;; A floor with its own subheading opens its workshop too.
+    (let ((bascule (tadidy-rooms-test--item "Bascule")))
+      (should (plist-get (tadidy--item bascule) :inner))
+      (tadidy--use bascule))
+    (should (equal '("Bascule" "Migration DB") (mapcar (lambda (p) (plist-get p :title)) tadidy--places)))
+    (should (equal "Jeudi 8 octobre › Migration DB › Bascule" (car (nth 0 rary--hud))))
+    (should (equal '("Jeudi 8 octobre" "Migration DB" "Bascule") (tadidy--crumbs)))
+    (should (equal '("Couper le trafic") (tadidy-rooms-test--floors)))
+    ;; A click on the title of the middle place goes back to it.
+    (pcase-let* ((`(,y0 ,_) (car tadidy--crumb-boxes))
+                 (`(,x0 ,x1 ,depth) (nth 2 tadidy--crumb-boxes)))
+      (should (= depth 1))
+      (cl-letf (((symbol-function 'rary--event-xy) (lambda (_) (cons (/ (+ x0 x1) 2) (+ y0 5)))))
+        (should (= 1 (tadidy--crumb-depth 'event)))
+        (tadidy-mouse-down 'event)))
+    (should (equal '("Migration DB") (mapcar (lambda (p) (plist-get p :title)) tadidy--places)))
+    (should (member "Bascule" (tadidy-rooms-test--floors)))
+    ;; The title of the current place gives nothing; the date goes to the road.
+    (pcase-let ((`((,y0 ,_) (,a0 ,a1 ,_) (,b0 ,b1 ,_)) tadidy--crumb-boxes))
+      (cl-letf (((symbol-function 'rary--event-xy) (lambda (_) (cons (/ (+ b0 b1) 2) (+ y0 5)))))
+        (should-not (tadidy--crumb-depth 'event)))
+      (cl-letf (((symbol-function 'rary--event-xy) (lambda (_) (cons (/ (+ a0 a1) 2) (+ y0 5)))))
+        (tadidy-mouse-down 'event)))
+    (should-not tadidy--places)
+    (should (equal "Jeudi 8 octobre" (car (nth 0 rary--hud))))))
+
+;;;; Workshop
+
+(ert-deftest tadidy-rooms-test-workshop ()
+  (tadidy-rooms-test--with-game
+    (let ((migration (tadidy-rooms-test--item "Migration DB")))
+      ;; The entry has subheadings and check boxes: the sign under the pointer.
+      (should (plist-get (tadidy--item migration) :inner))
+      (should-not (plist-get (tadidy--item (tadidy-rooms-test--item "Lire RFC")) :inner))
+      (tadidy--hover-item migration)
+      (should (rary-node "enter-sign"))
+      (should (equal migration (tadidy--item-id "enter-sign")))
+      (tadidy--hover-item nil)
+      (should-not (rary-node "enter-sign")))
+    (tadidy-rooms-test--enter-workshop)
+    (should (equal "Jeudi 8 octobre › Migration DB" (car (nth 0 rary--hud))))
+    ;; The floors in the order of the file, from the bottom up.
+    (should (equal '("Sauvegarde" "Schéma" "Bascule") (tadidy-rooms-test--floors)))
+    (let* ((items (plist-get tadidy--place-layout :items))
+           (floor (lambda (title) (seq-find (lambda (it) (equal title (plist-get it :title))) items))))
+      (should (eq 'tower-floor-done (plist-get (funcall floor "Schéma") :asset)))
+      (should (eq 'tower-floor (plist-get (funcall floor "Sauvegarde") :asset)))
+      (should (< (plist-get (funcall floor "Schéma") :y) (plist-get (funcall floor "Sauvegarde") :y)))
+      ;; A platform and a ladder for each floor, and the top of the workbench.
+      (should (= 3 (length (plist-get tadidy--place-layout :ladders))))
+      (should (= 4 (length (plist-get tadidy--place-layout :platforms))))
+      ;; The check boxes on the workbench.
+      (should (equal '(("Prévenir l'équipe" nil) ("Réserver le créneau" t))
+                     (mapcar (lambda (it) (list (plist-get it :title) (plist-get it :done)))
+                             (seq-filter (lambda (it) (plist-get it :check)) items))))
+      (should (plist-get tadidy--place-layout :tower))
+      (should-not (nth 2 (plist-get tadidy--place-layout :tower))))
+    ;; The workshop decor: no sky, the colors of the wood.
+    (should (= (tadidy--place-color 'workshop :wall (tadidy--dark-p)) (nth 4 (nth 1 rary--backdrop))))
+    ;; The base of the tower is a node of the decor when its image exists.
+    (should (eq (and (tadidy-asset-file 'tower-base) t) (and (rary-node "d0:p-base") t)))))
+
+(ert-deftest tadidy-rooms-test-workshop-verbs ()
+  (tadidy-rooms-test--with-game
+    (tadidy-rooms-test--enter-workshop)
+    ;; t on a check box toggles it, and the undo puts it back.
+    (let ((box (tadidy-rooms-test--item "Prévenir l'équipe")))
+      (setq tadidy--at box)
+      (tadidy-done)
+      (should (string-search "- [X] Prévenir l'équipe" (tadidy-rooms-test--org)))
+      (should (equal "Cochée : Prévenir l'équipe" (tadidy-test--toast)))
+      (should (plist-get (tadidy--item (tadidy-rooms-test--item "Prévenir l'équipe")) :done))
+      (tadidy-undo)
+      (should (string-search "- [ ] Prévenir l'équipe" (tadidy-rooms-test--org))))
+    ;; t on a floor: DONE, and the floor is lit.
+    (setq tadidy--at (tadidy-rooms-test--item "Sauvegarde"))
+    (tadidy-done)
+    (should (string-search "** DONE Sauvegarde" (tadidy-rooms-test--org)))
+    (should (eq 'tower-floor-done (plist-get (tadidy--item (tadidy-rooms-test--item "Sauvegarde")) :asset)))
+    (tadidy-undo)
+    (should (string-search "** TODO Sauvegarde" (tadidy-rooms-test--org)))
+    ;; RET on a floor opens the sheet, on a check box its own sheet.
+    (tadidy--activate (tadidy-rooms-test--item "Sauvegarde"))
+    (should (equal "Sauvegarde" (plist-get (rary-panel) :title)))
+    (rary-hide-panel)
+    (tadidy--activate (tadidy-rooms-test--item "Réserver le créneau"))
+    (should (equal "Case à cocher" (plist-get (rary-panel) :subtitle)))
+    (tadidy-test--press 'save 'title "Réserver la salle")
+    (should (string-search "- [X] Réserver la salle" (tadidy-rooms-test--org)))
+    ;; Delete a check box: its line goes; the undo puts it back.
+    (tadidy--delete-now (tadidy-rooms-test--item "Réserver la salle"))
+    (should-not (string-search "Réserver la salle" (tadidy-rooms-test--org)))
+    (should (string-search "** TODO Sauvegarde" (tadidy-rooms-test--org)))
+    (tadidy-undo)
+    (should (string-search "- [X] Réserver la salle" (tadidy-rooms-test--org)))
+    ;; Delete a floor.
+    (tadidy--delete-now (tadidy-rooms-test--item "Schéma"))
+    (should (equal '("Sauvegarde" "Bascule") (tadidy-rooms-test--floors)))
+    (tadidy-undo)
+    (should (equal '("Sauvegarde" "Schéma" "Bascule") (tadidy-rooms-test--floors)))))
+
+(ert-deftest tadidy-rooms-test-workshop-create-and-move ()
+  (tadidy-rooms-test--with-game
+    (tadidy-rooms-test--enter-workshop)
+    ;; c shows the panel of a subtask; Créer adds it at the end of the children.
+    (tadidy-capture)
+    (should (equal "Nouvelle sous-tâche" (plist-get (rary-panel) :title)))
+    (tadidy-test--press 'create 'title "")
+    (should (equal "Écrivez un titre" (plist-get (tadidy-test--item 'title) :error)))
+    (tadidy-test--press 'create 'title "Vérifier")
+    (should (equal '("Sauvegarde" "Schéma" "Bascule" "Vérifier") (tadidy-rooms-test--floors)))
+    (let ((org (tadidy-rooms-test--org)))
+      (should (string-match-p "^\\*\\* TODO Vérifier" org))
+      (should (< (string-search "Couper le trafic" org) (string-search "Vérifier" org)))
+      (should (< (string-search "Vérifier" org) (string-search "MEETING with Zoé" org))))
+    (should (equal "Sous-tâche créée : Vérifier" (tadidy-test--toast)))
+    (tadidy-undo)
+    (should (equal '("Sauvegarde" "Schéma" "Bascule") (tadidy-rooms-test--floors)))
+    ;; A drag of a floor above another one moves its subtree.
+    (let ((id (tadidy-rooms-test--item "Sauvegarde")))
+      (should (tadidy--movable-p id))
+      (tadidy--reorder id 2))
+    (should (equal '("Schéma" "Bascule" "Sauvegarde") (tadidy-rooms-test--floors)))
+    (tadidy--reorder (tadidy-rooms-test--item "Bascule") 0)
+    (should (equal '("Bascule" "Schéma" "Sauvegarde") (tadidy-rooms-test--floors)))
+    ;; The subheading of Bascule moves with it.
+    (let ((org (tadidy-rooms-test--org)))
+      (should (< (string-search "Couper le trafic" org) (string-search "Schéma" org))))
+    (tadidy-undo)
+    (tadidy-undo)
+    (should (equal '("Sauvegarde" "Schéma" "Bascule") (tadidy-rooms-test--floors)))
+    ;; The drop of a floor takes the floor under its center; a box goes back.
+    (let* ((id (tadidy-rooms-test--item "Sauvegarde"))
+           (n (gethash id tadidy--nodes)))
+      (rary-move-node id (plist-get n :x) (- (plist-get n :y) 96))
+      (should (= 1 (tadidy--floor-target id))))
+    (should-not (tadidy--movable-p (tadidy-rooms-test--item "Prévenir l'équipe")))))
+
+;;;; Sewer and rooms
+
+(ert-deftest tadidy-rooms-test-sewer ()
+  (tadidy-rooms-test--with-game
+    (make-directory tadidy-rooms-directory t)
+    (with-temp-file (expand-file-name "b.org" tadidy-rooms-directory)
+      (insert "#+TITLE: Beta\n#+TADIDY_ROOM: district\n"))
+    (with-temp-file (expand-file-name "a.org" tadidy-rooms-directory)
+      (insert "* Sans titre\n"))
+    (tadidy-rooms-test--stand "d0:manhole")
+    (tadidy-down)
+    ;; A door for each Org file, sorted by name, then the new room.
+    (let ((doors (seq-filter (lambda (it) (plist-get it :up)) (plist-get tadidy--place-layout :items))))
+      (should (equal '("a" "Beta" "Nouvelle salle…") (mapcar (lambda (it) (plist-get it :title)) doors)))
+      (should (eq 'district (plist-get (plist-get (nth 1 doors) :up) :kind))))
+    ;; A sign above each door gives its door under the pointer.
+    (when (tadidy-asset-file 'room-sign)
+      (should (equal (tadidy-rooms-test--item "Beta") (tadidy--item-id "d0:p-sign2"))))
+    ;; A room is not open yet: a toast, and the player stays.
+    (let ((beta (tadidy-rooms-test--item "Beta")))
+      (tadidy-rooms-test--stand beta)
+      (tadidy-up))
+    (should (equal "Salle bientôt disponible" (tadidy-test--toast)))
+    (should (= 1 (length tadidy--places)))
+    ;; The door of the new room: the panel, then the file.
+    (tadidy-rooms-test--stand (tadidy-rooms-test--item "Nouvelle salle…"))
+    (tadidy-up)
+    (should (equal "Nouvelle salle" (plist-get (rary-panel) :title)))
+    (tadidy-test--press 'create 'name "  ")
+    (should (equal "Écrivez un nom" (plist-get (tadidy-test--item 'name) :error)))
+    (tadidy-test--press 'create 'name "A")
+    (should (equal "Une salle porte déjà ce nom" (plist-get (tadidy-test--item 'name) :error)))
+    (rary-hide-panel)
+    (tadidy-capture)
+    (tadidy-test--press 'create 'name "Projet Atlas" 'kind 'district)
+    (let ((new (expand-file-name "projet-atlas.org" tadidy-rooms-directory)))
+      (should (file-exists-p new))
+      (should (equal "#+TITLE: Projet Atlas\n#+TADIDY_ROOM: district\n"
+                     (with-temp-buffer (insert-file-contents new) (buffer-string)))))
+    (should (tadidy-rooms-test--item "Projet Atlas"))
+    (should (equal "Salle créée : Projet Atlas" (tadidy-test--toast)))))
+
+(ert-deftest tadidy-rooms-test-room-door ()
+  (tadidy-rooms-test--with-game
+    ;; An entry with TADIDY_ROOM has a door beside it; up opens the
+    ;; sewer for now, with a toast.
+    (with-current-buffer (find-buffer-visiting file)
+      (goto-char (point-min))
+      (search-forward "* TODO Appeler Rado")
+      (org-entry-put nil "TADIDY_ROOM" "lire.org")
+      (save-buffer))
+    (tadidy--build t)
+    (let ((id (tadidy-rooms-test--item "Appeler Rado")))
+      (should (equal id (tadidy--item-id (concat id "-door"))))
+      (should (equal (expand-file-name "lire.org" tadidy-rooms-directory)
+                     (plist-get (tadidy--opens (tadidy--item id) 'up) :source)))
+      (tadidy-rooms-test--stand id)
+      (tadidy-up))
+    (should (eq 'sewer (plist-get (car tadidy--places) :kind)))
+    (should (equal "Salle bientôt disponible" (tadidy-test--toast)))))
+
+;;;; Live update
+
+(ert-deftest tadidy-rooms-test-live ()
+  (tadidy-rooms-test--with-game
+    (tadidy-rooms-test--enter-workshop)
+    ;; A change in the Org buffer draws the place again.
+    (with-current-buffer (find-buffer-visiting file)
+      (goto-char (point-min))
+      (search-forward "- [X] Réserver le créneau\n")
+      (insert "- [ ] Tester la bascule\n"))
+    (tadidy--build)
+    (should (tadidy-rooms-test--item "Tester la bascule"))
+    (should (eq 'workshop (plist-get (car tadidy--places) :kind)))
+    ;; The source goes away: back to the road, with a toast.
+    (with-current-buffer (find-buffer-visiting file)
+      (goto-char (point-min))
+      (search-forward "* TODO Migration DB")
+      (replace-match "* TODO Migration de la base"))
+    (tadidy--build)
+    (should-not tadidy--places)
+    (should (string-search "n'existe plus" (tadidy-test--toast)))
+    (should (rary-node "d0:h9"))))
+
+;;;; Transition
+
+(ert-deftest tadidy-rooms-test-transition ()
+  (tadidy-rooms-test--with-game
+    (let ((calls nil))
+      (cl-letf (((symbol-function 'rary-run-transition)
+                 (lambda (kind &rest props)
+                   (push (cons kind props) calls)
+                   ;; The keys of the game do not move the player.
+                   (should (tadidy--passing-p))
+                   (should (eq 'none (tadidy--intent)))
+                   (funcall (plist-get props :midpoint))
+                   (funcall (plist-get props :done)))))
+        (tadidy-rooms-test--stand "d0:manhole")
+        (let ((x (tadidy-motion-state-x tadidy--body))
+              (manhole (tadidy--item "d0:manhole")))
+          (tadidy-down)
+          (pcase-let ((`(,kind . ,props) (car calls))
+                      (exit (tadidy--item tadidy--at)))
+            (should (eq 'iris kind))
+            (should (= (plist-get props :x) (+ (plist-get manhole :x) (/ (plist-get manhole :w) 2.0))))
+            (should (= (plist-get props :x2) (+ (plist-get exit :x) (/ (plist-get exit :w) 2.0)))))
+          (should (eq 'sewer (plist-get (car tadidy--places) :kind)))
+          (should-not (tadidy--passing-p))
+          ;; The way out: the iris opens on the place of before.
+          (tadidy-escape)
+          (should (= 2 (length calls)))
+          (should (= x (plist-get (cdar calls) :x2)))
+          (should-not tadidy--places)
+          (should (= x (tadidy-motion-state-x tadidy--body))))))))
+
+(ert-deftest tadidy-rooms-test-no-transition ()
+  ;; Without `rary-run-transition', the place changes at once.
+  (tadidy-rooms-test--with-game
+    (should-not (fboundp 'rary-run-transition))
+    (tadidy-rooms-test--stand "d0:manhole")
+    (tadidy-down)
+    (should tadidy--places)
+    (should-not tadidy--passing)
+    (tadidy-escape)
+    (should-not tadidy--places)))
+
+;;;; Help
+
+(ert-deftest tadidy-rooms-test-help ()
+  (tadidy-rooms-test--with-game
+    (let ((rows (cdr (seq-drop-while (lambda (r) (not (equal r '("Salles secrètes")))) tadidy--help-rows))))
+      (should (equal '(tadidy-down tadidy-escape tadidy-capture "glisser un étage") (mapcar #'car rows)))
+      ;; The key of Org is the 4th element.
+      (should (nth 3 (car (last rows)))))
+    (should (equal "Échap" (tadidy--key 'tadidy-escape)))))
+
+(provide 'tadidy-rooms-test)
+;;; tadidy-rooms-test.el ends here
