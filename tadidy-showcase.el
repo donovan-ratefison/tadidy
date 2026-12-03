@@ -34,9 +34,17 @@
 ;; walks to each way in with the automatic control, and goes in and out
 ;; with the real commands and transitions.
 ;;
+;; `tadidy-showcase-palace' plays a third film of about 2 minutes
+;; on the palace Maison of demo/rooms/maison.org: the door of the palace
+;; with its review due, the mode Construire (furniture, landmarks, an
+;; imported image, a drag, a deletion, the grip of the width, the red
+;; thread, the order of the path), a memory, the fill from Org, the free
+;; walk, the review, the buttons Annuler and Rétablir, the exit, and the
+;; palace of the day.
+;;
 ;; One timer plays the steps, so Emacs stays free.  Any input stops
-;; the film.  "make showcase" and "make showcase-hidden-room" play them
-;; in a clean Emacs.
+;; the film.  "make showcase", "make showcase-hidden-room" and "make
+;; showcase-memory-palace" play them in a clean Emacs.
 
 ;;; Code:
 
@@ -485,6 +493,244 @@ shots-hidden-room\"."
     ("fin" 0 "À vous : ↓ sur la plaque ou près d'une entrée à sous-tâches, ↑ devant une porte, Échap pour remonter, r et P dans le palais, T jour et nuit."
      ignore)))
 
+;;;; The film of the memory palace
+
+(defconst tadidy-showcase--image
+  (expand-file-name "../docs/logo.svg" (file-name-directory tadidy--demo))
+  "Image of the repository that the film of the palace imports.")
+
+(defun tadidy-showcase--ids (title)
+  "Return the node IDs of the items with TITLE, from the left to the right."
+  (sort (seq-filter (lambda (id) (equal title (plist-get (tadidy--item id) :title)))
+                    (hash-table-keys tadidy--nodes))
+        :key (lambda (id) (plist-get (tadidy--item id) :x))))
+
+(defun tadidy-showcase--exit ()
+  "Return the node ID of the exit of the place."
+  (seq-find (lambda (id) (plist-get (tadidy--item id) :exit)) (hash-table-keys tadidy--nodes)))
+
+(defun tadidy-showcase--room-x (dx)
+  "Return the world x at DX units from the left of the first room of the palace."
+  (+ (car (car (plist-get tadidy--place-layout :rooms))) dx))
+
+(defun tadidy-showcase--stamp (label dx y)
+  "Arm the tile LABEL of the tile bar, then put its object in the first room.
+DX is the center x from the left of the room, Y the center y.  This
+is a click on the tile, then a click in the room: see
+`tadidy--tile-press' and `tadidy--stamp-at'."
+  (let ((tile (assoc label (tadidy--build-tiles))))
+    (unless (equal (nth 1 tile) (nth 1 tadidy--tile))
+      (tadidy--tile-press tile))
+    (tadidy--stamp-at (tadidy-showcase--room-x dx) y)))
+
+(defconst tadidy-showcase--grip-dx 500
+  "Units by which the film drags the grip of the first room to the right.")
+
+(defun tadidy-showcase--grip ()
+  "Drag the grip of the first room to the right, as the mouse does.
+The grip moves `tadidy-showcase--grip-dx' units.  The drag takes 1.2
+seconds and shows the width of the room.  The release is the next
+step: `tadidy-showcase--grip-drop'."
+  (pcase-let* ((n (seq-find (lambda (n) (string-suffix-p "grip0" (rary-node-id n))) (rary-nodes)))
+               (id (rary-node-id n))
+               (x0 (rary-node-x n))
+               (y (rary-node-y n))
+               (`(,rx0 ,rx1) (car (plist-get tadidy--place-layout :rooms)))
+               (k 0))
+    (cl-labels ((tick ()
+                  (setq tadidy-showcase--drag-timer nil)
+                  (when (buffer-live-p (get-buffer tadidy--buffer))
+                    (with-current-buffer tadidy--buffer
+                      (let ((dx (* tadidy-showcase--grip-dx (- 1 (expt (- 1 (/ (cl-incf k) 30.0)) 2)))))
+                        (rary-move-node id (+ x0 dx) y)
+                        (tadidy--drag-text (+ x0 dx 14) (+ tadidy--ceiling 80)
+                                           (tadidy--width-text (+ (- rx1 rx0) dx))))
+                      (when (< k 30)
+                        (setq tadidy-showcase--drag-timer (run-with-timer 0.04 nil #'tick)))))))
+      (tick))))
+
+(defun tadidy-showcase--grip-drop ()
+  "Release the grip that `tadidy-showcase--grip' dragged.
+Write the new width of the room: see `tadidy--room-width'."
+  (when (rary-node "drag")
+    (rary-delete-node "drag"))
+  (let ((room (car (plist-get tadidy--place-layout :rooms))))
+    (tadidy--room-width room (+ (- (nth 1 room) (nth 0 room)) tadidy-showcase--grip-dx))))
+
+(defun tadidy-showcase--look-at (id)
+  "Move the camera in 1.2 seconds to center item ID, as a pan does."
+  (when-let* ((size (tadidy--window-size))
+              (it (tadidy--item id)))
+    (pcase-let ((`(,_ ,y ,zoom) (tadidy--cam-view)))
+      (tadidy--glide (- (+ (plist-get it :x) (/ (plist-get it :w) 2.0)) (/ (car size) 2.0))
+                     y zoom 1.2))))
+
+(defun tadidy-showcase--paused-p (left)
+  "Return a function that is non-nil when the walk stops on a landmark.
+The walk must have LEFT stops or less after this one.  Without a
+screen, the walk ends at once: the function is non-nil."
+  (tadidy-showcase--or-review
+   (lambda () (and (> (plist-get tadidy--review :pause) 0)
+                   (<= (length (plist-get tadidy--review :stops)) left)))))
+
+(defun tadidy-showcase--revise-rest ()
+  "Answer « Je savais » up to the last step of the review, then show its memory."
+  (while (nth (1+ (plist-get tadidy--revise :i)) (plist-get tadidy--revise :steps))
+    (tadidy-revise-show)
+    (tadidy-revise-knew))
+  (tadidy-revise-show))
+
+(defun tadidy-showcase--palace-script ()
+  "Return the steps of the film of the memory palace, as `tadidy-showcase--script'.
+The names that start with two digits are the screenshots of \"make
+shots-memory-palace\".  The panels of the film get their values and
+their buttons as a click gives them: see `rary-panel--set' and
+`rary-panel--press'."
+  ;; ponytail: rary has no public call to give a value or press a button of a panel.
+  `(("01-route" 1.5 "Le palais de mémoire : des repères dans un ordre fixe, un souvenir sur chaque repère. Une touche arrête le film."
+     ignore)
+    ("vers-porte" 0 "Le personnage marche jusqu'à la porte du palais Maison, à 14:00."
+     ,(lambda () (tadidy--go (tadidy-showcase--id "Réviser la maison"))))
+    ("02-porte" 2.0 "La pastille dit que la révision est due. Pointeur sur la porte : « Révision du palais » et le nombre de souvenirs."
+     ,(lambda () (tadidy-showcase--hover (tadidy-showcase--id "Réviser la maison"))))
+    ("03-palais" 1.5 "↑ devant la porte : le palais. L'Entrée est vide ; dans la Cuisine, deux repères ont déjà un souvenir."
+     ,(lambda () (tadidy-showcase--hover nil) (tadidy-up))
+     tadidy-showcase--passed-p 6)
+    ("04-construire" 2.0 "E : le mode Construire. En bas, la barre de tuiles : les meubles, les repères, les images."
+     tadidy-build)
+    ("socle" 1.0 "Tuile Socle, puis clic dans la pièce : un meuble, posé au sol, sans numéro."
+     ,(lambda () (tadidy-showcase--stamp "Socle" 150 -40)))
+    ("05-socles" 1.5 "Un autre clic : un second socle. La tuile reste armée."
+     ,(lambda () (tadidy-showcase--stamp "Socle" 560 -40)))
+    ("vase" 1.0 "Tuile Vase, clic juste au-dessus du premier socle : le vase tient sur le socle. C'est le repère 1."
+     ,(lambda () (tadidy-showcase--stamp "Vase" 150 -128)))
+    ("lanterne" 1.0 "Tuile Lanterne, clic sous le plafond : elle pend à une chaîne."
+     ,(lambda () (tadidy-showcase--stamp "Lanterne" 250 -660)))
+    ("tableau" 1.0 "Tuile Tableau, clic sur le mur : le tableau est accroché."
+     ,(lambda () (tadidy-showcase--stamp "Tableau" 360 -400)))
+    ("06-reperes" 1.5 "Tuile Pastille, clic sur le mur : une marque simple. Le fil rouge relie les repères dans l'ordre."
+     ,(lambda () (tadidy-showcase--stamp "Pastille" 660 -330)))
+    ("import" 1.5 "« Importer une image… » : une image de votre disque va dans la bibliothèque, et sa tuile s'arme."
+     ,(lambda () (tadidy--tile-import tadidy-showcase--image)))
+    ("07-image" 1.5 "Clic sur le mur : l'image devient un repère."
+     ,(lambda () (tadidy-showcase--stamp "logo" 520 -220)))
+    ("glisser" 0.3 "Glisser un repère : l'image monte sur le mur."
+     ,(lambda () (tadidy-showcase--drag "logo" (tadidy-showcase--room-x 560) -380))
+     ,(lambda () (not tadidy-showcase--drag-timer)))
+    ("08-glisse" 1.0 "Relâcher : Org écrit la nouvelle place dans TADIDY_X et TADIDY_Y."
+     ,(lambda () (tadidy-showcase--drop "logo")))
+    ("09-supprime" 1.5 "Suppr sur le second socle : le meuble quitte le fichier Org. C-/ le remet."
+     ,(lambda () (tadidy--delete-now (car (last (tadidy-showcase--ids "Socle"))))))
+    ("poignee" 0.3 "Glisser la poignée du mur de droite : la largeur de la pièce s'affiche."
+     tadidy-showcase--grip ,(lambda () (not tadidy-showcase--drag-timer)))
+    ("10-agrandie" 1.5 "Relâcher : la pièce s'agrandit. Org garde sa largeur dans TADIDY_WIDTH."
+     tadidy-showcase--grip-drop)
+    ("11-fil-cache" 1.5 "F : le fil rouge se cache."
+     tadidy-thread)
+    ("fil-montre" 1.0 "F de nouveau : le fil rouge revient."
+     tadidy-thread)
+    ("ordre" 1.0 "« Changer l'ordre » : un clic sur chaque repère, dans l'ordre voulu. D'abord la pastille…"
+     ,(lambda ()
+        (tadidy--reorder-start)
+        (tadidy--reorder-add (tadidy-showcase--id "Pastille"))))
+    ("12-ordre" 1.5 "… puis le vase. Les numéros suivent les clics."
+     ,(lambda () (tadidy--reorder-add (tadidy-showcase--id "Vase"))))
+    ("ordre-fin" 1.0 "RET : Org range les repères dans ce nouvel ordre."
+     tadidy-reorder-end)
+    ("13-fin-construire" 1.5 "E : fin du mode Construire. Les numéros et le fil rouge restent."
+     tadidy-build)
+    ("souvenir" 1.0 "Double clic sur le tableau : le panneau « Souvenir »."
+     ,(lambda () (tadidy--memory-panel (tadidy-showcase--id "Tableau"))))
+    ("14-souvenir" 2.0 "On écrit ce qu'on retient, une note, et on choisit une image frappante."
+     ,(lambda ()
+        (rary-panel--set 'title "Rendre le livre à Hery")
+        (rary-panel--set 'note "Avant samedi : il part en voyage.")
+        (rary-panel--set 'image (list 'image (car (tadidy--library-images))))))
+    ("15-carte" 2.0 "Enregistrer : le souvenir est un sous-titre du repère. Sa carte, avec l'image, est sur le tableau."
+     ,(lambda () (rary-panel--press 'save)))
+    ("remplir" 1.0 "Clic droit, « Remplir depuis Org… » : les sous-titres d'une entrée vont aux repères."
+     ,(lambda ()
+        ;; The film gives the text: no edit in the minibuffer.
+        (cl-letf (((symbol-function 'rary-panel-edit) #'ignore))
+          (tadidy--fill-panel))))
+    ("16-remplir" 1.5 "On cherche « Repeindre » : l'entrée « Repeindre le salon » a trois sous-titres."
+     ,(lambda () (rary-panel--set 'query "Repeindre")))
+    ("17-rempli" 2.0 "Remplir : les repères 1, 2 et 3 reçoivent les trois sous-titres. Un point dans le numéro marque un souvenir."
+     ,(lambda () (rary-panel--press 'fill)))
+    ("18-promenade" 0 "P : la promenade libre. La caméra va de repère en repère et montre chaque souvenir."
+     tadidy-walk ,(tadidy-showcase--paused-p 6) 8)
+    ("fin-promenade" 0.5 "Une touche arrête la promenade."
+     ,(lambda () (rary-stop-animation 'tadidy-review))
+     tadidy-showcase--zoomed-p)
+    ("19-revision" 2.0 "r : la révision. Chaque souvenir se cache sous une carte retournée : que retenez-vous ici ?"
+     tadidy-ritual tadidy-showcase--zoomed-p)
+    ("20-montre" 2.0 "Espace : le souvenir se montre, avec deux boutons."
+     tadidy-revise-show)
+    ("je-savais" 1.0 "« Je savais » : la caméra passe au repère suivant."
+     ,(lambda () (rary-panel--press 'knew))
+     tadidy-showcase--zoomed-p)
+    ("montre-2" 1.0 "Espace : le souvenir se montre."
+     tadidy-revise-show)
+    ("21-a-revoir" 1.5 "« À revoir » : ce souvenir reviendra plus tôt."
+     ,(lambda () (rary-panel--press 'again))
+     tadidy-showcase--zoomed-p)
+    ("suite" 1.5 "Espace puis « Je savais », de repère en repère, jusqu'au dernier."
+     tadidy-showcase--revise-rest tadidy-showcase--zoomed-p)
+    ("22-terminee" 2.5 "« Je savais » : le panneau « Révision terminée ». La date de la prochaine révision est écrite dans Org."
+     ,(lambda () (rary-panel--press 'knew)))
+    ("fermer" 1.5 "Fermer : un toast redonne la date. En haut à droite, le bouton Annuler nomme l'action qu'il défait."
+     ,(lambda ()
+        (rary-panel--press 'close)
+        (tadidy-showcase--tip 'undo)))
+    ("23-annuler" 1.5 "Clic sur Annuler : la date d'avant revient. Le bouton Rétablir nomme l'action défaite."
+     ,(lambda ()
+        (tadidy--toolbar-click 'undo)
+        (tadidy-showcase--tip 'redo)))
+    ("24-retablir" 1.5 "Clic sur Rétablir : la prochaine révision revient."
+     ,(lambda ()
+        (tadidy--toolbar-click 'redo)
+        (tadidy-showcase--tip 'undo)))
+    ("vers-sortie" 0 "Le personnage marche jusqu'à la porte de sortie du palais."
+     ,(lambda ()
+        (tadidy-showcase--tip nil)
+        (tadidy--go (tadidy-showcase--exit))))
+    ("25-route" 1.5 "↑ devant la porte : retour sur la route. L'entrée du palais a quitté aujourd'hui."
+     tadidy-up tadidy-showcase--passed-p 6)
+    ("26-porte" 2.0 "La vue glisse à demain : la porte du palais, à 14:00, sans pastille. C'est la prochaine révision."
+     ,(lambda ()
+        (let ((door (tadidy-showcase--id "Réviser la maison")))
+          (tadidy-showcase--look-at door)
+          (tadidy-showcase--hover door)))
+     tadidy-showcase--zoomed-p)
+    ("retour-joueur" 0.5 "La vue revient au personnage, aujourd'hui."
+     ,(lambda ()
+        (tadidy-showcase--hover nil)
+        (when-let* ((view (tadidy--camera-target (nth 2 (tadidy--cam-view)))))
+          (apply #'tadidy--glide (append view '(1.2)))))
+     tadidy-showcase--zoomed-p)
+    ("27-menu" 1.5 "Clic droit sur le jour : « Ranger la journée dans le palais »."
+     ,(lambda ()
+        (tadidy--menu nil (tadidy-showcase--x) 0)
+        (rary-panel--set 'do 'tidy)))
+    ("28-palais-du-jour" 2.0 "Le panneau « Palais du jour » : on choisit le palais Maison."
+     ,(lambda ()
+        (tadidy-menu-run)
+        (rary-panel--set 'palace (seq-find (lambda (f) (equal "maison.org" (file-name-nondirectory f)))
+                                           (tadidy--room-files)))))
+    ("range" 0 "Choisir : les tâches du jour vont sur les repères, dans l'ordre des heures."
+     ,(lambda () (rary-panel--press 'choose))
+     tadidy-showcase--passed-p 6)
+    ("29-promenade" 0 "Puis la promenade libre : chaque repère porte une tâche du jour."
+     ignore ,(tadidy-showcase--paused-p 1) 15)
+    ("fin-promenade-jour" 0.5 "Une touche arrête la promenade."
+     ,(lambda () (rary-stop-animation 'tadidy-review))
+     tadidy-showcase--zoomed-p)
+    ("30-retour" 1.5 "Clic sur la date du fil d'Ariane : retour sur la route, dans l'apparence de départ."
+     ,(lambda () (tadidy--leave 0))
+     tadidy-showcase--passed-p 6)
+    ("fin" 0 "À vous : ↑ devant la porte, E construire, F fil rouge, RET souvenir, P promenade, r réviser, C-/ annuler."
+     ignore)))
+
 (defun tadidy-showcase--guard (fn &rest args)
   "Call FN with ARGS in the game buffer.  On an error, stop the film."
   (setq tadidy-showcase--timer nil)
@@ -570,26 +816,38 @@ entry, with the real commands and the real transitions.  See
   (interactive)
   (tadidy-showcase--start (tadidy-showcase--rooms-script)))
 
+;;;###autoload
+(defun tadidy-showcase-palace ()
+  "Play a film of about 2 minutes that shows the memory palace on a demo agenda.
+The player goes in by the door of the palace, builds a room (furniture,
+landmarks, an imported image, a drag, a deletion, the width), hides and
+shows the red thread, changes the order of the path, puts a memory, fills
+the palace from Org, walks, reviews, undoes and redoes with the toolbar,
+goes out, and tidies the day in the palace.  See
+`tadidy-showcase--start'.  Any key or mouse press stops the film."
+  (interactive)
+  (tadidy-showcase--start (tadidy-showcase--palace-script)))
+
 (defun tadidy-showcase--start (steps)
   "Open the game on a copy of the demo and play the film STEPS.
 Copy demo/demo.org and demo/rooms/ to a temporary directory and open
 `tadidy' on the copy, with `tadidy--with-files'.  In the game buffer,
-`tadidy-rooms-directory' and `tadidy--state-file' are local values in
-the copy.  The film changes the copy only: the options of the session
-\(`org-agenda-files', `org-log-done', the rooms and the state file) do
-not change, and the guided tour does not show.  At its end, the game
-gets its light or dark look of before."
+`tadidy-rooms-directory', `tadidy--state-file' and
+`tadidy-image-library' are local values in the copy.  The film changes
+the copy only: the options of the session \(`org-agenda-files',
+`org-log-done', the rooms, the state file and the images) do not
+change, and the guided tour does not show.  At its end, the game gets
+its light or dark look of before."
   (tadidy-showcase-stop)
   (setq tadidy-showcase--file (tadidy--demo-copy))
   (let ((dir (file-name-directory tadidy-showcase--file)))
-    (copy-directory (expand-file-name "rooms" (file-name-directory tadidy--demo))
-                    (expand-file-name "rooms/" dir) nil nil t)
     ;; Org notes the time of a close: the bubble of a done entry shows it.
     (with-current-buffer (find-file-noselect tadidy-showcase--file)
       (setq-local org-log-done 'time))
     (with-current-buffer (tadidy--with-files (list tadidy-showcase--file))
       (setq-local tadidy-rooms-directory (expand-file-name "rooms/" dir))
-      (setq-local tadidy--state-file (expand-file-name "state.eld" dir))))
+      (setq-local tadidy--state-file (expand-file-name "state.eld" dir))
+      (setq-local tadidy-image-library (expand-file-name "images/" dir))))
   (delete-other-windows)
   (let ((tadidy-tour-done t))
     (tadidy))

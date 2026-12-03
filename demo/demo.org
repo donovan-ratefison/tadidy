@@ -68,6 +68,13 @@ Ordre du jour : planning du trimestre.
 :END:
 <@J0@ 12:30>
 
+* Réviser la maison
+SCHEDULED: <@J0@ 14:00>
+:PROPERTIES:
+:TADIDY_ROOM: rooms/maison.org
+:TADIDY_STEP: 1
+:END:
+
 * Dentiste
 <@J0@ 15:00>
 

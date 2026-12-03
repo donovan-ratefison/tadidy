@@ -23,7 +23,8 @@ clean-emacs = $(EMACS) -Q -mm -L . -L $(ELC) -L $(RARY) \
 # $(2) is the command of the film, tadidy-showcase by default.
 film = $(call clean-emacs,$(1)) -l tadidy-showcase --eval "(run-with-timer 1 nil '$(or $(2),tadidy-showcase))"
 
-.PHONY: test showcase showcase-hidden-room play shots shots-hidden-room compile elc bench demo-video
+.PHONY: test showcase showcase-hidden-room showcase-memory-palace play shots shots-hidden-room \
+  shots-memory-palace compile elc bench demo-video
 
 # load-prefer-newer: an old rary.elc must not hide a newer rary.el.
 test:
@@ -62,6 +63,10 @@ showcase: compile
 showcase-hidden-room: compile
 	$(call film,$(THEME),tadidy-showcase-rooms); rm -rf $(ELC_FILES) $(ELC)
 
+# The film of the memory palace on the demo agenda and the demo rooms.
+showcase-memory-palace: compile
+	$(call film,$(THEME),tadidy-showcase-palace); rm -rf $(ELC_FILES) $(ELC)
+
 # Tadidy on your Org files, without the film.
 # Écrit dans vos fichiers Org quand vous utilisez t.
 play: compile
@@ -80,6 +85,13 @@ shots: compile
 shots-hidden-room: compile
 	SHOTS_FILES= scripts/shots.sh out/salles "" $(call film,modus-operandi,tadidy-showcase-rooms) && \
 	  SHOTS_FILES= scripts/shots.sh out/salles -sombre $(call film,modus-vivendi,tadidy-showcase-rooms); \
+	  status=$$?; rm -rf $(ELC_FILES) $(ELC); exit $$status
+
+# The film of the memory palace on a private X server, with a
+# screenshot at each numbered step in out/palais/.
+shots-memory-palace: compile
+	SHOTS_FILES= scripts/shots.sh out/palais "" $(call film,modus-operandi,tadidy-showcase-palace) && \
+	  SHOTS_FILES= scripts/shots.sh out/palais -sombre $(call film,modus-vivendi,tadidy-showcase-palace); \
 	  status=$$?; rm -rf $(ELC_FILES) $(ELC); exit $$status
 
 # Frame times of the motion loop on a private X server, in out/bench.txt:

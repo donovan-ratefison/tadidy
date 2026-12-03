@@ -2153,9 +2153,13 @@ In an Emacs without an init file (emacs -Q), only set it."
 
 (defun tadidy--demo-copy ()
   "Copy the demo agenda to a new temporary directory and return the copy.
-Replace each token @JN@ with the date of today plus N days, as YYYY-MM-DD."
+Replace each token @JN@ with the date of today plus N days, as YYYY-MM-DD.
+The demo rooms (demo/rooms/) go to rooms/ in the same directory: the
+property TADIDY_ROOM of a demo entry names a file there."
   (let ((file (expand-file-name "demo.org" (make-temp-file "tadidy-demo-" t)))
         (today (org-today)))
+    (copy-directory (expand-file-name "rooms" (file-name-directory tadidy--demo))
+                    (expand-file-name "rooms/" (file-name-directory file)) nil nil t)
     (with-temp-file file
       (insert-file-contents tadidy--demo)
       (while (re-search-forward "@J\\(-?[0-9]+\\)@" nil t)

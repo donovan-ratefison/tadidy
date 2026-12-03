@@ -176,14 +176,20 @@ With no setting, `EMACS` is `emacs`, `RARY` is `../rary` and
 - `make shots-hidden-room`: plays this film with no visible window and
   writes a screenshot of each step to `out/salles/`, in the light and
   the dark theme.
+- `make showcase-memory-palace`: plays a film of about 2 minutes on
+  the memory palace, with the real commands: build, memories, fill
+  from Org, walk, review, undo and redo, palace of the day. See
+  [The memory palace](#the-memory-palace). `make shots-memory-palace`
+  writes a screenshot of each step to `out/palais/`.
 - `make bench`: measures the smoothness with no visible window. See
   [Performance](#performance).
 - `make play`: opens Tadidy on your Org files, with no film. The list
   comes from `ORG_FILES`. The keys `t` and `c`, the drag and the
   editor write to these files.
 
-`make showcase`, `make showcase-hidden-room`, `make shots`,
-`make shots-hidden-room` and `make play` first build the rary
+`make showcase`, `make showcase-hidden-room`,
+`make showcase-memory-palace`, `make shots`, `make shots-hidden-room`,
+`make shots-memory-palace` and `make play` first build the rary
 module (`make build` in rary, with cargo). `make bench` uses the
 module as it is. All of them compile the Lisp files of rary into
 `out/elc` and the Lisp files of Tadidy in the repository, then delete

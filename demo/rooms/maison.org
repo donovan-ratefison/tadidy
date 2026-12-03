@@ -1,0 +1,27 @@
+#+TITLE: Maison
+#+TADIDY_ROOM: palace
+
+# Données fictives.  Le palais du film « make showcase-memory-palace » :
+# l'Entrée est vide, le film y pose les meubles et les repères.  Les
+# deux repères de la Cuisine ont déjà un souvenir : leur premier
+# sous-titre.  L'entrée « Réviser la maison » de demo.org ouvre ce
+# palais.
+
+* Entrée
+* Cuisine
+** Coffre
+:PROPERTIES:
+:TADIDY_X: 200
+:TADIDY_Y: 0
+:TADIDY_ASSET: palace-obj-coffre
+:END:
+*** Acheter du lait
+Au rayon frais, à gauche.
+** Horloge
+:PROPERTIES:
+:TADIDY_X: 480
+:TADIDY_Y: -330
+:TADIDY_ASSET: palace-obj-horloge
+:END:
+*** Appeler le plombier
+Avant vendredi, pour la fuite de l'évier.
