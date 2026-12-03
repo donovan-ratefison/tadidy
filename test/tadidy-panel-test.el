@@ -509,11 +509,11 @@
       (funcall click 'do 'done)
       (should-not (rary-panel))
       (should (plist-get (tadidy--item (tadidy-test--node-of "Appeler Rado")) :done))
-      ;; A click on a row that is off does nothing.
+      ;; On a done entry, the row is Rouvrir: a click opens the entry again.
       (tadidy--menu (list 'node (tadidy-test--node-of "Appeler Rado") 'body) 0 0)
       (funcall click 'do 'done)
-      (should (rary-panel))
-      (rary-hide-panel)
+      (should-not (rary-panel))
+      (should-not (plist-get (tadidy--item (tadidy-test--node-of "Appeler Rado")) :done))
       ;; A click on a size or a mark applies it at once.
       (tadidy--menu (list 'node (tadidy-test--node-of "Déjeuner") 'body) 0 0)
       (funcall click 'size 1.4)

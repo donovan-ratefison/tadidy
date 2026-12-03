@@ -111,7 +111,7 @@ dessine la scène, en construit une.
 - **Supprimer, agrandir, marquer, annuler.** `Suppr` supprime une
   entrée (`org-cut-subtree`), la poignée change la taille d'un objet,
   `*` lui donne une marque pour le mettre en avant dans la journée.
-  `C-/` annule la dernière action dans Org.
+  `C-/` annule la dernière action dans Org, `C-?` la rétablit.
 - **Voir ce qui est fait.** Une entrée faite devient une victoire
   dorée avec des étincelles. La dernière entrée d'un jour lance un feu
   d'artifice : la journée est accomplie.
@@ -297,10 +297,11 @@ visite » du panneau des touches (`?`) la relance. Le film de
 | `TAB`, `S-TAB` | Aller à l'entrée suivante ou précédente |
 | `RET` | Ouvrir la fiche de l'entrée courante. Voir [Fiche d'entrée](#fiche-dentrée) |
 | `e` | Ouvrir l'entrée courante dans l'éditeur flottant (Org brut) |
-| `t` | Marquer l'entrée comme faite (`org-todo`) |
+| `t` | Marquer l'entrée comme faite (`org-todo`). Sur une entrée faite : la rouvrir. Voir [Victoires et journée accomplie](#victoires-et-journée-accomplie) |
 | `c` | Créer une entrée à l'heure du personnage (`org-capture`). Sur un nuage : sans heure |
 | `Suppr` ou `DEL` | Supprimer l'entrée courante (`org-cut-subtree`). Voir [Supprimer et archiver](#supprimer-et-archiver) |
 | `C-/` ou `C-_` | Annuler la dernière action de Tadidy dans Org. Voir [Toasts et annulation](#toasts-et-annulation) |
+| `C-?` ou `C-M-_` | Rétablir la dernière action annulée |
 | `<`, `>` | Objet plus petit, plus grand : la propriété `TADIDY_SCALE` change de 0,1 |
 | `*` | Marque suivante : étoile, important, cœur, urgent, aucune (propriété `TADIDY_MARK`) |
 | `+` ou `=`, `-` | Zoom avant, arrière, centré sur le personnage |
@@ -422,7 +423,7 @@ Chaque touche lance la commande de Tadidy de la table.
 
 | Commande Org | Touche Org (Org 9.8) | Dans Tadidy |
 |---|---|---|
-| `org-todo`, `org-agenda-todo` | `C-c C-t`, `t` | Marquer fait |
+| `org-todo`, `org-agenda-todo` | `C-c C-t`, `t` | Marquer fait, ou rouvrir une entrée faite |
 | `org-schedule`, `org-agenda-schedule` | `C-c C-s` | Panneau de date « Replanifier » |
 | `org-deadline`, `org-agenda-deadline` | `C-c C-d` | Panneau de date « Échéance » : `DEADLINE` |
 | `org-archive-subtree-default`, `org-archive-subtree`, `org-agenda-archive` | `C-c C-x C-a`, `C-c $`, `C-c C-x C-s`, `$` | Archiver |
@@ -607,6 +608,7 @@ changez s'affiche.
 
 | Bouton | Action |
 |---|---|
+| Flèches courbes, en tête de barre | Annuler (`C-/`) et Rétablir (`C-?`). L'infobulle nomme l'étape, par exemple « Annuler : Fait : Appeler Rado (C-/) ». Sans étape, le bouton est gris. Ces deux boutons restent sur la route et dans les lieux |
 | Calendrier | Aller à un jour (`j`) : le panneau de date s'ouvre |
 | `<`, cible, `>` | Jour précédent (`b`), aujourd'hui (`.`), jour suivant (`f`) |
 | Semaine, carte | Vue semaine (`w`), vue du mois (`m`) |
@@ -1392,6 +1394,21 @@ bibliothèque.
 - Tadidy garde les 50 dernières actions. Sans action, le toast dit
   « Rien à annuler ».
 
+`C-?` (ou `C-M-_`, ou le bouton Rétablir de la barre) rétablit la
+dernière action annulée. Le toast dit « Rétabli : Fait : Titre », avec
+« Annuler ».
+
+- Chaque annulation réussie va sur la pile de rétablir. Un groupe
+  (par exemple « 3 entrées replanifiées ») se rétablit d'un bloc.
+- Un nouveau verbe vide cette pile, comme dans un éditeur.
+- Si l'entrée a changé depuis l'annulation, rien ne change et un toast
+  dit « Impossible de rétablir : l'entrée a changé depuis ».
+- Un archivage et le retrait d'une image de la bibliothèque changent
+  aussi un fichier hors de l'entrée : ils ne se rétablissent pas. Le
+  toast dit « Impossible de rétablir « Archivé : Titre » : l'action
+  change aussi un fichier hors de l'entrée ». Refaites le verbe.
+- Sans action annulée, le toast dit « Rien à rétablir ».
+
 L'annulation de Tadidy n'est pas celle d'Emacs : dans un tampon Org,
 `C-/` reste l'annulation d'Org.
 
@@ -1679,6 +1696,13 @@ les pieds à la même place, avec une lueur or au sol et des étincelles
 qui scintillent doucement. La petite coche verte reste, plus discrète.
 Les entrées à faire d'un jour passé sont pâlies.
 
+Une entrée faite se rouvre : le bouton « Rouvrir » de sa bulle (une
+flèche de retour), la ligne « Rouvrir » de son menu, ou `t`. Elle
+reprend le premier mot-clé non fait de son fichier (`TODO` par
+défaut), et la ligne `CLOSED` part, comme avec `org-todo`. Le toast
+dit « Rouvert : Titre », avec « Annuler ». Une case à cocher de
+l'atelier garde Cocher et Décocher.
+
 Au moment où l'entrée passe à faite (`t`, la bulle ou le menu), des
 confettis et des étoiles jaillissent et retombent en une seconde, et
 le personnage fait un petit saut de joie. Avec `tadidy-sound`, un son
@@ -1817,11 +1841,11 @@ Les noms :
   (confettis) ;
 - vie : `bird-0`, `bird-1` (oiseau), `butterfly-0`, `butterfly-1`
   (papillon) ;
-- barre d'outils : `tb-calendar`, `tb-prev`, `tb-today`, `tb-next`,
+- barre d'outils : `tb-undo`, `tb-redo`, `tb-calendar`, `tb-prev`, `tb-today`, `tb-next`,
   `tb-week`, `tb-map`, `tb-agenda`, `tb-outline`, `tb-capture`,
   `tb-review`, `tb-help` ;
 - badges : `badge-done`, `badge-late`, `badge-priority` ;
-- boutons de la bulle : `icon-done`, `icon-reschedule`, `icon-open`,
+- boutons de la bulle : `icon-done`, `icon-reopen`, `icon-reschedule`, `icon-open`,
   `icon-delete` ;
 - marques : `mark-star`, `mark-important`, `mark-heart`, `mark-fire`
   (icône), `mark-halo-star`... (halo au sol), `mark-ring` (anneau,

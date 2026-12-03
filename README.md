@@ -109,7 +109,7 @@ in parentheses the first time.
 - **Delete, enlarge, mark, undo.** `Suppr` deletes an entry
   (`org-cut-subtree`). The handle changes the size of an object. `*`
   gives it a mark to show it in the day. `C-/` undoes the last action
-  in Org.
+  in Org, `C-?` does it again.
 - **See what is done.** A done entry becomes a golden win with
   sparkles. The last entry of a day sends fireworks: the day is
   complete.
@@ -294,10 +294,11 @@ again) of the key panel (`?`) shows it again. The film of
 | `TAB`, `S-TAB` | Go to the next or the previous entry |
 | `RET` | Open the sheet of the current entry. See [Entry sheet](#entry-sheet) |
 | `e` | Open the current entry in the floating editor (Org brut, raw Org) |
-| `t` | Mark the entry as done (`org-todo`) |
+| `t` | Mark the entry as done (`org-todo`). On a done entry: open it again. See [Wins and completed days](#wins-and-completed-days) |
 | `c` | Add an entry at the time of the character (`org-capture`). On a cloud: with no time |
 | `Suppr` or `DEL` | Delete the current entry (`org-cut-subtree`). See [Delete and archive](#delete-and-archive) |
 | `C-/` or `C-_` | Undo the last action of Tadidy in Org. See [Toasts and undo](#toasts-and-undo) |
+| `C-?` or `C-M-_` | Redo the last action that you undid |
 | `<`, `>` | Smaller, larger object: the property `TADIDY_SCALE` changes by 0.1 |
 | `*` | Next mark: star, important, heart, urgent, none (property `TADIDY_MARK`) |
 | `+` or `=`, `-` | Zoom in, zoom out, centered on the character |
@@ -419,7 +420,7 @@ the command of Tadidy of the table below.
 
 | Org command | Org key (Org 9.8) | In Tadidy |
 |---|---|---|
-| `org-todo`, `org-agenda-todo` | `C-c C-t`, `t` | Mark as done |
+| `org-todo`, `org-agenda-todo` | `C-c C-t`, `t` | Mark as done, or open a done entry again |
 | `org-schedule`, `org-agenda-schedule` | `C-c C-s` | Date panel « Replanifier » (Reschedule) |
 | `org-deadline`, `org-agenda-deadline` | `C-c C-d` | Date panel « Échéance » (Deadline): `DEADLINE` |
 | `org-archive-subtree-default`, `org-archive-subtree`, `org-agenda-archive` | `C-c C-x C-a`, `C-c $`, `C-c C-x C-s`, `$` | Archive |
@@ -603,6 +604,7 @@ key that you change shows.
 
 | Button | Action |
 |---|---|
+| Curved arrows, at the start of the bar | Annuler (Undo, `C-/`) and Rétablir (Redo, `C-?`). The tooltip gives the step, for example « Annuler : Fait : Appeler Rado (C-/) » (Undo: Done: Appeler Rado). With no step, the button is gray. The two buttons stay on the road and in the places |
 | Calendar | Go to a day (`j`): the date panel opens |
 | `<`, target, `>` | Previous day (`b`), today (`.`), next day (`f`) |
 | Week, map | Week view (`w`), month view (`m`) |
@@ -1386,6 +1388,23 @@ sheet, delete, archive, add, and remove an image from the library.
 - Tadidy keeps the last 50 actions. With no action, the toast says
   « Rien à annuler » (Nothing to undo).
 
+`C-?` (or `C-M-_`, or the button Rétablir of the toolbar) does the last
+undone action again. The toast says « Rétabli : Fait : Title » (Redone:
+Done: Title), with « Annuler » (Undo).
+
+- Each undo that works goes on the redo stack. A group (for example
+  « 3 entrées replanifiées », 3 entries rescheduled) comes back as one
+  step.
+- A new verb empties the redo stack, as in an editor.
+- When the entry changed after the undo, nothing changes and a toast
+  says « Impossible de rétablir : l'entrée a changé depuis » (Cannot
+  redo: the entry changed).
+- An archive and the removal of an image from the library also change
+  a file out of the entry: they have no redo. The toast tells why. Do
+  the verb again.
+- With no undone action, the toast says « Rien à rétablir » (Nothing
+  to redo).
+
 The undo of Tadidy is not the undo of Emacs: in an Org buffer, `C-/`
 is the undo of Org, as usual.
 
@@ -1679,6 +1698,13 @@ place, with a gold glow on the ground and sparkles that twinkle
 slowly. The small green check mark stays, less visible. The entries of
 a past day that are not done are pale.
 
+A done entry opens again: the button « Rouvrir » (Reopen, a return
+arrow) of its popover, the line « Rouvrir » of its menu, or `t`. It
+gets the first open keyword of its file (`TODO` by default), and the
+line `CLOSED` goes away, as with `org-todo`. The toast says « Rouvert :
+Title » (Reopened: Title), with « Annuler » (Undo). A check box of a
+workshop keeps Cocher and Décocher (Check and Uncheck).
+
 When the entry becomes done (`t`, the popover or the menu), confetti
 and stars burst and fall back in one second, and the character makes
 a small jump of joy. With `tadidy-sound`, a short sound plays (the
@@ -1814,11 +1840,11 @@ The names:
   `fx-confetti-0` to `fx-confetti-2` (confetti);
 - life: `bird-0`, `bird-1` (bird), `butterfly-0`, `butterfly-1`
   (butterfly);
-- toolbar: `tb-calendar`, `tb-prev`, `tb-today`, `tb-next`,
+- toolbar: `tb-undo`, `tb-redo`, `tb-calendar`, `tb-prev`, `tb-today`, `tb-next`,
   `tb-week`, `tb-map`, `tb-agenda`, `tb-outline`, `tb-capture`,
   `tb-review`, `tb-help`;
 - badges: `badge-done`, `badge-late`, `badge-priority`;
-- buttons of the popover: `icon-done`, `icon-reschedule`, `icon-open`,
+- buttons of the popover: `icon-done`, `icon-reopen`, `icon-reschedule`, `icon-open`,
   `icon-delete`;
 - marks: `mark-star`, `mark-important`, `mark-heart`, `mark-fire`
   (icon), `mark-halo-star`... (halo on the ground), `mark-ring` (ring,

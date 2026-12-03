@@ -1837,14 +1837,16 @@ Then the selection hook does not record a click.")
 ;; is not recursive, so the remaps of rary-mode-map need a remap too.
 (dolist (command '(rary-new-node rary-rename rary-set-color rary-link
                    rary-edit-edge-label rary-layout rary-duplicate rary-copy rary-cut
-                   rary-paste rary-redo rary-nudge
-                   kill-ring-save kill-region yank undo-redo))
+                   rary-paste rary-nudge
+                   kill-ring-save kill-region yank))
   (keymap-set tadidy-mode-map (format "<remap> <%s>" command) #'tadidy-refuse-edit))
 
-;; The undo keys undo the last verb in Org, and the menu keys of rary
-;; show the menu panel of Tadidy.
+;; The undo keys undo the last verb in Org, the redo keys do it again,
+;; and the menu keys of rary show the menu panel of Tadidy.
 (keymap-set tadidy-mode-map "<remap> <undo>" #'tadidy-undo)
 (keymap-set tadidy-mode-map "<remap> <rary-undo>" #'tadidy-undo)
+(keymap-set tadidy-mode-map "<remap> <rary-redo>" #'tadidy-redo)
+(keymap-set tadidy-mode-map "<remap> <undo-redo>" #'tadidy-redo)
 (keymap-set tadidy-mode-map "<remap> <rary-context-menu-open>" #'tadidy-context-menu)
 
 ;; The delete keys of rary delete the entry in Org.
@@ -3708,11 +3710,12 @@ It is Sortir for the exit of a place.  See `tadidy--opens'."
 
 (defun tadidy--popover (id)
   "Show the popover of item ID: its full title, time, place and buttons.
-The buttons are done (for an open entry), reschedule, open and
-delete, and Entrer for an item that opens a place (see
-`tadidy--opens').  An item that is not an Org entry (a door, the
-manhole) has only Entrer.  In a place, there is no reschedule.  The
-tip of a button gives its key and the key in Org.  An object of the
+The buttons are done (Rouvrir for a done entry, see
+`tadidy--reopen'), reschedule, open and delete, and Entrer for an
+item that opens a place (see `tadidy--opens').  An item that is not
+an Org entry (a door, the manhole) has only Entrer.  In a place, there
+is no reschedule.  The tip of a button gives its key and the key in
+Org.  An object of the
 palace (a landmark) has its number and its title, then its memory:
 see `tadidy--landmark-title' and `tadidy--memory-text'.  Its button
 open is Souvenir.  The door of a palace with a review due says so: see
@@ -3740,8 +3743,10 @@ open is Souvenir.  The door of a palace with a review due says so: see
                     dark)
      (if (not (plist-get item :marker))
          (delq nil (list enter))
-       (append (unless done
-                 (list (list 'done (tadidy-asset-file 'icon-done dark)
+       (append (list (if done
+                         (list 'done (tadidy-asset-file 'icon-reopen dark)
+                               (tadidy--tip "Rouvrir" 'tadidy-done "\\<org-mode-map>\\[org-todo]"))
+                       (list 'done (tadidy-asset-file 'icon-done dark)
                              (if (plist-get item :check)
                                  (tadidy--tip (if (plist-get item :done) "Décocher" "Cocher") 'tadidy-done
                                               "\\<org-mode-map>\\[org-toggle-checkbox]")
@@ -4195,9 +4200,9 @@ the close of the panel, the toast of the guided tour shows again."
   "Show the menu panel of HIT at the world point X, Y.
 HIT is a value of `rary-hit'.  On an item (its node or its popover),
 the panel is next to the item: the actions Ouvrir (the sheet),
-Fait, Replanifier…, Retirer l'heure (for an entry with a time),
-Changer l'image… (the sheet, on its section Dessin), \"Ajouter une
-salle…\" (\"Salle…\" when the entry opens a place, see
+Fait (Rouvrir for a done entry), Replanifier…, Retirer l'heure (for
+an entry with a time), Changer l'image… (the sheet, on its section
+Dessin), \"Ajouter une salle…\" (\"Salle…\" when the entry opens a place, see
 `tadidy--entry-room-panel'), Supprimer and Archiver, and the chips
 Taille and Marquer.  Else the panel is centered: Ajouter ici with the
 time of the point (see `tadidy--target'), or \"Ajouter ce jour-là…\"
@@ -4234,8 +4239,8 @@ not an Org entry, see `tadidy--place-item-menu' and
                `((:items ((:type choice :key do :radio nil :value nil
                                  :rows (,@(and (tadidy--opens item) '((:value enter :title "Entrer")))
                                         (:value open :title "Ouvrir" :badge ,(tadidy--key 'rary-activate))
-                                        (:value done :title "Fait" :badge ,(tadidy--key 'tadidy-done)
-                                                :disabled ,(and (plist-get item :done) t))
+                                        (:value done :title ,(if (plist-get item :done) "Rouvrir" "Fait")
+                                                :badge ,(tadidy--key 'tadidy-done))
                                         (:value reschedule :title "Replanifier…" :disabled ,fixed)
                                         ,@(and (plist-get item :start)
                                                `((:value untime :title "Retirer l'heure" :disabled ,fixed)))
@@ -4315,11 +4320,11 @@ not an Org entry, see `tadidy--place-item-menu' and
 (defun tadidy--place-item-menu (id item)
   "Show the menu panel of item ID of a place, or of ITEM that is not an Org entry.
 The actions are Entrer (or Sortir), then for an Org entry Ouvrir,
-Fait (Cocher for a check box) and Supprimer.  An object of the palace
-has Souvenir… in place of Ouvrir (see `tadidy--memory-panel'), and
-also \"Modifier l'objet…\" (see `tadidy--object-panel') and the chips
-Taille.  The sign of a room of the palace has \"Décor de la
-pièce…\": see `tadidy--decor-panel'."
+Fait (Rouvrir for a done entry, Cocher for a check box) and
+Supprimer.  An object of the palace has Souvenir… in place of Ouvrir
+\(see `tadidy--memory-panel'), and also \"Modifier l'objet…\" (see
+`tadidy--object-panel') and the chips Taille.  The sign of a room of
+the palace has \"Décor de la pièce…\": see `tadidy--decor-panel'."
   (let* ((board (current-buffer))
          (marker (plist-get item :marker))
          (object (plist-get item :object))
@@ -4342,11 +4347,11 @@ pièce…\": see `tadidy--decor-panel'."
                                      `((:value open :title ,(if (tadidy--landmark-p item) "Souvenir…" "Ouvrir")
                                         :badge ,(tadidy--key 'rary-activate))
                                        ,@(and object '((:value edit :title "Modifier l'objet…")))
-                                       (:value done :title ,(cond ((not (plist-get item :check)) "Fait")
-                                                                  ((plist-get item :done) "Décocher")
-                                                                  (t "Cocher"))
-                                        :badge ,(tadidy--key 'tadidy-done)
-                                        :disabled ,(and (plist-get item :done) (not (plist-get item :check)) t))
+                                       (:value done :title ,(cond ((plist-get item :check)
+                                                                   (if (plist-get item :done) "Décocher" "Cocher"))
+                                                                  ((plist-get item :done) "Rouvrir")
+                                                                  (t "Fait"))
+                                        :badge ,(tadidy--key 'tadidy-done))
                                        (:value delete :title "Supprimer" :badge ,(tadidy--key 'tadidy-delete))))
                               ,@(and room '((:value decor :title "Décor de la pièce…")))))))
              ,@(and object
@@ -4474,7 +4479,27 @@ FN, when non-nil, runs first at the entry, in the same undo step: the
 sheet gives its changes.  Then celebrate: a burst of confetti from
 the item, a hop of the player and, when `tadidy-sound' is non-nil, a
 short sound.  A check box of a workshop toggles with
-`org-toggle-checkbox': a check celebrates, an uncheck does not."
+`org-toggle-checkbox': a check celebrates, an uncheck does not.  A
+done entry opens again: see `tadidy--reopen'."
+  (if (and (not (plist-get (tadidy--item id) :check)) (plist-get (tadidy--item id) :done))
+      (tadidy--reopen id fn)
+    (tadidy--do-done id fn)))
+
+(defun tadidy--reopen (id &optional fn)
+  "Give the done entry of item ID the first open keyword of its file.
+This is the first word of `org-not-done-keywords' in the Org buffer of
+the entry, \"TODO\" by default.  `org-todo' removes the line CLOSED, as
+in Org with `org-log-done' on: the reopen turns it on.  FN is as in
+`tadidy--done'.  One undo step, and the toast \"Rouvert : TITLE\"."
+  (tadidy--change id (lambda ()
+                       (when fn (funcall fn))
+                       (let ((org-log-done (or org-log-done 'time)))
+                         (org-todo (or (car org-not-done-keywords) "TODO"))))
+                  (concat "Rouvert : " (plist-get (tadidy--item id) :title)))
+  (message "Rouvert. Dans Org : %s" (tadidy--org-hint "\\<org-mode-map>\\[org-todo]")))
+
+(defun tadidy--do-done (id fn)
+  "Mark the entry of item ID as done, see `tadidy--done' for FN."
   (let* ((item (tadidy--item id))
          (check (plist-get item :check))
          (party (not (and check (plist-get item :done))))
@@ -5482,7 +5507,7 @@ sewer, a room (see `tadidy--new-room-panel'); in the palace, an object
 (defun tadidy-done ()
   "Mark the entry of the selected item as done with `org-todo'.
 Save the Org buffer when it had no changes before.  A habit gets its
-next date, as in Org."
+next date, as in Org.  A done entry opens again: see `tadidy--reopen'."
   (interactive)
   (tadidy--done (tadidy--selected-or-error)))
 
@@ -5595,6 +5620,12 @@ A grouped step is a plist (:label LABEL :group STEPS): STEPS are steps
 as above, the last step first.  `tadidy--grouped' makes it.
 `tadidy--undo-push' adds a step, `tadidy-undo' takes the first step.")
 
+(defvar tadidy--redo-steps nil
+  "Steps that `tadidy-redo' does again, the last undone step first.
+A step is a step of `tadidy--undo-steps' with :before and :after
+swapped: see `tadidy--undo-flip'.  A new verb empties the list, see
+`tadidy--undo-push'.")
+
 (defconst tadidy--undo-limit 50 "Maximum number of steps in `tadidy--undo-steps'.")
 
 (defun tadidy--subtree-region ()
@@ -5619,10 +5650,11 @@ The text of REGION now is the text :after of the step.  REGION nil
 makes a step out of Org: `tadidy--undo-extra' does all the undo.  Keep
 `tadidy--undo-limit' steps at most.  From now on, a text that comes at
 START or at END is out of REGION: the undo of a step next to it does
-not change REGION."
+not change REGION.  A new step empties `tadidy--redo-steps'."
   (when region
     (set-marker-insertion-type (car region) t)
     (set-marker-insertion-type (cdr region) nil))
+  (tadidy--redo-clear)
   (let ((step (list :label label :start (car region) :end (cdr region) :before before
                     :after (and region (tadidy--region-text region)) :extra tadidy--undo-extra)))
     (if tadidy--group
@@ -5634,53 +5666,62 @@ not change REGION."
 Keep `tadidy--undo-limit' steps at most: free the markers of the others."
   (push step tadidy--undo-steps)
   (when-let* ((old (nthcdr (1- tadidy--undo-limit) tadidy--undo-steps)))
-    (dolist (step (cdr old))
-      (dolist (s (or (plist-get step :group) (list step)))
-        (when (plist-get s :start)
-          (set-marker (plist-get s :start) nil)
-          (set-marker (plist-get s :end) nil))))
+    (tadidy--free-steps (cdr old))
     (setcdr old nil)))
 
-(defun tadidy--undo-refusal (step)
+(defun tadidy--free-steps (steps)
+  "Free the markers of the undo or redo STEPS."
+  (dolist (step steps)
+    (dolist (s (or (plist-get step :group) (list step)))
+      (when (plist-get s :start)
+        (set-marker (plist-get s :start) nil)
+        (set-marker (plist-get s :end) nil)))))
+
+(defun tadidy--undo-refusal (step &optional redo)
   "Return why the simple STEP cannot be undone, or nil.
 The buffer is closed, or the text changed since the verb.  A step out
-of Org (no :start) has no refusal here: its :extra function decides."
+of Org (no :start) has no refusal here: its :extra function decides.
+REDO non-nil gives the text for `tadidy-redo'."
   (let ((start (plist-get step :start)))
     (cond ((not start) nil)
           ((not (buffer-live-p (marker-buffer start)))
-           "Le fichier de l'entrée est fermé : rien n'est annulé")
+           (if redo "Impossible de rétablir : le fichier de l'entrée est fermé"
+             "Le fichier de l'entrée est fermé : rien n'est annulé"))
           ((not (equal (plist-get step :after) (tadidy--region-text (cons start (plist-get step :end)))))
-           "L'entrée a changé depuis : rien n'est annulé"))))
+           (if redo "Impossible de rétablir : l'entrée a changé depuis"
+             "L'entrée a changé depuis : rien n'est annulé")))))
 
-(defun tadidy--undo-step (step)
+(defun tadidy--undo-step (step &optional redo)
   "Put the text :before of STEP back in its Org buffer, and save it.
 Save only when the buffer had no changes before.  Return nil, or a
 text that tells why nothing changes: the buffer is closed, the text
 changed since the verb, or the :extra function refuses.  A grouped
 step undoes its steps one by one, the last step first, and stops at
 the first step that cannot be undone.  So a step in the subtree of
-another step goes back first."
-  (seq-some (lambda (s) (or (tadidy--undo-refusal s) (tadidy--undo-put s)))
+another step goes back first.  REDO non-nil is for `tadidy-redo'."
+  (seq-some (lambda (s) (or (tadidy--undo-refusal s redo) (tadidy--undo-put s)))
             (or (plist-get step :group) (list step))))
 
 (defun tadidy--undo-put (step)
-  "Undo the simple STEP, see `tadidy--undo-step'."
+  "Undo the simple STEP, see `tadidy--undo-step'.
+Then the markers of STEP are around the text :before, for `tadidy-redo'."
   (let ((start (plist-get step :start))
         (end (plist-get step :end)))
     (cond ((not start) (funcall (plist-get step :extra)))
           ((and (plist-get step :extra) (funcall (plist-get step :extra))))
           (t (with-current-buffer (marker-buffer start)
-               (let ((modified (buffer-modified-p)))
+               (let ((modified (buffer-modified-p))
+                     (from (marker-position start)))
                  (save-excursion
                    (save-restriction
                      (widen)
                      (goto-char start)
                      (delete-region start end)
-                     (insert (plist-get step :before))))
+                     (insert (plist-get step :before))
+                     (set-marker start from)
+                     (set-marker end (point))))
                  (unless modified
                    (save-buffer))))
-             (set-marker start nil)
-             (set-marker end nil)
              nil))))
 
 (defun tadidy-undo ()
@@ -5693,15 +5734,57 @@ also loses its copy in the archive file.  The removal of an image of
 the library gets its file back, see `tadidy--remove-image'.  When the
 entry changed since the verb, nothing changes and a toast tells why.
 Without a step, the toast says \"Rien à annuler\".  Return the text
-of the toast.  The button Annuler of a toast runs this command too."
+of the toast.  The button Annuler of a toast runs this command too.
+A step that goes back goes to `tadidy--redo-steps': `tadidy-redo'
+does it again."
   (interactive)
   (let* ((step (pop tadidy--undo-steps))
          (text (if (not step)
                    "Rien à annuler"
                  (let ((why (tadidy--undo-step step)))
+                   (unless why
+                     (push (tadidy--undo-flip step) tadidy--redo-steps))
                    (tadidy--redraw)
                    (or why (concat "Annulé : " (plist-get step :label)))))))
     (tadidy--toast text)
+    text))
+
+(defun tadidy--undo-flip (step)
+  "Return STEP with its texts :before and :after swapped.
+The undo of the value does the verb of STEP again.  A grouped step
+also gets its steps in the opposite order."
+  (if-let* ((group (plist-get step :group)))
+      (list :label (plist-get step :label) :group (reverse (mapcar #'tadidy--undo-flip group)))
+    (list :label (plist-get step :label) :start (plist-get step :start) :end (plist-get step :end)
+          :before (plist-get step :after) :after (plist-get step :before) :extra (plist-get step :extra))))
+
+(defun tadidy--redo-clear ()
+  "Empty `tadidy--redo-steps' and free the markers of its steps."
+  (tadidy--free-steps tadidy--redo-steps)
+  (setq tadidy--redo-steps nil))
+
+(defun tadidy-redo ()
+  "Do again the last verb that `tadidy-undo' undid.
+The step goes back to `tadidy--undo-steps': the button Annuler of the
+toast undoes it again.  A step with an :extra function (an archive, an
+image of the library) also changed a file out of the entry: it is not
+done again, and the toast says why.  When the entry changed since the
+undo, nothing changes and the toast says why.  Without a step, the
+toast says \"Rien à rétablir\".  Return the text of the toast."
+  (interactive)
+  (let* ((step (pop tadidy--redo-steps))
+         (steps (or (plist-get step :group) (list step)))
+         (why (cond ((not step) "Rien à rétablir")
+                    ((seq-some (lambda (s) (plist-get s :extra)) steps)
+                     (tadidy--free-steps (list step))
+                     (format "Impossible de rétablir « %s » : l'action change aussi un fichier hors de l'entrée"
+                             (plist-get step :label)))
+                    ((tadidy--undo-step step t))))
+         (text (or why (concat "Rétabli : " (plist-get step :label)))))
+    (unless why
+      (tadidy--undo-add (tadidy--undo-flip step))
+      (tadidy--redraw))
+    (tadidy--toast text (not why))
     text))
 
 (defun tadidy--redraw (&optional force)
@@ -6402,7 +6485,10 @@ non-nil while particles, salvos or the banner stay."
 ;;;;; Toolbar, side views and help
 
 (defconst tadidy--toolbar-buttons
-  '((goto tb-calendar tadidy-goto-date "Aller à un jour"
+  '((undo tb-undo tadidy-undo nil nil)
+    (redo tb-redo tadidy-redo nil nil)
+    nil
+    (goto tb-calendar tadidy-goto-date "Aller à un jour"
           "\\<org-agenda-mode-map>\\[org-agenda-goto-date] dans l'agenda")
     (prev tb-prev tadidy-previous-day "Jour précédent"
           "\\<org-agenda-mode-map>\\[org-agenda-earlier] dans l'agenda")
@@ -6424,7 +6510,8 @@ non-nil while particles, salvos or the banner stay."
     (help tb-help tadidy-help "Aide" nil))
   "Buttons of the toolbar: (KEY ICON COMMAND LABEL ORG), nil for a separator.
 The tip is LABEL, the key of COMMAND and the Org key ORG, a string
-for `substitute-command-keys'.  The button `progress' has its own tip.")
+for `substitute-command-keys'.  The buttons `progress', `undo' and
+`redo' have their own tip, see `tadidy--update-toolbar'.")
 
 (defconst tadidy--palace-buttons
   '((build tb-build tadidy-build "Construire")
@@ -6468,9 +6555,12 @@ In the week view, it is the selected day."
 
 (defun tadidy--update-toolbar ()
   "Show the toolbar with the progress of the day and the state of the week button.
-In the palace, the buttons of `tadidy--palace-buttons' come at the end.
-Send it only when it changed.  A change of the progress moves the ring
-from the old value to the new one: see `tadidy--ring-to'."
+The tips of the buttons Annuler and Rétablir give the label of their
+step, and the buttons are gray without a step: see `tadidy-undo' and
+`tadidy-redo'.  In the palace, the buttons of
+`tadidy--palace-buttons' come at the end.  Send it only when it
+changed.  A change of the progress moves the ring from the old value
+to the new one: see `tadidy--ring-to'."
   (unless tadidy--toolbar-static
     (tadidy--toolbar-make))
   (pcase-let* ((`(,done . ,total) (tadidy--progress))
@@ -6484,6 +6574,14 @@ from the old value to the new one: see `tadidy--ring-to'."
                                                                       done total))
                                                  (list :tip "Rien de prévu ce jour"))))
                                     ('week (append b (and tadidy--week (list :state 'on))))
+                                    ((and (or 'undo 'redo) key)
+                                     (let ((step (car (if (eq key 'undo) tadidy--undo-steps tadidy--redo-steps)))
+                                           (verb (if (eq key 'undo) "Annuler" "Rétablir")))
+                                       (plist-put (plist-put (copy-sequence b) :state (if step 'normal 'off))
+                                                  :tip (if step
+                                                           (tadidy--tip (concat verb " : " (plist-get step :label))
+                                                                        (if (eq key 'undo) 'tadidy-undo 'tadidy-redo) nil)
+                                                         (concat "Rien à " (downcase verb))))))
                                     (_ b)))
                                 tadidy--toolbar-static))
                (buttons (if (not (tadidy--in-palace-p))
@@ -6606,7 +6704,7 @@ RET or a click on a heading shows it in its Org buffer.  In Org,
     ("Agir sur l'entrée")
     (rary-activate nil "ouvrir la fiche" (tadidy-priority tadidy-tags))
     (tadidy-open-entry nil "ouvrir en Org brut")
-    (tadidy-done nil "marquer fait")
+    (tadidy-done nil "marquer fait, rouvrir")
     (tadidy-reschedule nil "replanifier")
     (tadidy-deadline nil "échéance")
     (tadidy-capture nil "nouvelle entrée")
@@ -6614,6 +6712,7 @@ RET or a click on a heading shows it in its Org buffer.  In Org,
     (tadidy-archive nil "archiver")
     (tadidy-open-link nil "ouvrir le lien")
     (tadidy-undo nil "annuler la dernière action" "\\<org-mode-map>\\[undo]")
+    (tadidy-redo nil "rétablir l'action annulée")
     (tadidy-smaller tadidy-larger "plus petit, plus grand" "\\<org-mode-map>\\[org-set-property]")
     (tadidy-mark nil "marque suivante" "\\<org-mode-map>\\[org-set-property]")
     ("glisser" nil "replanifier ; semaine, mois : autre jour" "\\<org-mode-map>\\[org-schedule]")
@@ -13743,12 +13842,16 @@ Keys:
   \\`C-c C-d' moves it to the right, to the bottom, then back to the
   floating frame.  The header line has the buttons Save, Cancel and
   Move.  A press out of the floating frame saves and closes it.
-- \\[tadidy-done] marks the entry as done, as `org-todo'.
+- \\[tadidy-done] marks the entry as done, as `org-todo'.  On a done entry, it
+  opens the entry again (the button Rouvrir of the popover and the
+  line Rouvrir of the menu too): see `tadidy--reopen'.
 - \\[tadidy-delete] deletes the entry with `org-cut-subtree'.  The text goes to
   the kill ring.  See `tadidy-confirm-delete' for a question first.
 - Each verb shows a toast.  The toast of a verb that writes in Org has
   the button Annuler: it and \\[tadidy-undo] undo the last verb, see
-  `tadidy-undo'.
+  `tadidy-undo'.  \\[tadidy-redo] does the last undone verb again, see
+  `tadidy-redo'.  The buttons Annuler and Rétablir are at the start of
+  the toolbar.
 - \\[tadidy-smaller] and \\[tadidy-larger] change the size of the item by 0.1 in the property
   TADIDY_SCALE.  \\[tadidy-mark] gives the next mark of TADIDY_MARK: star,
   important, heart, fire (urgent), none.

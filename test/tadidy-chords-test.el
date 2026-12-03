@@ -107,7 +107,7 @@
     (tadidy-help)
     (let ((rows (apply #'append (mapcar (lambda (i) (plist-get i :rows)) (tadidy-test--items)))))
       ;; The short key, and the Org key that works here too.
-      (should (member '("t" . "marquer fait · Org : C-c C-t") rows))
+      (should (member '("t" . "marquer fait, rouvrir · Org : C-c C-t") rows))
       (should (member '("C-c C-s" . "replanifier · Org") rows))
       (should (member '("g" . "relire Org · Org : g") rows)))
     ;; The Org key that Tadidy takes: dim, « Org seulement ».

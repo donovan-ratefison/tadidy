@@ -273,6 +273,7 @@ directory `dir'.  Animations are off."
           (rary-animate nil)
           (tadidy--repeat-delay 0.45)
           (tadidy--undo-steps nil)
+          (tadidy--redo-steps nil)
           (tadidy--need-graphic nil))
      (copy-file tadidy-test--fixture file)
      (cl-letf (((symbol-function 'org-today)
@@ -747,7 +748,7 @@ Call the function FN after each frame.  Use it in
           (should (stringp (nth 2 b))))
         (run-hook-with-args 'rary-hover-functions
                             (list 'node (tadidy-test--node-of "Rapport") 'body) 1.0 1.0)
-        (should (equal (list "16:00" (tadidy--color :done (tadidy--dark-p)) '(reschedule open delete))
+        (should (equal (list "16:00" (tadidy--color :done (tadidy--dark-p)) '(done reschedule open delete))
                        (list (nth 2 shown) (nth 3 shown) (mapcar #'car (nth 4 shown)))))
         (run-hook-with-args 'rary-hover-functions
                             (list 'node (tadidy-test--node-of "Migration DB") 'body) 1.0 1.0)
@@ -795,12 +796,12 @@ Call the function FN after each frame.  Use it in
                      (tadidy-test--labels 'do)))
       ;; No action selected: OK changes nothing.
       (should-not (plist-get (tadidy-test--item 'do) :value))
-      ;; Rapport is done: the row "Fait" is off.
+      ;; Rapport is done: the row "Rouvrir" in place of "Fait".
       (tadidy--menu (list 'node rapport 'body) 0 0)
-      (should (equal '("Ouvrir" "Fait" "Replanifier…" "Retirer l'heure" "Changer l'image…"
+      (should (equal '("Ouvrir" "Rouvrir" "Replanifier…" "Retirer l'heure" "Changer l'image…"
                        "Ajouter une salle…" "Supprimer" "Archiver")
                      (tadidy-test--labels 'do)))
-      (should (plist-get (tadidy-test--option 'do "Fait") :disabled))
+      (should-not (plist-get (tadidy-test--option 'do "Rouvrir") :disabled))
       (should-not (plist-get (tadidy-test--option 'do "Ouvrir") :disabled))
       ;; A menu: no button, no footer.
       (should-not (plist-get (rary-panel) :buttons))
@@ -828,7 +829,7 @@ Call the function FN after each frame.  Use it in
   (tadidy-test--with-game
     (dolist (command '(rary-new-node rary-rename rary-set-color rary-link
                        rary-edit-edge-label rary-layout rary-duplicate rary-copy rary-cut
-                       rary-paste rary-redo rary-nudge))
+                       rary-paste rary-nudge))
       (should (eq 'tadidy-refuse-edit (command-remapping command nil (list tadidy-mode-map)))))
     ;; The keys of rary-text change nodes: refused too.  C-c C-o opens
     ;; the link of the entry, as in Org: see tadidy-chords-test.el.
@@ -840,6 +841,11 @@ Call the function FN after each frame.  Use it in
     (dolist (key '("C-/" "C-_"))
       (should (eq 'tadidy-undo (key-binding (kbd key) nil nil (point-min)))))
     (should (equal "C-/" (tadidy--key 'tadidy-undo)))
+    ;; The redo keys do it again.
+    (dolist (command '(rary-redo undo-redo))
+      (should (eq 'tadidy-redo (command-remapping command nil (list tadidy-mode-map)))))
+    (dolist (key '("C-?" "C-M-_"))
+      (should (eq 'tadidy-redo (key-binding (kbd key) nil nil (point-min)))))
     ;; The delete keys delete the entry in Org.
     (should (eq 'tadidy-delete (command-remapping 'rary-delete-selection nil (list tadidy-mode-map))))
     (dolist (key '("DEL" "<delete>" "<deletechar>"))
