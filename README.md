@@ -889,7 +889,8 @@ next: cream, jade, powder pink, slate blue, then cream again.
 
 - Each heading of level 1 is a room. The rooms stand side by side, in
   the order of the file, with an arch between two rooms. A room
-  without objects shows, empty. The sign on its wall, above the
+  without objects shows, empty. A new palace (« Nouvelle salle… »)
+  has its first room: `* Entrée`. The sign on its wall, above the
   windows, gives its title
   under the pointer.
 - Each heading of level 2 is an object of its room. Its drawing follows
@@ -944,6 +945,50 @@ next: cream, jade, powder pink, slate blue, then cream again.
 | `t`, `Suppr`, `C-/` | Done, delete, undo, as on the road | `org-todo`, `org-cut-subtree` |
 
 Jump on a pedestal to get near its object.
+
+### Build the palace, numbers and red thread
+
+The objects are the landmarks of the path. Their order is the order of
+the file: the rooms in their order, then the objects of each room in
+their order. The number of an object is its rank in all the palace,
+from 1 to n. A small red disc shows it near the top left corner of the
+object. The red thread is a dashed line, with a head, from an object
+to the next one, through the rooms. It shows on the photo of a room
+too.
+
+The mode Construire puts objects with no panel. A bar of tiles shows
+at the bottom of the screen: « Pastille » (a pin), the twelve objects
+of the palace, the first images of your library, then « Photo de la
+pièce… ». The pointer on a tile gives its name in the echo area.
+
+- A pin is a flat disc with a ring, easy to see on a light or a dark
+  photo (`TADIDY_ASSET: palace-pin`). It stays where you put it, also
+  in the middle of the wall: no pedestal, no nail, no chain. It is a
+  mark on the photo of the room.
+- A new object goes in its room, after the last object of the room
+  that is at its left: the path goes from the left to the right.
+- « Photo de la pièce… » asks for an image file (SVG, PNG, and JPEG
+  when ImageMagick or GraphicsMagick is installed), keeps a copy in
+  your library and puts it on the wall of the room of the player: the
+  decor `image` (see below).
+- The switch « Fil rouge » shows or hides the thread and the numbers.
+  Tadidy keeps its value (on by default). In the mode Construire, the
+  numbers always show.
+
+| Key or gesture | Action | Org command |
+|---|---|---|
+| `E`, or right click on the background then « Construire », or the button Construire of the bar at the top right | Mode Construire: on, off | |
+| Click a tile | The tile is highlighted: the stamp is armed. A click on the same tile again disarms it | |
+| Click in a room, stamp armed | New object at this point, with no panel: its title and its drawing are those of the tile. The stamp stays armed. Toast « Repère posé : Vase », one undo step | `org-insert-heading`, `org-set-property` |
+| Drag an object | Move it, as out of the mode | `org-set-property` |
+| `Delete` on the selected object | Delete it with its subtree (its memory too), one undo step | `org-cut-subtree` |
+| `Escape`, or right click | Disarm the stamp; `Escape` with no stamp ends the mode Construire (not the palace) | |
+| Right click on the background, « Changer l'ordre » (mode Construire) | Each click on an object gives it the next number, which shows at once. `RET` or `Escape` writes the order in one undo step: in each room, the clicked objects first, in the order of the clicks, then the other objects in their order. An object stays in its room | `org-move-subtree-up`, `org-move-subtree-down` |
+| `F`, or right click on the background then « Fil rouge », or the button Fil rouge | Show or hide the red thread and the numbers | |
+
+Out of the mode Construire, the double click and « Nouvel objet… »
+keep the panel of an object. `M-↑` and `M-↓` change the order of an
+object too.
 
 ### Decor of the rooms of the palace
 

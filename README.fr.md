@@ -895,7 +895,8 @@ ardoise, puis de nouveau crème.
 
 - Chaque titre de niveau 1 est une pièce. Les pièces sont côte à côte,
   dans l'ordre du fichier, avec une arche entre deux pièces. Une pièce
-  sans objet reste visible, vide. L'enseigne sur son mur, au-dessus
+  sans objet reste visible, vide. Un nouveau palais (« Nouvelle
+  salle… ») a déjà sa première pièce : `* Entrée`. L'enseigne sur son mur, au-dessus
   des fenêtres, donne son
   titre sous le pointeur.
 - Chaque titre de niveau 2 est un objet de sa pièce. Son dessin suit
@@ -949,6 +950,48 @@ ardoise, puis de nouveau crème.
 | `t`, `Suppr`, `C-/` | Fait, supprimer, annuler, comme sur la route | `org-todo`, `org-cut-subtree` |
 
 Sautez sur un socle pour vous approcher de son objet.
+
+### Construire le palais, numéros et fil rouge
+
+Les objets sont les repères du chemin. Leur ordre est l'ordre du
+fichier : les pièces dans l'ordre, puis les objets de chaque pièce dans
+l'ordre. Le numéro d'un objet est son rang dans tout le palais, de 1 à
+n. Un petit rond rouge le montre près du coin haut gauche de l'objet.
+Le fil rouge est un trait pointillé, avec une pointe, d'un objet au
+suivant, à travers les pièces. Il passe aussi sur la photo d'une pièce.
+
+Le mode Construire pose les objets sans panneau. Une barre de tuiles
+apparaît en bas de l'écran : « Pastille », les douze objets du palais,
+les premières images de votre bibliothèque, puis « Photo de la
+pièce… ». Le pointeur sur une tuile donne son nom dans la zone d'écho.
+
+- Une pastille est un disque plat avec un anneau, lisible sur une photo
+  claire ou sombre (`TADIDY_ASSET: palace-pin`). Elle reste où vous la
+  posez, même au milieu du mur : pas de socle, pas de clou, pas de
+  chaîne. C'est un repère sur la photo de la pièce.
+- Un objet posé va dans sa pièce, après le dernier objet de la pièce
+  qui est à sa gauche : le chemin va de gauche à droite.
+- « Photo de la pièce… » demande un fichier image (SVG, PNG, et JPEG
+  quand ImageMagick ou GraphicsMagick est installé), en garde une copie
+  dans votre bibliothèque et le met sur le mur de la pièce du
+  personnage : le décor `image` (voir ci-dessous).
+- L'interrupteur « Fil rouge » montre ou cache le fil et les numéros.
+  Tadidy garde sa valeur (affiché par défaut). En mode Construire, les
+  numéros sont toujours visibles.
+
+| Touche ou geste | Action | Commande Org |
+|---|---|---|
+| `E`, ou clic droit sur le fond puis « Construire », ou le bouton Construire de la barre en haut à droite | Mode Construire : marche, arrêt | |
+| Clic sur une tuile | La tuile est en surbrillance : le tampon est armé. Un nouveau clic sur la même tuile le désarme | |
+| Clic dans une pièce, tampon armé | Nouvel objet à ce point, sans panneau : son titre et son dessin sont ceux de la tuile. Le tampon reste armé. Toast « Repère posé : Vase », une étape d'annulation | `org-insert-heading`, `org-set-property` |
+| Glisser un objet | Le déplacer, comme hors du mode | `org-set-property` |
+| `Suppr` sur l'objet sélectionné | Le supprimer avec son sous-arbre (son souvenir aussi), une étape d'annulation | `org-cut-subtree` |
+| `Échap`, ou clic droit | Désarmer le tampon ; `Échap` sans tampon quitte le mode Construire (pas le palais) | |
+| Clic droit sur le fond, « Changer l'ordre » (mode Construire) | Chaque clic sur un objet lui donne le numéro suivant, montré à mesure. `RET` ou `Échap` écrit l'ordre en une étape d'annulation : dans chaque pièce, les objets cliqués d'abord, dans l'ordre des clics, puis les autres dans leur ordre. Un objet ne change pas de pièce | `org-move-subtree-up`, `org-move-subtree-down` |
+| `F`, ou clic droit sur le fond puis « Fil rouge », ou le bouton Fil rouge | Montrer ou cacher le fil rouge et les numéros | |
+
+Hors du mode Construire, le double clic et « Nouvel objet… » gardent le
+panneau d'objet. `M-↑` et `M-↓` changent aussi l'ordre d'un objet.
 
 ### Décor des pièces du palais
 

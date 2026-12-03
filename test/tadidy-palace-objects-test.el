@@ -44,7 +44,11 @@
       (should (eq 'wall (plist-get (tadidy--item (funcall key)) :hang)))
       ;; A nail and a wire in V: two lines from the nail to the top corners.
       (let* ((it (tadidy--item (funcall key)))
-             (lines (seq-filter (lambda (d) (eq 'line (nth 1 d))) rary--decor)))
+             ;; The dashes of the red thread are lines too: not hangers.
+             (lines (seq-filter (lambda (d) (and (eq 'line (nth 1 d))
+                                                 (not (memq (car (nth 3 d)) (list (car tadidy--thread-colors)
+                                                                                  (cdr tadidy--thread-colors))))))
+                                rary--decor)))
         (should (= 2 (length lines)))
         (dolist (l lines)
           (should (eq 'back (car l)))
@@ -54,7 +58,7 @@
       (should (string-search ":TADIDY_Y: -640" (tadidy-rooms2-test--text room)))
       (let ((it (tadidy--item (funcall key))))
         (should (eq 'ceiling (plist-get it :hang)))
-        (should-not (seq-some (lambda (d) (eq 'line (nth 1 d))) rary--decor))
+        (should-not (seq-some (lambda (d) (and (eq 'line (nth 1 d)) (eq 'back (car d)))) rary--decor))
         (should (seq-some (lambda (d) (and (eq 'ellipse (nth 1 d))
                                            (< (abs (- (nth 0 (nth 2 d)) (+ entree 260))) 1)
                                            (= tadidy--ceiling (nth 1 (nth 2 d)))))

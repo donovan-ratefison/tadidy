@@ -33,7 +33,7 @@ test:
 	  -l test/tadidy-edit-test.el -l test/tadidy-glance-test.el -l test/tadidy-panel-test.el -l test/tadidy-sheet-test.el \
 	  -l test/tadidy-rituals-test.el -l test/tadidy-rooms-test.el -l test/tadidy-rooms2-test.el \
 	  -l test/tadidy-palace-objects-test.el -l test/tadidy-create-test.el -l test/tadidy-palace-decor-test.el \
-	  -l test/tadidy-showcase-test.el -l test/tadidy-chords-test.el \
+	  -l test/tadidy-showcase-test.el -l test/tadidy-chords-test.el -l test/tadidy-lot-a-test.el \
 	  -f ert-run-tests-batch-and-exit
 
 # Compile on each run and delete the .elc files at the end: a stale

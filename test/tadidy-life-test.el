@@ -333,10 +333,10 @@ as a real click: `rary-hit' gives the button."
       (tadidy-help)
       (should (eq board (current-buffer)))
       (should (= 1 (length (window-list))))
-      (should (equal '("Se déplacer" "Agir sur l'entrée" "Voir" "Planifier" "Salles secrètes")
+      (should (equal '("Se déplacer" "Agir sur l'entrée" "Voir" "Planifier" "Salles secrètes" "Palais de mémoire")
                      (mapcar (lambda (sec) (plist-get sec :label)) (plist-get (rary-panel) :sections))))
       ;; A group goes in the column with the fewer rows.
-      (should (equal '(1 2 1 1 2)
+      (should (equal '(1 2 1 1 2 1)
                      (mapcar (lambda (sec) (plist-get sec :column)) (plist-get (rary-panel) :sections))))
       ;; No scroll at 1600 x 1000: see `tadidy-chords-test-help'.
       (should (equal '(440 440) (plist-get (rary-panel) :columns)))

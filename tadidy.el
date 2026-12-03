@@ -106,7 +106,8 @@ ignores case.  The habits use `tadidy-habit-assets'."
      (palace-obj-buste 70 . 100) (palace-obj-vase 60 . 90) (palace-obj-plante 70 . 110)
      (palace-obj-livres 80 . 60) (palace-obj-horloge 70 . 100) (palace-obj-cle 90 . 80)
      (palace-obj-coffre 100 . 80) (palace-obj-globe 70 . 100) (palace-obj-tableau 110 . 90)
-     (palace-obj-bougeoir 60 . 100) (palace-obj-miroir 70 . 110) (palace-obj-lanterne 50 . 100))
+     (palace-obj-bougeoir 60 . 100) (palace-obj-miroir 70 . 110) (palace-obj-lanterne 50 . 100)
+     (palace-pin 44 . 44))
    (mapcan (lambda (habit)
              (list (cons habit '(40 . 50)) (cons (intern (format "%s-done" habit)) '(40 . 50))))
            '(habit-exercise habit-plants habit-reading habit-meditation habit-water
@@ -1630,6 +1631,24 @@ view of rary and the camera below this place, to give back at the
 exit (see `tadidy--set-back-view'), and the ID of the item that opened
 the place, or nil.")
 
+(defvar-local tadidy--build-mode nil
+  "Non-nil while the mode Construire of the palace is on, see `tadidy-build'.")
+
+(defvar-local tadidy--tile nil
+  "The armed tile of the tile bar, (LABEL KIND FILE), or nil.
+See `tadidy--build-tiles' and `tadidy--stamp-at'.")
+
+(defvar-local tadidy--tile-boxes nil
+  "The tiles of the HUD: a list of (X0 X1 Y0 Y1 TILE) in canvas pixels.
+See `tadidy--tile-hud'.")
+
+(defvar-local tadidy--tile-shown nil "The tile that the echo area names, or nil.")
+
+(defvar-local tadidy--reorder nil
+  "Nil, or (t MARKER...) while the user gives the new order of the path.
+The markers are the headings of the objects, in the order of the
+clicks.  See `tadidy--reorder-start'.")
+
 (defvar-local tadidy--place-layout nil "The layout of the current place, or nil.")
 
 (defvar-local tadidy--place-life nil
@@ -1742,9 +1761,11 @@ Then the selection hook does not record a click.")
   "<backtab>" #'tadidy-previous
   "t" #'tadidy-done
   "e" #'tadidy-open-entry
+  "E" #'tadidy-build
   "c" #'tadidy-capture
   "g" #'tadidy-refresh
   "f" #'tadidy-next-day
+  "F" #'tadidy-thread
   "b" #'tadidy-previous-day
   "." #'tadidy-today
   "j" #'tadidy-goto-date
@@ -2413,7 +2434,9 @@ see `tadidy--toast'.  Then update the toolbar: see
 `tadidy--update-toolbar'.  The title goes below the toolbar when the
 window is too narrow for the two side by side: see `tadidy--hud-top'.
 In a place, the title is the breadcrumb: the date, then the places
-\(see `tadidy--crumbs'), and the help line is the line of the place."
+\(see `tadidy--crumbs'), and the help line is the line of the place.  In
+the mode Construire of the palace, the tile bar is above the help
+line: see `tadidy--tile-hud'."
   (tadidy--update-toolbar)
   (unless tadidy--places
     (pcase-let ((`(,k . ,night) (tadidy--seen-now)))
@@ -2439,7 +2462,10 @@ In a place, the title is the breadcrumb: the date, then the places
                                  (if place
                                      (tadidy--place-color (tadidy--place-look place) :hud dark)
                                    (tadidy--color :cream dark)))))
-                   (and (not tadidy--week) (not place) (tadidy--hud-signs top dark))))
+                   (and (not tadidy--week) (not place) (tadidy--hud-signs top dark))
+                   (if (tadidy--building-p)
+                       (tadidy--tile-hud dark)
+                     (setq tadidy--tile-boxes nil))))
     ;; The texts of a place have the outline of its colors.
     (let ((outline (and place (tadidy--place-color (tadidy--place-look place) :outline dark))))
       (unless (eql outline tadidy--hud-outline)
@@ -3562,11 +3588,13 @@ the item.  A drag of the right end of a duration band changes the end
 of its entry: see `tadidy--band-drag'.  A drag of a cloud of the sky
 plans its task: see `tadidy--sky-drag'.  The player does not move.
 In a place, a click on a title of the breadcrumb goes back to that
-place: see `tadidy--crumb-depth'."
+place: see `tadidy--crumb-depth'.  In the mode Construire of the
+palace, see `tadidy--build-click'."
   (interactive "e")
   (if-let* ((depth (tadidy--crumb-depth event)))
       (tadidy--leave depth)
-    (tadidy--mouse-press event)))
+    (unless (tadidy--build-click event)
+      (tadidy--mouse-press event))))
 
 (defun tadidy--mouse-press (event)
   "Take the mouse press EVENT on the board, see `tadidy-mouse-down'."
@@ -4029,20 +4057,26 @@ dates: see `tadidy--in-sky-p' and `tadidy--unplan'."
 This command takes the place of `rary-context-menu-open': the right
 button, the menu key and \\`S-<f10>'.  Without a mouse EVENT, the menu is
 for the selected item, else for the place of the player (in the week
-view, the selected day).  See `tadidy--menu'."
+view, the selected day).  See `tadidy--menu'.  In the mode Construire,
+the right button disarms the tile first: see `tadidy-build'."
   (interactive (list last-nonmenu-event))
-  (if (mouse-event-p event)
+  (cond
+   ((and tadidy--tile (tadidy--building-p) (mouse-event-p event))
+    (setq tadidy--tile nil)
+    (tadidy--set-hud))
+   ((mouse-event-p event)
       ;; ponytail: rary has no public function for the canvas pixel of an event.
       (pcase-let* ((`(,px . ,py) (rary--event-xy event))
                    (hit (rary-hit px py))
                    (w (rary-pixel-to-world px py)))
         (unless (memq (car hit) '(toolbar actions panel toast))
-          (tadidy--menu hit (car w) (cdr w))))
+          (tadidy--menu hit (car w) (cdr w)))))
+   (t
     (let ((id (or (tadidy--selected) (and tadidy--at (tadidy--item tadidy--at) tadidy--at))))
       (cond ((and id (not tadidy--week)) (tadidy--menu (list 'node id 'body) 0 0))
             (tadidy--week (tadidy--menu nil (* (+ tadidy--week-day 0.5) (tadidy--day-width)) 0))
             (t (tadidy--menu nil (tadidy-motion-state-x tadidy--body)
-                             (tadidy-motion-state-y tadidy--body)))))))
+                             (tadidy-motion-state-y tadidy--body))))))))
 
 (defvar-local tadidy--menu-run nil
   "(SPEC . RUN): the menu panel SPEC that shows and its function RUN, or nil.
@@ -4898,15 +4932,21 @@ image.  Tadidy makes the directory when it keeps the first image."
 (defconst tadidy--image-regexp "\\.\\(?:svg\\|png\\)\\'"
   "Regexp of the names of the image files of the user.")
 
-(defun tadidy--read-image ()
-  "Read the file name of an SVG or PNG image in the minibuffer, and return it."
-  (let ((file (expand-file-name
-               (read-file-name "Image (SVG ou PNG) : " nil nil t nil
-                               (lambda (f) (or (file-directory-p f)
-                                               (string-match-p tadidy--image-regexp f)))))))
-    (unless (and (file-regular-p file) (string-match-p tadidy--image-regexp file))
-      (user-error "Choisissez une image SVG ou PNG"))
-    file))
+(defun tadidy--read-image (&optional prompt jpeg)
+  "Read the file name of an SVG or PNG image in the minibuffer, and return it.
+PROMPT comes before the kinds of image.  JPEG non-nil accepts a JPEG
+image too, when ImageMagick can crop it for a wall: see
+`tadidy--wall-image'."
+  (let* ((magick (and jpeg (tadidy--magick)))
+         (regexp (if magick "\\.\\(?:svg\\|png\\|jpe?g\\)\\'" tadidy--image-regexp))
+         (file (expand-file-name
+                (read-file-name (concat (or prompt "Image ") (if magick "(SVG, PNG ou JPEG) : " "(SVG ou PNG) : "))
+                                nil nil t nil
+                                (lambda (f) (or (file-directory-p f) (string-match-p regexp f)))))))
+    (cond ((and (file-regular-p file) (string-match-p regexp file)) file)
+          ((and jpeg (string-match-p "\\.jpe?g\\'" file))
+           (user-error "Une photo JPEG demande ImageMagick (magick ou convert) pour son recadrage : choisissez un PNG"))
+          (t (user-error (if magick "Choisissez une image SVG, PNG ou JPEG" "Choisissez une image SVG ou PNG"))))))
 
 (defun tadidy--library-images ()
   "Return the image files of `tadidy-image-library'.
@@ -6086,9 +6126,12 @@ GESTURE is `walk', `open', `done' or `drag'.  The next step shows after
 
 (defun tadidy-escape ()
   "End the guided tour when it shows, else leave the place, else unselect all.
-See `tadidy-leave' and `rary-select-none'."
+In the mode Construire of the palace, end the order of the path, else
+disarm the tile, else end the mode: see `tadidy--build-escape'.  See
+`tadidy-leave' and `rary-select-none'."
   (interactive)
   (cond (tadidy--tour (tadidy-tour-skip))
+        ((tadidy--building-p) (tadidy--build-escape))
         (tadidy--places (tadidy-leave))
         (t (call-interactively #'rary-select-none))))
 
@@ -6324,6 +6367,13 @@ non-nil while particles, salvos or the banner stay."
 The tip is LABEL, the key of COMMAND and the Org key ORG, a string
 for `substitute-command-keys'.  The button `progress' has its own tip.")
 
+(defconst tadidy--palace-buttons
+  '((build tb-build tadidy-build "Construire")
+    (thread tb-thread tadidy-thread "Fil rouge"))
+  "Buttons of the toolbar in the palace: (KEY ICON COMMAND LABEL).
+They come after the buttons of `tadidy--toolbar-buttons'.  The button
+is on while its mode is on.")
+
 (defvar-local tadidy--toolbar-static nil
   "Buttons of the toolbar with their tips, without the progress.")
 (defvar-local tadidy--toolbar-shown nil "The last buttons sent to `rary-set-toolbar'.")
@@ -6359,6 +6409,7 @@ In the week view, it is the selected day."
 
 (defun tadidy--update-toolbar ()
   "Show the toolbar with the progress of the day and the state of the week button.
+In the palace, the buttons of `tadidy--palace-buttons' come at the end.
 Send it only when it changed.  A change of the progress moves the ring
 from the old value to the new one: see `tadidy--ring-to'."
   (unless tadidy--toolbar-static
@@ -6375,7 +6426,16 @@ from the old value to the new one: see `tadidy--ring-to'."
                                                  (list :tip "Rien de prévu ce jour"))))
                                     ('week (append b (and tadidy--week (list :state 'on))))
                                     (_ b)))
-                                tadidy--toolbar-static)))
+                                tadidy--toolbar-static))
+               (buttons (if (not (tadidy--in-palace-p))
+                            buttons
+                          (append buttons
+                                  (cons nil (mapcar (pcase-lambda (`(,key ,icon ,command ,label))
+                                                      (list :key key :icon (tadidy-asset-file icon (tadidy--dark-p))
+                                                            :tip (tadidy--tip label command nil)
+                                                            :state (if (if (eq key 'build) tadidy--build-mode (tadidy--thread-p))
+                                                                       'on 'normal)))
+                                                    tadidy--palace-buttons))))))
     (unless (equal buttons tadidy--toolbar-shown)
       (let* ((ring (lambda (bs) (plist-get (seq-find (lambda (b) (eq (plist-get b :key) 'progress)) bs)
                                            :progress)))
@@ -6411,7 +6471,7 @@ This is the animation `tadidy-ring', of `tadidy--ring-time' seconds."
 (defun tadidy--toolbar-click (key)
   "Run the command of the toolbar button KEY.  This is in `rary-toolbar-functions'.
 In the week view, the command of the week view runs, as for its key."
-  (when-let* ((command (nth 2 (assq key tadidy--toolbar-buttons))))
+  (when-let* ((command (nth 2 (assq key (append tadidy--toolbar-buttons tadidy--palace-buttons)))))
     (call-interactively (or (command-remapping command) command))))
 
 (defun tadidy--side-window (buffer)
@@ -6525,7 +6585,10 @@ RET or a click on a heading shows it in its Org buffer.  In Org,
     (tadidy-refile nil "palais : objet vers une autre pièce")
     (tadidy-ctrl-c-ctrl-c nil "atelier : cocher la case")
     ("glisser" nil "étage, objet : placer ; maison : état" "\\<org-mode-map>\\[org-todo]")
-    ("passage secret" nil "s'en approcher le révèle" "TADIDY_SECRET"))
+    ("passage secret" nil "s'en approcher le révèle" "TADIDY_SECRET")
+    ("Palais de mémoire")
+    (tadidy-build nil "construire : tuiles, pastille, ordre")
+    (tadidy-thread nil "fil rouge et numéros"))
   "Rows of `tadidy-help': (COMMAND COMMAND2 TEXT ORG), or (TITLE).
 COMMAND and COMMAND2 give the keys in `tadidy-mode-map'.  COMMAND can
 be a string, the name of a gesture of the mouse; nil is \"souris\".
@@ -9798,6 +9861,8 @@ Return nil without such an x: the prop does not show."
 (defun tadidy--place-scene (place layout dark)
   "Return the scene of PLACE with LAYOUT in the theme DARK.
 The value is (:nodes NODES :backdrop RECTS :decor ITEMS :life LIFE).
+A palace has the numbers and the red thread of `tadidy--palace-path'
+in NODES and ITEMS.
 NODES are the nodes of the decor of the look of PLACE, the nodes of
 `tadidy--structure', then a node for each item, with :data (:entry
 ITEM).  The ID of item N
@@ -9817,10 +9882,12 @@ day.  An item has no label: its title shows in its popover."
                                                :image (tadidy-asset-file shown dark)
                                                :data (list :entry it))
                                          (tadidy--frame-keys shown dark id)))))
-    (let ((structure (tadidy--structure layout dark prefix)))
-      (list :nodes (append (plist-get decor :nodes) (cdr structure) items)
+    (let ((structure (tadidy--structure layout dark prefix))
+          (path (and (eq (plist-get place :kind) 'palace)
+                     (tadidy--palace-path (plist-get layout :items) prefix dark))))
+      (list :nodes (append (plist-get decor :nodes) (cdr structure) items (car path))
             :backdrop (plist-get decor :backdrop)
-            :decor (append (plist-get decor :decor) (car structure))
+            :decor (append (plist-get decor :decor) (car structure) (cdr path))
             :life (plist-get decor :life)))))
 
 ;;;;;; Draw a place
@@ -9849,7 +9916,12 @@ day.  An item has no label: its title shows in its popover."
 BACK is the state of `tadidy--places' to give back, else the player
 comes out of the exit of LAYOUT and the camera follows it.  KEEP
 non-nil keeps the player and the view: a new drawing of the same
-place.  Then the current item and the selection stay on their entries."
+place.  Then the current item and the selection stay on their entries.
+A new place starts out of the mode Construire: see `tadidy-build'."
+  (unless keep
+    (setq tadidy--build-mode nil
+          tadidy--tile nil
+          tadidy--reorder nil))
   (let* ((place (car tadidy--places))
          (dark (tadidy--dark-p))
          (scene (tadidy--place-scene place layout dark))
@@ -10570,8 +10642,11 @@ See `tadidy--leave'.  The title of the current place gives nil."
            depth))))))
 
 (defun tadidy--place-help-line ()
-  "Return the help line of the HUD in the current place."
-  (concat (format "%s%s marcher · " (tadidy--key 'tadidy-left) (tadidy--key 'tadidy-right))
+  "Return the help line of the HUD in the current place.
+In the mode Construire, see `tadidy--build-help-line'."
+  (if (tadidy--building-p)
+      (tadidy--build-help-line)
+    (concat (format "%s%s marcher · " (tadidy--key 'tadidy-left) (tadidy--key 'tadidy-right))
           (pcase (plist-get (car tadidy--places) :kind)
             ('workshop (format "%s%s monter, descendre · %s fait · %s sous-tâche · "
                                (tadidy--key 'tadidy-up) (tadidy--key 'tadidy-down)
@@ -10582,7 +10657,7 @@ See `tadidy--leave'.  The title of the current place gives nil."
                              (tadidy--key 'tadidy-ritual) (tadidy--key 'tadidy-capture)))
             ('district (format "%s fait · %s entrée · glisser : changer l'état · "
                                (tadidy--key 'tadidy-done) (tadidy--key 'tadidy-capture))))
-          (format "%s ouvrir · %s sortir" (tadidy--key 'rary-activate) (tadidy--key 'tadidy-escape))))
+          (format "%s ouvrir · %s sortir" (tadidy--key 'rary-activate) (tadidy--key 'tadidy-escape)))))
 
 ;;;;;; Ambient life of the places
 
@@ -10848,13 +10923,15 @@ The name of the file is NAME in lower case, with dashes."
 (defun tadidy--create-room (name kind &optional secret)
   "Make the Org file of the room NAME of KIND, and return the file.
 KIND is `palace' or `district'.  The file has #+TITLE, #+TADIDY_ROOM
-and, with SECRET non-nil, #+TADIDY_SECRET: t.  Make the directory
-first.  The undo of Tadidy does not delete the file."
+and, with SECRET non-nil, #+TADIDY_SECRET: t.  A palace has its first
+room: the heading \"* Entrée\".  Make the directory first.  The undo
+of Tadidy does not delete the file."
   (let ((file (tadidy--room-path name)))
     (make-directory (file-name-directory file) t)
     (with-temp-file file
       (insert (format "#+TITLE: %s\n#+TADIDY_ROOM: %s\n" name kind)
-              (if secret "#+TADIDY_SECRET: t\n" "")))
+              (if secret "#+TADIDY_SECRET: t\n" "")
+              (if (eq kind 'palace) "* Entrée\n" "")))
     file))
 
 (defun tadidy--note-found (key)
@@ -11096,7 +11173,10 @@ pièce too, see `tadidy--room-panel'.  Its Nouvel objet… makes the
 object at X, Y, else at the place of the player: see
 `tadidy--object-panel'.  Its \"Décor de cette pièce…\" is for the
 room at X, else the room of the player: see `tadidy--decor-panel'.  A
-secret palace has the decor of the cave: no decor of the room."
+secret palace has the decor of the cave: no decor of the room.  The
+palace has Construire (see `tadidy-build'), Changer l'ordre in the
+mode Construire (see `tadidy--reorder-start') and Fil rouge with its
+state (see `tadidy-thread') too."
   (let* ((board (current-buffer))
          (place (car tadidy--places))
          (kind (plist-get place :kind))
@@ -11111,7 +11191,16 @@ secret palace has the decor of the cave: no decor of the room."
                                             ('sewer '((:value create :title "Nouvelle salle…")))
                                             ('palace `((:value create :title "Nouvel objet…")
                                                        (:value room :title "Nouvelle pièce…")
-                                                       ,@(and room '((:value decor :title "Décor de cette pièce…")))))
+                                                       ,@(and room '((:value decor :title "Décor de cette pièce…")))
+                                                       (:value build :title ,(if tadidy--build-mode "Terminer la construction"
+                                                                               "Construire")
+                                                        :badge ,(tadidy--key 'tadidy-build))
+                                                       ,@(and tadidy--build-mode
+                                                              '((:value reorder :title "Changer l'ordre"
+                                                                 :detail "Cliquer les repères dans l'ordre")))
+                                                       (:value thread :title "Fil rouge"
+                                                        :detail ,(if (tadidy--thread-p) "Affiché" "Caché")
+                                                        :badge ,(tadidy--key 'tadidy-thread))))
                                             ('district '((:value create :title "Nouvelle entrée…"))))
                                         (:value leave :title "Sortir"
                                          :badge ,(tadidy--key 'tadidy-escape))))))))
@@ -11122,6 +11211,9 @@ secret palace has the decor of the cave: no decor of the room."
              ('create (if (eq kind 'palace) (tadidy--object-panel x y) (tadidy-capture)))
              ('room (tadidy--room-panel))
              ('decor (tadidy--decor-panel room))
+             ('build (tadidy-build))
+             ('reorder (tadidy--reorder-start))
+             ('thread (tadidy-thread))
              ('leave (tadidy-leave)))))))))
 
 ;;;;;; Files of the rooms
@@ -11251,7 +11343,7 @@ its body.  Y is 0 or less."
          (forward-line 1))
        (nreverse (mapcar (lambda (r) (plist-put r :objects (nreverse (plist-get r :objects)))) rooms))))))
 
-(defun tadidy--palace-hold (world x bottom h ceiling)
+(defun tadidy--palace-hold (world x bottom h ceiling &optional pin)
   "Return (HOLD . BOTTOM) of an object of the palace of height H at X, BOTTOM.
 X is the center of the object, BOTTOM the y of its bottom.  WORLD is a
 world of the motion engine with the surfaces of the palace, CEILING
@@ -11261,10 +11353,13 @@ An object less than `tadidy--palace-snap' units above a surface (or
 Else, an object with its top less than `tadidy--palace-chain' units
 below the ceiling hangs from it on a chain: HOLD is `ceiling'.  Else,
 it hangs on the wall as a picture: HOLD is `wall'.  See
-`tadidy--palace-hangers'."
+`tadidy--palace-hangers'.  PIN non-nil is for a pin (the asset
+`palace-pin'): a mark on the wall or on its photo.  It stays at
+BOTTOM, with no surface and no hanger: HOLD is `pin'."
   (let* ((bottom (min 0 (max (+ ceiling h) bottom)))
          (surface (tadidy-motion-surface-below world x (- bottom 24))))
-    (cond ((< (- surface bottom) tadidy--palace-snap) (cons nil surface))
+    (cond (pin (cons 'pin bottom))
+          ((< (- surface bottom) tadidy--palace-snap) (cons nil surface))
           ((< (- bottom h ceiling) tadidy--palace-chain) (cons 'ceiling bottom))
           (t (cons 'wall bottom)))))
 
@@ -11321,7 +11416,8 @@ palace is as wide as the view at least.  The layout also has :rooms
             (pcase-dolist (`(,o ,asset ,w ,h ,ox ,oy) (nreverse placed))
               (pcase-let ((`(,hang . ,bottom)
                            (cond (secret '(nil . 0))
-                                 ((plist-get o :at) (tadidy--palace-hold world (+ x ox) oy h tadidy--ceiling))
+                                 ((plist-get o :at) (tadidy--palace-hold world (+ x ox) oy h tadidy--ceiling
+                                                                        (eq asset 'palace-pin)))
                                  (t (cons nil oy)))))
                 (push (append o (list :asset asset :x (round (- (+ x ox) (/ w 2.0))) :y (- bottom h) :w w :h h
                                       :object t :place t :hang hang))
@@ -11379,7 +11475,7 @@ center of the wall.  Return nil when FILE cannot be read."
                                        (file-attribute-size attrs) w h))
                          (if (string-match-p "\\.jpe?g\\'" (downcase file)) "jpg" "png"))
                  dir))
-           (magick (or (executable-find "magick") (executable-find "convert")))
+           (magick (tadidy--magick))
            (size (format "%dx%d" (* 2 w) (* 2 h))))
       (cond ((file-exists-p out) out)
             ((not magick) file)
@@ -11765,7 +11861,8 @@ room too: the undo step keeps the whole file."
                       0
                     (round (cdr (tadidy--palace-hold tadidy--world (+ rx0 x)
                                                      (+ (rary-node-y node) (rary-node-h node))
-                                                     (rary-node-h node) (plist-get tadidy--place-layout :ceiling))))))
+                                                     (rary-node-h node) (plist-get tadidy--place-layout :ceiling)
+                                                     (eq (plist-get item :asset) 'palace-pin))))))
                (put (lambda ()
                       (org-entry-put nil "TADIDY_X" (number-to-string x))
                       (org-entry-put nil "TADIDY_Y" (number-to-string y))))
@@ -11945,12 +12042,14 @@ a change, write nothing."
                              (tadidy--put-scale size)))
                          (concat "Objet modifié : " title)))))
 
-(defun tadidy--object-create (x y title &optional note kind scale)
+(defun tadidy--object-create (x y title &optional note kind scale label)
   "Make the object TITLE of the palace at the world point X, Y.
 X, Y is the center of the bottom of the object.  Its room is the room
 at X, and its x stays in the room.  Its y gets the hold of
 `tadidy--palace-hold' for its height; in a secret palace, it is 0.
-See `tadidy--add-object' for NOTE, KIND and SCALE."
+Its heading goes after the last object of its room that is at its
+left: the path goes from the left to the right.  See
+`tadidy--add-object' for NOTE, KIND, SCALE and LABEL."
   (pcase-let* ((`(,rx0 ,rx1 ,marker) (tadidy--palace-room-at x))
                (rx (round (max 40 (min (- rx1 rx0 40) (- x rx0)))))
                (asset (tadidy-asset-for (list :title title
@@ -11960,27 +12059,44 @@ See `tadidy--add-object' for NOTE, KIND and SCALE."
                (y (if (plist-get (car tadidy--places) :look)
                       0
                     (cdr (tadidy--palace-hold tadidy--world (+ rx0 rx) y h
-                                              (plist-get tadidy--place-layout :ceiling))))))
-    (tadidy--add-object marker rx (round y) title note kind scale)))
+                                              (plist-get tadidy--place-layout :ceiling)
+                                              (eq asset 'palace-pin)))))
+               (after (plist-get (car (last (seq-filter
+                                              (lambda (it)
+                                                (let ((cx (+ (plist-get it :x) (/ (plist-get it :w) 2.0))))
+                                                  (and (plist-get it :object) (< rx0 cx rx1) (< cx (+ rx0 rx)))))
+                                              (plist-get tadidy--place-layout :items))))
+                                 :marker)))
+    (tadidy--add-object marker rx (round y) title note kind scale after label)))
 
-(defun tadidy--add-object (marker x y title &optional note kind scale)
-  "Add the object TITLE at X, Y in the room at MARKER, as its last subheading.
-X and Y go in the properties TADIDY_X and TADIDY_Y.  NOTE is the first
-line of its body, KIND its drawing for `tadidy--put-image' and SCALE
-its size for `tadidy--put-scale'.  Nil gives nothing.  One undo step."
+(defun tadidy--add-object (marker x y title &optional note kind scale after label)
+  "Add the object TITLE at X, Y in the room at MARKER.
+Its heading goes after the subtree of the object at AFTER, a marker,
+else it is the first subheading of the room.  X and Y go in the
+properties TADIDY_X and TADIDY_Y.  NOTE is the first line of its body,
+KIND its drawing for `tadidy--put-image' and SCALE its size for
+`tadidy--put-scale'.  Nil gives nothing.  One undo step, with the
+toast LABEL, \"Objet créé : TITLE\" by default."
   (tadidy--change-at marker
                      (lambda ()
-                       (let ((org-insert-heading-respect-content t))
-                         (org-insert-subheading nil)
-                         (insert title)
-                         (org-entry-put nil "TADIDY_X" (number-to-string x))
-                         (org-entry-put nil "TADIDY_Y" (number-to-string y))
-                         (when kind
-                           (tadidy--put-image kind))
-                         (when (and scale (/= scale 1.0))
-                           (tadidy--put-scale scale))
-                         (tadidy--put-first-line note)))
-                     (concat "Objet créé : " title)))
+                       (let ((end (save-excursion (org-end-of-subtree t t) (point))))
+                         (if after
+                             (progn (goto-char after)
+                                    (org-end-of-subtree t t))
+                           (outline-next-heading)
+                           (goto-char (min (point) end))))
+                       (unless (bolp)
+                         (insert "\n"))
+                       (insert "** " title "\n")
+                       (forward-line -1)
+                       (org-entry-put nil "TADIDY_X" (number-to-string x))
+                       (org-entry-put nil "TADIDY_Y" (number-to-string y))
+                       (when kind
+                         (tadidy--put-image kind))
+                       (when (and scale (/= scale 1.0))
+                         (tadidy--put-scale scale))
+                       (tadidy--put-first-line note))
+                     (or label (concat "Objet créé : " title))))
 
 (defun tadidy--put-first-line (text)
   "Give the heading at point the first line TEXT in its body.
@@ -12106,6 +12222,399 @@ panel, and a switch keeps a copy in the library: see
                        (with-current-buffer board
                          (tadidy--set-decor marker title (tadidy--kind-resolve value keep))))))))
       (rary-show-panel (spec) #'answer))))
+
+;;;;;; Build the palace
+
+;; The mode Construire puts the objects (the landmarks of the path) in
+;; the rooms with a tile bar at the bottom of the window.  Each object
+;; has its number, its rank in the palace, and the red thread goes
+;; from each object to the next one, in the order of the file.
+
+(defconst tadidy--tile-size 48 "Size in pixels of a tile of the tile bar.")
+
+(defconst tadidy--tile-gap 6 "Space in pixels between two tiles of the tile bar.")
+
+(defconst tadidy--tile-bottom 74
+  "Distance in pixels from the bottom of the window to the bottom of the tiles.
+The help line of the HUD and the toast are below the tiles: a toast
+does not hide a tile.")
+
+(defconst tadidy--thread-colors '(#xC0392B . #xE06C5A)
+  "Colors of the red thread and of the numbers: (LIGHT . DARK).")
+
+(defun tadidy--in-palace-p ()
+  "Return non-nil when the current place is a memory palace."
+  (eq 'palace (plist-get (car tadidy--places) :kind)))
+
+(defun tadidy--building-p ()
+  "Return non-nil when the mode Construire is on in the palace."
+  (and tadidy--build-mode (tadidy--in-palace-p)))
+
+(defun tadidy--thread-p ()
+  "Return non-nil when the red thread and the numbers show.
+The value is the key :thread of `tadidy--state-file', t by default."
+  (let ((state (tadidy--state)))
+    (if (plist-member state :thread) (plist-get state :thread) t)))
+
+(defun tadidy--palace-redraw ()
+  "Draw the palace again, with the player and the view where they are."
+  (tadidy--place-draw tadidy--place-layout nil t))
+
+(defun tadidy-build ()
+  "Turn the mode Construire of the memory palace on or off.
+In the mode, a tile bar shows at the bottom of the window: a click
+on a tile arms it, then each click in a room puts an object of the
+tile there (see `tadidy--stamp-at').  The numbers of the objects show
+too.  \\[tadidy-escape] disarms the tile, then ends the mode."
+  (interactive)
+  (unless (tadidy--in-palace-p)
+    (user-error "Construire : entrez d'abord dans un palais de mémoire"))
+  (setq tadidy--build-mode (not tadidy--build-mode)
+        tadidy--tile nil
+        tadidy--reorder nil)
+  (tadidy--palace-redraw)
+  (message (if tadidy--build-mode "Construire : choisissez une tuile en bas" "Construction terminée")))
+
+(defun tadidy-thread ()
+  "Show or hide the red thread and the numbers of the objects of the palace.
+The value stays in `tadidy--state-file', under the key :thread.  In
+the mode Construire, the numbers always show."
+  (interactive)
+  (unless (tadidy--in-palace-p)
+    (user-error "Fil rouge : entrez d'abord dans un palais de mémoire"))
+  (tadidy--state-put :thread (not (tadidy--thread-p)))
+  (tadidy--palace-redraw)
+  (tadidy--toast (if (tadidy--thread-p) "Fil rouge affiché" "Fil rouge caché")))
+
+(defun tadidy--build-tiles ()
+  "Return the tiles of the tile bar: a list of (LABEL KIND FILE).
+The tiles are « Pastille » (a pin), the objects of
+`tadidy--palace-objects', the first images of `tadidy-image-library'
+that the window has space for (4 at most), and « Photo de la pièce… ».
+KIND is the drawing for `tadidy--object-create', `photo' for the last
+tile.  FILE is the image of the tile in the theme of now."
+  (let* ((dark (tadidy--dark-p))
+         (win (get-buffer-window nil t))
+         (fit (/ (- (if win (window-body-width win t) 1600) 32) (+ tadidy--tile-size tadidy--tile-gap)))
+         (fixed (mapcar (lambda (k) (list (car k) k (tadidy-asset-file (nth 1 k) dark)))
+                        (cons '("Pastille" palace-pin) tadidy--palace-objects))))
+    (append fixed
+            (mapcar (lambda (f) (list (file-name-base f) (list 'image f) f))
+                    (seq-take (tadidy--library-images) (max 0 (min 4 (- fit (length fixed) 1)))))
+            (list (list "Photo de la pièce…" 'photo (tadidy-asset-file 'decor-image dark))))))
+
+(defun tadidy--tile-hud (dark)
+  "Return the HUD items of the tile bar in the theme DARK.
+The tiles are in a row at the bottom center, above the help line.  A
+tile has `tadidy--tile-size' pixels, less in a narrow window.  The
+armed tile has the frame `build-tile-on'.  Set `tadidy--tile-boxes'."
+  (let* ((win (get-buffer-window nil t))
+         (w (if win (window-body-width win t) 1600))
+         (h (if win (window-body-height win t) 1000))
+         (tiles (tadidy--build-tiles))
+         (step (min (+ tadidy--tile-size tadidy--tile-gap) (/ (- w 16.0) (length tiles))))
+         (size (max 4 (round (- step tadidy--tile-gap))))
+         (x0 (- (/ w 2.0) (/ (- (* step (length tiles)) tadidy--tile-gap) 2.0)))
+         items boxes)
+    (cl-loop for tile in tiles
+             for x from x0 by step
+             for fx = (min 1.0 (max 0.0 (/ (+ x (/ size 2.0)) w)))
+             for on = (and tadidy--tile (equal (nth 1 tile) (nth 1 tadidy--tile)))
+             do (push (list nil fx (- tadidy--tile-bottom) 'center nil nil
+                            :image (tadidy-asset-file (if on 'build-tile-on 'build-tile) dark) :size size)
+                      items)
+             (when (nth 2 tile)
+               (push (list nil fx (- (+ tadidy--tile-bottom (round size 7))) 'center nil nil
+                           :image (nth 2 tile) :size (max 1 (round (* size 0.7))))
+                     items))
+             (push (list x (+ x size) (- h tadidy--tile-bottom size) (- h tadidy--tile-bottom) tile) boxes))
+    (setq tadidy--tile-boxes (nreverse boxes))
+    (nreverse items)))
+
+(defun tadidy--tile-at (px py)
+  "Return the tile at the canvas pixel PX, PY, or nil.  See `tadidy--tile-boxes'."
+  (and (tadidy--building-p)
+       (nth 4 (seq-find (pcase-lambda (`(,x0 ,x1 ,y0 ,y1)) (and (<= x0 px x1) (<= y0 py y1)))
+                        tadidy--tile-boxes))))
+
+(defun tadidy--tile-hover (px py)
+  "Give the name of the tile under the pointer in the echo area.
+PX, PY is the canvas pixel of the pointer.  This is in
+`rary-pointer-move-functions'."
+  (let ((tile (tadidy--tile-at px py)))
+    (unless (eq tile tadidy--tile-shown)
+      (setq tadidy--tile-shown tile)
+      (when tile
+        (message "%s" (if (eq (nth 1 tile) 'photo)
+                          "Photo de la pièce… : une image sur le mur de la pièce du joueur"
+                        (concat (car tile) " : clic, puis clic dans la pièce pour le poser")))))))
+
+(defun tadidy--tile-press (tile)
+  "Take a click on TILE of the tile bar.
+A click arms TILE, a click on the armed tile disarms it.  The tile
+« Photo de la pièce… » acts at once: see `tadidy--room-photo'."
+  (cond ((eq (nth 1 tile) 'photo)
+         (setq tadidy--tile nil)
+         (tadidy--set-hud)
+         ;; The release of the press comes after the press: read it
+         ;; first, else it selects the board and the keys miss the
+         ;; minibuffer.
+         (when-let* (((mouse-event-p last-input-event))
+                     (event (read-event nil nil 0.5))
+                     ((not (and (mouse-event-p event) (memq (car (event-modifiers event)) '(click drag))))))
+           (push event unread-command-events))
+         (tadidy--room-photo))
+        (t (setq tadidy--tile (unless (and tadidy--tile (equal (nth 1 tile) (nth 1 tadidy--tile))) tile))
+           (tadidy--set-hud))))
+
+(defun tadidy--build-click (event)
+  "Take the mouse press EVENT in the mode Construire, and return non-nil.
+A press on a tile: see `tadidy--tile-press'.  While the user gives
+the order of the path, a press on an object gives it the next number:
+see `tadidy--reorder-add'.  With an armed tile, a press out of the
+items (on the wall, the floor, a pedestal or the red thread) puts an
+object there: see `tadidy--stamp-at'.  Else return nil: the press
+selects or drags, as out of the mode."
+  (when (tadidy--building-p)
+    ;; ponytail: rary has no public function for the canvas pixel of an event.
+    (pcase-let* ((`(,px . ,py) (rary--event-xy event))
+                 (tile (tadidy--tile-at px py))
+                 (hit (rary-hit px py))
+                 (id (and (eq (car hit) 'node) (not (equal (cadr hit) "player"))
+                          (tadidy--item-id (cadr hit)))))
+      (cond (tile (tadidy--tile-press tile) t)
+            ((and tadidy--reorder id (plist-get (tadidy--item id) :object))
+             (tadidy--reorder-add id)
+             t)
+            ((and tadidy--tile (not tadidy--reorder) (not id) (memq (car hit) '(nil node edge)))
+             (let ((w (rary-pixel-to-world px py)))
+               (tadidy--stamp-at (car w) (cdr w)))
+             t)))))
+
+(defun tadidy--stamp-at (x y)
+  "Put an object of the armed tile with its center at the world point X, Y.
+Its title is the label of the tile, its drawing the drawing of the
+tile.  No panel: see `tadidy--object-create'.  The tile stays armed."
+  (pcase-let* ((`(,label ,kind) tadidy--tile)
+               (asset (pcase kind (`(image ,file) file) (_ (nth 1 kind)))))
+    (if (not (tadidy--palace-room-at x))
+        (message "Ce palais n'a pas de pièce : faites d'abord une pièce")
+      (tadidy--object-create x (+ y (/ (cdr (tadidy--size asset nil)) 2.0)) label nil kind nil
+                             (concat "Repère posé : " label)))))
+
+(defun tadidy--magick ()
+  "Return the program of ImageMagick (magick or convert), or nil."
+  (or (executable-find "magick") (executable-find "convert")))
+
+(defun tadidy--room-photo ()
+  "Read an image file and put it on the wall of the room of the player.
+The image goes to `tadidy-image-library' (see `tadidy--copy-image'),
+then in the decor `image' of the room: see `tadidy--set-decor'.  A
+JPEG image needs ImageMagick for its crop: see `tadidy--wall-image'.
+A secret palace keeps the decor of the cave."
+  (if (plist-get (car tadidy--places) :look)
+      (message "Un palais secret garde le décor de la grotte")
+    (pcase-let* ((`(,_ ,_ ,marker ,title) (or (tadidy--palace-room-at (tadidy-motion-state-x tadidy--body))
+                                              (user-error "Ce palais n'a pas de pièce")))
+                 (file (tadidy--read-image (format "Photo de la pièce « %s » : " title) t)))
+      (tadidy--set-decor marker title (list 'image (tadidy--copy-image file))))))
+
+(defun tadidy--build-help-line ()
+  "Return the help line of the HUD in the mode Construire."
+  (if tadidy--reorder
+      (format "clic sur les repères dans l'ordre du chemin · RET ou %s : fin" (tadidy--key 'tadidy-escape))
+    (concat (and tadidy--tile (format "Tampon : %s · " (car tadidy--tile)))
+            (format "clic sur une tuile, puis dans la pièce : poser · glisser : déplacer · %s : retirer · %s : fin"
+                    (tadidy--key 'tadidy-delete) (tadidy--key 'tadidy-escape)))))
+
+(defun tadidy--build-escape ()
+  "End the order of the path, else disarm the tile, else end the mode Construire."
+  (cond (tadidy--reorder (tadidy-reorder-end))
+        (tadidy--tile (setq tadidy--tile nil)
+                      (tadidy--set-hud))
+        (t (tadidy-build))))
+
+;;;;;; Numbers and red thread
+
+(defconst tadidy--digit-paths
+  ["M3 0Q6 0 6 5Q6 10 3 10Q0 10 0 5Q0 0 3 0Z" "M1.2 2.2L3.6 0V10"
+   "M0.4 2.6Q0.6 0 3 0Q5.6 0 5.6 2.6Q5.6 4.6 3 6.8L0.3 10H5.9"
+   "M0.4 1.2Q1.6 0 3 0Q5.6 0 5.6 2.5Q5.6 5 2.6 5Q5.9 5 5.9 7.5Q5.9 10 3 10Q1.2 10 0.2 8.8"
+   "M4.4 10V0L0 7H6" "M5.4 0H1.1L0.7 4.6Q1.8 3.8 3 3.8Q5.9 3.8 5.9 6.9Q5.9 10 3 10Q1.2 10 0.2 8.9"
+   "M5 0.6Q4.1 0 3 0Q0.2 0 0.2 5.4Q0.2 10 3 10Q5.8 10 5.8 7Q5.8 4.2 3 4.2Q1.1 4.2 0.3 6"
+   "M0 0H6L2.2 10"
+   "M3 5Q0.6 5 0.6 2.5Q0.6 0 3 0Q5.4 0 5.4 2.5Q5.4 5 3 5Q0 5 0 7.5Q0 10 3 10Q6 10 6 7.5Q6 5 3 5Z"
+   "M1 9.4Q1.9 10 3 10Q5.8 10 5.8 4.6Q5.8 0 3 0Q0.2 0 0.2 3Q0.2 5.8 3 5.8Q4.9 5.8 5.7 4"]
+  "Paths of the digits 0 to 9 in a box of 6 by 10, for `tadidy--number-file'.
+The SVG renderer of rary has no fonts: a number is lines.")
+
+(defun tadidy--number-file (n dark)
+  "Return an SVG file of the number N in a round badge of the theme DARK.
+The badge is 24 units high, in the color of the red thread.  The file
+goes in \"tadidy-numbers/\" of `temporary-file-directory'; a file that
+exists is not made again."
+  (let* ((text (number-to-string n))
+         (file (expand-file-name (format "tadidy-numbers/%s%s.svg" text (if dark "-dark" ""))
+                                 temporary-file-directory)))
+    (unless (file-exists-p file)
+      (let ((w (+ 16 (* 8 (length text))))
+            (fill (format "#%06X" (if dark (cdr tadidy--thread-colors) (car tadidy--thread-colors))))
+            (ink (if dark "#1B1C20" "#FFFFFF")))
+        (make-directory (file-name-directory file) t)
+        (with-temp-file file
+          (insert (format "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 %d 24\" width=\"%d\" height=\"24\">" w w)
+                  (format "<rect x=\"1\" y=\"1\" width=\"%d\" height=\"22\" rx=\"11\" fill=\"%s\" stroke=\"%s\" stroke-width=\"2\"/>"
+                          (- w 2) fill ink)
+                  (format "<g fill=\"none\" stroke=\"%s\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\">" ink)
+                  (mapconcat (lambda (i)
+                               (format "<path transform=\"translate(%d 7)\" d=\"%s\"/>"
+                                       (+ 9 (* 8 i)) (aref tadidy--digit-paths (- (aref text i) ?0))))
+                             (number-sequence 0 (1- (length text))) "")
+                  "</g></svg>"))))
+    file))
+
+(defun tadidy--thread-segment (a b color)
+  "Return the decor items of the red thread from item A to item B, in COLOR.
+The thread goes from the center of A to the center of B, from the edge
+of A to the edge of B: dashes of 12 units with gaps of 8, and a head at
+B.  The items are in the layer `front': an image on the wall of a room
+is a node, and it hides the layer `back' and the edges of rary.  Two
+items that touch have no thread."
+  (cl-flet ((box (it) (list (+ (plist-get it :x) (/ (plist-get it :w) 2.0))
+                            (+ (plist-get it :y) (/ (plist-get it :h) 2.0))
+                            (+ 4 (/ (plist-get it :w) 2.0)) (+ 4 (/ (plist-get it :h) 2.0)))))
+    (pcase-let* ((`(,ax ,ay ,aw ,ah) (box a))
+                 (`(,bx ,by ,bw ,bh) (box b))
+                 (dx (- bx ax))
+                 (dy (- by ay))
+                 (len (sqrt (+ (* dx dx) (* dy dy))))
+                 ;; The part of the line in a box of half sizes W, H.
+                 (part (lambda (w h) (if (zerop len) 1.0
+                                       (min (if (zerop dx) 1.0e9 (/ w (abs dx)))
+                                            (if (zerop dy) 1.0e9 (/ h (abs dy)))))))
+                 (t0 (funcall part aw ah))
+                 (t1 (- 1 (funcall part bw bh))))
+      (when (< (+ t0 (/ 20.0 (max len 1))) t1)
+        (let* ((ux (/ dx len))
+               (uy (/ dy len))
+               (x1 (+ ax (* t1 dx)))
+               (y1 (+ ay (* t1 dy)))
+               (stop (- (* t1 len) 9))
+               items)
+          (cl-loop for d from (* t0 len) below stop by 20
+                   for e = (min (+ d 12) stop)
+                   do (push (list 'front 'line (list (+ ax (* d ux)) (+ ay (* d uy)) (+ ax (* e ux)) (+ ay (* e uy)) 2.5)
+                                  (list color 0.9) 1.0 'over)
+                            items))
+          (push (list 'front 'path (list x1 y1 (- x1 (* 11 ux) (* 5 uy)) (+ (- y1 (* 11 uy)) (* 5 ux))
+                                         (+ (- x1 (* 11 ux)) (* 5 uy)) (- y1 (* 11 uy) (* 5 ux)))
+                      (list color 0.9) 1.0 'over)
+                items)
+          (nreverse items))))))
+
+(defun tadidy--palace-path (items prefix dark)
+  "Return (NODES . DECOR): the numbers and the red thread of the palace.
+ITEMS are the items of the layout; the node of item N is PREFIX
+followed by N.  The path goes through the objects in the order of the
+file: the number of an object is its rank in the palace, from 1.
+While the user gives a new order (see `tadidy--reorder'), the path
+has only the objects of the clicks, in their order.  A number is a
+badge at the top left corner of its object, with :data (:of ID).
+The red thread goes from each object to the next one: see
+`tadidy--thread-segment'.  Its color is the color of
+`tadidy--thread-colors' for the theme DARK.  The thread shows when
+`tadidy--thread-p' is non-nil, the numbers too, and in the mode
+Construire always."
+  (let* ((objects (cl-loop for item in items
+                           for n from 0
+                           when (plist-get item :object)
+                           collect (cons (format "%s%d" prefix n) item)))
+         (path (if tadidy--reorder
+                   (delq nil (mapcar (lambda (m) (seq-find (lambda (o) (equal m (plist-get (cdr o) :marker))) objects))
+                                     (cdr tadidy--reorder)))
+                 objects))
+         (thread (tadidy--thread-p))
+         (color (if dark (cdr tadidy--thread-colors) (car tadidy--thread-colors))))
+    (cons (and (or thread (tadidy--building-p))
+               (cl-loop for (id . obj) in path
+                        for k from 1
+                        collect (list :id (concat id "-num") :kind 'image
+                                      :x (- (plist-get obj :x) 8) :y (- (plist-get obj :y) 8)
+                                      :w (+ 16 (* 8 (length (number-to-string k)))) :h 24 :title ""
+                                      :image (tadidy--number-file k dark) :data (list :of id))))
+          (and thread
+               (cl-loop for (a b) on path
+                        while b
+                        append (tadidy--thread-segment (cdr a) (cdr b) color))))))
+
+;;;;;; Order of the path
+
+(defun tadidy--reorder-start ()
+  "Start to give the new order of the path of the palace.
+Each click on an object gives it the next number.  \\`RET' or
+\\[tadidy-escape] writes the order: see `tadidy-reorder-end'."
+  (unless (tadidy--building-p)
+    (user-error "Changer l'ordre : en mode Construire seulement"))
+  (setq tadidy--reorder (list t)
+        tadidy--tile nil)
+  (tadidy--palace-redraw)
+  (message "Cliquez les repères dans l'ordre du chemin, puis RET"))
+
+(defun tadidy--reorder-add (id)
+  "Give the object of item ID the next number of the new order of the path."
+  (let ((marker (plist-get (tadidy--item id) :marker)))
+    (unless (member marker (cdr tadidy--reorder))
+      (setq tadidy--reorder (append tadidy--reorder (list marker)))
+      (tadidy--palace-redraw))))
+
+(defun tadidy-reorder-end ()
+  "Write the new order of the path of the palace in Org, in one undo step.
+See `tadidy--palace-reorder'.  Without a click, write nothing."
+  (interactive)
+  (let ((markers (cdr tadidy--reorder)))
+    (setq tadidy--reorder nil)
+    (when markers
+      (tadidy--change-at (car markers) (lambda () (tadidy--palace-reorder markers))
+                         "Ordre du chemin changé" t))
+    (tadidy--palace-redraw)))
+
+(defvar-keymap tadidy--reorder-map
+  :doc "Keys while the user gives the new order of the path.
+The map is active while `tadidy--reorder' is non-nil."
+  "RET" #'tadidy-reorder-end
+  "<return>" #'tadidy-reorder-end)
+
+(add-to-list 'minor-mode-map-alist (cons 'tadidy--reorder tadidy--reorder-map))
+
+(defun tadidy--palace-reorder (markers)
+  "Put the objects of each room of the palace in the order of MARKERS.
+The current buffer is the Org buffer of the palace, and MARKERS are
+headings of objects in it.  In each room, the objects of MARKERS come
+first, in the order of MARKERS, then the other objects in their order.
+An object stays in its room, with its subtree."
+  (org-with-wide-buffer
+   (goto-char (point-max))
+   (while (re-search-backward "^\\* " nil t)
+     (save-excursion
+       (let* ((end (save-excursion (org-end-of-subtree t t) (point)))
+              (starts (let (l)
+                        (while (re-search-forward "^\\*\\* " end t)
+                          (push (match-beginning 0) l))
+                        (nreverse l))))
+         (when starts
+           (let* ((pieces (cl-mapcar (lambda (a b) (cons a (buffer-substring a b)))
+                                     starts (append (cdr starts) (list end))))
+                  (rank (lambda (p)
+                          (or (cl-position (car p) markers :test (lambda (pos m) (= pos (marker-position m))))
+                              (+ (length markers) (cl-position p pieces)))))
+                  (text (mapconcat (lambda (p) (if (string-suffix-p "\n" (cdr p)) (cdr p) (concat (cdr p) "\n")))
+                                   (sort (copy-sequence pieces) :key rank) "")))
+             (unless (string-suffix-p "\n" (cdr (car (last pieces))))
+               (setq text (substring text 0 -1)))
+             (unless (equal text (buffer-substring (car starts) end))
+               (delete-region (car starts) end)
+               (goto-char (car starts))
+               (insert text)))))))))
 
 ;;;;;; Project district
 
@@ -12480,6 +12989,18 @@ Rooms (see `tadidy--places'): a place is a view of Org under the road.
   it, the tint of the marble changes from one room to the next.  The
   right button on the background (\"Décor de cette pièce…\") or on the
   sign of a room shows the panel of its decor.
+  A new palace has its first room, « Entrée ».  The objects are the
+  landmarks of the path, in the order of the file: each one has its
+  number, and a red thread goes from each one to the next one.
+  \\[tadidy-thread] (« Fil rouge ») shows or hides them.  \\[tadidy-build] is the mode
+  Construire: a click on a tile of the bar at the bottom, then a
+  click in a room puts the object of the tile there, with no panel.
+  The tile « Pastille » is a pin that stays where it is, on the wall
+  or on the photo of the room; « Photo de la pièce… » puts an image on
+  the wall of the room of the player.  \\[tadidy-escape] disarms the tile, then
+  ends the mode.  « Changer l'ordre » of the menu of the background
+  gives the next number to each object of the clicks; \\`RET' writes the
+  order.
 - A project district (#+TADIDY_ROOM: district) has a house for each
   entry with a TODO keyword, in a block for each keyword.  Drag a
   house to another block to change its state.
@@ -12557,6 +13078,7 @@ The edit commands of rary do nothing here.
   (add-hook 'rary-view-changed-hook #'tadidy--view-moved nil t)
   (add-hook 'rary-pointer-move-functions #'tadidy--weather-hover nil t)
   (add-hook 'rary-pointer-move-functions #'tadidy--crumb-hover nil t)
+  (add-hook 'rary-pointer-move-functions #'tadidy--tile-hover nil t)
   (add-hook 'window-size-change-functions #'tadidy--resized nil t)
   ;; A drop gives the time of the pointer: no snap to the other nodes.
   (setq-local rary-snap nil)
