@@ -30,12 +30,14 @@
 (defmacro tadidy-rooms-test--with-game (&rest body)
   "Run BODY in the game of the fixture day, see `tadidy-test--with-game'.
 The entry Migration DB of the copy has `tadidy-rooms-test--inner'.
-`tadidy-rooms-directory' is the directory `rooms' of the copy, and the
-state file is in the copy.  There is no transition: see
+`tadidy-rooms-directory' is the directory `rooms' of the copy, the
+templates of the user are in the directory `templates' of the copy, and
+the state file is in the copy.  There is no transition: see
 `tadidy-rooms-test-transition'."
   (declare (indent 0))
   `(tadidy-test--with-game
      (let ((tadidy-rooms-directory (expand-file-name "rooms/" dir))
+           (tadidy-room-templates-directory (expand-file-name "templates/" dir))
            (tadidy--state-file (expand-file-name "state.eld" dir))
            (tadidy--state-cache nil)
            (inhibit-message t))

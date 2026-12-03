@@ -1,0 +1,56 @@
+#+TITLE: Salon
+#+TADIDY_ICON: home-canape
+* Salon
+:PROPERTIES:
+:TADIDY_DECOR: marbre
+:TADIDY_WIDTH: 1300
+:TADIDY_TEMPLATE: salon
+:END:
+** Bibliothèque
+:PROPERTIES:
+:TADIDY_X: 130
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-bibliotheque
+:END:
+** Cheminée
+:PROPERTIES:
+:TADIDY_X: 330
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-cheminee
+:END:
+** Horloge
+:PROPERTIES:
+:TADIDY_X: 330
+:TADIDY_Y: -160
+:TADIDY_ASSET: palace-obj-horloge
+:END:
+** Tableau
+:PROPERTIES:
+:TADIDY_X: 330
+:TADIDY_Y: -380
+:TADIDY_ASSET: palace-obj-tableau
+:END:
+** Fauteuil
+:PROPERTIES:
+:TADIDY_X: 520
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-fauteuil
+:END:
+** Table basse
+:PROPERTIES:
+:TADIDY_X: 680
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-table-basse
+:END:
+** Canapé
+:PROPERTIES:
+:TADIDY_X: 890
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-canape
+:END:
+** Télévision
+:PROPERTIES:
+:TADIDY_X: 1120
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-television
+:END:

@@ -1,0 +1,50 @@
+#+TITLE: Entrée
+#+TADIDY_ICON: home-porte-manteau
+* Entrée
+:PROPERTIES:
+:TADIDY_DECOR: marbre
+:TADIDY_WIDTH: 1000
+:TADIDY_TEMPLATE: entree
+:END:
+** Porte-manteau
+:PROPERTIES:
+:TADIDY_X: 140
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-porte-manteau
+:END:
+** Parapluies
+:PROPERTIES:
+:TADIDY_X: 240
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-parapluies
+:END:
+** Console
+:PROPERTIES:
+:TADIDY_X: 400
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-console
+:END:
+** Vase
+:PROPERTIES:
+:TADIDY_X: 400
+:TADIDY_Y: -90
+:TADIDY_ASSET: palace-obj-vase
+:END:
+** Miroir
+:PROPERTIES:
+:TADIDY_X: 400
+:TADIDY_Y: -330
+:TADIDY_ASSET: palace-obj-miroir
+:END:
+** Meuble à chaussures
+:PROPERTIES:
+:TADIDY_X: 600
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-meuble-chaussures
+:END:
+** Fenêtre
+:PROPERTIES:
+:TADIDY_X: 780
+:TADIDY_Y: -300
+:TADIDY_ASSET: home-fenetre
+:END:

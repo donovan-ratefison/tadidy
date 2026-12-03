@@ -1,12 +1,13 @@
-;;; tadidy-lot-e-test.el --- Tests of the furniture, the import, the width and the door of the palace  -*- lexical-binding: t; -*-
+;;; tadidy-lot-e-test.el --- Tests of the floor objects, the import, the width and the door of the palace  -*- lexical-binding: t; -*-
 
 ;; SPDX-License-Identifier: GPL-3.0-or-later
 
 ;;; Commentary:
 
-;; ERT tests of the furniture of the memory palace (no number, no
-;; thread, no memory, no step of the review, the top of a pedestal is
-;; a platform), the old objects on the floor, the decors with no
+;; ERT tests of the objects of the memory palace without a memory (no
+;; number, no thread, no step of the review), the drawings of the
+;; floor (the top of a pedestal is a platform), the old objects on the
+;; floor, the decors with no
 ;; things on the floor, the tile « Importer une image… », the tile
 ;; « Fond de la pièce… », the width of a room (TADIDY_WIDTH, the grip
 ;; and « Agrandir la pièce ») and the door of the palace.  Run with
@@ -39,16 +40,13 @@
 :TADIDY_X: 300
 :TADIDY_Y: 0
 :TADIDY_ASSET: palace-pedestal
-:TADIDY_FURNITURE: t
 :END:
-*** Pas un souvenir
 ** Vieux coffre
 ** Lampe
 :PROPERTIES:
 :TADIDY_X: 500
 :TADIDY_Y: -200
 :TADIDY_ASSET: palace-floor-lamp
-:TADIDY_FURNITURE: t
 :END:
 * Cuisine
 ** Horloge
@@ -59,7 +57,8 @@
 :END:
 *** Appeler le plombier
 "
-  "The palace of the tests: a vase on a pedestal, an old object, a lamp, a clock.")
+  "The palace of the tests: a vase on a pedestal, an old object, a lamp, a clock.
+The vase and the clock have a memory.")
 
 (defmacro tadidy-lot-e-test--with-palace (&rest body)
   "Run BODY in the palace of `tadidy-lot-e-test--palace', in the mode Construire.
@@ -80,45 +79,43 @@ The variable `room' is the file of the palace."
   (let ((r (tadidy-rooms2-test--room title)))
     (- (nth 1 r) (nth 0 r))))
 
-(ert-deftest tadidy-lot-e-test-furniture ()
+(ert-deftest tadidy-lot-e-test-no-memory ()
   (tadidy-lot-e-test--with-palace
     (let ((socle (tadidy-lot-e-test--layout-item "Socle"))
           (lamp (tadidy-lot-e-test--layout-item "Lampe")))
-      ;; A piece of furniture: no memory, its subtitle « Meuble ».
-      (should (plist-get socle :furniture))
+      ;; An object without a memory: its subtitle « Objet ».
       (should-not (plist-get socle :memory))
-      (should (equal "Meuble" (plist-get socle :subtitle)))
-      (should-not (tadidy--landmark-p socle))
-      (should (tadidy--landmark-p (tadidy-lot-e-test--layout-item "Vase")))
-      ;; The furniture stands on the floor, also with a Y in Org.
+      (should (equal "Objet" (plist-get socle :subtitle)))
+      (should (tadidy--palace-object-p socle))
+      ;; A drawing of the floor stands on the floor, also with a Y in Org.
       (should (= 0 (+ (plist-get lamp :y) (plist-get lamp :h))))
       (should-not (plist-get lamp :hang)))
-    ;; The numbers and the thread: the landmarks only.
-    (should (equal '((1 . "Vase") (2 . "Vieux coffre") (3 . "Horloge")) (tadidy-lot-a-test--numbers)))
-    (should (equal '("Vieux coffre" "Horloge") (tadidy-lot-a-test--thread)))
-    (should (equal "3 · Horloge" (tadidy--landmark-title (tadidy-lot-e-test--layout-item "Horloge"))))
-    ;; No card on the furniture: the subheading of the pedestal is not a memory.
+    ;; The numbers and the thread: the landmarks (the objects with a memory) only.
+    (should (equal '((1 . "Vase") (2 . "Horloge")) (tadidy-lot-a-test--numbers)))
+    (should (equal '("Horloge") (tadidy-lot-a-test--thread)))
+    (should (equal "2 · Horloge" (tadidy--object-title (tadidy-lot-e-test--layout-item "Horloge"))))
+    ;; No card and no number on an object without a memory.
     (should-not (rary-node (concat (tadidy-rooms-test--item "Socle") "-card")))
     (should (rary-node (concat (tadidy-rooms-test--item "Vase") "-num")))
     (should-not (rary-node (concat (tadidy-rooms-test--item "Socle") "-num")))
-    ;; The review and the walk skip the furniture; Remplir too.
-    (should (equal '((1 "Acheter du lait") (3 "Appeler le plombier"))
+    ;; The review and the walk skip the objects without a memory; Remplir takes all.
+    (should (equal '((1 "Acheter du lait") (2 "Appeler le plombier"))
                    (mapcar (lambda (s) (list (nth 0 s) (nth 2 s)))
                            (tadidy--revise-steps (plist-get tadidy--place-layout :items)))))
-    (should (equal '("Vase" "Vieux coffre" "Horloge")
-                   (mapcar (lambda (o) (plist-get o :title)) (tadidy--palace-landmarks room))))
+    (should (equal '("Vase" "Socle" "Vieux coffre" "Lampe" "Horloge")
+                   (mapcar (lambda (o) (plist-get o :title)) (tadidy--palace-objects room))))
     (let (stops)
       (cl-letf (((symbol-function 'tadidy--review-run)
                  (lambda (_x0 _x1 _speed _stop s) (setq stops s))))
         (tadidy--palace-tour))
-      (should (equal '("Vase" "Vieux coffre" "Horloge")
+      (should (equal '("Vase" "Horloge")
                      (mapcar (lambda (s) (plist-get (tadidy--item (cdr s)) :title)) stops))))
-    ;; A piece of furniture moves and goes away as an object, in one undo step.
+    ;; A drawing of the floor moves and goes away as an object, in one undo step.
     (let ((before (tadidy-rooms2-test--text room))
           (x0 (tadidy-lot-a-test--x0 "Salon")))
       (tadidy-rooms2-test--drag (tadidy-rooms-test--item "Lampe") (+ x0 650) -300)
       (should (string-search "** Lampe\n:PROPERTIES:\n:TADIDY_X: 650\n:TADIDY_Y: 0\n" (tadidy-rooms2-test--text room)))
-      (should (equal "Meuble déplacé : Lampe" (tadidy-test--toast)))
+      (should (equal "Objet déplacé : Lampe" (tadidy-test--toast)))
       (tadidy-undo)
       (should (equal before (tadidy-rooms2-test--text room)))
       (rary-select (list (tadidy-rooms-test--item "Lampe")))
@@ -151,7 +148,7 @@ The variable `room' is the file of the palace."
 
 (ert-deftest tadidy-lot-e-test-decor ()
   (tadidy-lot-e-test--with-palace
-    ;; No pedestal, lamp, crystal or rock of the decor: only the furniture of Org.
+    ;; No pedestal, lamp, crystal or rock of the decor: only the objects of Org.
     (let ((assets (mapcar (lambda (n) (file-name-base (or (rary-node-image n) ""))) (rary-nodes))))
       (should (= 1 (seq-count (lambda (a) (equal a "palace-pedestal")) assets)))
       (should (= 1 (seq-count (lambda (a) (equal a "palace-floor-lamp")) assets)))
@@ -168,20 +165,21 @@ The variable `room' is the file of the palace."
     (should-not (seq-some (lambda (n) (string-match-p "cave-\\(crystal\\|rock\\|glow\\)" (or (rary-node-image n) "")))
                           (rary-nodes)))))
 
-(ert-deftest tadidy-lot-e-test-stamp-furniture ()
+(ert-deftest tadidy-lot-e-test-stamp-floor ()
   (tadidy-lot-e-test--with-palace
-    ;; The first group of the tile bar: the furniture, then a gap.
-    (should (equal '("Socle" "Lampe" "Cristal" "Rocher" nil)
+    ;; The tile bar: the category Palais, then its drawings.
+    (should (equal '("Palais" "Socle" "Lampadaire" "Buste" "Vase")
                    (mapcar #'car (seq-take (tadidy--build-tiles) 5))))
     (let ((x0 (tadidy-lot-a-test--x0 "Cuisine")))
+      ;; A pedestal put in the air stands on the floor.
       (tadidy-lot-a-test--tile "Socle")
       (tadidy--stamp-at (+ x0 420) -300)
       (should (string-search (concat "** Socle\n:PROPERTIES:\n:TADIDY_X: 420\n:TADIDY_Y: 0\n"
-                                     ":TADIDY_ASSET: palace-pedestal\n:TADIDY_FURNITURE: t\n:END:\n")
+                                     ":TADIDY_ASSET: palace-pedestal\n:END:\n")
                              (tadidy-rooms2-test--text room)))
-      (should (equal "Meuble posé : Socle" (tadidy-test--toast)))
-      ;; The new pedestal has no number.
-      (should (equal '((1 . "Vase") (2 . "Vieux coffre") (3 . "Horloge")) (tadidy-lot-a-test--numbers))))))
+      (should (equal "Objet posé : Socle" (tadidy-test--toast)))
+      ;; The new pedestal has no memory: no number.
+      (should (equal '((1 . "Vase") (2 . "Horloge")) (tadidy-lot-a-test--numbers))))))
 
 (ert-deftest tadidy-lot-e-test-import ()
   (tadidy-lot-e-test--with-palace
@@ -201,14 +199,14 @@ The variable `room' is the file of the palace."
         (should (file-exists-p copy))
         (should (equal (list "vache" (list 'image copy) copy) tadidy--tile))
         (should (member tadidy--tile (tadidy--build-tiles)))
-        ;; The next click in a room puts it there as a landmark.
+        ;; The next click in a room puts it there as an object.
         (tadidy--stamp-at (+ (tadidy-lot-a-test--x0 "Cuisine") 450) -400)
         (should (string-search (concat "** vache\n:PROPERTIES:\n:TADIDY_X: 450\n")
                                (tadidy-rooms2-test--text room)))
         (should (string-search (concat ":TADIDY_IMAGE: " (abbreviate-file-name copy)) (tadidy-rooms2-test--text room)))
-        (should (equal "Repère posé : vache" (tadidy-test--toast)))
-        (should (equal '((1 . "Vase") (2 . "Vieux coffre") (3 . "Horloge") (4 . "vache"))
-                       (tadidy-lot-a-test--numbers)))))))
+        (should (equal "Objet posé : vache" (tadidy-test--toast)))
+        ;; Without a memory, it has no number.
+        (should (equal '((1 . "Vase") (2 . "Horloge")) (tadidy-lot-a-test--numbers)))))))
 
 (ert-deftest tadidy-lot-e-test-background ()
   (tadidy-lot-e-test--with-palace
@@ -248,7 +246,7 @@ The variable `room' is the file of the palace."
       (should (= (+ kitchen (- 32000 base)) (tadidy-lot-a-test--x0 "Cuisine")))
       (should (> (plist-get tadidy--place-layout :x1) 32000))
       ;; The red thread goes to the next room.
-      (should (equal '("Vieux coffre" "Horloge") (tadidy-lot-a-test--thread)))
+      (should (equal '("Horloge") (tadidy-lot-a-test--thread)))
       ;; A smaller TADIDY_WIDTH does not make the room narrower.
       (with-current-buffer (find-buffer-visiting room)
         (goto-char (point-min))

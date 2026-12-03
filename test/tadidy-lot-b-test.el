@@ -4,11 +4,11 @@
 
 ;;; Commentary:
 
-;; ERT tests of the memories on the landmarks of the palace: the read
+;; ERT tests of the memories on the objects of the palace: the read
 ;; of :memory (the first subheading only), the images and the dots of
 ;; the memories, the popover, the panel « Souvenir » (Enregistrer and
-;; Retirer), the drop of an image on a landmark, the fill from Org
-;; (more, less and as many elements as landmarks, the replacement, one
+;; Retirer), the drop of an image on an object, the fill from Org
+;; (more, less and as many elements as objects, the replacement, one
 ;; undo step), the sources with subheadings or with a list, and the
 ;; clear of the memories.  Run with "make test", after
 ;; test/tadidy-test.el, test/tadidy-rooms-test.el and
@@ -22,8 +22,9 @@
 
 (defun tadidy-lot-b-test--palace ()
   "Return the text of the palace of the tests.
-Two rooms and three landmarks.  Canapé has a memory with an image and
-a note, and a second subheading.  Horloge and Four have no memory."
+Two rooms and three objects.  Canapé has a memory with an image and
+a note, and a second subheading: it is the landmark 1.  Horloge and
+Four have no memory."
   (concat "#+TITLE: Maison
 #+TADIDY_ROOM: palace
 * Salon
@@ -77,10 +78,11 @@ The variable `room' is the file of the palace."
       (should-not (plist-get sofa :inner))
       (should-not (tadidy--opens sofa))
       ;; The popover: the number and the title, then the memory.
-      (should (equal "1 · Canapé" (tadidy--landmark-title sofa)))
+      (should (equal "1 · Canapé" (tadidy--object-title sofa)))
       (should (equal "Acheter du lait · Au rayon frais." (tadidy--memory-text memory)))
       (should (equal "Aucun souvenir · double clic pour en déposer un" (tadidy--memory-text nil)))
-      (should (equal "3 · Four" (tadidy--landmark-title (tadidy--item (tadidy-rooms-test--item "Four"))))))
+      ;; Without a memory: the title only.
+      (should (equal "Four" (tadidy--object-title (tadidy--item (tadidy-rooms-test--item "Four"))))))
     ;; The image of the memory is on a card on the landmark; the number has a dot.
     (let* ((id (tadidy-rooms-test--item "Canapé"))
            (it (tadidy--item id))
@@ -94,8 +96,8 @@ The variable `room' is the file of the palace."
       ;; On the landmark: its bottom is in the object, below its top.
       (should (< (plist-get it :y) (+ (rary-node-y image) (rary-node-h image)) (+ (plist-get it :y) (plist-get it :h))))
       (should (string-match-p "/1m\\(-dark\\)?\\.svg\\'" (rary-node-image (rary-node (concat id "-num")))))
-      (should (string-match-p "/2\\(-dark\\)?\\.svg\\'"
-                              (rary-node-image (rary-node (concat (tadidy-rooms-test--item "Horloge") "-num")))))
+      ;; An object without a memory has no number.
+      (should-not (rary-node (concat (tadidy-rooms-test--item "Horloge") "-num")))
       (should-not (rary-node (concat (tadidy-rooms-test--item "Horloge") "-mem")))
       ;; The pointer on the landmark raises it with its parts, in their order.
       (tadidy--hover-item id)
@@ -110,10 +112,10 @@ The variable `room' is the file of the palace."
 
 (ert-deftest tadidy-lot-b-test-panel ()
   (tadidy-lot-b-test--with-palace
-    ;; RET on a landmark without a memory: the panel « Souvenir », empty.
+    ;; RET on an object without a memory: the panel « Souvenir », empty.
     (tadidy--activate (tadidy-rooms-test--item "Horloge"))
     (should (equal "Souvenir" (plist-get (rary-panel) :title)))
-    (should (equal "2 · Horloge" (plist-get (rary-panel) :subtitle)))
+    (should (equal "Horloge" (plist-get (rary-panel) :subtitle)))
     (should (equal "" (alist-get 'title (rary-panel-values))))
     (should (eq 'none (alist-get 'image (rary-panel-values))))
     (should (equal '("Image personnelle…" "Aucune") (last (tadidy-test--labels 'image) 2)))
@@ -147,12 +149,12 @@ The variable `room' is the file of the palace."
     (should (equal "Souvenir retiré : Acheter du lait" (tadidy-test--toast)))
     (tadidy-undo)
     (should (equal (tadidy-lot-b-test--palace) (tadidy-rooms2-test--text room)))
-    ;; The menu of a landmark: Souvenir… in place of Ouvrir.
+    ;; The menu of an object: Souvenir… in place of Ouvrir.
     (tadidy--menu (list 'node (tadidy-rooms-test--item "Four") 'body) 0 0)
     (should (tadidy-test--option 'do "Souvenir…"))
     (should-not (tadidy-test--option 'do "Ouvrir"))
     (tadidy-test--press 'run 'do 'open)
-    (should (equal "3 · Four" (plist-get (rary-panel) :subtitle)))
+    (should (equal "Four" (plist-get (rary-panel) :subtitle)))
     (rary-hide-panel)))
 
 (ert-deftest tadidy-lot-b-test-drop ()
@@ -201,7 +203,7 @@ The variable `room' is the file of the palace."
     ;; More elements than landmarks: the first ones, and the toast says the rest.
     (should (= 3 (tadidy--palace-fill room '("A" "B" "C" "D" "E"))))
     (should (equal '("A" "B" "C") (tadidy-lot-b-test--memories)))
-    (should (equal "Palais rempli : 3 souvenirs · 5 éléments, 3 repères : 2 non placés" (tadidy-test--toast)))
+    (should (equal "Palais rempli : 3 souvenirs · 5 éléments, 3 objets : 2 non placés" (tadidy-test--toast)))
     (tadidy-undo)
     (should (equal (tadidy-lot-b-test--palace) (tadidy-rooms2-test--text room)))))
 
@@ -237,7 +239,7 @@ The variable `room' is the file of the palace."
             (should (equal '("Semaine") (tadidy-test--labels 'hit)))
             (tadidy-test--press 'fill 'hit 0)
             (should (equal '("Lundi" "Mardi" "Mercredi") (tadidy-lot-b-test--memories)))
-            (should (equal "Palais rempli : 3 souvenirs · 4 éléments, 3 repères : 1 non placé" (tadidy-test--toast))))
+            (should (equal "Palais rempli : 3 souvenirs · 4 éléments, 3 objets : 1 non placé" (tadidy-test--toast))))
         (when-let* ((buf (find-buffer-visiting source)))
           (kill-buffer buf))
         (delete-file source)))))

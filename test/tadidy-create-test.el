@@ -116,8 +116,9 @@
     (should (tadidy-test--item 'secret))
     (tadidy-test--press 'create 'name "Grenier" 'secret t)
     (let ((file (expand-file-name "grenier.org" tadidy-rooms-directory)))
-      (should (equal "#+TITLE: Grenier\n#+TADIDY_ROOM: palace\n#+TADIDY_SECRET: t\n* Entrée\n"
-                     (with-temp-buffer (insert-file-contents file) (buffer-string))))
+      ;; The first room is the room of the template « entree ».
+      (should (string-prefix-p "#+TITLE: Grenier\n#+TADIDY_ROOM: palace\n#+TADIDY_SECRET: t\n* Entrée\n:PROPERTIES:\n"
+                               (with-temp-buffer (insert-file-contents file) (buffer-string))))
       ;; The player is in the new room, in the cave; its crack is found.
       (should (equal '(palace "Grenier" cave)
                      (mapcar (lambda (k) (plist-get (car tadidy--places) k)) '(:kind :title :look))))

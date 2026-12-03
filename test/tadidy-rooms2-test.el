@@ -107,7 +107,7 @@ See `tadidy-rooms-test--with-game'.  The variable `room' is the file."
       (should (equal '("Entrée" "Bibliothèque" "Grenier") (mapcar (lambda (r) (nth 3 r)) rooms)))
       (should (= (+ (nth 1 (nth 0 rooms)) arch) (nth 0 (nth 1 rooms))))
       (should (= (+ (nth 1 (nth 1 rooms)) arch) (nth 0 (nth 2 rooms)))))
-    ;; The objects in the order of the file; no furniture: no platform.
+    ;; The objects in the order of the file; no drawing with a top: no platform.
     (should (equal '("Clé de la cave" "Lettre" "Livre rouge") (tadidy-rooms2-test--objects)))
     (should-not (plist-get tadidy--place-layout :platforms))
     ;; The sign of each room gives its title under the pointer.
@@ -122,10 +122,10 @@ See `tadidy-rooms-test--with-game'.  The variable `room' is the file."
                      (tadidy-rooms2-test--foot (tadidy-rooms-test--item "Livre rouge"))))
       ;; The popover gives the first line of the body.
       (should (equal "Sous le pot de fleurs." (plist-get (tadidy--item key) :subtitle)))
-      ;; RET shows the panel of the memory of the landmark.
+      ;; RET shows the panel of the memory of the object; without a memory, no number.
       (tadidy--activate key)
       (should (equal "Souvenir" (plist-get (rary-panel) :title)))
-      (should (equal "1 · Clé de la cave" (plist-get (rary-panel) :subtitle)))
+      (should (equal "Clé de la cave" (plist-get (rary-panel) :subtitle)))
       (rary-hide-panel))
     ;; The read writes nothing.
     (should (equal tadidy-rooms2-test--palace (tadidy-rooms2-test--text room)))
@@ -170,6 +170,13 @@ See `tadidy-rooms-test--with-game'.  The variable `room' is the file."
 (ert-deftest tadidy-rooms2-test-palace-tour ()
   (tadidy-rooms2-test--with-room "memoire.org" tadidy-rooms2-test--palace
     (tadidy-rooms2-test--enter room 'palace)
+    ;; Without a memory, no stop.
+    (let (said)
+      (cl-letf (((symbol-function 'message) (lambda (&rest args) (setq said (apply #'format-message args)))))
+        (tadidy-walk))
+      (should (equal "Aucun souvenir dans le palais" said)))
+    ;; A memory on each object: each one is a landmark.
+    (tadidy--palace-fill room '("Un" "Deux" "Trois"))
     (tadidy-test--with-clock
       (let ((shown nil)
             (start clock))
@@ -213,7 +220,8 @@ See `tadidy-rooms-test--with-game'.  The variable `room' is the file."
     (tadidy-test--press 'run 'do 'room)
     (should (equal "Nouvelle pièce" (plist-get (rary-panel) :title)))
     (tadidy-test--press 'create 'title "Cave")
-    (should (equal (concat tadidy-rooms2-test--palace "* Cave\n") (tadidy-rooms2-test--text room)))
+    (should (equal (concat tadidy-rooms2-test--palace "* Cave\n:PROPERTIES:\n:TADIDY_TEMPLATE: vide\n:END:\n")
+                   (tadidy-rooms2-test--text room)))
     (should (tadidy-rooms2-test--room "Cave"))
     (tadidy-undo)
     (should (equal tadidy-rooms2-test--palace (tadidy-rooms2-test--text room)))))

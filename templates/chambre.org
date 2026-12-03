@@ -1,0 +1,56 @@
+#+TITLE: Chambre
+#+TADIDY_ICON: home-lit
+* Chambre
+:PROPERTIES:
+:TADIDY_DECOR: rose
+:TADIDY_WIDTH: 1100
+:TADIDY_TEMPLATE: chambre
+:END:
+** Armoire
+:PROPERTIES:
+:TADIDY_X: 150
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-armoire
+:END:
+** Commode
+:PROPERTIES:
+:TADIDY_X: 330
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-commode
+:END:
+** Plante
+:PROPERTIES:
+:TADIDY_X: 330
+:TADIDY_Y: -90
+:TADIDY_ASSET: palace-obj-plante
+:END:
+** Table de chevet
+:PROPERTIES:
+:TADIDY_X: 470
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-chevet
+:END:
+** Lampe de chevet
+:PROPERTIES:
+:TADIDY_X: 470
+:TADIDY_Y: -60
+:TADIDY_ASSET: home-lampe-chevet
+:END:
+** Lit
+:PROPERTIES:
+:TADIDY_X: 640
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-lit
+:END:
+** Fenêtre
+:PROPERTIES:
+:TADIDY_X: 640
+:TADIDY_Y: -330
+:TADIDY_ASSET: home-fenetre
+:END:
+** Tapis
+:PROPERTIES:
+:TADIDY_X: 880
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-tapis
+:END:

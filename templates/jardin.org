@@ -1,0 +1,50 @@
+#+TITLE: Jardin
+#+TADIDY_ICON: home-arbre
+* Jardin
+:PROPERTIES:
+:TADIDY_DECOR: jardin
+:TADIDY_WIDTH: 1500
+:TADIDY_TEMPLATE: jardin
+:END:
+** Boîte aux lettres
+:PROPERTIES:
+:TADIDY_X: 80
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-boite-lettres
+:END:
+** Barrière
+:PROPERTIES:
+:TADIDY_X: 240
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-barriere
+:END:
+** Arbre
+:PROPERTIES:
+:TADIDY_X: 480
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-arbre
+:END:
+** Banc
+:PROPERTIES:
+:TADIDY_X: 690
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-banc
+:END:
+** Fontaine
+:PROPERTIES:
+:TADIDY_X: 890
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-fontaine
+:END:
+** Massif de fleurs
+:PROPERTIES:
+:TADIDY_X: 1080
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-massif
+:END:
+** Balançoire
+:PROPERTIES:
+:TADIDY_X: 1300
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-balancoire
+:END:

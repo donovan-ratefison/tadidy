@@ -1,0 +1,6 @@
+#+TITLE: Pièce
+#+TADIDY_ICON: palace-pedestal
+* Pièce
+:PROPERTIES:
+:TADIDY_TEMPLATE: vide
+:END:

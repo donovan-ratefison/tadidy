@@ -8,6 +8,43 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Tadidy needs rary at commit `cd96e05` or later (the calendar item of
 panels with its action `month`, and `rary-appearance-changed-hook`).
 
+### The palace: one kind of object, the catalogue and the room templates
+
+- An object of the palace is an image in a room: a drawing of Tadidy
+  (`TADIDY_ASSET`) or an image of the user (`TADIDY_IMAGE`). The
+  furniture and the special case of the pin are gone. Tadidy does not
+  read or write `TADIDY_FURNITURE` any more: an old object with it is
+  a normal object.
+- The drawing gives the place: `floor` (always on the floor), `wall`
+  (at its height, with no hanger), `ceiling` (on a chain) or `free`
+  (the rules of before). The catalogue `tadidy--palace-catalogue` has
+  8 categories: Chambre, Salon, Cuisine, Salle de bain, Bureau,
+  Jardin, Entrée and Palais, with 41 new drawings of the house.
+- The top of a drawing can be a surface (a bed, a table, a desk, a
+  pedestal…): a free object just above it stands on it, and the
+  character walks on it.
+- The path is the memories: an object with a memory is a landmark,
+  with its number on the red thread and a step of the review and of
+  the walk. An object without a memory has no number. « Remplir
+  depuis Org… » gives the titles to all the objects in the order of
+  the file. Double click or `RET` on any object opens the panel
+  « Souvenir ». The sign of a room says « Pièce · 3 objets · 1
+  souvenir ».
+- The tile bar of the mode Construire shows one category. Its first
+  tile gives the category and opens the menu of the categories (and
+  « Mes images »). A room made from a template starts with the
+  category of its template. The hover gives the place: « · au sol ».
+- Room templates: 8 templates in `templates/` (chambre, salon,
+  cuisine, salle-de-bain, bureau, jardin, entree, vide), and the
+  templates of the user in the new option
+  `tadidy-room-templates-directory`. « Nouvelle pièce… » shows a tile
+  for each template and a title that follows the tile (« Chambre 2 »
+  when the title exists). « Enregistrer comme modèle… » saves the room
+  without its memories. A new palace has the room Entrée of its
+  template.
+- A drawing with a size in `tadidy--asset-size` keeps its size and its
+  place when its file is missing.
+
 ### Org keys in Tadidy
 
 - The guided tour gives the Org key of each gesture: « t (Org : C-c C-t) »,

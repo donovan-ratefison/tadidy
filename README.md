@@ -904,13 +904,17 @@ next: cream, jade, powder pink, slate blue, then cream again.
 - Each heading of level 1 is a room. The rooms stand side by side, in
   the order of the file, with an arch between two rooms. A room
   without objects shows, empty. A new palace (« Nouvelle salle… »)
-  has its first room: `* Entrée`. The sign on its wall, above the
-  windows, gives its title
-  under the pointer.
-- Each heading of level 2 is an object of its room. Its drawing follows
-  the rules of the road (`TADIDY_IMAGE`, `TADIDY_ASSET`, the tags, the
-  words of the title). An image of your own has a gold frame behind it.
-  The popover gives its number, its title and its memory (see
+  has its first room: the room « Entrée » of its template, with its
+  objects (see [Room templates](#room-templates)). The sign on its
+  wall, above the windows, gives its title under the pointer, and
+  « Pièce · 7 objets · 2 souvenirs » (its objects and its memories).
+- Each heading of level 2 is an object of its room. There is one kind
+  of object only: an image that you put in the room. Its drawing is a
+  drawing of Tadidy (`TADIDY_ASSET`) or an image of your own
+  (`TADIDY_IMAGE`); else it follows the rules of the road (the tags,
+  the words of the title). An image of your own has a gold frame
+  behind it. The popover gives its title and its memory, with its
+  number when it has a memory (see
   [Memories on the landmarks](#memories-on-the-landmarks)).
 - The properties `TADIDY_X` and `TADIDY_Y` keep the place of an object:
   the x of its center from the left of its room, and the y of its
@@ -918,24 +922,33 @@ next: cream, jade, powder pink, slate blue, then cream again.
   without them stands on the floor, at the next free place of its room
   (a place each 200 units). Tadidy writes them at the first move of
   the object only: to read the palace writes nothing.
-- An object goes where you drop it, also near the ceiling, but nothing
-  floats. Tadidy gives it a hold when it draws the room, from
-  `TADIDY_Y` only:
-  - the bottom of the object is less than 40 units above the floor or
-    a pedestal: it stands on it, and `TADIDY_Y` gets the height of
-    this surface;
-  - else, the top of the object is less than 160 units below the
-    ceiling: it hangs from the ceiling on a gold chain;
-  - else, it hangs on the wall as a picture: a nail and a wire in V.
-- A heading of level 2 with the property `TADIDY_FURNITURE: t` is a
-  **piece of furniture**: Socle (pedestal, `palace-pedestal`), Lampe
-  (floor lamp, `palace-floor-lamp`, with its warm light), Cristal
-  (crystal, `cave-crystal`) or Rocher (rock, `cave-rock`). A piece of
-  furniture shows, moves and goes away as an object, but it has no
-  number, no place on the red thread and no memory: the review and the
-  walk skip it. It always stands on the floor. The top of a pedestal
-  is a platform: an object that you drop just above it stands on it.
-  The decors do not put pedestals or a lamp: a new room is empty.
+- The drawing gives the place of the object. Each drawing of the
+  catalogue has a place (see [The catalogue](#the-catalogue)):
+  - `floor`: on the floor, always (a bed, a sofa, a pedestal, a
+    tree). `TADIDY_Y` is 0, also after a drag;
+  - `wall`: on the wall at the height of the drop, with no nail and
+    no chain (a window, a wall cupboard, the pin);
+  - `ceiling`: on a gold chain from the ceiling, at the height of the
+    drop (the lantern);
+  - `free`: an image of your own and the small objects (a vase, a
+    lamp, a kettle). Tadidy gives it a hold when it draws the room,
+    from `TADIDY_Y` only:
+    - the bottom of the object is less than 40 units above the floor
+      or a surface: it stands on it, and `TADIDY_Y` gets the height of
+      this surface;
+    - else, the top of the object is less than 160 units below the
+      ceiling: it hangs from the ceiling on a gold chain;
+    - else, it hangs on the wall as a picture: a nail and a wire in V.
+- The top of some drawings is a surface: the bed (55 units), the
+  bedside table, the chest of drawers, the low table, the bookcase,
+  the fireplace, the kitchen units, the table, the desk, the pedestal
+  (80 units) and others. The surface is as wide as the object. A
+  `free` object that you drop just above it stands on it, and the
+  character walks and jumps on it. A `floor` object never goes on a
+  surface.
+- An old file with the property `TADIDY_FURNITURE: t` stays good:
+  Tadidy does not read this property, and the object is a normal
+  object. The decors do not put pedestals or a lamp.
 - The property `TADIDY_WIDTH` of the heading of a room gives its width,
   in world units. A room is at least wide enough for three places and
   for its object at the right end, plus 100 units: `TADIDY_WIDTH` makes
@@ -945,10 +958,9 @@ next: cream, jade, powder pink, slate blue, then cream again.
   necessary) and Note (it is optional: the first line of the body,
   below the title in the popover). At the right: Dessin (drawing),
   Taille (size, `TADIDY_SCALE`) and the button « Gérer mes images… »
-  (manage my images). The drawings are twelve objects of the palace
-  (bust, vase, plant, books, clock, key, chest, globe, picture,
-  candlestick, mirror, lantern, in `TADIDY_ASSET`), the images of your
-  library, « Image personnelle… » (an image of your own, with the
+  (manage my images). The drawings are the drawings of the category
+  of the tile bar (see [The catalogue](#the-catalogue), in
+  `TADIDY_ASSET`), the images of your library, « Image personnelle… » (an image of your own, with the
   switch « Garder l'image dans ma bibliothèque », keep the image in my
   library, in `TADIDY_IMAGE`) and « Par défaut » (default). Créer
   (create) writes all in one undo step.
@@ -962,49 +974,111 @@ next: cream, jade, powder pink, slate blue, then cream again.
 
 | Key or gesture | Action | Org command |
 |---|---|---|
-| Drag an object in its room | Move it: it stands on the floor or on the pedestal just below it, else it stays at its height, from the ceiling or on the wall | `org-set-property` |
+| Drag an object in its room | Move it: the place of its drawing gives its hold (floor, wall, ceiling, or a surface just below it) | `org-set-property` |
 | Drag an object to another room | Move it, and move its subtree under the heading of that room. One undo step | `org-cut-subtree`, `org-paste-subtree` |
 | `r`, or right click on the background and « Réviser » | The review: see [Review the palace](#review-the-palace) | `org-schedule` |
-| `P`, or right click on the background and « Promenade libre » | The free walk: the camera goes through the rooms, stops 1.5 seconds on each object in the order of the path and shows its popover, with its memory. All shows, and nothing is written. Any key stops it | |
+| `P`, or right click on the background and « Promenade libre » | The free walk: the camera goes through the rooms, stops 1.5 seconds on each landmark (an object with a memory) in the order of the path and shows its popover, with its memory. All shows, and nothing is written. Any key stops it | |
 | `c` | New object at the place of the character, in its room: the object panel | `org-insert-subheading` |
 | Double click on the background, or right click on the background and « Nouvel objet… » (new object) | New object at this point, with the same rule of the hold | `org-insert-subheading` |
 | Right click on an object, « Modifier l'objet… » | The object panel: title, note, drawing and size | `org-edit-headline`, `org-set-property` |
 | Drop an image file on a room | New object under the pointer, with this image | `org-insert-subheading` |
-| Right click on the background, « Nouvelle pièce… » (New room) | New heading of level 1 at the end of the file | `org-insert-heading` |
+| Right click on the background, « Nouvelle pièce… » (New room) | The panel « Nouvelle pièce »: a room template and a title. The new room is at the end of the file | `org-insert-heading` |
+| Right click on the background, « Enregistrer comme modèle… » (Save as template) | Save the room under the pointer (else the room of the character) as a room template, without its memories | |
 | `RET`, or double click on an object | The panel « Souvenir » of the object (see below) | `org-insert-subheading` |
 | `t`, `Suppr`, `C-/` | Done, delete, undo, as on the road | `org-todo`, `org-cut-subtree` |
 
-Jump on a pedestal to get near its object.
+Jump on a bed, a table or a pedestal to get near its object.
+
+### The catalogue
+
+The drawings of the palace are in categories: Chambre (bedroom),
+Salon (living room), Cuisine (kitchen), Salle de bain (bathroom),
+Bureau (study), Jardin (garden), Entrée (hall) and Palais (the objects
+of the palace: pedestal, floor lamp, bust, vase, plant, books, clock,
+key, chest, globe, picture, candlestick, mirror, lantern, pin, crystal,
+rock). Each drawing has its label, its place (`floor`, `wall`,
+`ceiling` or `free`) and the height of its top when it is a surface.
+The pointer on a tile gives its label and its place: « Lit : clic,
+puis clic dans la pièce pour le poser · au sol ».
+
+### Room templates
+
+A room template is an Org file as a palace, with one room (a heading
+of level 1) and its objects. Its header has `#+TITLE` (the label of
+its tile) and `#+TADIDY_ICON` (the drawing of its tile). The room has
+`TADIDY_DECOR`, `TADIDY_WIDTH` and `TADIDY_TEMPLATE` (the name of the
+file without `.org`).
+
+```org
+#+TITLE: Chambre
+#+TADIDY_ICON: home-lit
+* Chambre
+:PROPERTIES:
+:TADIDY_DECOR: rose
+:TADIDY_WIDTH: 1100
+:TADIDY_TEMPLATE: chambre
+:END:
+** Lit
+:PROPERTIES:
+:TADIDY_X: 640
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-lit
+:END:
+```
+
+- Tadidy has 8 templates in `templates/`: `chambre`, `salon`,
+  `cuisine`, `salle-de-bain`, `bureau`, `jardin`, `entree` and `vide`
+  (an empty room). Each one has 7 or 8 objects (furniture and small
+  things), from the left to the right, and no memory.
+- Your templates are in `tadidy-room-templates-directory`
+  (`~/.emacs.d/tadidy/templates/` by default). A file of yours with the
+  same name replaces the template of Tadidy.
+- « Nouvelle pièce… » shows a tile for each template, then the field
+  Titre (title). The title is the title of the template, with « 2 »,
+  « 3 »… when the palace has a room with this title. It follows the
+  tile while you do not change it. « Créer » copies the room of the
+  template at the end of the palace, with your title, in one undo
+  step: toast « Pièce créée : Chambre ». Then the character goes to
+  the new room. Move, delete or change its objects as other objects.
+- « Enregistrer comme modèle… » writes the room in
+  `tadidy-room-templates-directory`, in a file with the title of the
+  room in lower case, with dashes. The memories (the headings of level
+  3 or more) do not go in the template. When the file exists, a panel
+  asks first. Toast « Modèle enregistré : Salon ». The template shows
+  in « Nouvelle pièce… » at once.
 
 ### Build the palace, numbers and red thread
 
-The objects are the landmarks of the path. Their order is the order of
-the file: the rooms in their order, then the objects of each room in
-their order. The number of an object is its rank in all the palace,
-from 1 to n. A small red disc shows it near the top left corner of the
-object. The red thread is a dashed line, with a head, from an object
-to the next one, through the rooms. It shows on the photo of a room
-too.
+The path goes through the landmarks: the objects with a memory. Their
+order is the order of the file: the rooms in their order, then the
+objects of each room in their order. The number of a landmark is its
+rank among the landmarks of all the palace, from 1 to n. An object
+without a memory has no number, no place on the red thread, and the
+review and the walk skip it. A small red disc shows the number near
+the top left corner of the object. The red thread is a dashed line,
+with a head, from a landmark to the next one, through the rooms. It
+shows on the photo of a room too.
 
 The mode Construire puts objects with no panel. A bar of tiles shows
-at the bottom of the screen, in three groups with a space between
-them: the furniture (Socle, Lampe, Cristal, Rocher); then « Pastille »
-(a pin), the twelve objects of the palace, the first images of your
-library and « Importer une image… » (import an image); then « Fond de
-la pièce… » (background of the room). The pointer on a tile gives its
-name in the echo area.
+at the bottom of the screen: the tile of the category (its name is
+above it), the drawings of the category, « Importer une image… »
+(import an image), then, after a space, « Fond de la pièce… »
+(background of the room). The pointer on a tile gives its name in the
+echo area.
 
-- A pin is a flat disc with a ring, easy to see on a light or a dark
-  photo (`TADIDY_ASSET: palace-pin`). It stays where you put it, also
-  in the middle of the wall: no pedestal, no nail, no chain. It is a
-  mark on the photo of the room.
+- A click on the tile of the category opens the menu of the
+  categories: the categories of the catalogue and « Mes images » (the
+  images of your library). The choice stays for the session. In a room
+  of a template, the bar starts with the category of the template;
+  else with « Palais ».
+- A pin (« Pastille ») is a flat disc with a ring, easy to see on a
+  light or a dark photo (`TADIDY_ASSET: palace-pin`). It is a drawing
+  of the wall: it stays where you put it, with no nail and no chain.
 - A new object goes in its room, after the last object of the room
-  that is at its left: the path goes from the left to the right.
-- A piece of furniture from a tile has `TADIDY_FURNITURE: t` and stands
-  on the floor. Toast « Meuble posé : Socle ».
+  that is at its left. Toast « Objet posé : Vase ».
 - « Importer une image… » asks for an image file (SVG or PNG), keeps a
   copy in your library, adds its tile to the bar and arms the stamp
-  with it. The next click in a room puts it as a landmark
+  with it. The next click in a room puts it as an object
   (`TADIDY_IMAGE`).
 - « Fond de la pièce… » puts an image on all the wall of the room of
   the player: it asks for an image file (SVG, PNG, and JPEG when
@@ -1028,7 +1102,8 @@ name in the echo area.
 |---|---|---|
 | `E`, or right click on the background then « Construire », or the button Construire of the bar at the top right | Mode Construire: on, off | |
 | Click a tile | The tile is highlighted: the stamp is armed. A click on the same tile again disarms it | |
-| Click in a room, stamp armed | New object at this point, with no panel: its title and its drawing are those of the tile. The stamp stays armed. Toast « Repère posé : Vase » (« Meuble posé : Socle » for a piece of furniture), one undo step | `org-insert-heading`, `org-set-property` |
+| Click the tile of the category | The menu of the categories: choose the drawings of the bar | |
+| Click in a room, stamp armed | New object at this point, with no panel: its title and its drawing are those of the tile, its place the place of the drawing. The stamp stays armed. Toast « Objet posé : Vase », one undo step | `org-insert-heading`, `org-set-property` |
 | Click « Importer une image… » | Read an image file, copy it to the library and arm its tile | |
 | Click « Fond de la pièce… » | Put an image on all the wall of the room, or remove it | `org-set-property` |
 | Drag the grip of a room | Change its width, written at the release (`TADIDY_WIDTH`) | `org-set-property` |
@@ -1036,7 +1111,7 @@ name in the echo area.
 | Drag an object | Move it, as out of the mode | `org-set-property` |
 | `Delete` on the selected object | Delete it with its subtree (its memory too), one undo step | `org-cut-subtree` |
 | `Escape`, or right click | Disarm the stamp; `Escape` with no stamp ends the mode Construire (not the palace) | |
-| Right click on the background, « Changer l'ordre » (mode Construire) | Each click on an object gives it the next number, which shows at once. `RET` or `Escape` writes the order in one undo step: in each room, the clicked objects first, in the order of the clicks, then the other objects in their order. An object stays in its room | `org-move-subtree-up`, `org-move-subtree-down` |
+| Right click on the background, « Changer l'ordre » (mode Construire) | Each click on an object (with or without a memory) gives it the next number, which shows at once. `RET` or `Escape` writes the order in one undo step: in each room, the clicked objects first, in the order of the clicks, then the other objects in their order. An object stays in its room | `org-move-subtree-up`, `org-move-subtree-down` |
 | `F`, or right click on the background then « Fil rouge », or the button Fil rouge | Show or hide the red thread and the numbers | |
 
 Out of the mode Construire, the double click and « Nouvel objet… »
@@ -1045,14 +1120,14 @@ object too.
 
 ### Memories on the landmarks
 
-A memory is the first subheading (level 3) of a landmark: its title is
+A memory is the first subheading (level 3) of an object: its title is
 what you want to keep in mind. Its property `TADIDY_IMAGE` is its image
 (optional), and the first line of its body is its note (optional). The
-other subheadings of the landmark do not count. A landmark without a
-memory is a plain landmark.
+other subheadings of the object do not count. An object with a memory
+is a landmark: a step of the path.
 
 ```org
-** Canapé                        <- landmark
+** Canapé                        <- object, a landmark with its memory
 *** Acheter du lait              <- memory
 :PROPERTIES:
 :TADIDY_IMAGE: ~/images/vache.png
@@ -1063,28 +1138,27 @@ Au rayon frais, à gauche.
 - The image of a memory is on a small card with a red tack, on the top
   of its landmark: 60 % of the width of the landmark, 48 units at
   least.
-- The number of a landmark with a memory has a full dot after the
-  digits: you see the empty landmarks at once.
+- The number of a landmark has a full dot after the digits.
 - The popover of a landmark gives « 3 · Canapé », then the memory and
-  its note. Without a memory: « Aucun souvenir · double clic pour en
-  déposer un ».
-- A landmark opens no workshop: its subheadings are its memory.
+  its note. An object without a memory gives its title and « Aucun
+  souvenir · double clic pour en déposer un ».
+- An object opens no workshop: its subheadings are its memory.
 
 | Key or gesture | Action | Org command |
 |---|---|---|
-| Double click on a landmark, `RET` on it, or right click and « Souvenir… » | The panel « Souvenir »: « Ce que je retiens » (the title, necessary), « Note », and the tiles « Image » (the images of your library, « Image personnelle… », « Aucune »). « Enregistrer » (`RET`) writes the memory in one undo step. « Retirer le souvenir » deletes its subtree | `org-insert-subheading`, `org-set-property` |
-| Drop an image file on a landmark | The image of its memory (a copy in your library). A landmark without a memory gets one, with the name of the file as title | `org-set-property` |
-| Right click on the background, « Remplir depuis Org… » | A panel with a search field: choose an Org entry of your agenda files (« Fichier › Parent › Titre »). Its direct subheadings, else the items of its first list, become the memories of the landmarks 1, 2, 3… in the order of the path. A memory that exists is replaced. More elements than landmarks: the toast gives « 12 éléments, 9 repères : 3 non placés ». Less: the next landmarks keep their memory. One undo step | `org-insert-subheading` |
-| Right click on the background, « Vider les souvenirs » | Delete all the memories (all the subheadings of the landmarks). The landmarks stay. One undo step | `org-cut-subtree` |
+| Double click on an object, `RET` on it, or right click and « Souvenir… » | The panel « Souvenir »: « Ce que je retiens » (the title, necessary), « Note », and the tiles « Image » (the images of your library, « Image personnelle… », « Aucune »). « Enregistrer » (`RET`) writes the memory in one undo step. « Retirer le souvenir » deletes its subtree | `org-insert-subheading`, `org-set-property` |
+| Drop an image file on an object | The image of its memory (a copy in your library). An object without a memory gets one, with the name of the file as title | `org-set-property` |
+| Right click on the background, « Remplir depuis Org… » | A panel with a search field: choose an Org entry of your agenda files (« Fichier › Parent › Titre »). Its direct subheadings, else the items of its first list, become the memories of the objects, in the order of the file, with or without a memory. A memory that exists is replaced. More elements than objects: the toast gives « 12 éléments, 9 objets : 3 non placés ». Less: the next objects keep their memory. One undo step | `org-insert-subheading` |
+| Right click on the background, « Vider les souvenirs » | Delete all the memories (all the subheadings of the objects). The objects stay. One undo step | `org-cut-subtree` |
 
-The simple click on a landmark moves the character to it, and a drag
-moves the landmark: the panel « Souvenir » is on the double click.
+The simple click on an object moves the character to it, and a drag
+moves the object: the panel « Souvenir » is on the double click.
 
 ### Review the palace
 
 The review goes along the path again, with the memories hidden. The
-camera goes from landmark to landmark in the order of the path, and
-skips the landmarks without a memory. On each landmark, a card turned
+camera goes from landmark to landmark in the order of the path: the
+objects without a memory are not steps. On each landmark, a card turned
 over (with a small « ? ») hides the memory and its image. The bubble
 gives « 3 · Canapé » and « Que retenez-vous ici ? ». Find the memory,
 then show it: the card shows its image, and a small panel on the card
@@ -1139,7 +1213,7 @@ has the badge of the clock, and its bubble says « Révision du palais ·
 ### Palace of the day
 
 The palace of the day helps you keep the plan of the day in mind
-without the agenda. The tasks of the day go on the landmarks of a
+without the agenda. The tasks of the day go on the objects of a
 palace, in the order of their time. Then you walk through the palace.
 
 - Right click on a day, then « Ranger la journée dans le palais » (Put
@@ -1155,13 +1229,13 @@ palace, in the order of their time. Then you walk through the palace.
 - The memories are the entries of the day in the order of their time,
   then the entries without a time: « 09:30 Appeler Rado », or the title
   only. The done entries and the entry of the palace do not count.
-- The landmark 1 gets the first entry, and so on, as « Remplir depuis
-  Org… ». The memories are copies: the entries of the agenda do not
+- The first object gets the first entry, and so on, as « Remplir
+  depuis Org… ». The memories are copies: the entries of the agenda do not
   change. One undo step.
 - Then the character enters the palace and the free walk starts. The
-  toast says « Journée rangée : 6 tâches sur 9 repères » (Day put away:
-  6 tasks on 9 landmarks). With more entries than landmarks: « Journée
-  rangée : 9 tâches sur 12 · 3 sans repère » (3 without a landmark).
+  toast says « Journée rangée : 6 tâches sur 9 objets » (Day put away:
+  6 tasks on 9 objects). With more entries than objects: « Journée
+  rangée : 9 tâches sur 12 · 3 sans objet » (3 without an object).
 
 ### Decor of the rooms of the palace
 
@@ -1186,7 +1260,7 @@ room. To read the palace writes nothing.
   only when the image or the size of the wall changes.
 - An arch in a wall of cream marble is between two rooms.
 - No decor puts things on the floor in front of the wall: pedestals,
-  lamps, crystals and rocks are furniture, that you put in the mode
+  lamps, crystals and rocks are objects, that you put in the mode
   Construire.
 - The texts at the top and at the bottom of the screen have an
   outline: you can read them on a light decor and on a dark decor.
@@ -1934,6 +2008,7 @@ SVG or PNG formats. For the dark theme, `NAME-dark.svg` replaces
 | `tadidy-reminder-minutes` | 10 | Minutes before an entry with a time when a toast reminds it. Nil: no reminder |
 | `tadidy-day-palace` | nil | File of the palace of the day. Nil: the panel « Palais du jour » at the first use, see [Palace of the day](#palace-of-the-day) |
 | `tadidy-rooms-directory` | `tadidy/` in `org-directory` | Directory of the Org files of the rooms: a door for each one in the sewer, see [Secret rooms](#secret-rooms) |
+| `tadidy-room-templates-directory` | `~/.emacs.d/tadidy/templates/` | Directory of your room templates of the palace: a file replaces the template of Tadidy with the same name, see [Room templates](#room-templates) |
 | `tadidy-key-hold` | 0.12 | With no key tracking: seconds that a key stays held after a repeat |
 | `tadidy-key-repeat-delay` | 0.45 | With no key tracking: repeat delay of the keyboard in seconds, when `xset` does not answer |
 | `rary-ambient-fps` | 12 | rary option: maximum frames per second of the animated objects at rest. 0 stops them |

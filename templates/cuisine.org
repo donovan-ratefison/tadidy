@@ -1,0 +1,50 @@
+#+TITLE: Cuisine
+#+TADIDY_ICON: home-cuisiniere
+* Cuisine
+:PROPERTIES:
+:TADIDY_DECOR: jade
+:TADIDY_WIDTH: 1000
+:TADIDY_TEMPLATE: cuisine
+:END:
+** Réfrigérateur
+:PROPERTIES:
+:TADIDY_X: 120
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-frigo
+:END:
+** Cuisinière
+:PROPERTIES:
+:TADIDY_X: 250
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-cuisiniere
+:END:
+** Bouilloire
+:PROPERTIES:
+:TADIDY_X: 250
+:TADIDY_Y: -105
+:TADIDY_ASSET: home-bouilloire
+:END:
+** Placard mural
+:PROPERTIES:
+:TADIDY_X: 330
+:TADIDY_Y: -330
+:TADIDY_ASSET: home-placard
+:END:
+** Évier
+:PROPERTIES:
+:TADIDY_X: 400
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-evier
+:END:
+** Table
+:PROPERTIES:
+:TADIDY_X: 640
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-table
+:END:
+** Chaise
+:PROPERTIES:
+:TADIDY_X: 790
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-chaise
+:END:

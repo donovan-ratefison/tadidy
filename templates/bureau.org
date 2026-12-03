@@ -1,0 +1,50 @@
+#+TITLE: Bureau
+#+TADIDY_ICON: home-bureau
+* Bureau
+:PROPERTIES:
+:TADIDY_DECOR: bibliotheque
+:TADIDY_WIDTH: 1000
+:TADIDY_TEMPLATE: bureau
+:END:
+** Classeur
+:PROPERTIES:
+:TADIDY_X: 120
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-classeur
+:END:
+** Livres
+:PROPERTIES:
+:TADIDY_X: 120
+:TADIDY_Y: -150
+:TADIDY_ASSET: palace-obj-livres
+:END:
+** Bureau
+:PROPERTIES:
+:TADIDY_X: 330
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-bureau
+:END:
+** Ordinateur
+:PROPERTIES:
+:TADIDY_X: 330
+:TADIDY_Y: -95
+:TADIDY_ASSET: home-ordinateur
+:END:
+** Tableau
+:PROPERTIES:
+:TADIDY_X: 330
+:TADIDY_Y: -380
+:TADIDY_ASSET: palace-obj-tableau
+:END:
+** Lampe de bureau
+:PROPERTIES:
+:TADIDY_X: 400
+:TADIDY_Y: -95
+:TADIDY_ASSET: home-lampe-bureau
+:END:
+** Chaise de bureau
+:PROPERTIES:
+:TADIDY_X: 540
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-chaise-bureau
+:END:

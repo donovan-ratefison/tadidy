@@ -19,14 +19,14 @@
 (require 'tadidy)
 
 (defun tadidy-lot-d-test--palace (n)
-  "Return the text of a palace with N landmarks in one room."
+  "Return the text of a palace with N objects in one room."
   (concat "#+TITLE: Maison\n#+TADIDY_ROOM: palace\n* Salon\n"
           (mapconcat (lambda (i) (format "** Repère %d\n:PROPERTIES:\n:TADIDY_X: %d\n:TADIDY_Y: 0\n:END:\n"
                                          i (* 120 i)))
                      (number-sequence 1 n) "")))
 
 (defmacro tadidy-lot-d-test--with-palace (n &rest body)
-  "Run BODY in the game with a palace of N landmarks, the file `room'.
+  "Run BODY in the game with a palace of N objects, the file `room'.
 The agenda has the entry of the palace at 08:00 on the fixture day."
   (declare (indent 1))
   `(tadidy-rooms2-test--with-room "maison.org" (tadidy-lot-d-test--palace ,n)
@@ -40,8 +40,8 @@ The agenda has the entry of the palace at 08:00 on the fixture day."
   "The titles of the fixture day: no « Rapport » (done), no palace entry.")
 
 (defun tadidy-lot-d-test--memories (room)
-  "Return the memories of the palace ROOM, in the order of the path."
-  (mapcar (lambda (o) (plist-get (plist-get o :memory) :title)) (tadidy--palace-landmarks room)))
+  "Return the memories of the objects of the palace ROOM, in the order of the file."
+  (mapcar (lambda (o) (plist-get (plist-get o :memory) :title)) (tadidy--palace-objects room)))
 
 (ert-deftest tadidy-lot-d-test-titles ()
   (tadidy-lot-d-test--with-palace 3
@@ -126,9 +126,9 @@ The agenda has the entry of the palace at 08:00 on the fixture day."
                           (tadidy-test--labels 'do))))
       (cl-letf (((symbol-function 'tadidy-walk) (lambda () (cl-incf walks))))
         (tadidy-test--press 'run 'do 'tidy))
-      ;; The memories: the 8 titles on the landmarks 1 to 8, landmark 9 empty.
+      ;; The memories: the 8 titles on the objects 1 to 8, object 9 empty.
       (should (equal (append tadidy-lot-d-test--titles '(nil)) (tadidy-lot-d-test--memories room)))
-      (should (equal "Journée rangée : 8 tâches sur 9 repères" (tadidy-test--toast)))
+      (should (equal "Journée rangée : 8 tâches sur 9 objets" (tadidy-test--toast)))
       ;; The player is in the palace, and the free walk started.
       (should (eq 'palace (plist-get (car tadidy--places) :kind)))
       (should (= 1 walks))
@@ -146,7 +146,7 @@ The agenda has the entry of the palace at 08:00 on the fixture day."
       (tadidy--tidy-day tadidy-test--date))
     (should (equal (seq-take tadidy-lot-d-test--titles 3) (tadidy-lot-d-test--memories room)))
     ;; The toast gives the titles that are not put.
-    (should (equal "Journée rangée : 3 tâches sur 8 · 5 sans repère" (tadidy-test--toast)))))
+    (should (equal "Journée rangée : 3 tâches sur 8 · 5 sans objet" (tadidy-test--toast)))))
 
 (ert-deftest tadidy-lot-d-test-morning ()
   (tadidy-lot-d-test--with-palace 9

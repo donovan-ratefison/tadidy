@@ -5,8 +5,8 @@
 ;;; Commentary:
 
 ;; ERT tests of the mode Construire of the memory palace: the tile
-;; bar, the objects put with a tile (their place in Org by x), the pin
-;; with no hold, the numbers and the red thread through the rooms, the
+;; bar, the objects put with a tile (their place in Org by x), a
+;; drawing on the wall with no hold, the numbers and the red thread through the rooms, the
 ;; switch Fil rouge in the state, the new order of the path, the delete
 ;; of an object with its memory, the photo of a room, and the first
 ;; room of a new palace.  Run with "make test", after
@@ -34,14 +34,16 @@
 :TADIDY_X: 600
 :TADIDY_Y: 0
 :END:
+*** Appeler le plombier
 * Cuisine
 ** Four
 :PROPERTIES:
 :TADIDY_X: 300
 :TADIDY_Y: 0
 :END:
+*** Préchauffer
 "
-  "The palace of the tests: two rooms, three objects, a memory on Canapé.")
+  "The palace of the tests: two rooms, three objects, each one with a memory.")
 
 (defmacro tadidy-lot-a-test--with-palace (&rest body)
   "Run BODY in the palace of `tadidy-lot-a-test--palace', in the mode Construire.
@@ -91,8 +93,9 @@ with its tip on the edge of its object."
   (tadidy-rooms-test--with-game
     (let ((palace (tadidy--create-room "Maison" 'palace))
           (district (tadidy--create-room "Projet" 'district)))
-      (should (equal "#+TITLE: Maison\n#+TADIDY_ROOM: palace\n* Entrée\n"
-                     (with-temp-buffer (insert-file-contents palace) (buffer-string))))
+      ;; The first room is the room of the template « entree »: see tadidy-palace-home-test.
+      (should (string-prefix-p "#+TITLE: Maison\n#+TADIDY_ROOM: palace\n* Entrée\n:PROPERTIES:\n"
+                               (with-temp-buffer (insert-file-contents palace) (buffer-string))))
       ;; A district has no room.
       (should (equal "#+TITLE: Projet\n#+TADIDY_ROOM: district\n"
                      (with-temp-buffer (insert-file-contents district) (buffer-string))))
@@ -107,10 +110,10 @@ with its tip on the edge of its object."
 
 (ert-deftest tadidy-lot-a-test-tiles-and-keys ()
   (tadidy-lot-a-test--with-palace
-    ;; The tiles: the furniture, Pastille, the 12 objects, Fond de la pièce… at the end.
+    ;; The tiles: the category Palais, its 17 drawings, Fond de la pièce… at the end.
     (let ((labels (mapcar #'car (delq nil (tadidy--build-tiles)))))
-      (should (equal "Pastille" (nth 4 labels)))
-      (should (equal (mapcar #'car tadidy--palace-objects) (seq-subseq labels 5 17)))
+      (should (equal "Palais" (car labels)))
+      (should (equal (mapcar #'car (cdr (assoc "Palais" tadidy--palace-catalogue))) (seq-subseq labels 1 18)))
       (should (equal "Fond de la pièce…" (car (last labels)))))
     ;; The HUD has the tiles, a box for each tile, and the help line of the mode.
     (should (= (length (delq nil (tadidy--build-tiles))) (length tadidy--tile-boxes)))
@@ -119,7 +122,7 @@ with its tip on the edge of its object."
     (should (string-prefix-p "clic sur une tuile, puis dans la pièce : poser" (tadidy--place-help-line)))
     (should (string-suffix-p "Suppr : retirer · Échap : fin" (tadidy--place-help-line)))
     ;; A press on a tile arms it, a press again disarms it.
-    (let ((vase (nth 4 (nth 6 tadidy--tile-boxes))))
+    (let ((vase (nth 4 (nth 4 tadidy--tile-boxes))))
       (tadidy--tile-press vase)
       (should (equal "Vase" (car tadidy--tile)))
       (should (string-prefix-p "Tampon : Vase · " (tadidy--place-help-line)))
@@ -161,7 +164,7 @@ with its tip on the edge of its object."
       (tadidy--stamp-at (+ salon 350) -40)
       (should (string-search "*** Acheter du lait\n** Vase\n:PROPERTIES:\n:TADIDY_X: 350\n:TADIDY_Y: 0\n:TADIDY_ASSET: palace-obj-vase\n:END:\n** Horloge"
                              (tadidy-rooms2-test--text room)))
-      (should (equal "Repère posé : Vase" (tadidy-test--toast)))
+      (should (equal "Objet posé : Vase" (tadidy-test--toast)))
       ;; The tile stays armed: a Livres at x 50 goes first.
       (should (equal "Vase" (car tadidy--tile)))
       (tadidy-lot-a-test--tile "Livres")
@@ -169,7 +172,7 @@ with its tip on the edge of its object."
       (should (string-search "* Salon\n** Livres\n" (tadidy-rooms2-test--text room)))
       ;; At the right of all: the last object of the room.
       (tadidy--stamp-at (+ salon 650) -30)
-      (should (string-match-p "TADIDY_X: 600\n:TADIDY_Y: 0\n:END:\n\\*\\* Livres\n:PROPERTIES:\n:TADIDY_X: 650"
+      (should (string-match-p "TADIDY_X: 600\n:TADIDY_Y: 0\n:END:\n\\*\\*\\* Appeler le plombier\n\\*\\* Livres\n:PROPERTIES:\n:TADIDY_X: 650"
                               (tadidy-rooms2-test--text room)))
       (should (equal '("Livres" "Canapé" "Vase" "Horloge" "Livres" "Four") (tadidy-rooms2-test--objects)))
       ;; One undo step for each object.
@@ -180,10 +183,11 @@ with its tip on the edge of its object."
 
 (ert-deftest tadidy-lot-a-test-pin ()
   (let ((world (tadidy--world-of '(:platforms ((100 -80 70))))))
-    ;; A pin stays where it is: in the middle of the wall, near the floor, near the ceiling.
-    (should (equal '(pin . -300) (tadidy--palace-hold world 500 -300 44 -760 t)))
-    (should (equal '(pin . -10) (tadidy--palace-hold world 500 -10 44 -760 t)))
-    (should (equal '(pin . -716) (tadidy--palace-hold world 500 -900 44 -760 t))))
+    ;; A pin (a drawing of the wall) stays where it is: in the middle
+    ;; of the wall, near the floor, near the ceiling.
+    (should (equal '(fixed . -300) (tadidy--palace-hold world 500 -300 44 -760 'palace-pin)))
+    (should (equal '(fixed . -10) (tadidy--palace-hold world 500 -10 44 -760 'palace-pin)))
+    (should (equal '(fixed . -716) (tadidy--palace-hold world 500 -900 44 -760 'palace-pin))))
   (should (equal '(44 . 44) (tadidy--size 'palace-pin nil)))
   (should (string-suffix-p "-dark.svg" (tadidy-asset-file 'palace-pin t)))
   (tadidy-lot-a-test--with-palace
@@ -194,7 +198,7 @@ with its tip on the edge of its object."
       (should (string-search "** Pastille\n:PROPERTIES:\n:TADIDY_X: 400\n:TADIDY_Y: -278\n:TADIDY_ASSET: palace-pin\n"
                              (tadidy-rooms2-test--text room)))
       (let ((pin (tadidy-rooms-test--item "Pastille")))
-        (should (eq 'pin (plist-get (tadidy--item pin) :hang)))
+        (should (eq 'fixed (plist-get (tadidy--item pin) :hang)))
         (should (equal (cons (+ salon 400) -278) (tadidy-rooms2-test--foot pin)))
         ;; No nail, no wire, no chain.
         (should-not (seq-some (lambda (d) (and (eq 'line (nth 1 d)) (not (eq 'front (car d))))) rary--decor))
@@ -217,9 +221,13 @@ with its tip on the edge of its object."
            (it (tadidy--item (plist-get (rary-node-data badge) :of))))
       (should (= (rary-node-x badge) (- (plist-get it :x) 8)))
       (should (= (rary-node-y badge) (- (plist-get it :y) 8))))
-    ;; A new object between two: the numbers after it go up by one.
+    ;; A new object between two, without a memory: no number, the numbers stay.
     (tadidy-lot-a-test--tile "Globe")
     (tadidy--stamp-at (+ (tadidy-lot-a-test--x0 "Salon") 350) -40)
+    (should (equal '((1 . "Canapé") (2 . "Horloge") (3 . "Four")) (tadidy-lot-a-test--numbers)))
+    ;; With a memory, it has its number, and the numbers after it go up by one.
+    (tadidy--put-memory (plist-get (tadidy--item (tadidy-rooms-test--item "Globe")) :marker) "Voyage" nil 'current
+                        "Souvenir : Voyage")
     (should (equal '((1 . "Canapé") (2 . "Globe") (3 . "Horloge") (4 . "Four")) (tadidy-lot-a-test--numbers)))
     ;; The badge of 12 is wider than the badge of 1.
     (should (string-search "viewBox=\"0 0 32 24\""
@@ -259,7 +267,7 @@ with its tip on the edge of its object."
       (tadidy--reorder-start)
       ;; No number before the first click.
       (should-not (tadidy-lot-a-test--numbers))
-      (should (string-prefix-p "clic sur les repères dans l'ordre du chemin" (tadidy--place-help-line)))
+      (should (string-prefix-p "clic sur les objets dans l'ordre du chemin" (tadidy--place-help-line)))
       (should (eq 'tadidy-reorder-end (key-binding (kbd "RET"))))
       ;; The clicks: Four, then Horloge.  The numbers show as they come.
       (tadidy--reorder-add (tadidy-rooms-test--item "Four"))
@@ -273,7 +281,7 @@ with its tip on the edge of its object."
       (should-not tadidy--reorder)
       (should-not (eq 'tadidy-reorder-end (key-binding (kbd "RET"))))
       (should (equal "Ordre du chemin changé" (tadidy-test--toast)))
-      (should (string-search "* Salon\n** Horloge\n:PROPERTIES:\n:TADIDY_X: 600\n:TADIDY_Y: 0\n:END:\n** Canapé\n:PROPERTIES:\n:TADIDY_X: 100\n:TADIDY_Y: 0\n:END:\n*** Acheter du lait\n* Cuisine\n** Four\n"
+      (should (string-search "* Salon\n** Horloge\n:PROPERTIES:\n:TADIDY_X: 600\n:TADIDY_Y: 0\n:END:\n*** Appeler le plombier\n** Canapé\n:PROPERTIES:\n:TADIDY_X: 100\n:TADIDY_Y: 0\n:END:\n*** Acheter du lait\n* Cuisine\n** Four\n"
                              (tadidy-rooms2-test--text room)))
       (should (equal '((1 . "Horloge") (2 . "Canapé") (3 . "Four")) (tadidy-lot-a-test--numbers)))
       ;; One undo step.

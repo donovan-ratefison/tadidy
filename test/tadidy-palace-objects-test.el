@@ -71,12 +71,16 @@
       (should (= 0 (cdr (tadidy-rooms2-test--foot (funcall key)))))
       (should-not (plist-get (tadidy--item (funcall key)) :hang)))))
 
+(defun tadidy-palace-objects-test--palace ()
+  "Return the drawings of the category « Palais » of `tadidy--palace-catalogue'."
+  (cdr (assoc "Palais" tadidy--palace-catalogue)))
+
 (ert-deftest tadidy-palace-objects-test-assets ()
-  (should (= 12 (length tadidy--palace-objects)))
-  (should (equal '("Buste" "Vase" "Plante" "Livres" "Horloge" "Clé" "Coffre" "Globe" "Tableau"
-                   "Bougeoir" "Miroir" "Lanterne")
-                 (mapcar #'car tadidy--palace-objects)))
-  (pcase-dolist (`(,_ ,asset) tadidy--palace-objects)
+  (should (= 17 (length (tadidy-palace-objects-test--palace))))
+  (should (equal '("Socle" "Lampadaire" "Buste" "Vase" "Plante" "Livres" "Horloge" "Clé" "Coffre" "Globe"
+                   "Tableau" "Bougeoir" "Miroir" "Lanterne" "Pastille" "Cristal" "Rocher")
+                 (mapcar #'car (tadidy-palace-objects-test--palace))))
+  (pcase-dolist (`(,_ ,asset) (tadidy-palace-objects-test--palace))
     (should (tadidy-asset-file asset))
     (should (string-suffix-p "-dark.svg" (tadidy-asset-file asset t)))
     (should (assq asset tadidy--asset-size)))
@@ -94,9 +98,9 @@
       (should (equal "Nouvel objet" (plist-get (rary-panel) :title)))
       (should (equal "Bibliothèque" (plist-get (rary-panel) :subtitle)))
       (should (equal '(340 570) (plist-get (rary-panel) :columns)))
-      ;; The tiles: the objects of the palace, then Image personnelle… and Par défaut.
+      ;; The tiles: the drawings of the category, then Image personnelle… and Par défaut.
       (let ((options (plist-get (tadidy-test--item 'drawing) :options)))
-        (should (equal (append (mapcar #'car tadidy--palace-objects) '("Image personnelle…" "Par défaut"))
+        (should (equal (append (mapcar #'car (tadidy-palace-objects-test--palace)) '("Image personnelle…" "Par défaut"))
                        (mapcar (lambda (o) (plist-get o :label)) options)))
         (dolist (o options)
           (unless (eq 'image (plist-get o :value))
@@ -111,7 +115,7 @@
       (should (equal tadidy-rooms2-test--palace (tadidy-rooms2-test--text room)))
       ;; Créer: the title, the note, the drawing and the size in one undo step.
       (tadidy-test--press 'create 'title "Lanterne de grand-mère" 'note "Le soir de la panne"
-                          'drawing (assoc "Lanterne" tadidy--palace-objects) 'size 1.4)
+                          'drawing (assoc "Lanterne" (tadidy-palace-objects-test--palace)) 'size 1.4)
       (should (string-search
                (concat "** Livre rouge\n** Lanterne de grand-mère\n:PROPERTIES:\n:TADIDY_X: 300\n"
                        ":TADIDY_Y: -400\n:TADIDY_ASSET: palace-obj-lanterne\n:TADIDY_SCALE: 1.4\n:END:\n"
@@ -121,7 +125,8 @@
       (let ((it (tadidy--item (tadidy-rooms-test--item "Lanterne de grand-mère"))))
         (should (eq 'palace-obj-lanterne (plist-get it :asset)))
         (should (equal "Le soir de la panne" (plist-get it :subtitle)))
-        (should (eq 'wall (plist-get it :hang))))
+        ;; A lantern hangs from the ceiling, at any height.
+        (should (eq 'ceiling (plist-get it :hang))))
       (tadidy-undo)
       (should (equal tadidy-rooms2-test--palace (tadidy-rooms2-test--text room)))
       ;; Near the floor: the new object stands on it.
@@ -149,7 +154,7 @@
       ;; A new title, note and drawing in one undo step.
       (tadidy--object-panel nil nil (tadidy-rooms-test--item "Clé de la cave"))
       (tadidy-test--press 'save 'title "Clé du grenier" 'note "Dans la boîte bleue"
-                          'drawing (assoc "Clé" tadidy--palace-objects))
+                          'drawing (assoc "Clé" (tadidy-palace-objects-test--palace)))
       (should (string-search
                "** Clé du grenier\n:PROPERTIES:\n:TADIDY_ASSET: palace-obj-cle\n:END:\nDans la boîte bleue\n"
                (tadidy-rooms2-test--text room)))

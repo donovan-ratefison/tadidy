@@ -5,7 +5,7 @@
 ;;; Commentary:
 
 ;; ERT tests of the review of the palace: the order of the steps (the
-;; landmarks without a memory are skipped), the hidden memory and its
+;; objects without a memory are skipped), the hidden memory and its
 ;; card turned over, the answers, the panel of the end, the step and
 ;; the date of the next review (all the cases), the choice of the
 ;; entry of the palace (the entry of the player, the search, the
@@ -23,8 +23,9 @@
 
 (defun tadidy-lot-c-test--palace ()
   "Return the text of the palace of the tests.
-Four landmarks: Canapé (a memory with an image and a note), Vase (no
-memory), Horloge (a memory without an image), Four (a memory)."
+Four objects: Canapé (a memory with an image and a note), Vase (no
+memory), Horloge (a memory without an image), Four (a memory).  The
+landmarks are Canapé, Horloge and Four."
   (concat "#+TITLE: Maison
 #+TADIDY_ROOM: palace
 * Salon
@@ -89,8 +90,8 @@ road: BODY enters the palace."
 (ert-deftest tadidy-lot-c-test-steps ()
   (tadidy-lot-c-test--with-palace
     (tadidy-rooms2-test--enter room 'palace)
-    ;; The steps: the order of the path, without Vase.
-    (should (equal '((1 "Acheter du lait") (3 "Appeler le plombier") (4 "Payer la facture"))
+    ;; The steps: the order of the path, without Vase: it has no number.
+    (should (equal '((1 "Acheter du lait") (2 "Appeler le plombier") (3 "Payer la facture"))
                    (mapcar (lambda (s) (list (car s) (nth 2 s)))
                            (tadidy--revise-steps (plist-get tadidy--place-layout :items)))))
     (should (eq 'tadidy-walk (key-binding "P")))
@@ -136,7 +137,7 @@ road: BODY enters the palace."
       (tadidy-revise-show)
       (should-not (tadidy-lot-c-test--card "Horloge"))
       (should (equal (tadidy-rooms-test--item "Horloge") (plist-get (rary-panel) :anchor)))
-      (should (equal "3 · Horloge" (plist-get (rary-panel) :title))))))
+      (should (equal "2 · Horloge" (plist-get (rary-panel) :title))))))
 
 (ert-deftest tadidy-lot-c-test-plan ()
   ;; All « Je savais »: one step up, 5 at most.  One « À revoir »: one step down, 0 at least.

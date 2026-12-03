@@ -1,0 +1,50 @@
+#+TITLE: Salle de bain
+#+TADIDY_ICON: home-baignoire
+* Salle de bain
+:PROPERTIES:
+:TADIDY_DECOR: ardoise
+:TADIDY_WIDTH: 1000
+:TADIDY_TEMPLATE: salle-de-bain
+:END:
+** Baignoire
+:PROPERTIES:
+:TADIDY_X: 170
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-baignoire
+:END:
+** Lavabo
+:PROPERTIES:
+:TADIDY_X: 360
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-lavabo
+:END:
+** Miroir
+:PROPERTIES:
+:TADIDY_X: 360
+:TADIDY_Y: -160
+:TADIDY_ASSET: palace-obj-miroir
+:END:
+** Toilettes
+:PROPERTIES:
+:TADIDY_X: 500
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-toilettes
+:END:
+** Porte-serviette
+:PROPERTIES:
+:TADIDY_X: 620
+:TADIDY_Y: -300
+:TADIDY_ASSET: home-serviette
+:END:
+** Lave-linge
+:PROPERTIES:
+:TADIDY_X: 760
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-lave-linge
+:END:
+** Plante
+:PROPERTIES:
+:TADIDY_X: 760
+:TADIDY_Y: -110
+:TADIDY_ASSET: palace-obj-plante
+:END:

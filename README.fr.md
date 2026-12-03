@@ -910,39 +910,52 @@ ardoise, puis de nouveau crème.
 - Chaque titre de niveau 1 est une pièce. Les pièces sont côte à côte,
   dans l'ordre du fichier, avec une arche entre deux pièces. Une pièce
   sans objet reste visible, vide. Un nouveau palais (« Nouvelle
-  salle… ») a déjà sa première pièce : `* Entrée`. L'enseigne sur son mur, au-dessus
-  des fenêtres, donne son
-  titre sous le pointeur.
-- Chaque titre de niveau 2 est un objet de sa pièce. Son dessin suit
-  les règles de la route (`TADIDY_IMAGE`, `TADIDY_ASSET`, les
+  salle… ») a déjà sa première pièce : la pièce « Entrée » de son
+  modèle, avec ses objets (voir [Modèles de pièce](#modèles-de-pièce)).
+  L'enseigne sur son mur, au-dessus des fenêtres, donne son titre sous
+  le pointeur, et « Pièce · 7 objets · 2 souvenirs » (ses objets et ses
+  souvenirs).
+- Chaque titre de niveau 2 est un objet de sa pièce. Il n'y a qu'une
+  sorte d'objet : une image posée dans la pièce. Son dessin est un
+  dessin de Tadidy (`TADIDY_ASSET`) ou une image personnelle
+  (`TADIDY_IMAGE`) ; sinon il suit les règles de la route (les
   étiquettes, les mots du titre). Une image personnelle a un cadre
-  doré derrière elle. Le popover donne son numéro, son titre et son
-  souvenir (voir [Souvenirs sur les repères](#souvenirs-sur-les-repères)).
+  doré derrière elle. Le popover donne son titre et son souvenir, avec
+  son numéro quand il a un souvenir (voir
+  [Souvenirs sur les repères](#souvenirs-sur-les-repères)).
 - Les propriétés `TADIDY_X` et `TADIDY_Y` gardent la place d'un objet :
   le x de son centre depuis la gauche de sa pièce, et le y de son bas
   (0 est le sol, -80 le haut d'un socle). Un objet sans elles se pose
   sur le sol, à la prochaine place libre de sa pièce (une place tous
   les 200 unités). Tadidy les écrit au premier déplacement de l'objet
   seulement : lire le palais n'écrit rien.
-- Un objet va où vous le lâchez, même au plafond, mais rien ne flotte.
-  Tadidy choisit son accroche quand il dessine la pièce, d'après
-  `TADIDY_Y` seulement :
-  - le bas de l'objet est à moins de 40 unités au-dessus du sol ou d'un
-    socle : il se pose dessus, et `TADIDY_Y` reçoit la hauteur de cette
-    surface ;
-  - sinon, le haut de l'objet est à moins de 160 unités du plafond : il
-    pend du plafond par une chaîne dorée ;
-  - sinon, il est accroché au mur comme un tableau : un clou et un fil
-    en V.
-- Un titre de niveau 2 avec la propriété `TADIDY_FURNITURE: t` est un
-  **meuble** : Socle (`palace-pedestal`), Lampe (`palace-floor-lamp`,
-  avec sa lueur chaude), Cristal (`cave-crystal`) ou Rocher
-  (`cave-rock`). Un meuble se dessine, se glisse et se supprime comme un
-  objet, mais il n'a ni numéro, ni place sur le fil rouge, ni souvenir :
-  la révision et la promenade le sautent. Il se pose toujours sur le
-  sol. Le haut d'un socle est une plateforme : un objet lâché juste
-  au-dessus se pose dessus. Les décors n'ont plus de socles ni de lampe
-  d'office : une pièce neuve est vide.
+- Le dessin donne la place de l'objet. Chaque dessin du catalogue a sa
+  place (voir [Le catalogue](#le-catalogue)) :
+  - `floor` : au sol, toujours (un lit, un canapé, un socle, un arbre).
+    `TADIDY_Y` vaut 0, même après un glisser ;
+  - `wall` : au mur, à la hauteur du dépôt, sans clou ni chaîne (une
+    fenêtre, un placard mural, la pastille) ;
+  - `ceiling` : pendu au plafond par une chaîne dorée, à la hauteur du
+    dépôt (la lanterne) ;
+  - `free` : une image personnelle et les petits objets (un vase, une
+    lampe, une bouilloire). Tadidy choisit son accroche quand il
+    dessine la pièce, d'après `TADIDY_Y` seulement :
+    - le bas de l'objet est à moins de 40 unités au-dessus du sol ou
+      d'une surface : il se pose dessus, et `TADIDY_Y` reçoit la
+      hauteur de cette surface ;
+    - sinon, le haut de l'objet est à moins de 160 unités du plafond :
+      il pend du plafond par une chaîne dorée ;
+    - sinon, il est accroché au mur comme un tableau : un clou et un
+      fil en V.
+- Le dessus de certains dessins est une surface : le lit (55 unités),
+  la table de chevet, la commode, la table basse, la bibliothèque, la
+  cheminée, les meubles de cuisine, la table, le bureau, le socle (80
+  unités) et d'autres. La surface a la largeur de l'objet. Un objet
+  `free` lâché juste au-dessus se pose dessus, et le personnage y
+  marche et y saute. Un objet `floor` ne monte jamais sur une surface.
+- Un ancien fichier avec la propriété `TADIDY_FURNITURE: t` reste bon :
+  Tadidy ne lit plus cette propriété, et l'objet est un objet normal.
+  Les décors ne posent ni socle ni lampe.
 - La propriété `TADIDY_WIDTH` du titre d'une pièce donne sa largeur,
   en unités du monde. La pièce est au moins assez large pour trois
   places et pour son objet le plus à droite, plus 100 unités :
@@ -951,10 +964,9 @@ ardoise, puis de nouveau crème.
 - Le panneau d'objet a deux colonnes. À gauche : Titre (obligatoire)
   et Note (facultative : la première ligne du corps, sous le titre dans
   le popover). À droite : Dessin, Taille (`TADIDY_SCALE`) et le bouton
-  « Gérer mes images… ». Le Dessin propose douze objets du palais
-  (Buste, Vase, Plante, Livres, Horloge, Clé, Coffre, Globe, Tableau,
-  Bougeoir, Miroir, Lanterne, dans `TADIDY_ASSET`), les images de votre
-  bibliothèque, « Image personnelle… » (avec l'interrupteur « Garder
+  « Gérer mes images… ». Le Dessin propose les dessins de la catégorie
+  de la barre de tuiles (voir [Le catalogue](#le-catalogue), dans
+  `TADIDY_ASSET`), les images de votre bibliothèque, « Image personnelle… » (avec l'interrupteur « Garder
   l'image dans ma bibliothèque », dans `TADIDY_IMAGE`) et « Par
   défaut ». Créer écrit tout en une seule étape d'annulation.
 - Le menu d'un objet (clic droit) a « Modifier l'objet… » : le même
@@ -967,48 +979,111 @@ ardoise, puis de nouveau crème.
 
 | Touche ou geste | Action | Commande Org |
 |---|---|---|
-| Glisser un objet dans sa pièce | Le déplacer : il se pose sur le sol ou sur le socle juste au-dessous, sinon il reste à sa hauteur, pendu au plafond ou accroché au mur | `org-set-property` |
+| Glisser un objet dans sa pièce | Le déplacer : la place de son dessin donne son accroche (sol, mur, plafond, ou une surface juste au-dessous) | `org-set-property` |
 | Glisser un objet dans une autre pièce | Le déplacer, et déplacer son sous-arbre sous le titre de cette pièce. Une seule étape d'annulation | `org-cut-subtree`, `org-paste-subtree` |
 | `r`, ou clic droit sur le fond puis « Réviser » | La révision : voir [Réviser le palais](#réviser-le-palais) | `org-schedule` |
-| `P`, ou clic droit sur le fond puis « Promenade libre » | La promenade libre : la caméra parcourt les pièces, s'arrête 1,5 s sur chaque objet dans l'ordre du chemin et montre son popover, avec son souvenir. Tout est visible, rien n'est écrit. Une touche l'arrête | |
+| `P`, ou clic droit sur le fond puis « Promenade libre » | La promenade libre : la caméra parcourt les pièces, s'arrête 1,5 s sur chaque repère (un objet avec souvenir) dans l'ordre du chemin et montre son popover, avec son souvenir. Tout est visible, rien n'est écrit. Une touche l'arrête | |
 | `c` | Nouvel objet à la place du personnage, dans sa pièce : le panneau d'objet | `org-insert-subheading` |
 | Double clic sur le fond, ou clic droit sur le fond puis « Nouvel objet… » | Nouvel objet à ce point, avec la même règle d'accroche | `org-insert-subheading` |
 | Clic droit sur un objet, « Modifier l'objet… » | Le panneau d'objet : titre, note, dessin et taille | `org-edit-headline`, `org-set-property` |
 | Déposer un fichier image sur une pièce | Nouvel objet sous le pointeur, avec cette image | `org-insert-subheading` |
-| Clic droit sur le fond, « Nouvelle pièce… » | Nouveau titre de niveau 1 à la fin du fichier | `org-insert-heading` |
+| Clic droit sur le fond, « Nouvelle pièce… » | Le panneau « Nouvelle pièce » : un modèle de pièce et un titre. La pièce neuve va à la fin du fichier | `org-insert-heading` |
+| Clic droit sur le fond, « Enregistrer comme modèle… » | Enregistrer la pièce sous le pointeur (sinon celle du personnage) comme modèle de pièce, sans ses souvenirs | |
 | `RET`, ou double clic sur un objet | Le panneau « Souvenir » de l'objet (voir plus bas) | `org-insert-subheading` |
 | `t`, `Suppr`, `C-/` | Fait, supprimer, annuler, comme sur la route | `org-todo`, `org-cut-subtree` |
 
-Sautez sur un socle pour vous approcher de son objet.
+Sautez sur un lit, une table ou un socle pour vous approcher de son
+objet.
+
+### Le catalogue
+
+Les dessins du palais sont rangés par catégorie : Chambre, Salon,
+Cuisine, Salle de bain, Bureau, Jardin, Entrée et Palais (les objets du
+palais : socle, lampadaire, buste, vase, plante, livres, horloge, clé,
+coffre, globe, tableau, bougeoir, miroir, lanterne, pastille, cristal,
+rocher). Chaque dessin a son libellé, sa place (`floor`, `wall`,
+`ceiling` ou `free`) et la hauteur de son dessus quand c'est une
+surface. Le pointeur sur une tuile donne son libellé et sa place :
+« Lit : clic, puis clic dans la pièce pour le poser · au sol ».
+
+### Modèles de pièce
+
+Un modèle de pièce est un fichier Org au format d'un palais, avec une
+seule pièce (un titre de niveau 1) et ses objets. Son en-tête a
+`#+TITLE` (le libellé de sa tuile) et `#+TADIDY_ICON` (le dessin de sa
+tuile). La pièce a `TADIDY_DECOR`, `TADIDY_WIDTH` et `TADIDY_TEMPLATE`
+(le nom du fichier sans `.org`).
+
+```org
+#+TITLE: Chambre
+#+TADIDY_ICON: home-lit
+* Chambre
+:PROPERTIES:
+:TADIDY_DECOR: rose
+:TADIDY_WIDTH: 1100
+:TADIDY_TEMPLATE: chambre
+:END:
+** Lit
+:PROPERTIES:
+:TADIDY_X: 640
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-lit
+:END:
+```
+
+- Tadidy livre 8 modèles dans `templates/` : `chambre`, `salon`,
+  `cuisine`, `salle-de-bain`, `bureau`, `jardin`, `entree` et `vide`
+  (une pièce vide). Chacun a 7 ou 8 objets (des meubles et des petits
+  objets), de gauche à droite, et aucun souvenir.
+- Vos modèles sont dans `tadidy-room-templates-directory`
+  (`~/.emacs.d/tadidy/templates/` par défaut). Un fichier à vous de
+  même nom remplace le modèle de Tadidy.
+- « Nouvelle pièce… » montre une tuile par modèle, puis le champ Titre.
+  Le titre est celui du modèle, avec « 2 », « 3 »… quand le palais a
+  déjà une pièce de ce titre. Il suit la tuile tant que vous ne le
+  changez pas. « Créer » copie la pièce du modèle à la fin du palais,
+  avec votre titre, en une étape d'annulation : toast « Pièce créée :
+  Chambre ». Puis le personnage va à la nouvelle pièce. Ses objets se
+  déplacent, se suppriment et se modifient comme les autres.
+- « Enregistrer comme modèle… » écrit la pièce dans
+  `tadidy-room-templates-directory`, dans un fichier au titre de la
+  pièce en minuscules avec des tirets. Les souvenirs (les titres de
+  niveau 3 ou plus) ne vont pas dans le modèle. Si le fichier existe,
+  un panneau demande d'abord. Toast « Modèle enregistré : Salon ». Le
+  modèle apparaît aussitôt dans « Nouvelle pièce… ».
 
 ### Construire le palais, numéros et fil rouge
 
-Les objets sont les repères du chemin. Leur ordre est l'ordre du
-fichier : les pièces dans l'ordre, puis les objets de chaque pièce dans
-l'ordre. Le numéro d'un objet est son rang dans tout le palais, de 1 à
-n. Un petit rond rouge le montre près du coin haut gauche de l'objet.
-Le fil rouge est un trait pointillé, avec une pointe, d'un objet au
-suivant, à travers les pièces. Il passe aussi sur la photo d'une pièce.
+Le chemin passe par les repères : les objets avec souvenir. Leur ordre
+est l'ordre du fichier : les pièces dans l'ordre, puis les objets de
+chaque pièce dans l'ordre. Le numéro d'un repère est son rang parmi
+les repères de tout le palais, de 1 à n. Un objet sans souvenir n'a ni
+numéro ni place sur le fil rouge, et la révision et la promenade le
+sautent. Un petit rond rouge montre le numéro près du coin haut gauche
+de l'objet. Le fil rouge est un trait pointillé, avec une pointe, d'un
+repère au suivant, à travers les pièces. Il passe aussi sur la photo
+d'une pièce.
 
 Le mode Construire pose les objets sans panneau. Une barre de tuiles
-apparaît en bas de l'écran, en trois groupes séparés par un espace :
-les meubles (Socle, Lampe, Cristal, Rocher) ; puis « Pastille », les
-douze objets du palais, les premières images de votre bibliothèque et
-« Importer une image… » ; enfin « Fond de la pièce… ». Le pointeur sur
-une tuile donne son nom dans la zone d'écho.
+apparaît en bas de l'écran : la tuile de la catégorie (son nom est
+au-dessus), les dessins de la catégorie, « Importer une image… »,
+puis, après un espace, « Fond de la pièce… ». Le pointeur sur une
+tuile donne son nom dans la zone d'écho.
 
+- Un clic sur la tuile de la catégorie ouvre le menu des catégories :
+  les catégories du catalogue et « Mes images » (les images de votre
+  bibliothèque). Le choix reste pour la session. Dans une pièce faite
+  d'un modèle, la barre commence par la catégorie du modèle ; sinon par
+  « Palais ».
 - Une pastille est un disque plat avec un anneau, lisible sur une photo
-  claire ou sombre (`TADIDY_ASSET: palace-pin`). Elle reste où vous la
-  posez, même au milieu du mur : pas de socle, pas de clou, pas de
-  chaîne. C'est un repère sur la photo de la pièce.
+  claire ou sombre (`TADIDY_ASSET: palace-pin`). C'est un dessin du
+  mur : elle reste où vous la posez, sans clou ni chaîne.
 - Un objet posé va dans sa pièce, après le dernier objet de la pièce
-  qui est à sa gauche : le chemin va de gauche à droite.
-- Un meuble posé au tampon a `TADIDY_FURNITURE: t` et se pose au sol.
-  Toast « Meuble posé : Socle ».
+  qui est à sa gauche. Toast « Objet posé : Vase ».
 - « Importer une image… » demande un fichier image (SVG ou PNG), en
   garde une copie dans votre bibliothèque, ajoute sa tuile à la barre
   et arme le tampon avec elle. Le clic suivant dans une pièce la pose
-  comme repère (`TADIDY_IMAGE`).
+  comme objet (`TADIDY_IMAGE`).
 - « Fond de la pièce… » met une image sur tout le mur de la pièce du
   personnage : il demande un fichier image (SVG, PNG, et JPEG quand
   ImageMagick ou GraphicsMagick est installé), en garde une copie dans
@@ -1031,7 +1106,8 @@ une tuile donne son nom dans la zone d'écho.
 |---|---|---|
 | `E`, ou clic droit sur le fond puis « Construire », ou le bouton Construire de la barre en haut à droite | Mode Construire : marche, arrêt | |
 | Clic sur une tuile | La tuile est en surbrillance : le tampon est armé. Un nouveau clic sur la même tuile le désarme | |
-| Clic dans une pièce, tampon armé | Nouvel objet à ce point, sans panneau : son titre et son dessin sont ceux de la tuile. Le tampon reste armé. Toast « Repère posé : Vase » (« Meuble posé : Socle » pour un meuble), une étape d'annulation | `org-insert-heading`, `org-set-property` |
+| Clic sur la tuile de la catégorie | Le menu des catégories : choisir les dessins de la barre | |
+| Clic dans une pièce, tampon armé | Nouvel objet à ce point, sans panneau : son titre et son dessin sont ceux de la tuile, sa place celle du dessin. Le tampon reste armé. Toast « Objet posé : Vase », une étape d'annulation | `org-insert-heading`, `org-set-property` |
 | Clic sur « Importer une image… » | Lire un fichier image, le copier dans la bibliothèque et armer sa tuile | |
 | Clic sur « Fond de la pièce… » | Mettre une image sur tout le mur de la pièce, ou la retirer | `org-set-property` |
 | Glisser la poignée d'une pièce | Changer sa largeur, écrite au relâcher (`TADIDY_WIDTH`) | `org-set-property` |
@@ -1039,7 +1115,7 @@ une tuile donne son nom dans la zone d'écho.
 | Glisser un objet | Le déplacer, comme hors du mode | `org-set-property` |
 | `Suppr` sur l'objet sélectionné | Le supprimer avec son sous-arbre (son souvenir aussi), une étape d'annulation | `org-cut-subtree` |
 | `Échap`, ou clic droit | Désarmer le tampon ; `Échap` sans tampon quitte le mode Construire (pas le palais) | |
-| Clic droit sur le fond, « Changer l'ordre » (mode Construire) | Chaque clic sur un objet lui donne le numéro suivant, montré à mesure. `RET` ou `Échap` écrit l'ordre en une étape d'annulation : dans chaque pièce, les objets cliqués d'abord, dans l'ordre des clics, puis les autres dans leur ordre. Un objet ne change pas de pièce | `org-move-subtree-up`, `org-move-subtree-down` |
+| Clic droit sur le fond, « Changer l'ordre » (mode Construire) | Chaque clic sur un objet (avec ou sans souvenir) lui donne le numéro suivant, montré à mesure. `RET` ou `Échap` écrit l'ordre en une étape d'annulation : dans chaque pièce, les objets cliqués d'abord, dans l'ordre des clics, puis les autres dans leur ordre. Un objet ne change pas de pièce | `org-move-subtree-up`, `org-move-subtree-down` |
 | `F`, ou clic droit sur le fond puis « Fil rouge », ou le bouton Fil rouge | Montrer ou cacher le fil rouge et les numéros | |
 
 Hors du mode Construire, le double clic et « Nouvel objet… » gardent le
@@ -1047,14 +1123,14 @@ panneau d'objet. `M-↑` et `M-↓` changent aussi l'ordre d'un objet.
 
 ### Souvenirs sur les repères
 
-Un souvenir est le premier sous-titre (niveau 3) d'un repère : son
+Un souvenir est le premier sous-titre (niveau 3) d'un objet : son
 titre est ce que vous voulez retenir. Sa propriété `TADIDY_IMAGE` est
 son image (facultative), la première ligne de son corps est sa note
-(facultative). Les autres sous-titres du repère ne comptent pas. Un
-repère sans souvenir est un simple repère.
+(facultative). Les autres sous-titres de l'objet ne comptent pas. Un
+objet avec souvenir est un repère : une étape du chemin.
 
 ```org
-** Canapé                        <- repère
+** Canapé                        <- objet, un repère avec son souvenir
 *** Acheter du lait              <- souvenir
 :PROPERTIES:
 :TADIDY_IMAGE: ~/images/vache.png
@@ -1065,27 +1141,27 @@ Au rayon frais, à gauche.
 - L'image d'un souvenir est sur une petite carte avec une punaise
   rouge, posée sur le haut de son repère : 60 % de la largeur du
   repère, 48 unités au moins.
-- Le numéro d'un repère avec souvenir a un point plein après les
-  chiffres : on voit d'un coup d'œil les repères vides.
+- Le numéro d'un repère a un point plein après les chiffres.
 - Le popover d'un repère donne « 3 · Canapé », puis le souvenir et sa
-  note. Sans souvenir : « Aucun souvenir · double clic pour en déposer
-  un ».
-- Un repère n'ouvre pas d'atelier : ses sous-titres sont son souvenir.
+  note. Un objet sans souvenir donne son titre et « Aucun souvenir ·
+  double clic pour en déposer un ».
+- Un objet n'ouvre pas d'atelier : ses sous-titres sont son souvenir.
 
 | Touche ou geste | Action | Commande Org |
 |---|---|---|
-| Double clic sur un repère, `RET` sur lui, ou clic droit puis « Souvenir… » | Le panneau « Souvenir » : « Ce que je retiens » (le titre, obligatoire), « Note », et les tuiles « Image » (les images de votre bibliothèque, « Image personnelle… », « Aucune »). « Enregistrer » (`RET`) écrit le souvenir en une étape d'annulation. « Retirer le souvenir » supprime son sous-arbre | `org-insert-subheading`, `org-set-property` |
-| Déposer un fichier image sur un repère | L'image de son souvenir (une copie dans votre bibliothèque). Un repère sans souvenir en reçoit un, avec le nom du fichier comme titre | `org-set-property` |
-| Clic droit sur le fond, « Remplir depuis Org… » | Un panneau avec un champ de recherche : choisissez une entrée Org de vos fichiers d'agenda (« Fichier › Parent › Titre »). Ses sous-titres directs, sinon les éléments de sa première liste, deviennent les souvenirs des repères 1, 2, 3… dans l'ordre du chemin. Un souvenir présent est remplacé. Plus d'éléments que de repères : le toast donne « 12 éléments, 9 repères : 3 non placés ». Moins : les repères suivants gardent leur souvenir. Une étape d'annulation | `org-insert-subheading` |
-| Clic droit sur le fond, « Vider les souvenirs » | Retirer tous les souvenirs (tous les sous-titres des repères). Les repères restent. Une étape d'annulation | `org-cut-subtree` |
+| Double clic sur un objet, `RET` sur lui, ou clic droit puis « Souvenir… » | Le panneau « Souvenir » : « Ce que je retiens » (le titre, obligatoire), « Note », et les tuiles « Image » (les images de votre bibliothèque, « Image personnelle… », « Aucune »). « Enregistrer » (`RET`) écrit le souvenir en une étape d'annulation. « Retirer le souvenir » supprime son sous-arbre | `org-insert-subheading`, `org-set-property` |
+| Déposer un fichier image sur un objet | L'image de son souvenir (une copie dans votre bibliothèque). Un objet sans souvenir en reçoit un, avec le nom du fichier comme titre | `org-set-property` |
+| Clic droit sur le fond, « Remplir depuis Org… » | Un panneau avec un champ de recherche : choisissez une entrée Org de vos fichiers d'agenda (« Fichier › Parent › Titre »). Ses sous-titres directs, sinon les éléments de sa première liste, deviennent les souvenirs des objets, dans l'ordre du fichier, avec ou sans souvenir. Un souvenir présent est remplacé. Plus d'éléments que d'objets : le toast donne « 12 éléments, 9 objets : 3 non placés ». Moins : les objets suivants gardent leur souvenir. Une étape d'annulation | `org-insert-subheading` |
+| Clic droit sur le fond, « Vider les souvenirs » | Retirer tous les souvenirs (tous les sous-titres des objets). Les objets restent. Une étape d'annulation | `org-cut-subtree` |
 
-Le clic simple sur un repère y amène le personnage, et le glisser
-déplace le repère : le panneau « Souvenir » est sur le double clic.
+Le clic simple sur un objet y amène le personnage, et le glisser
+déplace l'objet : le panneau « Souvenir » est sur le double clic.
 
 ### Réviser le palais
 
 La révision refait le chemin, souvenir caché. La caméra va de repère en
-repère dans l'ordre du chemin et saute les repères sans souvenir. Sur
+repère dans l'ordre du chemin : un objet sans souvenir n'est pas une
+étape. Sur
 chaque repère, une carte retournée (un « ? » discret) cache le
 souvenir, image comprise. La bulle donne « 3 · Canapé » et « Que
 retenez-vous ici ? ». Cherchez le souvenir, puis montrez-le : la carte
@@ -1142,7 +1218,7 @@ palais · 9 souvenirs ».
 ### Palais du jour
 
 Le palais du jour aide à retenir le plan de la journée sans regarder
-l'agenda. Les tâches du jour se posent sur les repères d'un palais,
+l'agenda. Les tâches du jour se posent sur les objets d'un palais,
 dans l'ordre des heures. Puis vous faites le tour du palais.
 
 - Clic droit sur un jour, puis « Ranger la journée dans le palais ». Ou,
@@ -1158,13 +1234,13 @@ dans l'ordre des heures. Puis vous faites le tour du palais.
 - Les souvenirs sont les entrées du jour dans l'ordre des heures, puis
   les entrées sans heure : « 09:30 Appeler Rado », ou le titre seul. Les
   entrées faites et l'entrée du palais ne comptent pas.
-- Le repère 1 reçoit la première entrée, et ainsi de suite, comme
+- Le premier objet reçoit la première entrée, et ainsi de suite, comme
   « Remplir depuis Org… ». Les souvenirs sont des copies : les entrées
   de l'agenda ne changent pas. Une seule étape d'annulation.
 - Puis le personnage entre dans le palais et la promenade libre démarre.
-  Le toast dit « Journée rangée : 6 tâches sur 9 repères ». Avec plus
-  d'entrées que de repères : « Journée rangée : 9 tâches sur 12 · 3 sans
-  repère ».
+  Le toast dit « Journée rangée : 6 tâches sur 9 objets ». Avec plus
+  d'entrées que d'objets : « Journée rangée : 9 tâches sur 12 · 3 sans
+  objet ».
 
 ### Décor des pièces du palais
 
@@ -1190,7 +1266,7 @@ pièce. Lire le palais n'écrit rien.
 - Deux pièces voisines sont séparées par une arche, dans un mur de
   marbre crème.
 - Aucun décor ne pose d'objet au sol devant le mur : socles, lampes,
-  cristaux et rochers sont des meubles, à poser en mode Construire.
+  cristaux et rochers sont des objets, à poser en mode Construire.
 - Les textes du haut et du bas de l'écran ont un contour : ils
   restent lisibles sur un décor clair comme sur un décor sombre.
 
@@ -1936,6 +2012,7 @@ Formats SVG ou PNG. Pour le thème sombre, `NOM-dark.svg` remplace
 | `tadidy-reminder-minutes` | 10 | Minutes avant une entrée à heure où un toast la rappelle. Nil : aucun rappel |
 | `tadidy-day-palace` | nil | Fichier du palais du jour. Nil : le panneau « Palais du jour » au premier usage, voir [Palais du jour](#palais-du-jour) |
 | `tadidy-rooms-directory` | `tadidy/` dans `org-directory` | Dossier des fichiers Org des salles : une porte pour chacun dans le souterrain, voir [Salles secrètes](#salles-secrètes) |
+| `tadidy-room-templates-directory` | `~/.emacs.d/tadidy/templates/` | Dossier de vos modèles de pièce du palais : un fichier remplace le modèle de Tadidy de même nom, voir [Modèles de pièce](#modèles-de-pièce) |
 | `tadidy-key-hold` | 0,12 | Sans le suivi des touches : secondes où une touche reste enfoncée après une répétition |
 | `tadidy-key-repeat-delay` | 0,45 | Sans le suivi des touches : délai de répétition du clavier en secondes, quand `xset` ne répond pas |
 | `rary-ambient-fps` | 12 | Option de rary : images par seconde au plus des objets animés au repos. 0 les arrête |
