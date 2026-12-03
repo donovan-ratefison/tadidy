@@ -166,9 +166,10 @@ Sans réglage, `EMACS` vaut `emacs`, `RARY` vaut `../rary` et
   65 secondes sur un agenda fictif (`demo/demo.org`) : objets animés,
   course et saut, réaction d'un objet, entrée faite, zoom, marques,
   taille par la poignée, suppression, nuit, minuit, journée accomplie,
-  vue semaine et vue du mois. La zone d'écho
-  explique chaque étape et donne la touche. Une touche ou un clic
-  arrête le film et vous laisse jouer.
+  vue semaine et vue du mois. Un pointeur montre chaque clic sur sa
+  cible, des touches dessinées montrent chaque touche, et un sous-titre
+  dans le jeu explique chaque étape. Une touche ou un clic arrête le
+  film et vous laisse jouer.
 - `make showcase THEME=modus-vivendi` : le même film en thème sombre.
 - `make shots` : joue le film sans fenêtre visible (serveur Xvfb privé)
   et écrit des captures PNG dans `out/`, en thème clair et sombre.
@@ -180,10 +181,12 @@ Sans réglage, `EMACS` vaut `emacs`, `RARY` vaut `../rary` et
 - `make shots-hidden-room` : joue ce film sans fenêtre visible et écrit
   une capture de chaque étape dans `out/salles/`, en thème clair et
   sombre.
-- `make showcase-memory-palace` : joue un film d'environ 2 minutes
-  sur le palais de mémoire, avec les vraies commandes : construire,
-  souvenirs, remplir depuis Org, promenade, révision, annuler et
-  rétablir, palais du jour. Voir [Le palais de
+- `make showcase-memory-palace` : joue un film d'environ 2 minutes 30
+  sur le palais de mémoire, avec les vraies commandes : une pièce
+  depuis le modèle Chambre, ses meubles déplacés, supprimés et
+  modifiés, le catalogue, une image importée, souvenirs, remplir depuis
+  Org, promenade, révision, annuler et rétablir, une pièce enregistrée
+  comme modèle, palais du jour. Voir [Le palais de
   mémoire](#le-palais-de-mémoire). `make shots-memory-palace` écrit une
   capture de chaque étape dans `out/palais/`.
 - `make bench` : mesure la fluidité sans fenêtre visible. Voir
@@ -1066,7 +1069,7 @@ d'une pièce.
 
 Le mode Construire pose les objets sans panneau. Une barre de tuiles
 apparaît en bas de l'écran : la tuile de la catégorie (son nom est
-au-dessus), les dessins de la catégorie, « Importer une image… »,
+au-dessus, et un chevron dans son coin dit qu'elle ouvre un menu), les dessins de la catégorie, « Importer une image… »,
 puis, après un espace, « Fond de la pièce… ». Le pointeur sur une
 tuile donne son nom dans la zone d'écho.
 

@@ -11,7 +11,7 @@ ORG_FILES ?= $(HOME)/org/agenda.org
 # written in $(RARY).  With load-prefer-newer, a newer source wins
 # over an old .elc file.
 ELC = out/elc
-RARY_EL = rary-motion rary rary-fx rary-actions rary-image rary-group rary-panel rary-text
+RARY_EL = rary-motion rary rary-fx rary-actions rary-image rary-group rary-panel rary-text rary-guide
 ELC_FILES = tadidy-motion.elc tadidy.elc tadidy-showcase.elc tadidy-month.elc
 
 # A clean Emacs: no init file, maximized frame without bars, theme $(1).

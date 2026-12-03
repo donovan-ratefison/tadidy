@@ -163,8 +163,9 @@ With no setting, `EMACS` is `emacs`, `RARY` is `../rary` and
   65 seconds on a sample agenda (`demo/demo.org`): animated objects,
   run and jump, reaction of an object, done entry, zoom, marks, size
   with the handle, delete, night, midnight, completed day, week view
-  and month view. The echo area explains each step and gives the key.
-  A key or a click stops the film and lets you play.
+  and month view. A pointer shows each click on its target, key caps
+  show each key, and a subtitle in the game explains each step. A key
+  or a click stops the film and lets you play.
 - `make showcase THEME=modus-vivendi`: the same film in a dark theme.
 - `make shots`: plays the film with no visible window (a private Xvfb
   server) and writes PNG screenshots to `out/`, in the light and the
@@ -176,9 +177,11 @@ With no setting, `EMACS` is `emacs`, `RARY` is `../rary` and
 - `make shots-hidden-room`: plays this film with no visible window and
   writes a screenshot of each step to `out/salles/`, in the light and
   the dark theme.
-- `make showcase-memory-palace`: plays a film of about 2 minutes on
-  the memory palace, with the real commands: build, memories, fill
-  from Org, walk, review, undo and redo, palace of the day. See
+- `make showcase-memory-palace`: plays a film of about 2 minutes 30
+  on the memory palace, with the real commands: a new room from the
+  template Chambre, its furniture moved, deleted and changed, the
+  catalogue, an imported image, memories, fill from Org, walk, review,
+  undo and redo, a room saved as a template, palace of the day. See
   [The memory palace](#the-memory-palace). `make shots-memory-palace`
   writes a screenshot of each step to `out/palais/`.
 - `make bench`: measures the smoothness with no visible window. See
@@ -1061,7 +1064,7 @@ shows on the photo of a room too.
 
 The mode Construire puts objects with no panel. A bar of tiles shows
 at the bottom of the screen: the tile of the category (its name is
-above it), the drawings of the category, « Importer une image… »
+above it, and a chevron in its corner tells that it opens a menu), the drawings of the category, « Importer une image… »
 (import an image), then, after a space, « Fond de la pièce… »
 (background of the room). The pointer on a tile gives its name in the
 echo area.

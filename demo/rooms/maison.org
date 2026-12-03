@@ -1,27 +1,102 @@
 #+TITLE: Maison
 #+TADIDY_ROOM: palace
 
-# Données fictives.  Le palais du film « make showcase-memory-palace » :
-# l'Entrée est vide, le film y pose les meubles et les repères.  Les
-# deux repères de la Cuisine ont déjà un souvenir : leur premier
-# sous-titre.  L'entrée « Réviser la maison » de demo.org ouvre ce
-# palais.
+# Données fictives.  Le palais du film « make showcase-memory-palace ».
+# L'Entrée vient du modèle « entree ».  Dans la Cuisine, deux objets
+# ont déjà un souvenir : leur premier sous-titre.  Le film ajoute une
+# Chambre depuis le modèle « chambre ».  L'entrée « Réviser la maison »
+# de demo.org ouvre ce palais.
 
 * Entrée
-* Cuisine
-** Coffre
 :PROPERTIES:
-:TADIDY_X: 200
+:TADIDY_DECOR: marbre
+:TADIDY_WIDTH: 1000
+:TADIDY_TEMPLATE: entree
+:END:
+** Porte-manteau
+:PROPERTIES:
+:TADIDY_X: 140
 :TADIDY_Y: 0
-:TADIDY_ASSET: palace-obj-coffre
+:TADIDY_ASSET: home-porte-manteau
+:END:
+** Parapluies
+:PROPERTIES:
+:TADIDY_X: 240
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-parapluies
+:END:
+** Console
+:PROPERTIES:
+:TADIDY_X: 400
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-console
+:END:
+** Vase
+:PROPERTIES:
+:TADIDY_X: 400
+:TADIDY_Y: -90
+:TADIDY_ASSET: palace-obj-vase
+:END:
+** Miroir
+:PROPERTIES:
+:TADIDY_X: 400
+:TADIDY_Y: -330
+:TADIDY_ASSET: palace-obj-miroir
+:END:
+** Meuble à chaussures
+:PROPERTIES:
+:TADIDY_X: 600
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-meuble-chaussures
+:END:
+** Fenêtre
+:PROPERTIES:
+:TADIDY_X: 780
+:TADIDY_Y: -300
+:TADIDY_ASSET: home-fenetre
+:END:
+* Cuisine
+:PROPERTIES:
+:TADIDY_DECOR: jade
+:TADIDY_TEMPLATE: cuisine
+:END:
+** Réfrigérateur
+:PROPERTIES:
+:TADIDY_X: 120
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-frigo
 :END:
 *** Acheter du lait
 Au rayon frais, à gauche.
-** Horloge
+** Cuisinière
 :PROPERTIES:
-:TADIDY_X: 480
+:TADIDY_X: 250
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-cuisiniere
+:END:
+** Bouilloire
+:PROPERTIES:
+:TADIDY_X: 250
+:TADIDY_Y: -105
+:TADIDY_ASSET: home-bouilloire
+:END:
+** Placard mural
+:PROPERTIES:
+:TADIDY_X: 330
 :TADIDY_Y: -330
-:TADIDY_ASSET: palace-obj-horloge
+:TADIDY_ASSET: home-placard
+:END:
+** Évier
+:PROPERTIES:
+:TADIDY_X: 400
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-evier
 :END:
 *** Appeler le plombier
 Avant vendredi, pour la fuite de l'évier.
+** Table
+:PROPERTIES:
+:TADIDY_X: 600
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-table
+:END:

@@ -12676,7 +12676,7 @@ The toast says « Modèle enregistré : TITLE »."
                       (goto-char (point-max))
                       (unless (bolp)
                         (insert "\n"))
-                      (make-directory tadidy-room-templates-directory t)
+                      (make-directory (file-name-directory file) t)
                       (write-region nil nil file nil 'silent)))
                   (tadidy--toast (concat "Modèle enregistré : " title)))))
     (if (not (file-exists-p file))
@@ -12929,8 +12929,9 @@ drawing of their first object, and « Mes images ».  A row sets
 The tiles are in a row at the bottom center, above the help line.  A
 tile has `tadidy--tile-size' pixels, less in a narrow window.  A gap
 between two groups of tiles is half a tile.  The armed tile has the
-frame `build-tile-on'.  The name of the category is above its tile.
-Set `tadidy--tile-boxes'."
+frame `build-tile-on'.  The name of the category is above its tile,
+and a chevron `tile-category' in its top right corner tells that it
+opens a menu.  Set `tadidy--tile-boxes'."
   (let* ((win (get-buffer-window nil t))
          (w (if win (window-body-width win t) 1600))
          (h (if win (window-body-height win t) 1000))
@@ -12955,7 +12956,11 @@ Set `tadidy--tile-boxes'."
           (when (eq (nth 1 tile) 'category)
             (push (list (car tile) fx (- (+ tadidy--tile-bottom size 4)) 'center 9
                         (tadidy--place-color (tadidy--place-look (car tadidy--places)) :hud dark))
-                  items))
+                  items)
+            (let ((b (max 1 (round size 3))))
+              (push (list nil (min 1.0 (/ (- (+ x size) 2 (/ b 2.0)) w)) (- (+ 2 b) tadidy--tile-bottom size)
+                          'center nil nil :image (tadidy-asset-file 'tile-category dark) :size b)
+                    items)))
           (push (list x (+ x size) (- h tadidy--tile-bottom size) (- h tadidy--tile-bottom) tile) boxes)
           (setq x (+ x step)))))
     (setq tadidy--tile-boxes (nreverse boxes))

@@ -5,8 +5,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-Tadidy needs rary at commit `cd96e05` or later (the calendar item of
-panels with its action `month`, and `rary-appearance-changed-hook`).
+Tadidy needs rary at commit `9d9392c` or later (the guide `rary-guide`
+of the films, the calendar item of panels with its action `month`, and
+`rary-appearance-changed-hook`).
 
 ### The palace: one kind of object, the catalogue and the room templates
 
@@ -44,6 +45,34 @@ panels with its action `month`, and `rary-appearance-changed-hook`).
   template.
 - A drawing with a size in `tadidy--asset-size` keeps its size and its
   place when its file is missing.
+
+### The films show each gesture
+
+- The three films use the guide of rary (`rary-guide`): a pointer goes
+  to the target of each click (a node, a panel button or field, a
+  toolbar or popover button, a tile, a point of the world) and clicks
+  there, key caps show the key of each command (`E`, `F`, `↑`, `C-/`,
+  `Suppr`, `Espace`…), and a drag moves the pointer with the item. The
+  text of each step is a subtitle at the bottom of the game, above the
+  toast and the tile bar. The echo area keeps the messages of the
+  game. A step ends when its gesture ends.
+- The film of the palace (`make showcase-memory-palace`, about
+  2 minutes 30) is new for the palace with one kind of object: a room
+  from the template Chambre, a lamp dragged onto the chest of drawers,
+  a rug deleted and put back with `C-/`, a window made bigger with
+  « Modifier l'objet… », the grip of the Cuisine, the menu of the
+  categories, a drawing and an imported image, a memory on the bed,
+  the fill from Org, the review, Annuler and Rétablir, and the room
+  saved as a template in a directory of the copy. Some numbered steps
+  show the pointer on its target before the click.
+- The demo palace `demo/rooms/maison.org` has the room Entrée of the
+  template `entree` and a Cuisine with the drawings of the house.
+  `demo/rooms/palais.org` has no `TADIDY_FURNITURE` any more.
+- The tile of the category in the tile bar has a chevron in its top
+  right corner (`assets/tile-category.svg`): it opens a menu.
+- « Enregistrer comme modèle… » makes the directory of the file it
+  writes. Before, it made the global directory of
+  `tadidy-room-templates-directory`, not its local value.
 
 ### Org keys in Tadidy
 

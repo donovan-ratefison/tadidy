@@ -3,8 +3,8 @@
 
 # Données fictives.  Une pièce par titre de niveau 1, un objet par
 # titre de niveau 2.  La première ligne du corps s'affiche au survol.
-# Les socles sont des meubles (TADIDY_FURNITURE) : ni numéro, ni
-# souvenir.  Un objet posé juste au-dessus d'un socle tient dessus.
+# Un objet sans souvenir n'a pas de numéro.  Un objet posé juste
+# au-dessus d'un socle tient dessus.
 
 * Entrée
 ** Code du portail
@@ -24,21 +24,18 @@
 :TADIDY_X: 150
 :TADIDY_Y: 0
 :TADIDY_ASSET: palace-pedestal
-:TADIDY_FURNITURE: t
 :END:
 ** Socle
 :PROPERTIES:
 :TADIDY_X: 350
 :TADIDY_Y: 0
 :TADIDY_ASSET: palace-pedestal
-:TADIDY_FURNITURE: t
 :END:
 ** Socle
 :PROPERTIES:
 :TADIDY_X: 550
 :TADIDY_Y: 0
 :TADIDY_ASSET: palace-pedestal
-:TADIDY_FURNITURE: t
 :END:
 
 * Salon
@@ -65,21 +62,18 @@ Le 14 mai. Elle aime les pivoines.
 :TADIDY_X: 150
 :TADIDY_Y: 0
 :TADIDY_ASSET: palace-pedestal
-:TADIDY_FURNITURE: t
 :END:
 ** Socle
 :PROPERTIES:
 :TADIDY_X: 350
 :TADIDY_Y: 0
 :TADIDY_ASSET: palace-pedestal
-:TADIDY_FURNITURE: t
 :END:
 ** Socle
 :PROPERTIES:
 :TADIDY_X: 550
 :TADIDY_Y: 0
 :TADIDY_ASSET: palace-pedestal
-:TADIDY_FURNITURE: t
 :END:
 
 * Bureau
@@ -106,19 +100,16 @@ Dans la boîte bleue, derrière la porte.
 :TADIDY_X: 150
 :TADIDY_Y: 0
 :TADIDY_ASSET: palace-pedestal
-:TADIDY_FURNITURE: t
 :END:
 ** Socle
 :PROPERTIES:
 :TADIDY_X: 350
 :TADIDY_Y: 0
 :TADIDY_ASSET: palace-pedestal
-:TADIDY_FURNITURE: t
 :END:
 ** Socle
 :PROPERTIES:
 :TADIDY_X: 550
 :TADIDY_Y: 0
 :TADIDY_ASSET: palace-pedestal
-:TADIDY_FURNITURE: t
 :END:
