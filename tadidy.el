@@ -11258,6 +11258,8 @@ workshop at once: a secret way is found at once."
                                       (concat "Salle retirée : " title))))))))))
       (show))))
 
+(defvar tadidy-day-palace)
+
 (defun tadidy--place-menu (&optional x y)
   "Show the menu panel of the current place: create, then leave.
 X, Y is the world point of the menu, or nil.  The palace has Nouvelle
@@ -11273,7 +11275,9 @@ Changer l'ordre in the mode Construire (see
 `tadidy-thread') too.  « Remplir depuis Org… » gives the
 elements of an Org entry to the landmarks (see `tadidy--fill-panel'),
 « Vider les souvenirs » deletes the memories (see
-`tadidy--palace-clear')."
+`tadidy--palace-clear').  « Palais du jour » makes this palace the
+palace of the day, in the state: see `tadidy--day-palace'.  The
+option `tadidy-day-palace' wins over it."
   (let* ((board (current-buffer))
          (place (car tadidy--places))
          (kind (plist-get place :kind))
@@ -11308,7 +11312,14 @@ elements of an Org entry to the landmarks (see `tadidy--fill-panel'),
                                                         :detail "Les éléments d'une entrée sur les repères")
                                                        (:value clear :title "Vider les souvenirs"
                                                         :disabled ,(not (seq-some (lambda (it) (plist-get it :memory))
-                                                                                  (plist-get tadidy--place-layout :items))))))
+                                                                                  (plist-get tadidy--place-layout :items))))
+                                                       ,(let* ((day (or tadidy-day-palace (plist-get (tadidy--state) :day-palace)))
+                                                               (same (and day (file-equal-p day (plist-get place :source)))))
+                                                          `(:value day :title "Palais du jour"
+                                                            :detail ,(cond (same "Celui-ci")
+                                                                           (tadidy-day-palace "Réglé par tadidy-day-palace")
+                                                                           (t "Choisir celui-ci"))
+                                                            :disabled ,(or same tadidy-day-palace)))))
                                             ('district '((:value create :title "Nouvelle entrée…"))))
                                         (:value leave :title "Sortir"
                                          :badge ,(tadidy--key 'tadidy-escape))))))))
@@ -11326,6 +11337,8 @@ elements of an Org entry to the landmarks (see `tadidy--fill-panel'),
              ('revise (tadidy-revise))
              ('walk (tadidy-walk))
              ('clear (tadidy--palace-clear (plist-get place :source)))
+             ('day (tadidy--state-put :day-palace (plist-get place :source))
+                   (tadidy--toast (concat "Palais du jour : " (plist-get place :title))))
              ('leave (tadidy-leave)))))))))
 
 ;;;;;; Files of the rooms
@@ -13912,7 +13925,8 @@ Rooms (see `tadidy--places'): a place is a view of Org under the road.
   « 09:30 Appeler Rado ».  The done entries and the entry of the
   palace do not count, and the entries do not change.  Then the free
   walk starts in the palace.  The first use asks for the palace
-  (panel « Palais du jour »), or set `tadidy-day-palace'.
+  (panel « Palais du jour »), or set `tadidy-day-palace'.  In a
+  palace, « Palais du jour » of the right click menu changes it.
 - A project district (#+TADIDY_ROOM: district) has a house for each
   entry with a TODO keyword, in a block for each keyword.  Drag a
   house to another block to change its state.

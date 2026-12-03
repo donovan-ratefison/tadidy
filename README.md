@@ -1101,8 +1101,9 @@ palace, in the order of their time. Then you walk through the palace.
 - At the first use, the panel « Palais du jour » (Palace of the day)
   shows a tile for each palace of the directory of the rooms. « Choisir »
   (Choose) keeps the choice in `~/.emacs.d/tadidy/state.eld`. The option
-  `tadidy-day-palace` (the file of a palace), when it is set, wins.
-  Without a palace, the toast says « Créez d'abord un palais : clic
+  `tadidy-day-palace` (the file of a palace), when it is set, wins. To
+  change the choice, open the menu in a palace (right click) and select
+  « Palais du jour ». Without a palace, the toast says « Créez d'abord un palais : clic
   droit sur un jour, Nouvelle salle… » (Make a palace first).
 - The memories are the entries of the day in the order of their time,
   then the entries without a time: « 09:30 Appeler Rado », or the title

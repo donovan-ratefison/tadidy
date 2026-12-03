@@ -1103,7 +1103,8 @@ dans l'ordre des heures. Puis vous faites le tour du palais.
 - Au premier usage, le panneau « Palais du jour » montre une tuile pour
   chaque palais du dossier des salles. « Choisir » garde le choix dans
   `~/.emacs.d/tadidy/state.eld`. L'option `tadidy-day-palace` (le
-  fichier d'un palais), si elle est réglée, l'emporte. Sans palais, le
+  fichier d'un palais), si elle est réglée, l'emporte. Pour changer de
+  choix : clic droit dans un palais, puis « Palais du jour ». Sans palais, le
   toast dit « Créez d'abord un palais : clic droit sur un jour,
   Nouvelle salle… ».
 - Les souvenirs sont les entrées du jour dans l'ordre des heures, puis

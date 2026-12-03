@@ -92,6 +92,15 @@ The agenda has the entry of the palace at 08:00 on the fixture day."
       (tadidy--state-put :day-palace (expand-file-name "parti.org" tadidy-rooms-directory))
       (tadidy--day-palace keep)
       (should (equal "Palais du jour" (plist-get (rary-panel) :title)))
+      (rary-hide-panel)
+      ;; In a palace, the menu line Palais du jour chooses it.
+      (tadidy-rooms2-test--enter room 'palace)
+      (tadidy--place-menu)
+      (should (equal "Choisir celui-ci" (plist-get (tadidy-test--option 'do "Palais du jour") :detail)))
+      (tadidy-test--press 'run 'do 'day)
+      (should (equal room (plist-get (tadidy--state) :day-palace)))
+      (tadidy--place-menu)
+      (should (plist-get (tadidy-test--option 'do "Palais du jour") :disabled))
       (rary-hide-panel))))
 
 (ert-deftest tadidy-lot-d-test-no-palace ()
