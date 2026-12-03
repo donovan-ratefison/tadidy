@@ -177,8 +177,8 @@ See `tadidy-rooms-test--with-game'.  The variable `room' is the file."
     (tadidy-test--with-clock
       (let ((shown nil)
             (start clock))
-        ;; r in the palace: the walk of memory, not the ritual of the road.
-        (tadidy-ritual)
+        ;; P in the palace: the free walk.
+        (tadidy-walk)
         (should tadidy--places)
         (should tadidy--review)
         (while (assoc 'tadidy-review rary--anims)
@@ -191,7 +191,7 @@ See `tadidy-rooms-test--with-game'.  The variable `room' is the file."
                        (mapcar (lambda (id) (plist-get (tadidy--item id) :title)) (reverse shown))))
         (should (< (* 3 tadidy--palace-tour-stop) (- clock start) (+ 3 (* 3 tadidy--palace-tour-stop))))
         ;; A key stops it.
-        (tadidy-ritual)
+        (tadidy-walk)
         (should tadidy--review)
         (let ((last-input-event ?x))
           (run-hooks 'pre-command-hook))

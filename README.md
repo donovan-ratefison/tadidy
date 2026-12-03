@@ -310,7 +310,8 @@ again) of the key panel (`?`) shows it again. The film of
 | `m` | Month view of the day of the character |
 | `a` | Org agenda of the day, in a window next to the game |
 | `p` | Outline of the agenda files, in a window next to the game |
-| `r` | Ritual of the moment: « Votre journée » (Your day) in the morning, close the day in the evening. See [Rituals and the sky of tasks](#rituals-and-the-sky-of-tasks) |
+| `r` | Ritual of the moment: « Votre journée » (Your day) in the morning, close the day in the evening. See [Rituals and the sky of tasks](#rituals-and-the-sky-of-tasks). In a memory palace: the review, see [Review the palace](#review-the-palace) |
+| `P` | In a memory palace: the free walk |
 | `M` | « Grand ménage » (Big sweep): all the late tasks to today or to tomorrow, in one undo step |
 | `/` | Search an entry in all the agenda files, by title or tag. See [Read the day at a glance](#read-the-day-at-a-glance) |
 | `v` | Show or hide the titles of all the objects. On a `pgtk` Emacs, hold `Alt` to show them |
@@ -725,7 +726,7 @@ film copies the demo agenda and three demo rooms (`demo/rooms/`: a
 memory palace, a project district and a secret attic) to a temporary
 directory. The character walks to each way in and uses the real
 commands: the manhole, the sewer and its hidden crack, the palace (the
-bubble of an object, a drag to a pedestal, the walk `r`), the district
+bubble of an object, a drag to a pedestal, the free walk `P`), the district
 (a house dragged to `DONE`, the night and the day with `T`), the
 workshop of « Repeindre le salon » (`t` on a subtask) and the cave of
 the secret entry « Coffre aux souvenirs ». A key stops the film. The
@@ -936,7 +937,8 @@ next: cream, jade, powder pink, slate blue, then cream again.
 |---|---|---|
 | Drag an object in its room | Move it: it stands on the floor or on the pedestal just below it, else it stays at its height, from the ceiling or on the wall | `org-set-property` |
 | Drag an object to another room | Move it, and move its subtree under the heading of that room. One undo step | `org-cut-subtree`, `org-paste-subtree` |
-| `r` | The walk of memory (free walk): the camera goes through the rooms, stops 1.5 seconds on each object in the order of the path and shows its popover, with its memory. Any key stops it | |
+| `r`, or right click on the background and « Réviser » | The review: see [Review the palace](#review-the-palace) | `org-schedule` |
+| `P`, or right click on the background and « Promenade libre » | The free walk: the camera goes through the rooms, stops 1.5 seconds on each object in the order of the path and shows its popover, with its memory. All shows, and nothing is written. Any key stops it | |
 | `c` | New object at the place of the character, in its room: the object panel | `org-insert-subheading` |
 | Double click on the background, or right click on the background and « Nouvel objet… » (new object) | New object at this point, with the same rule of the hold | `org-insert-subheading` |
 | Right click on an object, « Modifier l'objet… » | The object panel: title, note, drawing and size | `org-edit-headline`, `org-set-property` |
@@ -1027,6 +1029,62 @@ Au rayon frais, à gauche.
 
 The simple click on a landmark moves the character to it, and a drag
 moves the landmark: the panel « Souvenir » is on the double click.
+
+### Review the palace
+
+The review goes along the path again, with the memories hidden. The
+camera goes from landmark to landmark in the order of the path, and
+skips the landmarks without a memory. On each landmark, a card turned
+over (with a small « ? ») hides the memory and its image. The bubble
+gives « 3 · Canapé » and « Que retenez-vous ici ? ». Find the memory,
+then show it: the card shows its image, and a small panel on the card
+gives the memory and two buttons, « À revoir » and « Je savais ».
+
+At the end, the panel « Révision terminée » gives « 7 sur 9
+retrouvés », the memories « À revoir » (5 at most, then « et 2
+autres ») and the date of the next review. « Recommencer » starts a
+new review. « Fermer » shows the toast « Prochaine révision : lundi 14
+décembre » with its button Annuler.
+
+Tadidy writes the next review in the entry of the palace on the
+agenda: the entry with the property `TADIDY_ROOM` for the file of the
+palace. It is the entry that the character came in by, else the first
+of these entries in your agenda files. Without an entry, Tadidy makes
+it as « Nouvelle salle… » does: the title of the palace and
+`TADIDY_ROOM`, on the date of the next review.
+
+- The property `TADIDY_STEP` is the step of the entry (0 by default).
+  The intervals are 1, 3, 7, 14, 30 and 60 days, for the steps 0 to 5.
+- All « Je savais »: step + 1 (5 at most). One « À revoir » at least:
+  step - 1 (0 at least).
+- `SCHEDULED` gets today + the interval of the new step, at the time of
+  before when the entry had one. One undo step.
+- A review that you stop (`Escape`) and the free walk write nothing.
+
+```org
+* My house
+SCHEDULED: <2026-12-14 Mon>
+:PROPERTIES:
+:TADIDY_ROOM: maison.org
+:TADIDY_STEP: 2
+:END:
+```
+
+On the road, the entry of a palace is its door: a small front of a
+palace in place of the chest, with no small door beside it. An entry
+with `TADIDY_IMAGE`, `TADIDY_ASSET` or a tag that gives a drawing keeps
+that drawing. When the `SCHEDULED` date is today or before, the door
+has the badge of the clock, and its bubble says « Révision du palais ·
+9 souvenirs ».
+
+| Key or gesture | Action | Org command |
+|---|---|---|
+| `r`, or right click on the background and « Réviser » | Start the review. Without a memory: the toast « Aucun souvenir à réviser : déposez-en d'abord » | |
+| `SPC`, or click on the card | Show the hidden memory | |
+| `j` or `→`, or the button « Je savais » (`RET`) | I knew it: next landmark | |
+| `k` or `←`, or the button « À revoir » | Review again: next landmark | |
+| `Escape` | Stop the review, and write nothing | |
+| End of the review | Write the step and the next date, in one undo step | `org-schedule`, `org-set-property` |
 
 ### Decor of the rooms of the palace
 

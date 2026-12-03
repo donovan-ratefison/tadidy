@@ -313,7 +313,8 @@ visite » du panneau des touches (`?`) la relance. Le film de
 | `m` | Vue du mois du jour du personnage |
 | `a` | Agenda Org du jour, dans une fenêtre à côté |
 | `p` | Plan des fichiers d'agenda, dans une fenêtre à côté |
-| `r` | Rituel du moment : « Votre journée » le matin, clore la journée le soir. Voir [Rituels et ciel des tâches](#rituels-et-ciel-des-tâches) |
+| `r` | Rituel du moment : « Votre journée » le matin, clore la journée le soir. Voir [Rituels et ciel des tâches](#rituels-et-ciel-des-tâches). Dans un palais de mémoire : la révision, voir [Réviser le palais](#réviser-le-palais) |
+| `P` | Dans un palais de mémoire : la promenade libre |
 | `M` | « Grand ménage » : toutes les tâches en retard à aujourd'hui ou à demain, en une seule étape d'annulation |
 | `/` | Chercher une entrée dans tous les fichiers d'agenda, par titre ou étiquette. Voir [Lire le jour d'un coup d'œil](#lire-le-jour-dun-coup-dœil) |
 | `v` | Montrer ou cacher le titre de tous les objets. Sur un Emacs `pgtk`, tenir `Alt` les montre |
@@ -729,7 +730,7 @@ trois salles de démonstration (`demo/rooms/` : un palais de mémoire, un
 quartier de projet et un grenier secret) dans un dossier temporaire.
 Le personnage marche jusqu'à chaque entrée et utilise les vraies
 commandes : la plaque, le souterrain et sa fissure cachée, le palais
-(la bulle d'un objet, un glisser vers un socle, la promenade `r`), le
+(la bulle d'un objet, un glisser vers un socle, la promenade `P`), le
 quartier (une maison glissée vers `DONE`, la nuit et le jour avec `T`),
 l'atelier de « Repeindre le salon » (`t` sur une sous-tâche) et la
 grotte de l'entrée secrète « Coffre aux souvenirs ». Une touche arrête
@@ -940,7 +941,8 @@ ardoise, puis de nouveau crème.
 |---|---|---|
 | Glisser un objet dans sa pièce | Le déplacer : il se pose sur le sol ou sur le socle juste au-dessous, sinon il reste à sa hauteur, pendu au plafond ou accroché au mur | `org-set-property` |
 | Glisser un objet dans une autre pièce | Le déplacer, et déplacer son sous-arbre sous le titre de cette pièce. Une seule étape d'annulation | `org-cut-subtree`, `org-paste-subtree` |
-| `r` | La promenade de mémoire (promenade libre) : la caméra parcourt les pièces, s'arrête 1,5 s sur chaque objet dans l'ordre du chemin et montre son popover, avec son souvenir. Une touche l'arrête | |
+| `r`, ou clic droit sur le fond puis « Réviser » | La révision : voir [Réviser le palais](#réviser-le-palais) | `org-schedule` |
+| `P`, ou clic droit sur le fond puis « Promenade libre » | La promenade libre : la caméra parcourt les pièces, s'arrête 1,5 s sur chaque objet dans l'ordre du chemin et montre son popover, avec son souvenir. Tout est visible, rien n'est écrit. Une touche l'arrête | |
 | `c` | Nouvel objet à la place du personnage, dans sa pièce : le panneau d'objet | `org-insert-subheading` |
 | Double clic sur le fond, ou clic droit sur le fond puis « Nouvel objet… » | Nouvel objet à ce point, avec la même règle d'accroche | `org-insert-subheading` |
 | Clic droit sur un objet, « Modifier l'objet… » | Le panneau d'objet : titre, note, dessin et taille | `org-edit-headline`, `org-set-property` |
@@ -1029,6 +1031,63 @@ Au rayon frais, à gauche.
 
 Le clic simple sur un repère y amène le personnage, et le glisser
 déplace le repère : le panneau « Souvenir » est sur le double clic.
+
+### Réviser le palais
+
+La révision refait le chemin, souvenir caché. La caméra va de repère en
+repère dans l'ordre du chemin et saute les repères sans souvenir. Sur
+chaque repère, une carte retournée (un « ? » discret) cache le
+souvenir, image comprise. La bulle donne « 3 · Canapé » et « Que
+retenez-vous ici ? ». Cherchez le souvenir, puis montrez-le : la carte
+montre son image, et un petit panneau sur la carte donne le souvenir et
+deux boutons, « À revoir » et « Je savais ».
+
+À la fin, le panneau « Révision terminée » donne « 7 sur 9 retrouvés »,
+les souvenirs « À revoir » (5 au plus, puis « et 2 autres ») et la date
+de la prochaine révision. « Recommencer » relance une révision.
+« Fermer » montre le toast « Prochaine révision : lundi 14 décembre »
+avec son bouton Annuler.
+
+Tadidy écrit la prochaine révision dans l'entrée du palais sur
+l'agenda : l'entrée dont la propriété `TADIDY_ROOM` désigne le fichier
+du palais. C'est l'entrée par laquelle le personnage est entré, sinon
+la première de ces entrées dans vos fichiers d'agenda. Sans entrée,
+Tadidy la crée comme « Nouvelle salle… » : le titre du palais,
+`TADIDY_ROOM`, à la date de la prochaine révision.
+
+- La propriété `TADIDY_STEP` est le palier de l'entrée (0 par défaut).
+  Les intervalles sont de 1, 3, 7, 14, 30 et 60 jours, pour les paliers
+  0 à 5.
+- Tout « Je savais » : palier + 1 (5 au plus). Au moins un « À
+  revoir » : palier - 1 (0 au moins).
+- `SCHEDULED` reçoit aujourd'hui + l'intervalle du nouveau palier, à
+  l'heure d'avant si l'entrée en avait une. Une étape d'annulation.
+- Une révision arrêtée (`Échap`) et la promenade libre n'écrivent rien.
+
+```org
+* Ma maison
+SCHEDULED: <2026-12-14 lun.>
+:PROPERTIES:
+:TADIDY_ROOM: maison.org
+:TADIDY_STEP: 2
+:END:
+```
+
+Sur la route, l'entrée d'un palais est sa porte : une petite façade de
+palais à la place du coffre, sans petite porte à côté. Une entrée avec
+`TADIDY_IMAGE`, `TADIDY_ASSET` ou une étiquette qui donne un dessin
+garde ce dessin. Quand la date `SCHEDULED` est aujourd'hui ou passée,
+la porte a la pastille de l'horloge et sa bulle dit « Révision du
+palais · 9 souvenirs ».
+
+| Touche ou geste | Action | Commande Org |
+|---|---|---|
+| `r`, ou clic droit sur le fond puis « Réviser » | Commencer la révision. Sans souvenir : le toast « Aucun souvenir à réviser : déposez-en d'abord » | |
+| `Espace`, ou clic sur la carte | Montrer le souvenir caché | |
+| `j` ou `→`, ou le bouton « Je savais » (`RET`) | Je savais : repère suivant | |
+| `k` ou `←`, ou le bouton « À revoir » | À revoir : repère suivant | |
+| `Échap` | Arrêter la révision, sans rien écrire | |
+| Fin de la révision | Écrire le palier et la prochaine date, une étape d'annulation | `org-schedule`, `org-set-property` |
 
 ### Décor des pièces du palais
 

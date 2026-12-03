@@ -107,7 +107,7 @@ ignores case.  The habits use `tadidy-habit-assets'."
      (palace-obj-livres 80 . 60) (palace-obj-horloge 70 . 100) (palace-obj-cle 90 . 80)
      (palace-obj-coffre 100 . 80) (palace-obj-globe 70 . 100) (palace-obj-tableau 110 . 90)
      (palace-obj-bougeoir 60 . 100) (palace-obj-miroir 70 . 110) (palace-obj-lanterne 50 . 100)
-     (palace-pin 44 . 44))
+     (palace-pin 44 . 44) (palace-door 80 . 80))
    (mapcan (lambda (habit)
              (list (cons habit '(40 . 50)) (cons (intern (format "%s-done" habit)) '(40 . 50))))
            '(habit-exercise habit-plants habit-reading habit-meditation habit-water
@@ -405,9 +405,15 @@ task without a date).  A habit with a done date on the absolute day
 DAY is done.  :inner is non-nil when the heading has subheadings or
 check boxes: it opens a workshop.  :room is the property TADIDY_ROOM.
 :secret is non-nil with the property TADIDY_SECRET: its way in is a
-hidden hatch, see `tadidy--hatches'."
-  (let ((habit (org-is-habit-p)))
-    (list :marker (point-marker)
+hidden hatch, see `tadidy--hatches'.  :palace is the file of the
+memory palace that :room opens, or nil, and :due is non-nil when the
+SCHEDULED date of an entry with :palace is today or before: its review
+is due, see `tadidy-revise'."
+  (let* ((habit (org-is-habit-p))
+         (marker (point-marker))
+         (room (org-entry-get nil "TADIDY_ROOM"))
+         (palace (tadidy--palace-file room marker)))
+    (list :marker marker
           :title (substring-no-properties
                   (org-link-display-format (org-get-heading t t t t)))
           :start start
@@ -435,9 +441,24 @@ hidden hatch, see `tadidy--hatches'."
           :scale (tadidy--parse-scale (org-entry-get nil "TADIDY_SCALE"))
           :mark (tadidy--parse-mark (org-entry-get nil "TADIDY_MARK"))
           :inner (and (tadidy--inner-p) t)
-          :room (org-entry-get nil "TADIDY_ROOM")
+          :room room
+          :palace palace
+          :due (and palace
+                    (when-let* ((stamp (org-entry-get nil "SCHEDULED")))
+                      (<= (org-time-string-to-absolute stamp) (org-today))))
           :secret (tadidy--secret-value (org-entry-get nil "TADIDY_SECRET"))
           :kind kind)))
+
+(defun tadidy--palace-file (room marker)
+  "Return the file of the memory palace of the property TADIDY_ROOM ROOM, or nil.
+MARKER is the entry: see `tadidy--room-file'.  The file must exist and
+be a palace: #+TADIDY_ROOM palace, or no kind (see `tadidy--enter')."
+  (when-let* (((and room (not (string-blank-p room))))
+              (file (tadidy--room-file room marker))
+              ((file-regular-p file))
+              ((file-readable-p file))
+              ((memq (nth 1 (tadidy--room-info file)) '(nil palace))))
+    file))
 
 (defvar tadidy--cache (make-hash-table :test #'equal)
   "Entries of one agenda file on one day, with their markers.
@@ -596,8 +617,9 @@ The asset is a symbol, or the file name of an image of the user.
 First the property TADIDY_IMAGE (an image file, see :image of
 `tadidy-day-entries'), then the property TADIDY_ASSET (the name of
 an asset with a file, see `tadidy-asset-file'), then the rules: the
-tags, the habits, the links, the words of the title, the reminders,
-the heavy tasks and the appointments."
+tags, the door of a memory palace (:palace), the habits, the links,
+the words of the title, the reminders, the heavy tasks and the
+appointments."
   (let* ((links (plist-get entry :links))
          (title (plist-get entry :title))
          (case-fold-search t)
@@ -609,6 +631,7 @@ the heavy tasks and the appointments."
           name)
         (seq-some (lambda (tag) (cdr (assoc-string tag tadidy-tag-assets t)))
                   (plist-get entry :tags))
+        (and (plist-get entry :palace) 'palace-door)
         (and (plist-get entry :habit) (or (funcall match tadidy-habit-assets) 'routine))
         (and (member "tel" links) 'phone)
         (and (member "mailto" links) 'mailbox)
@@ -1019,11 +1042,14 @@ a past day, else nil.  NIGHT is non-nil for an item in the night (see
 `tadidy--night-p'): it has the images of the dark theme.  An item with
 frames has the keys :frames, :fps and :phase (see `tadidy--frame-keys').
 A badge node has :data (:of ID), with ID the node of its
-item.  An item with a mark has the nodes of `tadidy--mark-nodes'.  A
-done item has 3 sparkle nodes with :data (:of ID :sparkle PHASE).
+item.  A late entry, and an entry with a review of its palace due
+\(:due), have the badge `badge-late'.  An item with a mark has the
+nodes of `tadidy--mark-nodes'.  A done item has 3 sparkle nodes with
+:data (:of ID :sparkle PHASE).
 The smoke above an open restaurant or clinic has :data (:of ID), and
-the door `room-door' beside an entry with the property TADIDY_ROOM too.
-Three clouds in the sky are nodes without data.  The night after
+the door `room-door' beside an entry with the property TADIDY_ROOM too,
+except when the entry is the door of a palace (`palace-door').  Three
+clouds in the sky are nodes without data.  The night after
 `tadidy--dusk' and before `tadidy--dawn' has a blue veil above the
 nodes and stars; at night, the sun of now is a moon.  An accomplished
 day (see `tadidy--accomplished-p') has a gold light in its sky.  RECTS
@@ -1256,7 +1282,8 @@ next."
       (let* ((id (format "%se%d" prefix (setq i (1+ i))))
              (done (plist-get it :done))
              (late (and (numberp clock) (tadidy--late-p it clock)))
-             (badges (delq nil (list (and late 'badge-late)
+             ;; The clock of a late entry also says that a review is due.
+             (badges (delq nil (list (and (or late (plist-get it :due)) 'badge-late)
                                      (and (eq (plist-get it :priority) ?A) (not done)
                                           'badge-priority))))
              (bw (car (alist-get 'badge tadidy--asset-size)))
@@ -1295,6 +1322,7 @@ next."
                   nodes)))
         ;; The door of the room of the entry, beside it.
         (when-let* ((door (and (plist-get it :room) (not (plist-get it :secret))
+                               (not (eq asset 'palace-door))
                                (tadidy--room-node (concat id "-door") 'room-door (+ x w 4) (+ y h -60) look
                                                   :data (list :of id)))))
           (push door nodes))
@@ -1626,10 +1654,19 @@ IDs of the sky.  PLACE is the value of `tadidy--sky-place'.")
 Nil on the road.  A place is a plist (:kind KIND :source SOURCE :title
 TITLE :back BACK).  KIND is a key of `tadidy--place-kinds'.  SOURCE is
 the marker of the entry of a workshop, the file of a room, or nil.
-BACK is (:body BODY :view VIEW :cam CAM :from FROM), the player, the
-view of rary and the camera below this place, to give back at the
-exit (see `tadidy--set-back-view'), and the ID of the item that opened
-the place, or nil.")
+BACK is (:body BODY :view VIEW :cam CAM :from FROM :entry ENTRY), the
+player, the view of rary and the camera below this place, to give back
+at the exit (see `tadidy--set-back-view'), the ID of the item that
+opened the place, or nil, and the marker of its Org entry, or nil.")
+
+(defvar-local tadidy--revise nil
+  "State of the review of the palace, or nil: a plist.
+:steps are the landmarks with a memory, in the order of the path, a
+list of (N MARKER TITLE): N is the number of the landmark, MARKER its
+heading and TITLE the title of its memory.  :i is the index of the
+current step, :shown is non-nil when its memory shows, :again are the
+titles of the memories « À revoir », the last first.  See
+`tadidy-revise'.")
 
 (defvar-local tadidy--build-mode nil
   "Non-nil while the mode Construire of the palace is on, see `tadidy-build'.")
@@ -1783,6 +1820,7 @@ Then the selection hook does not record a click.")
   "*" #'tadidy-mark
   "a" #'tadidy-agenda
   "p" #'tadidy-outline
+  "P" #'tadidy-walk
   "r" #'tadidy-ritual
   "M" #'tadidy-sweep
   "?" #'tadidy-help
@@ -3589,11 +3627,12 @@ of its entry: see `tadidy--band-drag'.  A drag of a cloud of the sky
 plans its task: see `tadidy--sky-drag'.  The player does not move.
 In a place, a click on a title of the breadcrumb goes back to that
 place: see `tadidy--crumb-depth'.  In the mode Construire of the
-palace, see `tadidy--build-click'."
+palace, see `tadidy--build-click'.  During the review of the palace,
+see `tadidy--revise-click'."
   (interactive "e")
   (if-let* ((depth (tadidy--crumb-depth event)))
       (tadidy--leave depth)
-    (unless (tadidy--build-click event)
+    (unless (or (tadidy--revise-click event) (tadidy--build-click event))
       (tadidy--mouse-press event))))
 
 (defun tadidy--mouse-press (event)
@@ -3676,7 +3715,8 @@ manhole) has only Entrer.  In a place, there is no reschedule.  The
 tip of a button gives its key and the key in Org.  An object of the
 palace (a landmark) has its number and its title, then its memory:
 see `tadidy--landmark-title' and `tadidy--memory-text'.  Its button
-open is Souvenir."
+open is Souvenir.  The door of a palace with a review due says so: see
+`tadidy--due-text'."
   (let* ((node (gethash id tadidy--nodes))
          (item (tadidy--item id))
          (dark (tadidy--dark-p))
@@ -3686,6 +3726,7 @@ open is Souvenir."
     (tadidy--show-popover
      id (if landmark (tadidy--landmark-title item) (plist-get item :title))
      (or (and landmark (tadidy--memory-text (plist-get item :memory)))
+         (and (plist-get item :due) (tadidy--due-text item))
          (plist-get item :subtitle)
          (string-join (delq nil (list (or (tadidy--when item) "sans heure")
                                       (plist-get item :location) (plist-get item :person)))
@@ -3741,7 +3782,8 @@ player, the badges and the resize handle give their item.  A cloud of
 the sky gives its task, see `tadidy--sky-popover'.  The handle
 under the pointer has its image `handle-hover'.  The popover stays
 while the pointer is on it, and goes away on the rest of the board.
-While a panel shows, no popover shows."
+While a panel shows, no popover shows.  During the review of the
+palace, the pointer changes nothing: see `tadidy-revise'."
   (when-let* ((handle (rary-node "handle"))
               (file (tadidy-asset-file (if (equal (cadr hit) "handle") 'handle-hover 'handle)
                                        (tadidy--dark-p)))
@@ -3749,6 +3791,7 @@ While a panel shows, no popover shows."
     (let ((rary-inhibit-change-hooks t))
       (rary-update-node "handle" :image file)))
   (pcase hit
+    ((guard tadidy--revise) nil)
     (`(popover . ,_) nil)
     (`(node ,(and id (guard (tadidy--sky-main id))) . ,_)
      (tadidy--hover-item nil)
@@ -6593,7 +6636,7 @@ RET or a click on a heading shows it in its Org buffer.  In Org,
     ("Salles secrètes")
     (tadidy-down tadidy-escape "entrer (porte : ↑), sortir")
     ("clic droit" nil "créer une salle ; palais : objet, décor" "TADIDY_ROOM")
-    (tadidy-capture tadidy-ritual "créer ; palais : promenade" "M-x org-insert-subheading")
+    (tadidy-capture nil "créer" "M-x org-insert-subheading")
     (tadidy-move-up tadidy-move-down "étage, objet : monter, descendre")
     (tadidy-refile nil "palais : objet vers une autre pièce")
     (tadidy-ctrl-c-ctrl-c nil "atelier : cocher la case")
@@ -6602,6 +6645,7 @@ RET or a click on a heading shows it in its Org buffer.  In Org,
     ("Palais de mémoire")
     (tadidy-build nil "construire : tuiles, pastille, ordre")
     (tadidy-thread nil "fil rouge et numéros")
+    (tadidy-ritual tadidy-walk "réviser, promenade libre")
     ("double clic" nil "repère : son souvenir (RET aussi)"))
   "Rows of `tadidy-help': (COMMAND COMMAND2 TEXT ORG), or (TITLE).
 COMMAND and COMMAND2 give the keys in `tadidy-mode-map'.  COMMAND can
@@ -6827,14 +6871,17 @@ lines of its body; for an item of a place, its :subtitle; for a
 landmark of the palace, the text of its popover (see
 `tadidy--popover').  An item
 that opens a place has the button Entrer, see `tadidy--enter-button'.
-Do nothing when the mouse points at an item."
-  (unless (tadidy--hovered-item)
+The door of a palace with a review due says so: see
+`tadidy--due-text'.  Do nothing when the mouse points at an item, and
+during the review of the palace: see `tadidy-revise'."
+  (unless (or tadidy--revise (tadidy--hovered-item))
     (let* ((item (tadidy--item id))
            (done (plist-get item :done))
            (landmark (tadidy--landmark-p item)))
       (tadidy--show-popover
        id (if landmark (tadidy--landmark-title item) (plist-get item :title))
        (cond (landmark (tadidy--memory-text (plist-get item :memory)))
+             ((plist-get item :due) (tadidy--due-text item))
              ((plist-get item :subtitle))
              (done (concat "Fait" (when-let* ((time (tadidy--closed item))) (concat " à " time))))
              ((eq (tadidy--base-asset item) 'panel) (or (tadidy--panel-text item) "Rappel"))
@@ -8558,11 +8605,11 @@ A closed day that is not accomplished has a moon below its date, see
 Before `tadidy-evening-hour', the morning ritual: the load of the day,
 the late tasks and the tasks to plan, see `tadidy--morning'.  After
 it, the evening ritual: the open entries of today, one card at a time,
-see `tadidy--evening'.  In the palace, the walk of memory: see
-`tadidy--palace-tour'.  In another place, go back to the road first."
+see `tadidy--evening'.  In the palace, the review of the memories:
+see `tadidy-revise'.  In another place, go back to the road first."
   (interactive)
   (if (eq 'palace (plist-get (car tadidy--places) :kind))
-      (tadidy--palace-tour)
+      (tadidy-revise)
     (tadidy--to-road)
     (if (< (decoded-time-hour (decode-time)) tadidy-evening-hour)
         (tadidy--morning)
@@ -10537,7 +10584,8 @@ sewer."
                         ;; The player and the camera after its run to FROM.
                         (push (append place (list :back (list :body (tadidy-motion-state-copy tadidy--body)
                                                               :view (rary-view) :cam tadidy--cam
-                                                              :from from)))
+                                                              :from from
+                                                              :entry (plist-get (tadidy--item from) :marker))))
                               tadidy--places)
                         (tadidy--place-draw layout))
                       from)))))
@@ -10545,7 +10593,9 @@ sewer."
 (defun tadidy--leave (depth &optional now)
   "Leave the places down to DEPTH places on the stack: 0 is the road.
 The player and the camera get their places of before.  NOW non-nil
-changes the place at once, with no transition."
+changes the place at once, with no transition.  A review of the
+palace stops: see `tadidy-revise'."
+  (setq tadidy--revise nil)
   (let ((n (length tadidy--places)))
     (when (< -1 depth n)
       (let* ((back (plist-get (nth (- n depth 1) tadidy--places) :back))
@@ -10668,9 +10718,12 @@ See `tadidy--leave'.  The title of the current place gives nil."
 
 (defun tadidy--place-help-line ()
   "Return the help line of the HUD in the current place.
-In the mode Construire, see `tadidy--build-help-line'."
-  (if (tadidy--building-p)
-      (tadidy--build-help-line)
+In the mode Construire, see `tadidy--build-help-line'.  During the
+review of the palace, see `tadidy--revise-help-line'."
+  (cond
+   ((tadidy--building-p) (tadidy--build-help-line))
+   (tadidy--revise (tadidy--revise-help-line))
+   (t
     (concat (format "%s%s marcher · " (tadidy--key 'tadidy-left) (tadidy--key 'tadidy-right))
           (pcase (plist-get (car tadidy--places) :kind)
             ('workshop (format "%s%s monter, descendre · %s fait · %s sous-tâche · "
@@ -10678,12 +10731,13 @@ In the mode Construire, see `tadidy--build-help-line'."
                                (tadidy--key 'tadidy-done) (tadidy--key 'tadidy-capture)))
             ('sewer (format "%s entrer · %s nouvelle salle · "
                             (tadidy--key 'tadidy-up) (tadidy--key 'tadidy-capture)))
-            ('palace (format "%s promenade · %s objet · glisser : placer · "
-                             (tadidy--key 'tadidy-ritual) (tadidy--key 'tadidy-capture)))
+            ('palace (format "%s réviser · %s promenade · %s objet · glisser : placer · "
+                             (tadidy--key 'tadidy-ritual) (tadidy--key 'tadidy-walk)
+                             (tadidy--key 'tadidy-capture)))
             ('district (format "%s fait · %s entrée · glisser : changer l'état · "
                                (tadidy--key 'tadidy-done) (tadidy--key 'tadidy-capture))))
           (format "%s %s · %s sortir" (tadidy--key 'rary-activate)
-                  (if (tadidy--in-palace-p) "souvenir" "ouvrir") (tadidy--key 'tadidy-escape)))))
+                  (if (tadidy--in-palace-p) "souvenir" "ouvrir") (tadidy--key 'tadidy-escape))))))
 
 ;;;;;; Ambient life of the places
 
@@ -11200,9 +11254,11 @@ object at X, Y, else at the place of the player: see
 `tadidy--object-panel'.  Its \"Décor de cette pièce…\" is for the
 room at X, else the room of the player: see `tadidy--decor-panel'.  A
 secret palace has the decor of the cave: no decor of the room.  The
-palace has Construire (see `tadidy-build'), Changer l'ordre in the
-mode Construire (see `tadidy--reorder-start') and Fil rouge with its
-state (see `tadidy-thread') too.  « Remplir depuis Org… » gives the
+palace has Réviser (see `tadidy-revise') and Promenade libre (see
+`tadidy-walk') first.  It has Construire (see `tadidy-build'),
+Changer l'ordre in the mode Construire (see
+`tadidy--reorder-start') and Fil rouge with its state (see
+`tadidy-thread') too.  « Remplir depuis Org… » gives the
 elements of an Org entry to the landmarks (see `tadidy--fill-panel'),
 « Vider les souvenirs » deletes the memories (see
 `tadidy--palace-clear')."
@@ -11218,7 +11274,13 @@ elements of an Org entry to the landmarks (see `tadidy--fill-panel'),
                                  :rows (,@(pcase kind
                                             ('workshop '((:value create :title "Nouvelle sous-tâche…")))
                                             ('sewer '((:value create :title "Nouvelle salle…")))
-                                            ('palace `((:value create :title "Nouvel objet…")
+                                            ('palace `((:value revise :title "Réviser"
+                                                        :detail "Retrouver chaque souvenir caché"
+                                                        :badge ,(tadidy--key 'tadidy-ritual))
+                                                       (:value walk :title "Promenade libre"
+                                                        :detail "Tout est visible"
+                                                        :badge ,(tadidy--key 'tadidy-walk))
+                                                       (:value create :title "Nouvel objet…")
                                                        (:value room :title "Nouvelle pièce…")
                                                        ,@(and room '((:value decor :title "Décor de cette pièce…")))
                                                        (:value build :title ,(if tadidy--build-mode "Terminer la construction"
@@ -11249,6 +11311,8 @@ elements of an Org entry to the landmarks (see `tadidy--fill-panel'),
              ('reorder (tadidy--reorder-start))
              ('thread (tadidy-thread))
              ('fill (tadidy--fill-panel))
+             ('revise (tadidy-revise))
+             ('walk (tadidy-walk))
              ('clear (tadidy--palace-clear (plist-get place :source)))
              ('leave (tadidy-leave)))))))))
 
@@ -12624,10 +12688,14 @@ followed by N.  An object with a memory that has a readable image
 the image on the card.  The image is 60 % of the width of the object
 and 48 units at least.  The card and the image have :data (:of ID):
 they act as their object.  The card is `palace-card' of the theme
-DARK."
+DARK.  During a review, a hidden memory (see `tadidy--revise-veiled-p')
+has the card turned over `palace-veil', with or without an image, and
+no image."
   (cl-loop for obj in items
            for n from 0
-           for file = (and (plist-get obj :object) (plist-get (plist-get obj :memory) :image))
+           for memory = (and (plist-get obj :object) (plist-get obj :memory))
+           for veil = (and memory (tadidy--revise-veiled-p (plist-get obj :marker)))
+           for file = (if veil (tadidy-asset-file 'palace-veil dark) (plist-get memory :image))
            when (and file (file-readable-p file) (not (file-directory-p file)))
            append (pcase-let* ((id (format "%s%d" prefix n))
                                (side (max 48 (* 0.6 (plist-get obj :w))))
@@ -12636,12 +12704,14 @@ DARK."
                                (card (/ (* side 64) 48.0))
                                (cx (+ (plist-get obj :x) (/ (plist-get obj :w) 2.0)))
                                (y (- (plist-get obj :y) (* 0.65 card))))
-                    (list (list :id (concat id "-card") :kind 'image :x (- cx (* card (/ 31 64.0))) :y y
-                                :w card :h card :title "" :image (tadidy-asset-file 'palace-card dark)
+                    (cons (list :id (concat id "-card") :kind 'image :x (- cx (* card (/ 31 64.0))) :y y
+                                :w card :h card :title ""
+                                :image (tadidy-asset-file (if veil 'palace-veil 'palace-card) dark)
                                 :data (list :of id))
-                          (list :id (concat id "-mem") :kind 'image
-                                :x (- cx (/ (* k iw) 2.0)) :y (- (+ y (* card (/ 32.5 64))) (/ (* k ih) 2.0))
-                                :w (* k iw) :h (* k ih) :title "" :image file :data (list :of id))))))
+                          (unless veil
+                            (list (list :id (concat id "-mem") :kind 'image
+                                        :x (- cx (/ (* k iw) 2.0)) :y (- (+ y (* card (/ 32.5 64))) (/ (* k ih) 2.0))
+                                        :w (* k iw) :h (* k ih) :title "" :image file :data (list :of id))))))))
 
 ;;;;;; Order of the path
 
@@ -13013,6 +13083,329 @@ to the landmarks of the palace: see `tadidy--palace-fill'."
       (rary-show-panel (spec t) #'answer)
       (rary-panel-edit 'query))))
 
+;;;;;; Review of the palace
+
+;; The review goes along the path.  On each landmark with a memory,
+;; the memory is hidden under a card turned over (`palace-veil').  The
+;; user finds it, shows it, then says if he knew it.  The end of a full
+;; review writes the next date of the review in the entry of the
+;; palace on the agenda: the dates come further apart at each review
+;; without a mistake.  The free walk (`tadidy-walk') writes nothing.
+
+(defconst tadidy--revise-days '(1 3 7 14 30 60)
+  "Days from a review of a palace to the next one, for each step from 0.
+The step is the property TADIDY_STEP of the entry of the palace: see
+`tadidy--revise-plan'.")
+
+(defun tadidy--revise-steps (items)
+  "Return the steps of a review of the palace: ((N MARKER TITLE) ...).
+ITEMS are the items of the layout.  N is the number of a landmark on
+the path, MARKER its heading and TITLE the title of its memory.  A
+landmark without a memory is not a step."
+  (cl-loop for landmark in (seq-filter (lambda (it) (plist-get it :object)) items)
+           for n from 1
+           for memory = (plist-get landmark :memory)
+           when memory collect (list n (plist-get landmark :marker) (plist-get memory :title))))
+
+(defun tadidy--revise-plan (step again)
+  "Return (STEP . DAYS): the step after a full review and the days to the next.
+STEP is the step before the review, from 0 to 5; another value goes
+in that range.  AGAIN nil (all « Je savais ») adds 1 to STEP, 5 at
+most.  AGAIN non-nil (one « À revoir » at least) takes 1 from STEP,
+0 at least.  DAYS is the value of `tadidy--revise-days' for the new
+step."
+  (let* ((top (1- (length tadidy--revise-days)))
+         (step (min top (max 0 step)))
+         (step (if again (max 0 (1- step)) (min top (1+ step)))))
+    (cons step (nth step tadidy--revise-days))))
+
+(defun tadidy--palace-entry (place)
+  "Return the marker of the entry of the palace PLACE on the agenda, or nil.
+The entry has the property TADIDY_ROOM for the file of PLACE.  First
+the entry that the player came in by (:entry of the :back of PLACE,
+see `tadidy--places'), else the first entry of the files of
+`tadidy--files'."
+  (let* ((file (plist-get place :source))
+         (same (lambda (room marker) (file-equal-p (tadidy--room-file room marker) file))))
+    (or (when-let* ((m (plist-get (plist-get place :back) :entry))
+                    ((buffer-live-p (marker-buffer m)))
+                    (room (org-entry-get m "TADIDY_ROOM"))
+                    ((funcall same room m)))
+          m)
+        (seq-some (lambda (f)
+                    (with-current-buffer (org-get-agenda-file-buffer f)
+                      (org-with-wide-buffer
+                       (goto-char (point-min))
+                       (catch 'found
+                         (while (re-search-forward "^[ \t]*:TADIDY_ROOM:[ \t]*\\(.*[^ \t\n]\\)" nil t)
+                           (let ((room (match-string-no-properties 1)))
+                             (unless (org-before-first-heading-p)
+                               (let ((m (save-excursion (org-back-to-heading t) (point-marker))))
+                                 (when (funcall same room m)
+                                   (throw 'found m))))))
+                         nil))))
+                  (tadidy--files)))))
+
+(defun tadidy--revise-write (place again)
+  "Write the next review of the palace PLACE after a full review, in one undo step.
+AGAIN non-nil means one « À revoir » at least.  The entry of the
+palace (see `tadidy--palace-entry') gets its new step in TADIDY_STEP
+\(0 by default) and its SCHEDULED date: today plus the days of the
+step, at its time of before (see `tadidy--revise-plan').  Without an
+entry, make it with `tadidy--create', as « Nouvelle salle… » does: the
+title of the palace, TADIDY_ROOM and TADIDY_STEP, on the date of the
+next review.  The toast gives the date.  Return the date (MONTH DAY
+YEAR)."
+  (let* ((entry (tadidy--palace-entry place))
+         (plan (tadidy--revise-plan (if entry (string-to-number (or (org-entry-get entry "TADIDY_STEP") "0")) 0)
+                                    again))
+         (date (calendar-gregorian-from-absolute (+ (org-today) (cdr plan))))
+         (label (concat "Prochaine révision : " (tadidy--day-name date))))
+    (if entry
+        (tadidy--change-at entry
+                           (lambda ()
+                             (pcase-let ((`(,start . ,end)
+                                          (tadidy--stamp-minutes (or (org-entry-get nil "SCHEDULED") ""))))
+                               (tadidy--write-time 'scheduled start end date))
+                             (org-entry-put nil "TADIDY_STEP" (number-to-string (car plan))))
+                           label)
+      (tadidy--create nil date
+                      `(:label ,(concat label " · ")
+                        :props (("TADIDY_ROOM" . ,(file-name-nondirectory (plist-get place :source)))
+                                ("TADIDY_STEP" . ,(number-to-string (car plan)))))
+                      (plist-get place :title)))
+    date))
+
+(defun tadidy--due-text (item)
+  "Return the bubble text of ITEM, the door of a palace with a review due.
+ITEM has :palace and :due: see `tadidy--entry-here'.  The text is
+« Révision du palais · 9 souvenirs »."
+  (let ((n (seq-count (lambda (o) (plist-get o :memory)) (tadidy--palace-landmarks (plist-get item :palace)))))
+    (format "Révision du palais · %d souvenir%s" n (if (= n 1) "" "s"))))
+
+(defun tadidy--day-name (date)
+  "Return DATE (MONTH DAY YEAR) as French text in a sentence: \"lundi 14 décembre\".
+See `tadidy--date-text'."
+  (let ((text (tadidy--date-text date)))
+    (concat (downcase (substring text 0 1)) (substring text 1))))
+
+(defun tadidy-revise ()
+  "Review the memory palace: find the memory of each landmark, then show it.
+The camera goes from landmark to landmark in the order of the path,
+and skips the landmarks without a memory.  On each one, a card turned
+over hides the memory, and the bubble says « Que retenez-vous ici ? ».
+\\<tadidy--revise-map>\\[tadidy-revise-show] or a click on the card shows the memory: see
+`tadidy-revise-show'.  Then \\[tadidy-revise-knew] says « Je savais » and \\[tadidy-revise-again]
+says « À revoir », and the review goes to the next landmark.
+\\[tadidy-revise-stop] stops the review and writes nothing.  At the end, the panel
+« Révision terminée » gives the count, the memories to review again
+and the date of the next review, written in Org: see
+`tadidy--revise-write'.  Without a memory, show a toast."
+  (interactive)
+  (unless (tadidy--in-palace-p)
+    (user-error "Réviser : entrez d'abord dans un palais de mémoire"))
+  (let ((steps (tadidy--revise-steps (plist-get tadidy--place-layout :items))))
+    (if (not steps)
+        (tadidy--toast "Aucun souvenir à réviser : déposez-en d'abord")
+      (setq tadidy--build-mode nil
+            tadidy--tile nil
+            tadidy--reorder nil
+            tadidy--revise (list :steps steps :i 0 :shown nil :again nil))
+      (tadidy--revise-draw))))
+
+(defun tadidy-walk ()
+  "Walk freely through the memory palace: all the memories show.
+There is no score, and nothing is written.  See `tadidy--palace-tour'."
+  (interactive)
+  (unless (tadidy--in-palace-p)
+    (user-error "Promenade libre : entrez d'abord dans un palais de mémoire"))
+  (tadidy--palace-tour))
+
+(defun tadidy--revise-veiled-p (marker)
+  "Return non-nil when the review hides the memory of the landmark at MARKER.
+The memories of the steps after the current step are hidden, and the
+memory of the current step until it shows."
+  (when-let* ((r tadidy--revise)
+              (k (cl-position marker (plist-get r :steps) :key #'cadr :test #'equal)))
+    (or (> k (plist-get r :i))
+        (and (= k (plist-get r :i)) (not (plist-get r :shown))))))
+
+(defun tadidy--revise-draw ()
+  "Draw the current step of the review of the palace.
+Draw the palace with its cards (see `tadidy--palace-memories') and
+move the camera to the landmark of the step.  A hidden memory has the
+bubble « N · Landmark » « Que retenez-vous ici ? » on its card.  A
+memory that shows has a small panel on its card (or on its landmark,
+without an image): the memory, and the buttons « À revoir » and « Je
+savais ».  When the landmark is gone, stop the review."
+  (let* ((board (current-buffer))
+         (r tadidy--revise)
+         (id (progn (tadidy--palace-redraw)
+                    (tadidy--marker-id (nth 1 (nth (plist-get r :i) (plist-get r :steps))))))
+         (item (and id (tadidy--item id)))
+         (anchor (if (rary-node (concat id "-card")) (concat id "-card") id)))
+    (if (not item)
+        (tadidy-revise-stop)
+      (when-let* ((size (tadidy--window-size)))
+        (pcase-let ((`(,_ ,vy ,zoom) (tadidy--cam-view)))
+          (tadidy--glide (tadidy--place-bound (- (+ (plist-get item :x) (/ (plist-get item :w) 2.0))
+                                                 (/ (car size) 2.0))
+                                              (car size) (plist-get tadidy--place-layout :x0)
+                                              (plist-get tadidy--place-layout :x1))
+                         vy zoom 0.4)))
+      (if (not (plist-get r :shown))
+          (tadidy--show-popover anchor (tadidy--landmark-title item) "Que retenez-vous ici ?"
+                                (tadidy--color :slate (tadidy--dark-p)) nil)
+        (rary-hide-popover)
+        (rary-show-panel
+         (list :title (tadidy--landmark-title item)
+               :subtitle (tadidy--memory-text (plist-get item :memory))
+               :anchor anchor
+               :width 360
+               :sections nil
+               :buttons '((:key again :label "À revoir" :hint "k")
+                          (:key knew :label "Je savais" :hint "j" :primary t)))
+         (lambda (action _values)
+           (when (buffer-live-p board)
+             (with-current-buffer board
+               (pcase action
+                 ('knew (tadidy-revise-knew))
+                 ('again (tadidy-revise-again))
+                 ('cancel (tadidy-revise-stop)))))))))))
+
+(defun tadidy-revise-show ()
+  "Show the hidden memory of the current step of the review of the palace."
+  (interactive)
+  (when-let* ((r tadidy--revise)
+              ((not (plist-get r :shown))))
+    (plist-put r :shown t)
+    (tadidy--revise-draw)))
+
+(defun tadidy-revise-next ()
+  "Show the memory of the current step, or when it shows, say « Je savais »."
+  (interactive)
+  (if (plist-get tadidy--revise :shown) (tadidy-revise-knew) (tadidy-revise-show)))
+
+(defun tadidy-revise-knew ()
+  "Say « Je savais » for the memory that shows, and go to the next step."
+  (interactive)
+  (tadidy--revise-answer t))
+
+(defun tadidy-revise-again ()
+  "Say « À revoir » for the memory that shows, and go to the next step."
+  (interactive)
+  (tadidy--revise-answer nil))
+
+(defun tadidy--revise-answer (knew)
+  "Keep the answer KNEW for the memory that shows, then go to the next step.
+KNEW nil puts the memory in the list « À revoir ».  After the last
+step, end the review: see `tadidy--revise-finish'.  While the memory
+is hidden, do nothing."
+  (when-let* ((r tadidy--revise)
+              ((plist-get r :shown)))
+    (when (rary-panel)
+      (rary-hide-panel))
+    (let ((i (plist-get r :i)))
+      (unless knew
+        (plist-put r :again (cons (nth 2 (nth i (plist-get r :steps))) (plist-get r :again))))
+      (if (nth (1+ i) (plist-get r :steps))
+          (progn (plist-put r :i (1+ i))
+                 (plist-put r :shown nil)
+                 (tadidy--revise-draw))
+        (tadidy--revise-finish)))))
+
+(defun tadidy-revise-stop ()
+  "Stop the review of the palace and write nothing.
+The memories show again, and the camera goes back to the player."
+  (interactive)
+  (when tadidy--revise
+    (setq tadidy--revise nil)
+    (when (rary-panel)
+      (rary-hide-panel))
+    (rary-hide-popover)
+    (tadidy--palace-redraw)
+    (when-let* ((view (tadidy--camera-target (nth 2 (tadidy--cam-view)))))
+      (apply #'tadidy--glide (append view '(0.4))))))
+
+(defun tadidy--revise-finish ()
+  "End a full review of the palace: write the next review, then show the end.
+See `tadidy--revise-write'.  The panel « Révision terminée » gives the
+count of « Je savais », the memories « À revoir » (5, then « et N
+autres ») and the date of the next review.  « Recommencer » starts a
+new review.  The panel hides the toast of the write: « Fermer » shows
+it again, with its button Annuler.  When the creation of the entry
+asks for a file first (see `tadidy--choose-target'), that panel shows
+in place of the panel of the end."
+  (let* ((board (current-buffer))
+         (total (length (plist-get tadidy--revise :steps)))
+         (again (reverse (plist-get tadidy--revise :again)))
+         (place (car tadidy--places)))
+    (tadidy-revise-stop)
+    (let ((date (tadidy--revise-write place again)))
+      (unless (rary-panel)
+        (rary-show-panel
+         (list :title "Révision terminée"
+               :subtitle (format "%d sur %d retrouvés" (- total (length again)) total)
+               :width 380
+               :sections
+               `(,@(and again
+                        `((:label "À revoir"
+                           :items (,@(mapcar (lambda (title) (list :type 'text :text title)) (seq-take again 5))
+                                   ,@(and (nthcdr 5 again)
+                                          `((:type text :face dim
+                                             :text ,(format "et %d autre%s" (- (length again) 5)
+                                                            (if (> (length again) 6) "s" "")))))))))
+                 (:items ((:type text :face dim :text ,(concat "Prochaine révision : " (tadidy--day-name date))))))
+               :buttons '((:key again :label "Recommencer")
+                          (:key close :label "Fermer" :hint "RET" :primary t)))
+         (lambda (action _values)
+           (when (buffer-live-p board)
+             (with-current-buffer board
+               (if (eq action 'again)
+                   (tadidy-revise)
+                 (tadidy--toast (concat "Prochaine révision : " (tadidy--day-name date)) t))))))))))
+
+(defun tadidy--revise-click (event)
+  "Take the mouse press EVENT during the review of the palace, and return non-nil.
+A press on the landmark of the step, on its card or on its bubble
+shows its memory: see `tadidy-revise-show'.  The other presses do
+nothing.  Out of the review, return nil."
+  (when tadidy--revise
+    ;; ponytail: rary has no public function for the canvas pixel of an event.
+    (pcase-let* ((`(,px . ,py) (rary--event-xy event))
+                 (hit (rary-hit px py))
+                 (id (and (memq (car hit) '(node popover)) (tadidy--item-id (cadr hit)))))
+      (when (and id (equal (plist-get (tadidy--item id) :marker)
+                           (nth 1 (nth (plist-get tadidy--revise :i) (plist-get tadidy--revise :steps)))))
+        (tadidy-revise-show)))
+    t))
+
+(defvar-keymap tadidy--revise-map
+  :doc "Keys during the review of the palace, see `tadidy-revise'.
+The map is active while `tadidy--revise' is non-nil, above the keys of
+a panel: see `emulation-mode-map-alists'."
+  "SPC" #'tadidy-revise-show
+  "RET" #'tadidy-revise-next
+  "<return>" #'tadidy-revise-next
+  "j" #'tadidy-revise-knew
+  "<right>" #'tadidy-revise-knew
+  "k" #'tadidy-revise-again
+  "<left>" #'tadidy-revise-again
+  "<escape>" #'tadidy-revise-stop
+  "<double-mouse-1>" #'ignore)
+
+(defvar tadidy--revise-alist (list (cons 'tadidy--revise tadidy--revise-map))
+  "The keys of the review of the palace for `emulation-mode-map-alists'.")
+
+(add-to-list 'emulation-mode-map-alists 'tadidy--revise-alist)
+
+(defun tadidy--revise-help-line ()
+  "Return the help line of the HUD during the review of the palace."
+  (let ((key (lambda (command) (tadidy--key command tadidy--revise-map))))
+    (format "%s : montrer · j ou %s : je savais · k ou %s : à revoir · %s : arrêter"
+            (funcall key 'tadidy-revise-show) (funcall key 'tadidy-revise-knew)
+            (funcall key 'tadidy-revise-again) (funcall key 'tadidy-revise-stop))))
+
 ;;;;;; Project district
 
 ;; A file of the rooms with #+TADIDY_ROOM: district.  Each entry with a
@@ -13373,8 +13766,8 @@ Rooms (see `tadidy--places'): a place is a view of Org under the road.
   object to move it: its place goes in the properties TADIDY_X and
   TADIDY_Y.  Near the floor or a pedestal, it stands on it; near the
   ceiling, it hangs on a chain; else, it hangs on the wall on a nail.
-  \\[tadidy-ritual] is the walk of memory, \\[tadidy-capture] makes an object at the place of the
-  player, a double click on the background makes one at the point.
+  \\[tadidy-ritual] is the review, \\[tadidy-walk] the free walk, \\[tadidy-capture] makes an object at the
+  place of the player, a double click on the background makes one at the point.
   The panel of an object gives its title, its note (the first line of
   its body), its drawing (12 objects of the palace, the images of the
   library, an image of the user) and its size; \"Modifier l'objet…\"
@@ -13407,6 +13800,16 @@ Rooms (see `tadidy--places'): a place is a view of Org under the road.
   the background has « Remplir depuis Org… » (the subheadings or the
   list of an Org entry become the memories of the landmarks 1, 2,
   3…) and « Vider les souvenirs ».
+  \\[tadidy-ritual] (« Réviser ») goes along the path, from memory to memory: a
+  card turned over hides each memory.  \\<tadidy--revise-map>\\[tadidy-revise-show] or a click on the
+  card shows it, then \\[tadidy-revise-knew] (« Je savais ») or \\[tadidy-revise-again] (« À revoir ») goes on;
+  \\[tadidy-revise-stop] stops and writes nothing.  The end of a full review writes the
+  next review in the entry of the palace on the agenda (TADIDY_ROOM):
+  in 1, 3, 7, 14, 30 or 60 days, further after each review without a
+  mistake (TADIDY_STEP), nearer after a mistake.  Without such an
+  entry, the review makes it.  \\<tadidy-mode-map>\\[tadidy-walk] (« Promenade libre ») shows
+  all and writes nothing.  On the day, the entry of a palace is its
+  door, with the badge of the clock when the review is due.
 - A project district (#+TADIDY_ROOM: district) has a house for each
   entry with a TODO keyword, in a block for each keyword.  Drag a
   house to another block to change its state.

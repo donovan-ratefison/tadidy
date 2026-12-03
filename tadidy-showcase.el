@@ -432,8 +432,8 @@ shots-hidden-room\"."
     ("06-objet-deplace" 1.5 "Relâcher : Org écrit sa nouvelle place dans TADIDY_X et TADIDY_Y."
      ,(lambda () (tadidy-showcase--drop "Taille de chaussures")))
     ;; The screenshot shows the stop on the first object of the second room.
-    ("07-promenade" 0 "r : la promenade. La caméra va d'objet en objet et montre chaque bulle."
-     tadidy-ritual
+    ("07-promenade" 0 "P : la promenade libre. La caméra va d'objet en objet et montre chaque bulle."
+     tadidy-walk
      ,(tadidy-showcase--or-review
        (lambda () (and (> (plist-get tadidy--review :pause) 0)
                        (> (plist-get tadidy--review :x) (nth 1 (car (plist-get tadidy--place-layout :rooms)))))))
@@ -482,7 +482,7 @@ shots-hidden-room\"."
      tadidy-down tadidy-showcase--passed-p 6)
     ("16-remontee" 1.5 "Échap : le personnage remonte sur la route, à sa place."
      tadidy-escape tadidy-showcase--passed-p 6)
-    ("fin" 0 "À vous : ↓ sur la plaque ou près d'une entrée à sous-tâches, ↑ devant une porte, Échap pour remonter, r dans le palais, T jour et nuit."
+    ("fin" 0 "À vous : ↓ sur la plaque ou près d'une entrée à sous-tâches, ↑ devant une porte, Échap pour remonter, r et P dans le palais, T jour et nuit."
      ignore)))
 
 (defun tadidy-showcase--guard (fn &rest args)
