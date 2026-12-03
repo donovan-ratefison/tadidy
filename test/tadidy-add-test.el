@@ -50,7 +50,7 @@
     (let ((inhibit-message t))
       ;; The ground at 10:30: the time of the point.
       (tadidy--menu nil (tadidy-time-x 630) -10)
-      (should (equal '("Ajouter ici (10:30)" "Nouvelle salle…" "Descendre au souterrain"
+      (should (equal '("Ajouter ici (10:30)" "Nouvelle salle…" "Ranger la journée dans le palais" "Descendre au souterrain"
                        "Actualiser" "Aujourd'hui" "Aller à une date…")
                      (tadidy-test--labels 'do)))
       (should-not (plist-get (rary-panel) :anchor))

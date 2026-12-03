@@ -402,8 +402,8 @@ Souris :
   Dessous, les puces Taille et Marquer. Comme dans un menu, un clic sur
   une action, une taille ou une marque la lance tout de suite et ferme
   le panneau. Au clavier, les flèches choisissent et `RET` lance.
-  Ailleurs, un panneau centré : Ajouter ici, Nouvelle salle…, Descendre
-  au souterrain, Actualiser, Aujourd'hui et Aller à une date…. Voir [Ajouter avec le
+  Ailleurs, un panneau centré : Ajouter ici, Nouvelle salle…, Ranger la
+  journée dans le palais, Descendre au souterrain, Actualiser, Aujourd'hui et Aller à une date…. Voir [Ajouter avec le
   clic droit](#ajouter-avec-le-clic-droit).
 - Les touches du jeu ne font pas bouger le personnage pendant qu'un
   panneau est ouvert. `Échap` ou un clic hors du panneau le ferme.
@@ -673,6 +673,8 @@ du matin est dans `~/.emacs.d/tadidy/state.eld`.
   sa répétition.
 - « Commencer la journée » (`RET`) ferme le panneau et lance la revue
   du jour.
+- « Ranger la journée dans le palais » (`p`) pose les tâches du jour
+  dans un palais de mémoire : voir [Palais du jour](#palais-du-jour).
 
 ### Rituel du soir
 
@@ -1089,6 +1091,32 @@ palais · 9 souvenirs ».
 | `Échap` | Arrêter la révision, sans rien écrire | |
 | Fin de la révision | Écrire le palier et la prochaine date, une étape d'annulation | `org-schedule`, `org-set-property` |
 
+### Palais du jour
+
+Le palais du jour aide à retenir le plan de la journée sans regarder
+l'agenda. Les tâches du jour se posent sur les repères d'un palais,
+dans l'ordre des heures. Puis vous faites le tour du palais.
+
+- Clic droit sur un jour, puis « Ranger la journée dans le palais ». Ou,
+  dans le rituel du matin, le bouton « Ranger la journée dans le
+  palais » (`p`).
+- Au premier usage, le panneau « Palais du jour » montre une tuile pour
+  chaque palais du dossier des salles. « Choisir » garde le choix dans
+  `~/.emacs.d/tadidy/state.eld`. L'option `tadidy-day-palace` (le
+  fichier d'un palais), si elle est réglée, l'emporte. Sans palais, le
+  toast dit « Créez d'abord un palais : clic droit sur un jour,
+  Nouvelle salle… ».
+- Les souvenirs sont les entrées du jour dans l'ordre des heures, puis
+  les entrées sans heure : « 09:30 Appeler Rado », ou le titre seul. Les
+  entrées faites et l'entrée du palais ne comptent pas.
+- Le repère 1 reçoit la première entrée, et ainsi de suite, comme
+  « Remplir depuis Org… ». Les souvenirs sont des copies : les entrées
+  de l'agenda ne changent pas. Une seule étape d'annulation.
+- Puis le personnage entre dans le palais et la promenade libre démarre.
+  Le toast dit « Journée rangée : 6 tâches sur 9 repères ». Avec plus
+  d'entrées que de repères : « Journée rangée : 9 tâches sur 12 · 3 sans
+  repère ».
+
 ### Décor des pièces du palais
 
 Le décor d'une pièce est une propriété du titre de niveau 1 de la
@@ -1396,8 +1424,10 @@ l'horodatage d'un rendez-vous).
 Bouton droit sur le sol, le ciel, un nuage vide ou une plateforme : le
 panneau de menu commence par « Ajouter ici (10:30) », à l'heure du
 point, ou « Ajouter ici (sans heure) » dans le ciel, sur un nuage et
-dans l'enclos des habitudes. Puis viennent « Nouvelle salle… » et
-« Descendre au souterrain » (voir [Créer une salle](#créer-une-salle)).
+dans l'enclos des habitudes. Puis viennent « Nouvelle salle… »,
+« Ranger la journée dans le palais » (voir [Palais du
+jour](#palais-du-jour)) et « Descendre au souterrain » (voir [Créer une
+salle](#créer-une-salle)).
 `RET` ouvre le panneau de création. Un double clic sur le sol l'ouvre
 tout de suite.
 
@@ -1831,6 +1861,7 @@ Formats SVG ou PNG. Pour le thème sombre, `NOM-dark.svg` remplace
 | `tadidy-morning-ritual` | t | Le premier `M-x tadidy` du jour ouvre le rituel du matin |
 | `tadidy-evening-hour` | 17 | À partir de cette heure, `r` ouvre le rituel du soir au lieu du rituel du matin |
 | `tadidy-reminder-minutes` | 10 | Minutes avant une entrée à heure où un toast la rappelle. Nil : aucun rappel |
+| `tadidy-day-palace` | nil | Fichier du palais du jour. Nil : le panneau « Palais du jour » au premier usage, voir [Palais du jour](#palais-du-jour) |
 | `tadidy-rooms-directory` | `tadidy/` dans `org-directory` | Dossier des fichiers Org des salles : une porte pour chacun dans le souterrain, voir [Salles secrètes](#salles-secrètes) |
 | `tadidy-key-hold` | 0,12 | Sans le suivi des touches : secondes où une touche reste enfoncée après une répétition |
 | `tadidy-key-repeat-delay` | 0,45 | Sans le suivi des touches : délai de répétition du clavier en secondes, quand `xset` ne répond pas |

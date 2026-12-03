@@ -399,7 +399,8 @@ Mouse:
   mark runs it at once and closes the panel. With the keyboard, the
   arrows select and `RET` runs.
   At other places, a centered panel: Ajouter ici (Add here), Nouvelle
-  salle… (New room), Descendre au souterrain (Go down to the sewer),
+  salle… (New room), Ranger la journée dans le palais (Put the day in
+  the palace), Descendre au souterrain (Go down to the sewer),
   Actualiser (Refresh), Aujourd'hui (Today) and Aller à une date… (Go to a
   date). See [Add with a right click](#add-with-a-right-click).
 - The keys of the game do not move the character while a panel
@@ -669,6 +670,8 @@ morning ritual is in `~/.emacs.d/tadidy/state.eld`.
   keeps its time and its repeater.
 - « Commencer la journée » (Start the day, `RET`) closes the panel and
   starts the review of the day.
+- « Ranger la journée dans le palais » (`p`) puts the tasks of the day
+  in a memory palace: see [Palace of the day](#palace-of-the-day).
 
 ### Evening ritual
 
@@ -1086,6 +1089,32 @@ has the badge of the clock, and its bubble says « Révision du palais ·
 | `Escape` | Stop the review, and write nothing | |
 | End of the review | Write the step and the next date, in one undo step | `org-schedule`, `org-set-property` |
 
+### Palace of the day
+
+The palace of the day helps you keep the plan of the day in mind
+without the agenda. The tasks of the day go on the landmarks of a
+palace, in the order of their time. Then you walk through the palace.
+
+- Right click on a day, then « Ranger la journée dans le palais » (Put
+  the day in the palace). Or, in the morning ritual, the button « Ranger
+  la journée dans le palais » (`p`).
+- At the first use, the panel « Palais du jour » (Palace of the day)
+  shows a tile for each palace of the directory of the rooms. « Choisir »
+  (Choose) keeps the choice in `~/.emacs.d/tadidy/state.eld`. The option
+  `tadidy-day-palace` (the file of a palace), when it is set, wins.
+  Without a palace, the toast says « Créez d'abord un palais : clic
+  droit sur un jour, Nouvelle salle… » (Make a palace first).
+- The memories are the entries of the day in the order of their time,
+  then the entries without a time: « 09:30 Appeler Rado », or the title
+  only. The done entries and the entry of the palace do not count.
+- The landmark 1 gets the first entry, and so on, as « Remplir depuis
+  Org… ». The memories are copies: the entries of the agenda do not
+  change. One undo step.
+- Then the character enters the palace and the free walk starts. The
+  toast says « Journée rangée : 6 tâches sur 9 repères » (Day put away:
+  6 tasks on 9 landmarks). With more entries than landmarks: « Journée
+  rangée : 9 tâches sur 12 · 3 sans repère » (3 without a landmark).
+
 ### Decor of the rooms of the palace
 
 The decor of a room is a property of the heading of level 1 of the
@@ -1389,8 +1418,10 @@ Right click on the ground, the sky, an empty cloud or a platform: the
 menu panel starts with « Ajouter ici (10:30) » (Add here), at the time
 of that point, or « Ajouter ici (sans heure) » (Add here, with no time)
 in the sky, on a cloud and in the habit pen. Then come « Nouvelle
-salle… » (New room) and « Descendre au souterrain » (Go down to the
-sewer): see [Make a room](#make-a-room). `RET` opens the creation
+salle… » (New room), « Ranger la journée dans le palais » (Put the day
+in the palace, see [Palace of the day](#palace-of-the-day)) and
+« Descendre au souterrain » (Go down to the sewer): see [Make a
+room](#make-a-room). `RET` opens the creation
 panel. A double click on the ground opens it at once.
 
 The creation panel has the form of the [sheet](#entry-sheet), in two
@@ -1826,6 +1857,7 @@ SVG or PNG formats. For the dark theme, `NAME-dark.svg` replaces
 | `tadidy-morning-ritual` | t | The first `M-x tadidy` of the day opens the morning ritual |
 | `tadidy-evening-hour` | 17 | From this hour, `r` opens the evening ritual in place of the morning ritual |
 | `tadidy-reminder-minutes` | 10 | Minutes before an entry with a time when a toast reminds it. Nil: no reminder |
+| `tadidy-day-palace` | nil | File of the palace of the day. Nil: the panel « Palais du jour » at the first use, see [Palace of the day](#palace-of-the-day) |
 | `tadidy-rooms-directory` | `tadidy/` in `org-directory` | Directory of the Org files of the rooms: a door for each one in the sewer, see [Secret rooms](#secret-rooms) |
 | `tadidy-key-hold` | 0.12 | With no key tracking: seconds that a key stays held after a repeat |
 | `tadidy-key-repeat-delay` | 0.45 | With no key tracking: repeat delay of the keyboard in seconds, when `xset` does not answer |

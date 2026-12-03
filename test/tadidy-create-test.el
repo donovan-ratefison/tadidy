@@ -6,8 +6,9 @@
 
 ;; ERT tests of the creation panel in the form of the sheet (two
 ;; columns, tiles with drawings, all the values written in one undo
-;; step), of the menu of the day (Nouvelle salle…, Descendre au
-;; souterrain), of the new room panel (tiles, Salle secrète) and of the
+;; step), of the menu of the day (Nouvelle salle…, Ranger la journée
+;; dans le palais, Descendre au souterrain), of the new room panel
+;; (tiles, Salle secrète) and of the
 ;; panel « Salle de l'entrée ».  Run with "make test", after
 ;; test/tadidy-test.el and test/tadidy-rooms-test.el: the tests use
 ;; their macros on the fixture.
@@ -105,7 +106,8 @@
   (tadidy-rooms-test--with-game
     ;; Nouvelle salle…: the panel with tiles and the switch Salle secrète.
     (tadidy--menu nil 0 0)
-    (should (equal '("Nouvelle salle…" "Descendre au souterrain") (seq-subseq (tadidy-test--labels 'do) 1 3)))
+    (should (equal '("Nouvelle salle…" "Ranger la journée dans le palais" "Descendre au souterrain")
+                   (seq-subseq (tadidy-test--labels 'do) 1 4)))
     (tadidy-test--press 'run 'do 'new-room)
     (should (equal "Nouvelle salle" (plist-get (rary-panel) :title)))
     (should (equal '("Palais de mémoire" "Quartier de projet") (tadidy-test--labels 'kind)))

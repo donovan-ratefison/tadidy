@@ -4202,7 +4202,8 @@ salle…\" (\"Salle…\" when the entry opens a place, see
 Taille and Marquer.  Else the panel is centered: Ajouter ici with the
 time of the point (see `tadidy--target'), or \"Ajouter ce jour-là…\"
 in the week view, then \"Nouvelle salle…\" (a room and its entry
-at the time of the point, see `tadidy--new-room-panel'), \"Descendre
+at the time of the point, see `tadidy--new-room-panel'), \"Ranger la
+journée dans le palais\" (see `tadidy--tidy-day'), \"Descendre
 au souterrain\" (see `tadidy--to-sewer'), Actualiser, Aujourd'hui and
 Aller à une date….
 A click on an action, a size or a mark runs it at once, as in a menu;
@@ -4291,6 +4292,7 @@ not an Org entry, see `tadidy--place-item-menu' and
                                                               (minutes (format "Ajouter ici (%s)" (tadidy--hhmm minutes)))
                                                               (t "Ajouter ici (sans heure)")))
                                         (:value new-room :title "Nouvelle salle…")
+                                        (:value tidy :title "Ranger la journée dans le palais")
                                         (:value sewer :title "Descendre au souterrain")
                                         (:value tadidy-refresh :title "Actualiser"
                                                 :badge ,(tadidy--key 'tadidy-refresh))
@@ -4305,6 +4307,7 @@ not an Org entry, see `tadidy--place-item-menu' and
                  ('nil nil)
                  ('add (tadidy--add-panel minutes date))
                  ('new-room (tadidy--new-room-panel minutes date))
+                 ('tidy (tadidy--tidy-day date))
                  ('sewer (tadidy--to-sewer k))
                  ;; In the week view, a command of the week view runs, as for its key.
                  (command (call-interactively (or (command-remapping command) command)))))))))))))
@@ -8445,7 +8448,7 @@ of the date panel, see `tadidy--read-date'; a cancel calls nothing),
     (kind (format "%s le %s" (if (eq kind 'deadline) "Échéance" "Prévue")
                   (tadidy--short-date (calendar-gregorian-from-absolute (plist-get task :abs)))))))
 
-(defun tadidy--pick-panel (make actions primary)
+(defun tadidy--pick-panel (make actions primary &optional other)
   "Show a panel of lists of tasks, with buttons that act on the chosen task.
 MAKE returns (TITLE SUBTITLE ICON GROUPS).  GROUPS is a list of (KEY
 LABEL TASKS): a section LABEL with the list KEY of the TASKS, or a dim
@@ -8456,7 +8459,8 @@ of `drop' is Archiver when the file of the task has no keyword of
 `tadidy--cancel-word'.  The HINT is also a key.  After an action, the
 panel shows the lists of MAKE again.  PRIMARY is (LABEL . FUNCTION):
 the primary button (RET) closes the panel and calls FUNCTION in the
-board."
+board.  OTHER, (LABEL HINT FUNCTION) or nil, is a second button that
+does the same."
   (let ((board (current-buffer))
         (cur 0)
         groups tasks)
@@ -8494,7 +8498,8 @@ board."
                                                                          "Archiver"
                                                                        label)))
                                                       actions))))))
-                     :buttons (list (list :key 'primary :label (car primary) :hint "RET" :primary t))))))
+                     :buttons (append (and other (list (list :key 'other :label (car other) :hint (nth 1 other))))
+                                      (list (list :key 'primary :label (car primary) :hint "RET" :primary t)))))))
          (again ()
            (when (buffer-live-p board)
              (with-current-buffer board
@@ -8512,6 +8517,7 @@ board."
                     (setq cur new)
                     (rary-panel-update (spec))))
                  ('primary (funcall (cdr primary)))
+                 ('other (funcall (nth 2 other)))
                  ('cancel nil)
                  (_ (when-let* ((task (and cur (nth cur tasks))))
                       (tadidy--triage task action #'again))))))))
@@ -8525,7 +8531,9 @@ At the top, the load of today and its weather, see `tadidy--weather'.
 Then the late tasks and the first 5 tasks without a date (see
 `tadidy--tasks'), with the buttons Aujourd'hui, Demain, Autre date… and
 Abandonner for the chosen task (see `tadidy--pick-panel').  The button
-« Commencer la journée » closes the panel and starts `tadidy-review'."
+« Commencer la journée » closes the panel and starts `tadidy-review'.
+The button « Ranger la journée dans le palais » puts the tasks of today
+in the palace of the day: see `tadidy--tidy-day'."
   (tadidy--pick-panel
    (lambda ()
      (let* ((today (tadidy--today))
@@ -8538,7 +8546,8 @@ Abandonner for the chosen task (see `tadidy--pick-panel').  The button
              (list (list 'late "En retard" (cdr tasks))
                    (list 'sky "À planifier" (take 5 (car tasks)))))))
    '((today "Aujourd'hui" "a") (tomorrow "Demain" "d") (other "Autre date…" "o") (drop "Abandonner" "x"))
-   (cons "Commencer la journée" #'tadidy-review)))
+   (cons "Commencer la journée" #'tadidy-review)
+   (list "Ranger la journée dans le palais" "p" (lambda () (tadidy--tidy-day (tadidy--today))))))
 
 (defun tadidy--morning-auto ()
   "Show the morning ritual once a day, when `tadidy-morning-ritual' is non-nil.
@@ -10395,8 +10404,9 @@ says « Passage secret trouvé »."
     (tadidy--celebrate cx cy 'small)
     (tadidy--toast "Passage secret trouvé")))
 
-(defun tadidy--pass (from to out switch &optional from-id to-id)
+(defun tadidy--pass (from to out switch &optional from-id to-id then)
   "Change the place with SWITCH, a function that draws the new place.
+THEN, a function or nil, runs at the end of the pass.
 Without `rary-run-transition', call SWITCH at once.  Else the pass is a
 short scene:
 
@@ -10419,7 +10429,7 @@ where it is.  During the pass, the keys of the game do not move the
 player, and a second pass does nothing."
   (cond
    ((tadidy--passing-p) nil)
-   ((not (fboundp 'rary-run-transition)) (funcall switch))
+   ((not (fboundp 'rary-run-transition)) (funcall switch) (when then (funcall then)))
    (t
     (let* ((buf (current-buffer))
            (h (cdr (tadidy--player-size)))
@@ -10437,7 +10447,8 @@ player, and a second pass does nothing."
                   (tadidy--manhole-look to-id nil)
                   (let ((rary-inhibit-change-hooks t))
                     (tadidy--place-player))
-                  (funcall shadow 0.0 1.0)))
+                  (funcall shadow 0.0 1.0)
+                  (when then (funcall then))))
            (iris
             (lambda ()
               (rary-run-transition
@@ -10550,9 +10561,10 @@ Without a manhole, enter the sewer at once."
     (unless (and (tadidy--item manhole) (tadidy--use manhole))
       (tadidy--enter (list :kind 'sewer)))))
 
-(defun tadidy--enter (place &optional from)
+(defun tadidy--enter (place &optional from then)
   "Enter PLACE from item FROM: put it on top of `tadidy--places' and draw it.
-FROM nil is the player.  See `tadidy--pass'.  The place keeps the
+FROM nil is the player.  THEN, a function or nil, runs in the place
+at the end of the pass.  See `tadidy--pass'.  The place keeps the
 player and the camera when it opens, for the exit.  A room of the
 property TADIDY_ROOM (kind `room') gets the kind of its file, `palace'
 by default, and the title of its file (see `tadidy--room-info').  A
@@ -10588,7 +10600,7 @@ sewer."
                                                               :entry (plist-get (tadidy--item from) :marker))))
                               tadidy--places)
                         (tadidy--place-draw layout))
-                      from)))))
+                      from nil then)))))
 
 (defun tadidy--leave (depth &optional now)
   "Leave the places down to DEPTH places on the stack: 0 is the road.
@@ -12925,14 +12937,15 @@ A landmark is an object of `tadidy--palace-rooms'."
           (tadidy--palace-rooms (or (tadidy--room-buffer file)
                                     (user-error "Le palais %s n'existe plus" (abbreviate-file-name file))))))
 
-(defun tadidy--palace-fill (file titles)
+(defun tadidy--palace-fill (file titles &optional head)
   "Give the landmarks of the palace FILE the memories TITLES, a list of strings.
 The first title goes to the landmark 1, the next one to the landmark
 2, and so on, in the order of the path.  A memory that exists goes
 away: the new memory has only its title.  The landmarks after the
 last title keep their memory.  The titles after the last landmark
-are not put: the toast says how many.  All the changes are one undo
-step.  Return the number of memories put."
+are not put: the toast says how many.  HEAD, a string, replaces the
+text of the toast.  All the changes are one undo step.  Return the
+number of memories put."
   (let* ((titles (delete "" (mapcar (lambda (title) (string-trim (replace-regexp-in-string "[\n\r]+" " " title)))
                                     titles)))
          (marks (mapcar (lambda (o) (plist-get o :marker)) (tadidy--palace-landmarks file)))
@@ -12953,10 +12966,11 @@ step.  Return the number of memories put."
                       (unless (bolp)
                         (insert "\n"))))
                   (insert "*** " (nth i titles) "\n")))
-       (concat (format "Palais rempli : %d souvenir%s" n (if (> n 1) "s" ""))
-               (and (> (length titles) n)
-                    (format " · %d éléments, %d repères : %d non placé%s" (length titles) n
-                            (- (length titles) n) (if (> (- (length titles) n) 1) "s" ""))))
+       (or head
+         (concat (format "Palais rempli : %d souvenir%s" n (if (> n 1) "s" ""))
+                 (and (> (length titles) n)
+                      (format " · %d éléments, %d repères : %d non placé%s" (length titles) n
+                              (- (length titles) n) (if (> (- (length titles) n) 1) "s" "")))))
        t))
     n))
 
@@ -13406,6 +13420,88 @@ a panel: see `emulation-mode-map-alists'."
             (funcall key 'tadidy-revise-show) (funcall key 'tadidy-revise-knew)
             (funcall key 'tadidy-revise-again) (funcall key 'tadidy-revise-stop))))
 
+;;;;;; Palace of the day
+
+(defcustom tadidy-day-palace nil
+  "The Org file of the palace of the day, or nil.
+« Ranger la journée dans le palais » puts the tasks of a day on the
+landmarks of this palace: see `tadidy--tidy-day'.  With nil, the first
+use shows the panel « Palais du jour », and the state keeps the choice
+\(:day-palace in `tadidy--state-file').  This option wins over the state."
+  :type '(choice (const :tag "Choisir au premier usage" nil) file))
+
+(defun tadidy--day-palace (then)
+  "Call THEN with the file of the palace of the day.
+The file is `tadidy-day-palace' when it is set, else the choice that
+the state keeps.  Else show the panel « Palais du jour »: a tile for
+each palace of `tadidy-rooms-directory' and the button Choisir, which
+keeps the choice in the state.  Without a palace, show a toast."
+  (let ((board (current-buffer))
+        (kept (plist-get (tadidy--state) :day-palace))
+        (palaces (seq-filter (lambda (f) (eq 'palace (nth 1 (tadidy--room-info f)))) (tadidy--room-files))))
+    (cond
+     (tadidy-day-palace (funcall then (expand-file-name tadidy-day-palace)))
+     ((and kept (file-readable-p kept)) (funcall then kept))
+     ((not palaces) (tadidy--toast "Créez d'abord un palais : clic droit sur un jour, Nouvelle salle…"))
+     (t
+      (let ((door (tadidy-asset-file 'palace-door (tadidy--dark-p))))
+        (rary-show-panel
+         (list :title "Palais du jour"
+               :subtitle "Les tâches du jour vont sur ses repères, dans l'ordre des heures."
+               :width 480
+               :sections `((:items ((:type chips :key palace :value ,(car palaces)
+                                     :options ,(mapcar (lambda (f) (list :value f :label (car (tadidy--room-info f))
+                                                                         :image door))
+                                                       palaces)))))
+               :buttons '((:key back :label "Annuler")
+                          (:key choose :label "Choisir" :hint "RET" :primary t)))
+         (lambda (action values)
+           (when-let* (((eq action 'choose))
+                       (file (alist-get 'palace values))
+                       ((buffer-live-p board)))
+             (with-current-buffer board
+               (tadidy--state-put :day-palace file)
+               (funcall then file))))))))))
+
+(defun tadidy--day-titles (date file)
+  "Return the titles of the memories of the day DATE, for the palace FILE.
+The titles are the entries of DATE in the order of their time, the
+entries without a time at the end: see `tadidy-day-entries' (its
+cache has the entries that draw the day).  A done entry and the entry
+of the palace FILE do not count.  A title is « 09:30 Appeler Rado », or
+the title of the entry without a time."
+  (mapcan (lambda (e)
+            (unless (or (plist-get e :done)
+                        (and (plist-get e :palace) (file-equal-p (plist-get e :palace) file)))
+              (list (if-let* ((start (plist-get e :start)))
+                        (concat (tadidy--hhmm start) " " (plist-get e :title))
+                      (plist-get e :title)))))
+          (tadidy-day-entries date)))
+
+(defun tadidy--tidy-day (date)
+  "Put the entries of the day DATE on the landmarks of the palace of the day.
+See `tadidy--day-palace' and `tadidy--day-titles'.  The memories are
+copies: the entries do not change.  All the memories are one undo
+step: see `tadidy--palace-fill'.  The toast says « Journée rangée : 6
+tâches sur 9 repères », or « Journée rangée : 9 tâches sur 12 · 3 sans
+repère » when the landmarks are too few.  Then enter the palace and
+start the free walk (see `tadidy-walk')."
+  (tadidy--day-palace
+   (lambda (file)
+     (let* ((titles (tadidy--day-titles date file))
+            (n (length titles))
+            (m (length (tadidy--palace-landmarks file))))
+       (if (not titles)
+           (tadidy--toast "Aucune tâche à ranger ce jour-là")
+         (when (> (tadidy--palace-fill file titles
+                                       (if (<= n m)
+                                           (format "Journée rangée : %d tâche%s sur %d repère%s"
+                                                   n (if (> n 1) "s" "") m (if (> m 1) "s" ""))
+                                         (format "Journée rangée : %d tâche%s sur %d · %d sans repère"
+                                                 m (if (> m 1) "s" "") n (- n m))))
+                  0)
+           (tadidy--enter (list :kind 'room :source file) nil #'tadidy-walk)))))))
+
 ;;;;;; Project district
 
 ;; A file of the rooms with #+TADIDY_ROOM: district.  Each entry with a
@@ -13810,6 +13906,13 @@ Rooms (see `tadidy--places'): a place is a view of Org under the road.
   entry, the review makes it.  \\<tadidy-mode-map>\\[tadidy-walk] (« Promenade libre ») shows
   all and writes nothing.  On the day, the entry of a palace is its
   door, with the badge of the clock when the review is due.
+- « Ranger la journée dans le palais » (right click on a day, or the
+  button `p' of the morning ritual) puts the entries of the day on the
+  landmarks of the palace of the day, in the order of their time:
+  « 09:30 Appeler Rado ».  The done entries and the entry of the
+  palace do not count, and the entries do not change.  Then the free
+  walk starts in the palace.  The first use asks for the palace
+  (panel « Palais du jour »), or set `tadidy-day-palace'.
 - A project district (#+TADIDY_ROOM: district) has a house for each
   entry with a TODO keyword, in a block for each keyword.  Drag a
   house to another block to change its state.
