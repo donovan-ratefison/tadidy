@@ -4113,9 +4113,10 @@ salle…\" (\"Salle…\" when the entry opens a place, see
 `tadidy--entry-room-panel'), Supprimer and Archiver, and the chips
 Taille and Marquer.  Else the panel is centered: Ajouter ici with the
 time of the point (see `tadidy--target'), or \"Ajouter ce jour-là…\"
-in the week view, then \"Nouvelle salle…\" (see
-`tadidy--new-room-panel'), \"Descendre au souterrain\" (see
-`tadidy--to-sewer'), Actualiser, Aujourd'hui and Aller à une date….
+in the week view, then \"Nouvelle salle…\" (a room and its entry
+at the time of the point, see `tadidy--new-room-panel'), \"Descendre
+au souterrain\" (see `tadidy--to-sewer'), Actualiser, Aujourd'hui and
+Aller à une date….
 A click on an action, a size or a mark runs it at once, as in a menu;
 the arrows select and RET runs: see `tadidy--show-menu'.  An item
 that opens a place has Entrer.  In a place, and for an item that is
@@ -4215,7 +4216,7 @@ not an Org entry, see `tadidy--place-item-menu' and
                (pcase (alist-get 'do values)
                  ('nil nil)
                  ('add (tadidy--add-panel minutes date))
-                 ('new-room (tadidy--new-room-panel))
+                 ('new-room (tadidy--new-room-panel minutes date))
                  ('sewer (tadidy--to-sewer k))
                  ;; In the week view, a command of the week view runs, as for its key.
                  (command (call-interactively (or (command-remapping command) command)))))))))))))
@@ -4795,6 +4796,12 @@ KIND is an element of `tadidy--kinds' or `tadidy--habit-kinds', or
            :props (and (not tag) (not (eq asset 'task))
                        `(("TADIDY_ASSET" . ,(symbol-name asset))))))))
 
+(defun tadidy--target-unread-p ()
+  "Return non-nil when the capture target is a file that Tadidy does not read.
+An entry there would not show."
+  (when-let* ((file (tadidy--target-file (tadidy--capture-target))))
+    (not (seq-some (lambda (f) (file-equal-p f file)) (tadidy--files)))))
+
 (defun tadidy--create (minutes &optional date spec title)
   "Make an entry on DATE with `org-capture'.
 DATE defaults to the day of the player.  MINUTES is the time, minutes
@@ -4807,10 +4814,10 @@ properties and the repeat, and with `tadidy--add-more' the end time
 \(:end, minutes after midnight) and the priority (:priority, a
 character).  After the capture, the board draws again,
 and a toast with the button Annuler names the entry: the undo deletes
-it, see `tadidy-undo'.  When the target file is not a file that Tadidy
+it, see `tadidy-undo'.  The toast starts with the :label of SPEC,
+\"Créée : \" by default.  When the target file is not a file that Tadidy
 reads, a panel asks for one first: see `tadidy--choose-target'."
-  (if-let* ((file (tadidy--target-file (tadidy--capture-target)))
-            ((not (seq-some (lambda (f) (file-equal-p f file)) (tadidy--files)))))
+  (if (tadidy--target-unread-p)
       ;; The entry would not show: no entry goes out of sight.
       (tadidy--choose-target (lambda () (tadidy--create minutes date spec title)))
     (let* ((board (current-buffer))
@@ -4859,7 +4866,8 @@ reads, a panel asks for one first: see `tadidy--choose-target'."
                   (let ((label nil))
                     (when (and (not org-note-abort) (marker-buffer org-capture-last-stored-marker))
                       (org-with-point-at org-capture-last-stored-marker
-					 (setq label (concat "Créée : " (org-get-heading t t t t)))
+					 (setq label (concat (or (plist-get spec :label) "Créée : ")
+                                                            (org-get-heading t t t t)))
 					 ;; The undo of a new entry deletes its subtree, and at
 					 ;; the end of a file puts the old end back.
 					 (let ((tadidy--undo-extra nil)
@@ -10870,13 +10878,21 @@ theme of now."
   "The kinds of a new room file: (KIND LABEL ASSET).
 ASSET is the drawing of its tile in the room panels.")
 
-(defun tadidy--new-room-panel ()
+(defun tadidy--new-room-panel (&optional minutes date)
   "Show the panel of a new room: its name, its kind, and the switch Salle secrète.
 The kinds are tiles: Palais de mémoire and Quartier de projet.  Créer
 makes the Org file in `tadidy-rooms-directory' (see
 `tadidy--create-room'), then enters the new room at once, as its
 door in the sewer.  A secret room has a crack in the wall of the
-sewer: it is found at once."
+sewer: it is found at once.
+
+With DATE, from the menu of a day, Créer also makes an entry on DATE
+at MINUTES (minutes after midnight, or nil for no time): its title is
+the name of the room and its property TADIDY_ROOM opens the room.  See
+`tadidy--create'.  The undo deletes the entry; the file stays.  When
+the target of the entries is a file that Tadidy does not read, the
+panel of `tadidy--choose-target' comes first: Annuler there makes
+nothing."
   (let ((board (current-buffer)))
     (cl-labels ((spec (name kind secret &optional error)
                   (list :title "Nouvelle salle"
@@ -10904,12 +10920,25 @@ sewer: it is found at once."
                       (cond (problem (rary-show-panel (spec name kind secret problem) #'answer))
                             ((buffer-live-p board)
                              (with-current-buffer board
-                               (let ((file (tadidy--create-room name kind secret)))
-                                 (when secret
-                                   (tadidy--note-found (abbreviate-file-name file)))
-                                 (tadidy--toast (concat "Salle créée : " name))
-                                 (tadidy--enter (append (list :kind 'room :source file :title name)
-                                                        (and secret '(:look cave))))))))))))
+                               (if (and date (tadidy--target-unread-p))
+                                   ;; No room file without its entry.
+                                   (tadidy--choose-target (lambda () (make name kind secret)))
+                                 (make name kind secret))))))))
+                (make (name kind secret)
+                  (let ((file (tadidy--create-room name kind secret)))
+                    (when secret
+                      (tadidy--note-found (abbreviate-file-name file)))
+                    (if date
+                        ;; The capture draws the board again and shows the toast.
+                        (tadidy--create minutes date
+                                        `(:label "Salle créée : "
+                                          :props (("TADIDY_ROOM" . ,(file-name-nondirectory file))))
+                                        name)
+                      (tadidy--toast (concat "Salle créée : " name)))
+                    (when (buffer-live-p board)
+                      (with-current-buffer board
+                        (tadidy--enter (append (list :kind 'room :source file :title name)
+                                               (and secret '(:look cave)))))))))
       (rary-show-panel (spec "" 'palace nil) #'answer))))
 
 (defun tadidy--entry-room-spec (item kind values files &optional error)
@@ -12415,8 +12444,9 @@ Rooms (see `tadidy--places'): a place is a view of Org under the road.
 - The right click on the ground gives « Nouvelle salle… » (a room
   file, see `tadidy--new-room-panel') and « Descendre au souterrain »
   (the manhole of the day).  The switch « Salle secrète » of a new
-  room gives it a crack in the wall of the sewer.  Créer enters the
-  new room at once.
+  room gives it a crack in the wall of the sewer.  Créer also puts an
+  entry on the day, at the time of the click, that opens the room.
+  Then it enters the new room at once.
 - The right click on an entry gives « Ajouter une salle… » (« Salle… »
   when it opens a place): the panel « Salle de l'entrée » gives it a
   workshop (a first subtask), a new palace or district, or a room

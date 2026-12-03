@@ -352,6 +352,57 @@ See `tadidy-rooms-test--with-game'.  The variable `room' is the file."
     ;; The help line of the district.
     (should (string-search "glisser : changer l'état" (tadidy--place-help-line)))))
 
+(ert-deftest tadidy-rooms2-test-new-room-day ()
+  (tadidy-rooms-test--with-game
+    (let ((before (tadidy-rooms-test--org))
+          (room (expand-file-name "projet-atlas.org" tadidy-rooms-directory)))
+      ;; Nouvelle salle… of the menu of a day: the room file and an
+      ;; entry at the time of the click, in one undo step.
+      (tadidy--menu nil (tadidy-time-x 630) -10)
+      (tadidy-test--press 'run 'do 'new-room)
+      (should (equal "Nouvelle salle" (plist-get (rary-panel) :title)))
+      (tadidy-test--press 'create 'name "Projet Atlas" 'kind 'district)
+      (should (file-exists-p room))
+      (should (string-match-p (concat "^\\* Projet Atlas\nSCHEDULED: <2026-10-08 [^ >]+ 10:30>\n"
+                                      ":PROPERTIES:\n:TADIDY_ROOM: projet-atlas.org\n:END:\n")
+                              (tadidy-rooms-test--org)))
+      (should (equal "Salle créée : Projet Atlas" (tadidy-test--toast)))
+      (should (equal '(district) (mapcar (lambda (p) (plist-get p :kind)) tadidy--places)))
+      ;; Out of the room, the entry is on the day and opens the room.
+      (tadidy--to-road)
+      (should (tadidy--use (tadidy-rooms-test--item "Projet Atlas")))
+      (should (equal '(district) (mapcar (lambda (p) (plist-get p :kind)) tadidy--places)))
+      (tadidy--to-road)
+      ;; The undo deletes the entry; the room file stays.
+      (tadidy-undo)
+      (should (equal before (tadidy-rooms-test--org)))
+      (should (file-exists-p room))
+      (when-let* ((buf (find-buffer-visiting room)))
+        (kill-buffer buf))
+      ;; A target that Tadidy does not read: the panel of the file comes
+      ;; first, and its Annuler makes no room file.
+      (let ((tadidy-capture-target (list 'file (expand-file-name "ailleurs.org" dir))))
+        (tadidy--new-room-panel 630 (list 10 8 2026))
+        (tadidy-test--press 'create 'name "Grenier")
+        (should (equal "Où créer les entrées ?" (plist-get (rary-panel) :title)))
+        (tadidy-test--press 'back)
+        (should-not (file-exists-p (expand-file-name "grenier.org" tadidy-rooms-directory)))
+        (should (equal before (tadidy-rooms-test--org)))))))
+
+(ert-deftest tadidy-rooms2-test-new-room-no-date ()
+  (tadidy-rooms-test--with-game
+    (let ((before (tadidy-rooms-test--org))
+          (room (expand-file-name "cave.org" tadidy-rooms-directory)))
+      ;; Without DATE (the sewer): the room file only, no entry.
+      (tadidy--new-room-panel)
+      (tadidy-test--press 'create 'name "Cave")
+      (should (file-exists-p room))
+      (should (equal before (tadidy-rooms-test--org)))
+      (should (equal "Salle créée : Cave" (tadidy-test--toast)))
+      (should (equal '(palace) (mapcar (lambda (p) (plist-get p :kind)) tadidy--places)))
+      (when-let* ((buf (find-buffer-visiting room)))
+        (kill-buffer buf)))))
+
 ;;;; Nothing floats
 
 (defconst tadidy-rooms2-test--ground

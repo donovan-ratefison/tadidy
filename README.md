@@ -761,8 +761,13 @@ projet », project district) and the switch « Salle secrète » (Secret
 room): a hidden crack in the wall of the sewer. « Créer » (Create)
 makes the file in `tadidy-rooms-directory` with `#+TITLE:`,
 `#+TADIDY_ROOM: palace` or `district`, and `#+TADIDY_SECRET: t` for a
-secret room. Then the character goes into the new room at once. The
-crack of a secret room that you make this way is already found.
+secret room. From the right click on a day, « Créer » also makes an
+entry on this day, at the time of the click (no time in the sky or in
+the week view). Its title is the name of the room, and its property
+`TADIDY_ROOM` opens the room. « Annuler » (Undo) of the toast deletes
+the entry; the file stays. Then the character goes into the new room
+at once. The crack of a secret room that you make this way is already
+found.
 
 The panel « Salle de l'entrée » has a kind in tiles:
 

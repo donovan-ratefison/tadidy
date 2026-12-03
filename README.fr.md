@@ -763,8 +763,12 @@ dessin (« Palais de mémoire » ou « Quartier de projet ») et
 l'interrupteur « Salle secrète » : une fissure cachée dans le mur du
 souterrain. « Créer » fait le fichier dans `tadidy-rooms-directory`
 avec `#+TITLE:`, `#+TADIDY_ROOM: palace` ou `district`, et
-`#+TADIDY_SECRET: t` pour une salle secrète. Puis le personnage entre
-tout de suite dans la nouvelle salle. La fissure d'une salle secrète
+`#+TADIDY_SECRET: t` pour une salle secrète. Depuis le bouton droit
+sur un jour, « Créer » fait aussi une entrée sur ce jour, à l'heure du
+clic (sans heure dans le ciel ou dans la vue semaine). Son titre est
+le nom de la salle, et sa propriété `TADIDY_ROOM` ouvre la salle.
+« Annuler » du toast retire l'entrée ; le fichier reste. Puis le
+personnage entre tout de suite dans la nouvelle salle. La fissure d'une salle secrète
 créée ainsi est déjà trouvée.
 
 Le panneau « Salle de l'entrée » a une sorte en tuiles :
