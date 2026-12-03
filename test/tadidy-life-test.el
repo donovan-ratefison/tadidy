@@ -197,7 +197,7 @@ Use it in `tadidy-test--with-clock': the variable `clock' is the time."
 (ert-deftest tadidy-life-test-toolbar ()
   (tadidy-test--with-game
     (should (eq 'top-right (car (rary-toolbar))))
-    (should (equal '(goto prev today next nil week month nil agenda outline capture review nil progress help)
+    (should (equal '(undo redo nil goto prev today next nil week month nil agenda outline capture review nil progress help)
                    (mapcar (lambda (b) (plist-get b :key)) (cadr (rary-toolbar)))))
     (dolist (b (cadr (rary-toolbar)))
       (when (plist-get b :key)
@@ -280,11 +280,13 @@ as a real click: `rary-hit' gives the button."
   (tadidy-test--with-game
     (let* ((inhibit-message t)
            (ran nil)
-           (game '((goto . tadidy-goto-date) (prev . tadidy-previous-day) (today . tadidy-today)
+           (game '((undo . tadidy-undo) (redo . tadidy-redo)
+                   (goto . tadidy-goto-date) (prev . tadidy-previous-day) (today . tadidy-today)
                    (next . tadidy-next-day) (week . tadidy-week) (month . tadidy-month-open-from-road)
                    (agenda . tadidy-agenda) (outline . tadidy-outline) (capture . tadidy-capture)
                    (review . tadidy-ritual) (progress . tadidy-review) (help . tadidy-help)))
-           (week '((goto . tadidy-week-goto-date) (prev . tadidy-week-previous-week)
+           (week '((undo . tadidy-undo) (redo . tadidy-redo)
+                   (goto . tadidy-week-goto-date) (prev . tadidy-week-previous-week)
                    (today . tadidy-week-today) (next . tadidy-week-next-week) (week . tadidy-week)
                    (month . tadidy-month-open-from-road) (agenda . tadidy-agenda)
                    (outline . tadidy-outline) (capture . tadidy-week-ignore)
@@ -343,7 +345,7 @@ as a real click: `rary-hit' gives the button."
       ;; One keys item for each group, the key of Org on the line of its
       ;; action.  A dim text gives the Org keys that Tadidy takes.
       (should (cl-every (lambda (i) (memq (plist-get i :type) '(keys text))) (tadidy-test--items)))
-      (should (member '("t" . "marquer fait · Org : C-c C-t")
+      (should (member '("t" . "marquer fait, rouvrir · Org : C-c C-t")
                       (apply #'append (mapcar (lambda (i) (plist-get i :rows)) (tadidy-test--items)))))
       (should (member '("clic droit" . "menu de l'entrée ou du jour")
                       (apply #'append (mapcar (lambda (i) (plist-get i :rows)) (tadidy-test--items)))))
