@@ -817,7 +817,9 @@ opens on the exit of the new place, and the character comes down the
 ladder of the exit. The hatch of a secret way works in the same way.
 In front of a door or of an entry, the character runs to it and fades
 in the doorway. The way out does the same in reverse: near the exit,
-the character goes up its ladder to the light. On the road, it comes
+the character goes up its ladder to the light. The exit of a palace is
+a door with two leaves: the character comes to it and goes out through
+it, and the iris closes on the door, with no ladder. On the road, it comes
 up the ladder of the manhole, then the manhole closes. The character
 and the camera get back their place on the road. During the scene,
 the keys of the game do not move the character. This
@@ -905,9 +907,9 @@ next: cream, jade, powder pink, slate blue, then cream again.
 - The properties `TADIDY_X` and `TADIDY_Y` keep the place of an object:
   the x of its center from the left of its room, and the y of its
   bottom (0 is the floor, -80 the top of a pedestal). An object
-  without them stands on the next free pedestal of its room. Tadidy
-  writes them at the first move of the object only: to read the palace
-  writes nothing.
+  without them stands on the floor, at the next free place of its room
+  (a place each 200 units). Tadidy writes them at the first move of
+  the object only: to read the palace writes nothing.
 - An object goes where you drop it, also near the ceiling, but nothing
   floats. Tadidy gives it a hold when it draws the room, from
   `TADIDY_Y` only:
@@ -917,6 +919,20 @@ next: cream, jade, powder pink, slate blue, then cream again.
   - else, the top of the object is less than 160 units below the
     ceiling: it hangs from the ceiling on a gold chain;
   - else, it hangs on the wall as a picture: a nail and a wire in V.
+- A heading of level 2 with the property `TADIDY_FURNITURE: t` is a
+  **piece of furniture**: Socle (pedestal, `palace-pedestal`), Lampe
+  (floor lamp, `palace-floor-lamp`, with its warm light), Cristal
+  (crystal, `cave-crystal`) or Rocher (rock, `cave-rock`). A piece of
+  furniture shows, moves and goes away as an object, but it has no
+  number, no place on the red thread and no memory: the review and the
+  walk skip it. It always stands on the floor. The top of a pedestal
+  is a platform: an object that you drop just above it stands on it.
+  The decors do not put pedestals or a lamp: a new room is empty.
+- The property `TADIDY_WIDTH` of the heading of a room gives its width,
+  in world units. A room is at least wide enough for three places and
+  for its object at the right end, plus 100 units: `TADIDY_WIDTH` makes
+  it wider, never narrower. The next rooms, the camera, the red thread
+  and the minimap follow.
 - The object panel has two columns. At the left: Titre (title, it is
   necessary) and Note (it is optional: the first line of the body,
   below the title in the popover). At the right: Dessin (drawing),
@@ -963,9 +979,12 @@ to the next one, through the rooms. It shows on the photo of a room
 too.
 
 The mode Construire puts objects with no panel. A bar of tiles shows
-at the bottom of the screen: « Pastille » (a pin), the twelve objects
-of the palace, the first images of your library, then « Photo de la
-pièce… ». The pointer on a tile gives its name in the echo area.
+at the bottom of the screen, in three groups with a space between
+them: the furniture (Socle, Lampe, Cristal, Rocher); then « Pastille »
+(a pin), the twelve objects of the palace, the first images of your
+library and « Importer une image… » (import an image); then « Fond de
+la pièce… » (background of the room). The pointer on a tile gives its
+name in the echo area.
 
 - A pin is a flat disc with a ring, easy to see on a light or a dark
   photo (`TADIDY_ASSET: palace-pin`). It stays where you put it, also
@@ -973,10 +992,26 @@ pièce… ». The pointer on a tile gives its name in the echo area.
   mark on the photo of the room.
 - A new object goes in its room, after the last object of the room
   that is at its left: the path goes from the left to the right.
-- « Photo de la pièce… » asks for an image file (SVG, PNG, and JPEG
-  when ImageMagick or GraphicsMagick is installed), keeps a copy in
-  your library and puts it on the wall of the room of the player: the
-  decor `image` (see below).
+- A piece of furniture from a tile has `TADIDY_FURNITURE: t` and stands
+  on the floor. Toast « Meuble posé : Socle ».
+- « Importer une image… » asks for an image file (SVG or PNG), keeps a
+  copy in your library, adds its tile to the bar and arms the stamp
+  with it. The next click in a room puts it as a landmark
+  (`TADIDY_IMAGE`).
+- « Fond de la pièce… » puts an image on all the wall of the room of
+  the player: it asks for an image file (SVG, PNG, and JPEG when
+  ImageMagick or GraphicsMagick is installed), keeps a copy in your
+  library and gives the room the decor `image` (see below). On a room
+  that has a background, it opens the panel « Fond de la pièce »:
+  « Retirer le fond » (remove the background) gives back the decor of
+  base, « Changer l'image… » (change the image) asks for a new image.
+- In the mode Construire, each room has a grip on its right wall (a
+  vertical bar with a double arrow). Drag it to change the width of the
+  room; the release writes `TADIDY_WIDTH` in one undo step, with the
+  toast « Pièce agrandie : Salon ». The room does not become narrower
+  than its object at the right end plus 100 units; at this width,
+  `TADIDY_WIDTH` goes away. The grip of the last room is on the wall at
+  the end.
 - The switch « Fil rouge » shows or hides the thread and the numbers.
   Tadidy keeps its value (on by default). In the mode Construire, the
   numbers always show.
@@ -985,7 +1020,11 @@ pièce… ». The pointer on a tile gives its name in the echo area.
 |---|---|---|
 | `E`, or right click on the background then « Construire », or the button Construire of the bar at the top right | Mode Construire: on, off | |
 | Click a tile | The tile is highlighted: the stamp is armed. A click on the same tile again disarms it | |
-| Click in a room, stamp armed | New object at this point, with no panel: its title and its drawing are those of the tile. The stamp stays armed. Toast « Repère posé : Vase », one undo step | `org-insert-heading`, `org-set-property` |
+| Click in a room, stamp armed | New object at this point, with no panel: its title and its drawing are those of the tile. The stamp stays armed. Toast « Repère posé : Vase » (« Meuble posé : Socle » for a piece of furniture), one undo step | `org-insert-heading`, `org-set-property` |
+| Click « Importer une image… » | Read an image file, copy it to the library and arm its tile | |
+| Click « Fond de la pièce… » | Put an image on all the wall of the room, or remove it | `org-set-property` |
+| Drag the grip of a room | Change its width, written at the release (`TADIDY_WIDTH`) | `org-set-property` |
+| Right click on the background, « Agrandir la pièce » (make the room wider) | The room under the pointer (else the room of the character) gets the width of the screen more | `org-set-property` |
 | Drag an object | Move it, as out of the mode | `org-set-property` |
 | `Delete` on the selected object | Delete it with its subtree (its memory too), one undo step | `org-cut-subtree` |
 | `Escape`, or right click | Disarm the stamp; `Escape` with no stamp ends the mode Construire (not the palace) | |
@@ -1124,9 +1163,9 @@ room. To read the palace writes nothing.
 | Property | Value | Decor |
 |---|---|---|
 | `TADIDY_DECOR` | `marbre`, `jade`, `rose`, `ardoise` | A hall of marble of this tint (cream, jade, powder pink, slate blue) |
-| `TADIDY_DECOR` | `bibliotheque` | Dark wood, shelves full of books, a reading lamp with its warm light, a floor of planks |
+| `TADIDY_DECOR` | `bibliotheque` | Dark wood, shelves full of books, a floor of planks |
 | `TADIDY_DECOR` | `jardin` | The sky of the day or of the night, far hills, trees, hedges, grass and flowers. The sign is on a post |
-| `TADIDY_DECOR` | `grotte` | The rock, the stalactites, the crystals and the rocks of the cave |
+| `TADIDY_DECOR` | `grotte` | The rock and the stalactites of the cave |
 | `TADIDY_DECOR` | `image` | The image of `TADIDY_BACKGROUND` on the wall, from the ceiling to the wainscot |
 | `TADIDY_BACKGROUND` | An image file: PNG, JPEG or SVG | The image of the decor `image`. A relative path starts from the directory of the file of the room |
 
@@ -1138,6 +1177,9 @@ room. To read the palace writes nothing.
   `tadidy/backgrounds/` of `user-emacs-directory`, and makes it again
   only when the image or the size of the wall changes.
 - An arch in a wall of cream marble is between two rooms.
+- No decor puts things on the floor in front of the wall: pedestals,
+  lamps, crystals and rocks are furniture, that you put in the mode
+  Construire.
 - The texts at the top and at the bottom of the screen have an
   outline: you can read them on a light decor and on a dark decor.
 
@@ -1203,7 +1245,7 @@ light the sidewalk. Leaves fly, and birds cross the sky.
   stalactites, crystals on the ground that move with their halos, rocks, and
   fireflies in place of the drops. A workshop keeps its tower. A room
   file keeps the layout of its kind: the memory palace (with its
-  objects on the ground, no pedestals) or the project district.
+  objects on the ground) or the project district.
 
 ### Live update and limits
 
@@ -2001,7 +2043,7 @@ screenshots of `make shots`.
 - The palace and the district read the hour when they draw: the night
   look comes at the next drawing of the room.
 - In a secret palace (the decor of the cave), the objects have no
-  pedestals and no holds: they all stand on the floor.
+  platforms and no holds: they all stand on the floor.
 - A workshop finds its entry by its place and its title: a new title
   of the entry, from Org, closes the workshop.
 - The sewer reads its directory when it draws: a new file made out of

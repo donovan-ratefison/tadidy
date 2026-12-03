@@ -3,25 +3,122 @@
 
 # Données fictives.  Une pièce par titre de niveau 1, un objet par
 # titre de niveau 2.  La première ligne du corps s'affiche au survol.
+# Les socles sont des meubles (TADIDY_FURNITURE) : ni numéro, ni
+# souvenir.  Un objet posé juste au-dessus d'un socle tient dessus.
 
 * Entrée
 ** Code du portail
+:PROPERTIES:
+:TADIDY_X: 150
+:TADIDY_Y: -80
+:END:
 4521B, puis la touche verte.
 ** Taille de chaussures
+:PROPERTIES:
+:TADIDY_X: 350
+:TADIDY_Y: -80
+:END:
 42 pour moi, 37 pour Lova.
+** Socle
+:PROPERTIES:
+:TADIDY_X: 150
+:TADIDY_Y: 0
+:TADIDY_ASSET: palace-pedestal
+:TADIDY_FURNITURE: t
+:END:
+** Socle
+:PROPERTIES:
+:TADIDY_X: 350
+:TADIDY_Y: 0
+:TADIDY_ASSET: palace-pedestal
+:TADIDY_FURNITURE: t
+:END:
+** Socle
+:PROPERTIES:
+:TADIDY_X: 550
+:TADIDY_Y: 0
+:TADIDY_ASSET: palace-pedestal
+:TADIDY_FURNITURE: t
+:END:
 
 * Salon
 ** Mot de passe wifi
+:PROPERTIES:
+:TADIDY_X: 150
+:TADIDY_Y: -80
+:END:
 Réseau Maison, clé : soleil-de-mars.
 ** Anniversaire de Lova
+:PROPERTIES:
+:TADIDY_X: 350
+:TADIDY_Y: -80
+:END:
 Le 14 mai. Elle aime les pivoines.
 ** Numéro de la plombière
+:PROPERTIES:
+:TADIDY_X: 550
+:TADIDY_Y: -80
+:END:
 034 00 000 00, le matin seulement.
+** Socle
+:PROPERTIES:
+:TADIDY_X: 150
+:TADIDY_Y: 0
+:TADIDY_ASSET: palace-pedestal
+:TADIDY_FURNITURE: t
+:END:
+** Socle
+:PROPERTIES:
+:TADIDY_X: 350
+:TADIDY_Y: 0
+:TADIDY_ASSET: palace-pedestal
+:TADIDY_FURNITURE: t
+:END:
+** Socle
+:PROPERTIES:
+:TADIDY_X: 550
+:TADIDY_Y: 0
+:TADIDY_ASSET: palace-pedestal
+:TADIDY_FURNITURE: t
+:END:
 
 * Bureau
 ** Groupe sanguin
+:PROPERTIES:
+:TADIDY_X: 150
+:TADIDY_Y: -80
+:END:
 O positif.
 ** Code de la consigne
+:PROPERTIES:
+:TADIDY_X: 350
+:TADIDY_Y: -80
+:END:
 Casier 12, code 0715.
 ** Clé de la cave
+:PROPERTIES:
+:TADIDY_X: 550
+:TADIDY_Y: -80
+:END:
 Dans la boîte bleue, derrière la porte.
+** Socle
+:PROPERTIES:
+:TADIDY_X: 150
+:TADIDY_Y: 0
+:TADIDY_ASSET: palace-pedestal
+:TADIDY_FURNITURE: t
+:END:
+** Socle
+:PROPERTIES:
+:TADIDY_X: 350
+:TADIDY_Y: 0
+:TADIDY_ASSET: palace-pedestal
+:TADIDY_FURNITURE: t
+:END:
+** Socle
+:PROPERTIES:
+:TADIDY_X: 550
+:TADIDY_Y: 0
+:TADIDY_ASSET: palace-pedestal
+:TADIDY_FURNITURE: t
+:END:

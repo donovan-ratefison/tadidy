@@ -819,7 +819,9 @@ du nouveau lieu, et le personnage descend l'échelle de la sortie. La
 trappe d'un passage secret fait de même. Devant une porte ou une
 entrée, le personnage court jusqu'à elle et s'efface dans
 l'embrasure. La sortie fait le chemin inverse : près de la sortie, le
-personnage monte son échelle vers la lumière. Sur la route, il
+personnage monte son échelle vers la lumière. La sortie d'un palais
+est une porte à deux battants : le personnage arrive devant elle, sort
+par elle, et l'iris se ferme sur la porte, sans échelle. Sur la route, il
 remonte l'échelle de la plaque, puis la plaque se referme. Le
 personnage et la caméra retrouvent leur place sur la route. Pendant
 la scène, les touches du jeu ne bougent pas le personnage. Il faut un rary avec
@@ -910,8 +912,9 @@ ardoise, puis de nouveau crème.
 - Les propriétés `TADIDY_X` et `TADIDY_Y` gardent la place d'un objet :
   le x de son centre depuis la gauche de sa pièce, et le y de son bas
   (0 est le sol, -80 le haut d'un socle). Un objet sans elles se pose
-  sur le prochain socle libre de sa pièce. Tadidy les écrit au premier
-  déplacement de l'objet seulement : lire le palais n'écrit rien.
+  sur le sol, à la prochaine place libre de sa pièce (une place tous
+  les 200 unités). Tadidy les écrit au premier déplacement de l'objet
+  seulement : lire le palais n'écrit rien.
 - Un objet va où vous le lâchez, même au plafond, mais rien ne flotte.
   Tadidy choisit son accroche quand il dessine la pièce, d'après
   `TADIDY_Y` seulement :
@@ -922,6 +925,20 @@ ardoise, puis de nouveau crème.
     pend du plafond par une chaîne dorée ;
   - sinon, il est accroché au mur comme un tableau : un clou et un fil
     en V.
+- Un titre de niveau 2 avec la propriété `TADIDY_FURNITURE: t` est un
+  **meuble** : Socle (`palace-pedestal`), Lampe (`palace-floor-lamp`,
+  avec sa lueur chaude), Cristal (`cave-crystal`) ou Rocher
+  (`cave-rock`). Un meuble se dessine, se glisse et se supprime comme un
+  objet, mais il n'a ni numéro, ni place sur le fil rouge, ni souvenir :
+  la révision et la promenade le sautent. Il se pose toujours sur le
+  sol. Le haut d'un socle est une plateforme : un objet lâché juste
+  au-dessus se pose dessus. Les décors n'ont plus de socles ni de lampe
+  d'office : une pièce neuve est vide.
+- La propriété `TADIDY_WIDTH` du titre d'une pièce donne sa largeur,
+  en unités du monde. La pièce est au moins assez large pour trois
+  places et pour son objet le plus à droite, plus 100 unités :
+  `TADIDY_WIDTH` l'élargit, jamais ne la rétrécit. Les pièces
+  suivantes, la caméra, le fil rouge et la mini-carte suivent.
 - Le panneau d'objet a deux colonnes. À gauche : Titre (obligatoire)
   et Note (facultative : la première ligne du corps, sous le titre dans
   le popover). À droite : Dessin, Taille (`TADIDY_SCALE`) et le bouton
@@ -965,9 +982,11 @@ Le fil rouge est un trait pointillé, avec une pointe, d'un objet au
 suivant, à travers les pièces. Il passe aussi sur la photo d'une pièce.
 
 Le mode Construire pose les objets sans panneau. Une barre de tuiles
-apparaît en bas de l'écran : « Pastille », les douze objets du palais,
-les premières images de votre bibliothèque, puis « Photo de la
-pièce… ». Le pointeur sur une tuile donne son nom dans la zone d'écho.
+apparaît en bas de l'écran, en trois groupes séparés par un espace :
+les meubles (Socle, Lampe, Cristal, Rocher) ; puis « Pastille », les
+douze objets du palais, les premières images de votre bibliothèque et
+« Importer une image… » ; enfin « Fond de la pièce… ». Le pointeur sur
+une tuile donne son nom dans la zone d'écho.
 
 - Une pastille est un disque plat avec un anneau, lisible sur une photo
   claire ou sombre (`TADIDY_ASSET: palace-pin`). Elle reste où vous la
@@ -975,10 +994,26 @@ pièce… ». Le pointeur sur une tuile donne son nom dans la zone d'écho.
   chaîne. C'est un repère sur la photo de la pièce.
 - Un objet posé va dans sa pièce, après le dernier objet de la pièce
   qui est à sa gauche : le chemin va de gauche à droite.
-- « Photo de la pièce… » demande un fichier image (SVG, PNG, et JPEG
-  quand ImageMagick ou GraphicsMagick est installé), en garde une copie
-  dans votre bibliothèque et le met sur le mur de la pièce du
-  personnage : le décor `image` (voir ci-dessous).
+- Un meuble posé au tampon a `TADIDY_FURNITURE: t` et se pose au sol.
+  Toast « Meuble posé : Socle ».
+- « Importer une image… » demande un fichier image (SVG ou PNG), en
+  garde une copie dans votre bibliothèque, ajoute sa tuile à la barre
+  et arme le tampon avec elle. Le clic suivant dans une pièce la pose
+  comme repère (`TADIDY_IMAGE`).
+- « Fond de la pièce… » met une image sur tout le mur de la pièce du
+  personnage : il demande un fichier image (SVG, PNG, et JPEG quand
+  ImageMagick ou GraphicsMagick est installé), en garde une copie dans
+  votre bibliothèque et donne à la pièce le décor `image` (voir
+  ci-dessous). Sur une pièce qui a déjà un fond, il ouvre le panneau
+  « Fond de la pièce » : « Retirer le fond » rend le décor de base,
+  « Changer l'image… » demande une autre image.
+- En mode Construire, chaque pièce a une poignée sur son mur de droite
+  (une barre verticale avec une double flèche). La glisser change la
+  largeur de la pièce ; le relâcher écrit `TADIDY_WIDTH` en une étape
+  d'annulation, avec le toast « Pièce agrandie : Salon ». La pièce ne
+  devient pas plus étroite que son objet le plus à droite plus 100
+  unités ; à cette largeur, `TADIDY_WIDTH` disparaît. La poignée de la
+  dernière pièce est sur le mur du fond.
 - L'interrupteur « Fil rouge » montre ou cache le fil et les numéros.
   Tadidy garde sa valeur (affiché par défaut). En mode Construire, les
   numéros sont toujours visibles.
@@ -987,7 +1022,11 @@ pièce… ». Le pointeur sur une tuile donne son nom dans la zone d'écho.
 |---|---|---|
 | `E`, ou clic droit sur le fond puis « Construire », ou le bouton Construire de la barre en haut à droite | Mode Construire : marche, arrêt | |
 | Clic sur une tuile | La tuile est en surbrillance : le tampon est armé. Un nouveau clic sur la même tuile le désarme | |
-| Clic dans une pièce, tampon armé | Nouvel objet à ce point, sans panneau : son titre et son dessin sont ceux de la tuile. Le tampon reste armé. Toast « Repère posé : Vase », une étape d'annulation | `org-insert-heading`, `org-set-property` |
+| Clic dans une pièce, tampon armé | Nouvel objet à ce point, sans panneau : son titre et son dessin sont ceux de la tuile. Le tampon reste armé. Toast « Repère posé : Vase » (« Meuble posé : Socle » pour un meuble), une étape d'annulation | `org-insert-heading`, `org-set-property` |
+| Clic sur « Importer une image… » | Lire un fichier image, le copier dans la bibliothèque et armer sa tuile | |
+| Clic sur « Fond de la pièce… » | Mettre une image sur tout le mur de la pièce, ou la retirer | `org-set-property` |
+| Glisser la poignée d'une pièce | Changer sa largeur, écrite au relâcher (`TADIDY_WIDTH`) | `org-set-property` |
+| Clic droit sur le fond, « Agrandir la pièce » | La pièce sous le pointeur (sinon celle du personnage) gagne une largeur d'écran | `org-set-property` |
 | Glisser un objet | Le déplacer, comme hors du mode | `org-set-property` |
 | `Suppr` sur l'objet sélectionné | Le supprimer avec son sous-arbre (son souvenir aussi), une étape d'annulation | `org-cut-subtree` |
 | `Échap`, ou clic droit | Désarmer le tampon ; `Échap` sans tampon quitte le mode Construire (pas le palais) | |
@@ -1126,9 +1165,9 @@ pièce. Lire le palais n'écrit rien.
 | Propriété | Valeur | Décor |
 |---|---|---|
 | `TADIDY_DECOR` | `marbre`, `jade`, `rose`, `ardoise` | Une salle de marbre de cette teinte |
-| `TADIDY_DECOR` | `bibliotheque` | Des boiseries sombres, des étagères pleines de livres, une lampe de lecture et sa lueur chaude, un plancher |
+| `TADIDY_DECOR` | `bibliotheque` | Des boiseries sombres, des étagères pleines de livres, un plancher |
 | `TADIDY_DECOR` | `jardin` | Le ciel du jour ou de la nuit, des collines au loin, des arbres, des haies, de l'herbe et des fleurs. L'enseigne est sur un poteau |
-| `TADIDY_DECOR` | `grotte` | La roche, les stalactites, les cristaux et les rochers de la grotte |
+| `TADIDY_DECOR` | `grotte` | La roche et les stalactites de la grotte |
 | `TADIDY_DECOR` | `image` | L'image de `TADIDY_BACKGROUND` sur le mur, du plafond aux lambris |
 | `TADIDY_BACKGROUND` | Un fichier image : PNG, JPEG ou SVG | L'image du décor `image`. Un chemin relatif part du dossier du fichier de la salle |
 
@@ -1141,6 +1180,8 @@ pièce. Lire le palais n'écrit rien.
   si l'image ou la taille du mur change.
 - Deux pièces voisines sont séparées par une arche, dans un mur de
   marbre crème.
+- Aucun décor ne pose d'objet au sol devant le mur : socles, lampes,
+  cristaux et rochers sont des meubles, à poser en mode Construire.
 - Les textes du haut et du bas de l'écran ont un contour : ils
   restent lisibles sur un décor clair comme sur un décor sombre.
 
@@ -1207,7 +1248,7 @@ et des oiseaux traversent le ciel.
   turquoise, stalactites, cristaux animés posés au sol avec leurs halos, rochers,
   et lucioles à la place des gouttes. Un atelier garde sa tour. Un
   fichier de salle garde la mise en page de sa sorte : le palais de
-  mémoire (ses objets au sol, sans socle) ou le quartier de projet.
+  mémoire (ses objets au sol) ou le quartier de projet.
 
 ### Mise à jour et limites
 
@@ -2009,7 +2050,7 @@ des captures de `make shots`.
 - Le palais et le quartier lisent l'heure quand ils se dessinent :
   l'aspect de nuit vient au prochain dessin de la salle.
 - Dans un palais secret (le décor de la grotte), les objets n'ont ni
-  socle ni accroche : ils se posent tous sur le sol.
+  plateforme ni accroche : ils se posent tous sur le sol.
 - Un atelier retrouve son entrée par sa place et son titre : un
   nouveau titre de l'entrée, depuis Org, ferme l'atelier.
 - Le souterrain lit son dossier quand il se dessine : un fichier créé

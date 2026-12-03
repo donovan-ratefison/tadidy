@@ -107,19 +107,19 @@ with its tip on the edge of its object."
 
 (ert-deftest tadidy-lot-a-test-tiles-and-keys ()
   (tadidy-lot-a-test--with-palace
-    ;; The tiles: Pastille, the 12 objects, Photo de la pièce… at the end.
-    (let ((labels (mapcar #'car (tadidy--build-tiles))))
-      (should (equal "Pastille" (car labels)))
-      (should (equal (mapcar #'car tadidy--palace-objects) (seq-subseq labels 1 13)))
-      (should (equal "Photo de la pièce…" (car (last labels)))))
+    ;; The tiles: the furniture, Pastille, the 12 objects, Fond de la pièce… at the end.
+    (let ((labels (mapcar #'car (delq nil (tadidy--build-tiles)))))
+      (should (equal "Pastille" (nth 4 labels)))
+      (should (equal (mapcar #'car tadidy--palace-objects) (seq-subseq labels 5 17)))
+      (should (equal "Fond de la pièce…" (car (last labels)))))
     ;; The HUD has the tiles, a box for each tile, and the help line of the mode.
-    (should (= (length (tadidy--build-tiles)) (length tadidy--tile-boxes)))
+    (should (= (length (delq nil (tadidy--build-tiles))) (length tadidy--tile-boxes)))
     (should (seq-some (lambda (it) (string-match-p "build-tile\\.svg\\'" (or (plist-get (nthcdr 6 it) :image) "")))
                       rary--hud))
     (should (string-prefix-p "clic sur une tuile, puis dans la pièce : poser" (tadidy--place-help-line)))
     (should (string-suffix-p "Suppr : retirer · Échap : fin" (tadidy--place-help-line)))
     ;; A press on a tile arms it, a press again disarms it.
-    (let ((vase (nth 4 (nth 2 tadidy--tile-boxes))))
+    (let ((vase (nth 4 (nth 6 tadidy--tile-boxes))))
       (tadidy--tile-press vase)
       (should (equal "Vase" (car tadidy--tile)))
       (should (string-prefix-p "Tampon : Vase · " (tadidy--place-help-line)))
@@ -314,6 +314,11 @@ with its tip on the edge of its object."
            (photo (expand-file-name "salon.png" dir))
            (user-emacs-directory (file-name-as-directory (expand-file-name "emacs" dir))))
       (copy-file (tadidy-asset-file 'task) photo)
+      ;; A JPEG without ImageMagick: a clear message, nothing written.
+      (cl-letf (((symbol-function 'read-file-name) (lambda (&rest _) (expand-file-name "photo.JPG" dir)))
+                ((symbol-function 'tadidy--magick) #'ignore))
+        (should (string-prefix-p "Une photo JPEG demande ImageMagick"
+                                 (cadr (should-error (tadidy--room-background) :type 'user-error)))))
       ;; The player is in the Salon: the photo goes on its wall.
       (cl-letf (((symbol-function 'read-file-name) (lambda (&rest _) photo))
                 ((symbol-function 'tadidy--wall-image) (lambda (file _w _h) file)))
@@ -322,12 +327,7 @@ with its tip on the edge of its object."
       (should (string-search (concat "* Salon\n:PROPERTIES:\n:TADIDY_DECOR: image\n:TADIDY_BACKGROUND: "
                                      (abbreviate-file-name (expand-file-name "salon.png" tadidy-image-library)) "\n")
                              (tadidy-rooms2-test--text room)))
-      (should (equal "Décor changé : Salon" (tadidy-test--toast)))
-      ;; A JPEG without ImageMagick: a clear message, nothing written.
-      (cl-letf (((symbol-function 'read-file-name) (lambda (&rest _) (expand-file-name "photo.JPG" dir)))
-                ((symbol-function 'tadidy--magick) #'ignore))
-        (should (string-prefix-p "Une photo JPEG demande ImageMagick"
-                                 (cadr (should-error (tadidy--room-photo) :type 'user-error))))))))
+      (should (equal "Décor changé : Salon" (tadidy-test--toast))))))
 
 (provide 'tadidy-lot-a-test)
 ;;; tadidy-lot-a-test.el ends here

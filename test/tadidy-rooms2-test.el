@@ -107,18 +107,18 @@ See `tadidy-rooms-test--with-game'.  The variable `room' is the file."
       (should (equal '("Entrée" "Bibliothèque" "Grenier") (mapcar (lambda (r) (nth 3 r)) rooms)))
       (should (= (+ (nth 1 (nth 0 rooms)) arch) (nth 0 (nth 1 rooms))))
       (should (= (+ (nth 1 (nth 1 rooms)) arch) (nth 0 (nth 2 rooms)))))
-    ;; The objects in the order of the file; the empty room has its pedestals.
+    ;; The objects in the order of the file; no furniture: no platform.
     (should (equal '("Clé de la cave" "Lettre" "Livre rouge") (tadidy-rooms2-test--objects)))
-    (should (= 9 (length (plist-get tadidy--place-layout :platforms))))
+    (should-not (plist-get tadidy--place-layout :platforms))
     ;; The sign of each room gives its title under the pointer.
     (should (tadidy-rooms-test--item "Grenier"))
     (let* ((entree (car (tadidy-rooms2-test--room "Entrée")))
            (biblio (car (tadidy-rooms2-test--room "Bibliothèque")))
            (key (tadidy-rooms-test--item "Clé de la cave")))
-      ;; No place in Org: the first pedestal.  With a place: at it.
-      (should (equal (cons (+ entree 150) -80) (tadidy-rooms2-test--foot key)))
+      ;; No place in Org: the first free place, on the floor.  With a place: at it.
+      (should (equal (cons (+ entree 150) 0) (tadidy-rooms2-test--foot key)))
       (should (equal (cons (+ entree 500) 0) (tadidy-rooms2-test--foot (tadidy-rooms-test--item "Lettre"))))
-      (should (equal (cons (+ biblio 150) -80)
+      (should (equal (cons (+ biblio 150) 0)
                      (tadidy-rooms2-test--foot (tadidy-rooms-test--item "Livre rouge"))))
       ;; The popover gives the first line of the body.
       (should (equal "Sous le pot de fleurs." (plist-get (tadidy--item key) :subtitle)))
@@ -143,11 +143,7 @@ See `tadidy-rooms-test--with-game'.  The variable `room' is the file."
       (should (equal "Objet déplacé : Clé de la cave" (tadidy-test--toast)))
       (should (equal (cons (+ entree 260) 0)
                      (tadidy-rooms2-test--foot (tadidy-rooms-test--item "Clé de la cave"))))
-      ;; A drop a little above a pedestal: the object stands on it.
-      (tadidy-rooms2-test--drag (tadidy-rooms-test--item "Clé de la cave") (+ entree 350) -110)
-      (should (string-search ":TADIDY_X: 350\n:TADIDY_Y: -80" (tadidy-rooms2-test--text room)))
       ;; The undo gives back the places of before.
-      (tadidy-undo)
       (tadidy-undo)
       (should (equal tadidy-rooms2-test--palace (tadidy-rooms2-test--text room))))))
 
