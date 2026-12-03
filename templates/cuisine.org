@@ -2,7 +2,7 @@
 #+TADIDY_ICON: home-cuisiniere
 * Cuisine
 :PROPERTIES:
-:TADIDY_DECOR: jade
+:TADIDY_DECOR: faience
 :TADIDY_WIDTH: 1000
 :TADIDY_TEMPLATE: cuisine
 :END:

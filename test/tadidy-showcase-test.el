@@ -142,7 +142,7 @@ the demo."
         ;; The room Chambre of the template at the end of the palace, and
         ;; the Cuisine wider by the grip.
         (should (string-match-p (concat "^\\* Cuisine\n:PROPERTIES:\n\\(?:.*\n\\)*?:TADIDY_WIDTH: [0-9]+\n"
-                                        "\\(?:.*\n\\)*?\\* Chambre\n:PROPERTIES:\n:TADIDY_DECOR: rose\n"
+                                        "\\(?:.*\n\\)*?\\* Chambre\n:PROPERTIES:\n:TADIDY_DECOR: sauge\n"
                                         ":TADIDY_WIDTH: 1100\n:TADIDY_TEMPLATE: chambre\n:END:\n\\*\\* Armoire\n")
                                 built))
         ;; The gestures of the mode Construire: the lamp stands on the

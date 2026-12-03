@@ -2,7 +2,7 @@
 #+TADIDY_ICON: home-bureau
 * Bureau
 :PROPERTIES:
-:TADIDY_DECOR: bibliotheque
+:TADIDY_DECOR: brume
 :TADIDY_WIDTH: 1000
 :TADIDY_TEMPLATE: bureau
 :END:

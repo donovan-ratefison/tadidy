@@ -2,7 +2,7 @@
 #+TADIDY_ICON: home-lit
 * Chambre
 :PROPERTIES:
-:TADIDY_DECOR: rose
+:TADIDY_DECOR: sauge
 :TADIDY_WIDTH: 1100
 :TADIDY_TEMPLATE: chambre
 :END:

@@ -902,17 +902,17 @@ son atelier : `↓` près de son étage.
 Une salle de sorte `palace` (`#+TADIDY_ROOM: palace`, ou un fichier de
 `tadidy-rooms-directory` sans sorte). Chaque pièce a son décor (voir
 [Décor des pièces du palais](#décor-des-pièces-du-palais)). Par
-défaut, c'est une salle de marbre veiné : des colonnes, de grandes
-fenêtres, des lustres qui bougent, un tapis rouge et un sol en damier
-doux. Le jour, les fenêtres montrent le ciel et un rayon de lumière.
-La nuit, elles sont bleu sombre et les lustres donnent une lumière
-chaude. Une poussière dorée flotte dans la lumière. Le marbre change
-de teinte d'une pièce à l'autre : crème, jade, rose poudré, bleu
-ardoise, puis de nouveau crème.
+défaut, c'est une pièce de maison : un mur uni, un plafond avec une
+moulure fine, une plinthe et un parquet de chêne, plus sombre que le
+mur. La couleur du mur change d'une pièce à l'autre : lin, sauge,
+brume, puis de nouveau lin. Une ombre douce tombe sous le plafond, au
+pied des murs et le long des cloisons, et chaque objet a une ombre
+douce : les meubles se détachent du mur. Une poussière dorée flotte
+dans la lumière.
 
 - Chaque titre de niveau 1 est une pièce. Les pièces sont côte à côte,
-  dans l'ordre du fichier, avec une arche entre deux pièces. Une pièce
-  sans objet reste visible, vide. Un nouveau palais (« Nouvelle
+  dans l'ordre du fichier, avec une cloison et un passage entre deux
+  pièces. Une pièce sans objet reste visible, vide. Un nouveau palais (« Nouvelle
   salle… ») a déjà sa première pièce : la pièce « Entrée » de son
   modèle, avec ses objets (voir [Modèles de pièce](#modèles-de-pièce)).
   L'enseigne sur son mur, au-dessus des fenêtres, donne son titre sous
@@ -1004,7 +1004,7 @@ Les dessins du palais sont rangés par catégorie : Chambre, Salon,
 Cuisine, Salle de bain, Bureau, Jardin, Entrée et Palais (les objets du
 palais : socle, lampadaire, buste, vase, plante, livres, horloge, clé,
 coffre, globe, tableau, bougeoir, miroir, lanterne, pastille, cristal,
-rocher). Chaque dessin a son libellé, sa place (`floor`, `wall`,
+rocher, colonne). Chaque dessin a son libellé, sa place (`floor`, `wall`,
 `ceiling` ou `free`) et la hauteur de son dessus quand c'est une
 surface. Le pointeur sur une tuile donne son libellé et sa place :
 « Lit : clic, puis clic dans la pièce pour le poser · au sol ».
@@ -1022,7 +1022,7 @@ tuile). La pièce a `TADIDY_DECOR`, `TADIDY_WIDTH` et `TADIDY_TEMPLATE`
 #+TADIDY_ICON: home-lit
 * Chambre
 :PROPERTIES:
-:TADIDY_DECOR: rose
+:TADIDY_DECOR: sauge
 :TADIDY_WIDTH: 1100
 :TADIDY_TEMPLATE: chambre
 :END:
@@ -1252,24 +1252,35 @@ pièce. Lire le palais n'écrit rien.
 
 | Propriété | Valeur | Décor |
 |---|---|---|
-| `TADIDY_DECOR` | `marbre`, `jade`, `rose`, `ardoise` | Une salle de marbre de cette teinte |
+| `TADIDY_DECOR` | `lin`, `sauge`, `brume` | Une pièce de maison au mur uni de cette couleur, avec une plinthe et un parquet de chêne |
+| `TADIDY_DECOR` | `faience` | Une pièce de maison avec des carreaux blancs en bas du mur et un sol de carreaux gris |
+| `TADIDY_DECOR` | `vide` | Un mur uni de la couleur de `TADIDY_COLOR` (blanc ou gris sombre par défaut) et un sol bas. Pas de plafond, pas d'ombre |
+| `TADIDY_DECOR` | `marbre`, `jade`, `rose`, `ardoise` | Une salle de marbre de cette teinte, avec de grandes fenêtres et des lustres |
 | `TADIDY_DECOR` | `bibliotheque` | Des boiseries sombres, des étagères pleines de livres, un plancher |
 | `TADIDY_DECOR` | `jardin` | Le ciel du jour ou de la nuit, des collines au loin, des arbres, des haies, de l'herbe et des fleurs. L'enseigne est sur un poteau |
 | `TADIDY_DECOR` | `grotte` | La roche et les stalactites de la grotte |
 | `TADIDY_DECOR` | `image` | L'image de `TADIDY_BACKGROUND` sur le mur, du plafond aux lambris |
 | `TADIDY_BACKGROUND` | Un fichier image : PNG, JPEG ou SVG | L'image du décor `image`. Un chemin relatif part du dossier du fichier de la salle |
+| `TADIDY_COLOR` | `#rrggbb` ou un nom de couleur d'Emacs | La couleur du mur du décor `vide`. Une couleur illisible donne la couleur par défaut |
 
-- Sans `TADIDY_DECOR`, ou avec une valeur inconnue, la pièce a le
-  marbre de son rang. Avec `image`, une image absente ou illisible
-  donne aussi ce marbre, sans erreur.
+- Sans `TADIDY_DECOR`, ou avec une valeur inconnue, la pièce a la
+  maison de son rang : `lin`, `sauge`, `brume`, puis de nouveau `lin`.
+  Avec `image`, une image absente ou illisible donne aussi cette
+  maison, sans erreur.
 - L'image couvre le mur et garde ses proportions : ImageMagick (ou
   GraphicsMagick) la recadre au centre. Tadidy garde le recadrage dans
   `tadidy/backgrounds/` de `user-emacs-directory` et ne le refait que
   si l'image ou la taille du mur change.
-- Deux pièces voisines sont séparées par une arche, dans un mur de
-  marbre crème.
+- La cloison entre deux pièces prend le style de la pièce de gauche.
+  Une maison : un mur un peu plus sombre que son mur, avec une porte
+  dans un chambranle clair. `vide` : un mur de sa couleur avec le
+  contour fin d'une porte. Les autres décors : une arche dans un mur
+  de marbre crème.
 - Aucun décor ne pose d'objet au sol devant le mur : socles, lampes,
-  cristaux et rochers sont des objets, à poser en mode Construire.
+  colonnes, cristaux et rochers sont des objets, à poser en mode
+  Construire (catégorie « Palais »).
+- Un objet au sol ou sur une surface a une ombre douce sous lui. Un
+  objet au mur a une ombre douce derrière lui.
 - Les textes du haut et du bas de l'écran ont un contour : ils
   restent lisibles sur un décor clair comme sur un décor sombre.
 
@@ -1278,13 +1289,15 @@ palais, « Décor de cette pièce… » (la pièce sous le pointeur), ou clic
 droit sur l'enseigne d'une pièce, « Décor de la pièce… ». Le panneau
 « Décor de la pièce » montre une vignette pour chaque décor,
 « Image personnelle… », les images de votre bibliothèque et « Par
-défaut ».
+défaut ». Avec la vignette « Vide », la ligne « Couleur » apparaît :
+« Auto » (la couleur par défaut) et sept pastilles. Une couleur à vous
+dans `TADIDY_COLOR` apparaît en plus comme pastille.
 
 | Geste | Action | Commande Org |
 |---|---|---|
-| Une vignette, puis « Appliquer » (`RET`) | Écrit `TADIDY_DECOR` (et `TADIDY_BACKGROUND` pour une image) en une étape d'annulation, avec le toast « Décor changé : PIÈCE » | `org-set-property` |
+| Une vignette, puis « Appliquer » (`RET`) | Écrit `TADIDY_DECOR` (et `TADIDY_BACKGROUND` pour une image, `TADIDY_COLOR` pour « Vide ») en une étape d'annulation, avec le toast « Décor changé : PIÈCE ». Un autre décor retire `TADIDY_COLOR` | `org-set-property` |
 | « Image personnelle… », puis « Appliquer » | Demande le fichier (SVG ou PNG) après le panneau. L'interrupteur « Garder l'image dans ma bibliothèque » en garde une copie | `org-set-property` |
-| « Par défaut », puis « Appliquer » | Retire les deux propriétés : la pièce reprend le marbre de son rang | `org-delete-property` |
+| « Par défaut », puis « Appliquer » | Retire les propriétés : la pièce reprend la maison de son rang | `org-delete-property` |
 | « Annuler » (`Échap`) | Ne change rien | |
 
 ### Le quartier de projet

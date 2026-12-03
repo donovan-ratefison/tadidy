@@ -9,7 +9,7 @@
 
 * Entrée
 :PROPERTIES:
-:TADIDY_DECOR: marbre
+:TADIDY_DECOR: lin
 :TADIDY_WIDTH: 1000
 :TADIDY_TEMPLATE: entree
 :END:
@@ -57,7 +57,7 @@
 :END:
 * Cuisine
 :PROPERTIES:
-:TADIDY_DECOR: jade
+:TADIDY_DECOR: faience
 :TADIDY_TEMPLATE: cuisine
 :END:
 ** Réfrigérateur

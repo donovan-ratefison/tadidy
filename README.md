@@ -897,16 +897,17 @@ workshop too: `↓` near its floor.
 A room of kind `palace` (`#+TADIDY_ROOM: palace`, or a file of
 `tadidy-rooms-directory` with no kind). Each room has its decor (see
 [Decor of the rooms of the palace](#decor-of-the-rooms-of-the-palace)).
-The default decor is a hall of marble with veins, columns, tall
-windows, chandeliers that move, a red carpet and a floor of soft
-checks. By day, the windows show the sky and a ray of light. At night,
-they are dark blue and the chandeliers give a warm light. Golden dust
-floats in the light. The marble changes its tint from one room to the
-next: cream, jade, powder pink, slate blue, then cream again.
+The default decor is a room of a house: a plain wall, a ceiling with a
+thin molding, a skirting board and an oak floor, darker than the wall.
+The color of the wall changes from one room to the next: linen, sage,
+mist, then linen again. A soft shade falls below the ceiling, at the
+foot of the walls and along the partitions, and each object has a
+soft shadow: the furniture stands out from the wall. Golden dust
+floats in the light.
 
 - Each heading of level 1 is a room. The rooms stand side by side, in
-  the order of the file, with an arch between two rooms. A room
-  without objects shows, empty. A new palace (« Nouvelle salle… »)
+  the order of the file, with a partition and a passage between two
+  rooms. A room without objects shows, empty. A new palace (« Nouvelle salle… »)
   has its first room: the room « Entrée » of its template, with its
   objects (see [Room templates](#room-templates)). The sign on its
   wall, above the windows, gives its title under the pointer, and
@@ -999,7 +1000,7 @@ Salon (living room), Cuisine (kitchen), Salle de bain (bathroom),
 Bureau (study), Jardin (garden), Entrée (hall) and Palais (the objects
 of the palace: pedestal, floor lamp, bust, vase, plant, books, clock,
 key, chest, globe, picture, candlestick, mirror, lantern, pin, crystal,
-rock). Each drawing has its label, its place (`floor`, `wall`,
+rock, column). Each drawing has its label, its place (`floor`, `wall`,
 `ceiling` or `free`) and the height of its top when it is a surface.
 The pointer on a tile gives its label and its place: « Lit : clic,
 puis clic dans la pièce pour le poser · au sol ».
@@ -1017,7 +1018,7 @@ file without `.org`).
 #+TADIDY_ICON: home-lit
 * Chambre
 :PROPERTIES:
-:TADIDY_DECOR: rose
+:TADIDY_DECOR: sauge
 :TADIDY_WIDTH: 1100
 :TADIDY_TEMPLATE: chambre
 :END:
@@ -1247,24 +1248,34 @@ room. To read the palace writes nothing.
 
 | Property | Value | Decor |
 |---|---|---|
-| `TADIDY_DECOR` | `marbre`, `jade`, `rose`, `ardoise` | A hall of marble of this tint (cream, jade, powder pink, slate blue) |
+| `TADIDY_DECOR` | `lin`, `sauge`, `brume` | A room of a house with a plain wall of this color (linen, sage, mist), a skirting board and an oak floor |
+| `TADIDY_DECOR` | `faience` | A room of a house with white tiles on the lower wall and a floor of gray tiles |
+| `TADIDY_DECOR` | `vide` | A plain wall in the color of `TADIDY_COLOR` (white or dark gray by default) and a low floor. No ceiling and no shade |
+| `TADIDY_DECOR` | `marbre`, `jade`, `rose`, `ardoise` | A hall of marble of this tint (cream, jade, powder pink, slate blue), with tall windows and chandeliers |
 | `TADIDY_DECOR` | `bibliotheque` | Dark wood, shelves full of books, a floor of planks |
 | `TADIDY_DECOR` | `jardin` | The sky of the day or of the night, far hills, trees, hedges, grass and flowers. The sign is on a post |
 | `TADIDY_DECOR` | `grotte` | The rock and the stalactites of the cave |
 | `TADIDY_DECOR` | `image` | The image of `TADIDY_BACKGROUND` on the wall, from the ceiling to the wainscot |
 | `TADIDY_BACKGROUND` | An image file: PNG, JPEG or SVG | The image of the decor `image`. A relative path starts from the directory of the file of the room |
+| `TADIDY_COLOR` | `#rrggbb` or a color name of Emacs | The color of the wall of the decor `vide`. A color that Emacs cannot read gives the default color |
 
 - Without `TADIDY_DECOR`, or with an unknown value, the room has the
-  marble of its rank. With `image`, an image that is missing or that
-  cannot be read also gives this marble, with no error.
+  house of its rank: `lin`, `sauge`, `brume`, then `lin` again. With
+  `image`, an image that is missing or that cannot be read also gives
+  this house, with no error.
 - The image covers the wall and keeps its proportions: ImageMagick (or
   GraphicsMagick) crops it at its center. Tadidy keeps the crop in
   `tadidy/backgrounds/` of `user-emacs-directory`, and makes it again
   only when the image or the size of the wall changes.
-- An arch in a wall of cream marble is between two rooms.
+- The partition between two rooms has the style of the room at its
+  left. A house: a wall a little darker than its wall, with a door in
+  a light frame. `vide`: a wall in its color with the thin outline of
+  a door. The other decors: an arch in a wall of cream marble.
 - No decor puts things on the floor in front of the wall: pedestals,
-  lamps, crystals and rocks are objects, that you put in the mode
-  Construire.
+  lamps, columns, crystals and rocks are objects, that you put in the
+  mode Construire (category « Palais »).
+- An object on the floor or on a surface has a soft shadow below it.
+  An object on the wall has a soft shadow behind it.
 - The texts at the top and at the bottom of the screen have an
   outline: you can read them on a light decor and on a dark decor.
 
@@ -1274,13 +1285,15 @@ room: the room under the pointer), or right click on the sign of a
 room, « Décor de la pièce… ». The panel « Décor de la pièce » (Decor
 of the room) shows a thumbnail for each decor, « Image personnelle… »
 (Your own image), the images of your library and « Par défaut »
-(Default).
+(Default). With the thumbnail « Vide », the line « Couleur » (Color)
+shows: « Auto » (the default color) and seven swatches. A color of
+your own in `TADIDY_COLOR` shows as one more swatch.
 
 | Gesture | Action | Org command |
 |---|---|---|
-| A thumbnail, then « Appliquer » (Apply, `RET`) | Writes `TADIDY_DECOR` (and `TADIDY_BACKGROUND` for an image) in one undo step, with the toast « Décor changé : ROOM » | `org-set-property` |
+| A thumbnail, then « Appliquer » (Apply, `RET`) | Writes `TADIDY_DECOR` (and `TADIDY_BACKGROUND` for an image, `TADIDY_COLOR` for « Vide ») in one undo step, with the toast « Décor changé : ROOM ». Another decor removes `TADIDY_COLOR` | `org-set-property` |
 | « Image personnelle… », then « Appliquer » | Asks for the file (SVG or PNG) after the panel. The switch « Garder l'image dans ma bibliothèque » (Keep the image in my library) keeps a copy | `org-set-property` |
-| « Par défaut », then « Appliquer » | Removes the two properties: the room gets the marble of its rank again | `org-delete-property` |
+| « Par défaut », then « Appliquer » | Removes the properties: the room gets the house of its rank again | `org-delete-property` |
 | « Annuler » (Cancel, `Escape`) | Changes nothing | |
 
 ### The project district

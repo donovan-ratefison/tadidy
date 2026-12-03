@@ -5,7 +5,7 @@
 ;;; Commentary:
 
 ;; ERT tests of the decor of each room of the memory palace: the
-;; properties TADIDY_DECOR and TADIDY_BACKGROUND, the marble of the
+;; properties TADIDY_DECOR and TADIDY_BACKGROUND, the house of the
 ;; rank, the backdrop of each room, the crop of the image of a wall,
 ;; and the panel « Décor de la pièce ».  Run with "make test", after
 ;; test/tadidy-test.el, test/tadidy-rooms-test.el and
@@ -44,15 +44,15 @@ of the palace.  The crops of the walls go in the copy: see
 
 (ert-deftest tadidy-palace-decor-test-read ()
   (tadidy-palace-decor-test--with-palace
-    ;; The decor of each room: its property, else the marble of its rank.
-    ;; An image without its file and an unknown decor: the marble of the rank.
-    (should (equal `(("Entrée" marbre nil) ("Livres" bibliotheque nil) ("Salon" rose nil)
-                     ("Galerie" image ,image) ("Absente" marbre nil) ("Parc" jardin nil)
-                     ("Plage" rose nil))
+    ;; The decor of each room: its property, else the house of its rank.
+    ;; An image without its file and an unknown decor: the house of the rank.
+    (should (equal `(("Entrée" lin nil) ("Livres" bibliotheque nil) ("Salon" brume nil)
+                     ("Galerie" image ,image) ("Absente" sauge nil) ("Parc" jardin nil)
+                     ("Plage" lin nil))
                    (mapcar (lambda (r) (list (nth 3 r) (nth 4 r) (nth 5 r)))
                            (plist-get tadidy--place-layout :rooms))))
-    (should (equal '(jade ardoise) (list (car (tadidy--palace-room-decor nil nil 1))
-                                         (car (tadidy--palace-room-decor "" nil 7)))))
+    (should (equal '(sauge sauge) (list (car (tadidy--palace-room-decor nil nil 1))
+                                        (car (tadidy--palace-room-decor "" nil 7)))))
     (should (equal '(image nil) (list (car (tadidy--palace-room-decor "image" image 0))
                                       (cadr (tadidy--palace-room-decor "grotte" image 0)))))
     ;; The read writes nothing.
@@ -70,7 +70,7 @@ of the palace.  The crops of the walls go in the copy: see
                                (list (nth 0 r) (nth 2 r) (nth 4 r) (nth 5 r))))))
       ;; Three rectangles for each room, from the left to the right.
       (should (= (* 3 (length rooms)) (length back)))
-      (should (= (tadidy--place-color 'palace :ceiling dark) (nth 4 (car back))))
+      (should (= (tadidy--scale (tadidy--place-color 'palace-home :lin dark) 1.08) (nth 4 (car back))))
       ;; A room goes from the middle of the arch at its left to the middle
       ;; of the arch at its right: the walls of two rooms touch.
       (should (equal (list (- (nth 0 (nth 1 rooms)) half) (+ (nth 1 (nth 1 rooms)) half)
@@ -78,11 +78,13 @@ of the palace.  The crops of the walls go in the copy: see
                            (tadidy--place-color 'palace-library :wood2 dark))
                      (funcall wall 1)))
       (should (= (nth 1 (funcall wall 1)) (nth 0 (funcall wall 2))))
-      ;; The marble of the rank turns its hue; the other colors stay.
-      (should (= (tadidy--hue (tadidy--place-color 'palace :marble dark) -45) (nth 2 (funcall wall 2))))
+      ;; The house of the rank has the color of its wall.
+      (should (= (tadidy--place-color 'palace-home :brume dark) (nth 2 (funcall wall 2))))
+      (should (= (tadidy--place-color 'palace-home :lin dark) (nth 2 (funcall wall 0))))
+      (should (= (tadidy--place-color 'palace-home :sauge dark) (nth 2 (funcall wall 4))))
+      ;; A marble decor turns the hue of the marble; the other colors stay.
+      (should (= (tadidy--hue (tadidy--place-color 'palace :marble dark) -45) (tadidy--palace-color 'rose :marble dark)))
       (should (= (tadidy--place-color 'palace :carpet dark) (tadidy--palace-color 'jade :carpet dark)))
-      (should (= (tadidy--place-color 'palace :marble dark) (nth 2 (funcall wall 0))))
-      (should (= (tadidy--place-color 'palace :marble dark) (nth 2 (funcall wall 4))))
       ;; The garden has the sky, the cave its walls.
       (should (memq (nth 2 (funcall wall 5)) (list (tadidy--color :sky dark) (tadidy--color :night dark))))
       ;; The image is a node on the wall of its room, above the wainscot.
@@ -141,8 +143,8 @@ of the palace.  The crops of the walls go in the copy: see
       (should (equal '("Décor de la pièce" "Livres")
                      (list (plist-get (rary-panel) :title) (plist-get (rary-panel) :subtitle))))
       (should (eq 'bibliotheque (alist-get 'decor (rary-panel-values))))
-      (should (equal '("Marbre" "Jade" "Rose poudré" "Ardoise" "Bibliothèque" "Jardin" "Grotte"
-                       "Image personnelle…" "Par défaut")
+      (should (equal '("Lin" "Sauge" "Brume" "Faïence" "Vide" "Jardin" "Marbre" "Jade" "Rose poudré"
+                       "Ardoise" "Bibliothèque" "Grotte" "Image personnelle…" "Par défaut")
                      (tadidy-test--labels 'decor)))
       (should (cl-every (lambda (o) (plist-get o :image)) (plist-get (tadidy-test--item 'decor) :options)))
       ;; Annuler writes nothing.

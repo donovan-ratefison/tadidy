@@ -2,7 +2,7 @@
 #+TADIDY_ICON: home-baignoire
 * Salle de bain
 :PROPERTIES:
-:TADIDY_DECOR: ardoise
+:TADIDY_DECOR: faience
 :TADIDY_WIDTH: 1000
 :TADIDY_TEMPLATE: salle-de-bain
 :END:

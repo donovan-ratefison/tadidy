@@ -2,7 +2,7 @@
 #+TADIDY_ICON: home-canape
 * Salon
 :PROPERTIES:
-:TADIDY_DECOR: marbre
+:TADIDY_DECOR: lin
 :TADIDY_WIDTH: 1300
 :TADIDY_TEMPLATE: salon
 :END:

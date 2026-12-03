@@ -81,7 +81,7 @@ The variable `room' is the file of the palace."
                  (mapcar #'car tadidy--palace-catalogue)))
   (let ((drawings (mapcan (lambda (c) (copy-sequence (cdr c))) tadidy--palace-catalogue)))
     (should (= 41 (seq-count (lambda (d) (string-prefix-p "home-" (symbol-name (nth 1 d)))) drawings)))
-    (should (= 58 (length drawings)))
+    (should (= 59 (length drawings)))
     (pcase-dolist (`(,_ ,asset ,place ,top) drawings)
       (should (assq asset tadidy--asset-size))
       (should (memq place '(floor wall ceiling free)))
@@ -203,7 +203,7 @@ The variable `room' is the file of the palace."
       ;; The category first, then its drawings, Importer, a gap, Fond.
       (should (equal '("Palais" category) (seq-take (car tiles) 2)))
       (should (equal (mapcar #'car (cdr (assoc "Palais" tadidy--palace-catalogue)))
-                     (mapcar #'car (seq-subseq tiles 1 18))))
+                     (mapcar #'car (seq-subseq tiles 1 19))))
       (should (equal '("Importer une image…" nil "Fond de la pièce…") (mapcar #'car (last tiles 3)))))
     ;; The name of the category is above its tile.
     (should (seq-some (lambda (it) (equal "Palais" (car it))) rary--hud))
@@ -274,7 +274,7 @@ The variable `room' is the file of the palace."
                       (re-search-forward "^\\* .*\n")
                       (buffer-substring (point) (point-max)))))
       (should (string-suffix-p (concat "* Chambre d'amis\n" template) text))
-      (should (string-search ":TADIDY_DECOR: rose\n:TADIDY_WIDTH: 1100\n:TADIDY_TEMPLATE: chambre\n" text)))
+      (should (string-search ":TADIDY_DECOR: sauge\n:TADIDY_WIDTH: 1100\n:TADIDY_TEMPLATE: chambre\n" text)))
     (should (equal "Pièce créée : Chambre d'amis" (tadidy-test--toast)))
     ;; The player is in the new room.
     (should (equal "Chambre d'amis" (nth 3 (tadidy--palace-room-at (tadidy-motion-state-x tadidy--body)))))
@@ -335,7 +335,7 @@ The variable `room' is the file of the palace."
     (let* ((tadidy-room-templates-directory (expand-file-name "my-templates/" dir))
            (palace (tadidy--create-room "Maison" 'palace))
            (text (with-temp-buffer (insert-file-contents palace) (buffer-string))))
-      (should (string-prefix-p "#+TITLE: Maison\n#+TADIDY_ROOM: palace\n* Entrée\n:PROPERTIES:\n:TADIDY_DECOR: marbre\n"
+      (should (string-prefix-p "#+TITLE: Maison\n#+TADIDY_ROOM: palace\n* Entrée\n:PROPERTIES:\n:TADIDY_DECOR: lin\n"
                                text))
       (should (string-search ":TADIDY_TEMPLATE: entree\n" text))
       (tadidy-rooms2-test--enter palace 'palace)

@@ -76,9 +76,9 @@
   (cdr (assoc "Palais" tadidy--palace-catalogue)))
 
 (ert-deftest tadidy-palace-objects-test-assets ()
-  (should (= 17 (length (tadidy-palace-objects-test--palace))))
+  (should (= 18 (length (tadidy-palace-objects-test--palace))))
   (should (equal '("Socle" "Lampadaire" "Buste" "Vase" "Plante" "Livres" "Horloge" "Clé" "Coffre" "Globe"
-                   "Tableau" "Bougeoir" "Miroir" "Lanterne" "Pastille" "Cristal" "Rocher")
+                   "Tableau" "Bougeoir" "Miroir" "Lanterne" "Pastille" "Cristal" "Rocher" "Colonne")
                  (mapcar #'car (tadidy-palace-objects-test--palace))))
   (pcase-dolist (`(,_ ,asset) (tadidy-palace-objects-test--palace))
     (should (tadidy-asset-file asset))

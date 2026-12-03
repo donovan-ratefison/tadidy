@@ -9,6 +9,36 @@ Tadidy needs rary at commit `9d9392c` or later (the guide `rary-guide`
 of the films, the calendar item of panels with its action `month`, and
 `rary-appearance-changed-hook`).
 
+### The palace: rooms of a house, light and shadows
+
+- Four new decors of a house: `lin`, `sauge`, `brume` and `faience`.
+  A plain wall of a medium tone, a ceiling band with a thin molding, a
+  skirting board and a floor darker than the wall (oak planks, or gray
+  tiles with white tiles on the lower wall for `faience`). A room
+  without `TADIDY_DECOR` has the house of its rank: `lin`, `sauge`,
+  `brume`, in turn. The marble decors stay as options.
+- The new decor `vide`: a plain wall in the color of the new property
+  `TADIDY_COLOR` (`#rrggbb` or a color name of Emacs; white, or dark
+  gray in the dark theme, by default) and a low platform as the floor.
+  The panel « Décor de la pièce » shows the line « Couleur » with the
+  tile « Vide »: « Auto » and seven swatches. « Appliquer » writes
+  `TADIDY_DECOR` and `TADIDY_COLOR` in one undo step.
+- Light and shadows in all the decors but `vide`: a shade below the
+  ceiling, at the foot of the wall, on the floor near the wall and
+  along each partition. Each object on the floor or on a surface has a
+  soft shadow below it, each object on the wall a soft shadow behind
+  it. The light marble is a little darker, with a floor of stronger
+  checks.
+- The partition between two rooms has the style of the room at its
+  left: a door in a light frame for a house, the thin outline of a
+  door for `vide`, the arch of marble for the other decors.
+- The marble has no columns any more: « Colonne » is an object of the
+  category Palais, that you put, move and remove as the others.
+- The room templates use the decors of a house: chambre `sauge`,
+  salon and entree `lin`, cuisine and salle-de-bain `faience`, bureau
+  `brume`, vide `vide`. The demo palace Maison has an Entrée `lin` and
+  a Cuisine `faience`.
+
 ### The palace: one kind of object, the catalogue and the room templates
 
 - An object of the palace is an image in a room: a drawing of Tadidy

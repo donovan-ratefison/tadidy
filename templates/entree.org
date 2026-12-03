@@ -2,7 +2,7 @@
 #+TADIDY_ICON: home-porte-manteau
 * Entrée
 :PROPERTIES:
-:TADIDY_DECOR: marbre
+:TADIDY_DECOR: lin
 :TADIDY_WIDTH: 1000
 :TADIDY_TEMPLATE: entree
 :END:

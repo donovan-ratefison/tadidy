@@ -2,5 +2,6 @@
 #+TADIDY_ICON: palace-pedestal
 * Pièce
 :PROPERTIES:
+:TADIDY_DECOR: vide
 :TADIDY_TEMPLATE: vide
 :END:

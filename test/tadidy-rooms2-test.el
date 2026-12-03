@@ -100,7 +100,8 @@ See `tadidy-rooms-test--with-game'.  The variable `room' is the file."
   (tadidy-rooms2-test--with-room "memoire.org" tadidy-rooms2-test--palace
     (tadidy-rooms2-test--enter room 'palace)
     (should (equal "Jeudi 8 octobre › Mémoire" (car (nth 0 rary--hud))))
-    (should (= (tadidy--place-color 'palace :ceiling (tadidy--dark-p)) (nth 4 (car rary--backdrop))))
+    (should (= (tadidy--scale (tadidy--place-color 'palace-home :lin (tadidy--dark-p)) 1.08)
+               (nth 4 (car rary--backdrop))))
     ;; The rooms side by side in the order of the file, an arch between two.
     (let ((rooms (plist-get tadidy--place-layout :rooms))
           (arch (car (tadidy--room-size 'palace-arch))))
@@ -220,7 +221,7 @@ See `tadidy-rooms-test--with-game'.  The variable `room' is the file."
     (tadidy-test--press 'run 'do 'room)
     (should (equal "Nouvelle pièce" (plist-get (rary-panel) :title)))
     (tadidy-test--press 'create 'title "Cave")
-    (should (equal (concat tadidy-rooms2-test--palace "* Cave\n:PROPERTIES:\n:TADIDY_TEMPLATE: vide\n:END:\n")
+    (should (equal (concat tadidy-rooms2-test--palace "* Cave\n:PROPERTIES:\n:TADIDY_DECOR: vide\n:TADIDY_TEMPLATE: vide\n:END:\n")
                    (tadidy-rooms2-test--text room)))
     (should (tadidy-rooms2-test--room "Cave"))
     (tadidy-undo)
@@ -504,8 +505,9 @@ the palace stands on a surface, or it has a hold: see
     (tadidy-rooms2-test--enter room 'district)
     (should (> (tadidy-rooms2-test--grounded) 5))
     (tadidy--to-road)
+    ;; The rooms of a house have no arch and no column: the check is on the objects.
     (tadidy-rooms2-test--enter (expand-file-name "memoire.org" tadidy-rooms-directory) 'palace)
-    (should (> (tadidy-rooms2-test--grounded) 5))))
+    (should (= 0 (tadidy-rooms2-test--grounded)))))
 
 (provide 'tadidy-rooms2-test)
 ;;; tadidy-rooms2-test.el ends here

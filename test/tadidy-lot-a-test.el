@@ -110,10 +110,10 @@ with its tip on the edge of its object."
 
 (ert-deftest tadidy-lot-a-test-tiles-and-keys ()
   (tadidy-lot-a-test--with-palace
-    ;; The tiles: the category Palais, its 17 drawings, Fond de la pièce… at the end.
+    ;; The tiles: the category Palais, its 18 drawings, Fond de la pièce… at the end.
     (let ((labels (mapcar #'car (delq nil (tadidy--build-tiles)))))
       (should (equal "Palais" (car labels)))
-      (should (equal (mapcar #'car (cdr (assoc "Palais" tadidy--palace-catalogue))) (seq-subseq labels 1 18)))
+      (should (equal (mapcar #'car (cdr (assoc "Palais" tadidy--palace-catalogue))) (seq-subseq labels 1 19)))
       (should (equal "Fond de la pièce…" (car (last labels)))))
     ;; The HUD has the tiles, a box for each tile, and the help line of the mode.
     (should (= (length (delq nil (tadidy--build-tiles))) (length tadidy--tile-boxes)))
