@@ -14267,6 +14267,9 @@ The edit commands of rary do nothing here.
   ;; game is a panel: see `tadidy-context-menu'.
   (setq-local rary-node-activate-functions (list #'tadidy--activate))
   (setq-local rary-context-menu-functions nil)
+  ;; The bubble of an item has its buttons: no action bar of rary-actions.
+  (defvar rary-action-bar)
+  (setq-local rary-action-bar nil)
   (add-hook 'rary-selection-changed-hook #'tadidy--selection-changed nil t)
   (add-hook 'rary-hover-functions #'tadidy--hover nil t)
   (add-hook 'rary-popover-functions #'tadidy--popover-click nil t)

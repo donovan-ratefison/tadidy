@@ -337,5 +337,10 @@ The variable `room' is the file of the palace."
                                                  (plist-get tadidy--place-layout :items))
                                        :asset)))))
 
+(ert-deftest tadidy-lot-e-test-no-action-bar ()
+  ;; The bubbles of the game have their buttons: no action bar of rary.
+  (tadidy-test--with-game
+    (should-not rary-action-bar)))
+
 (provide 'tadidy-lot-e-test)
 ;;; tadidy-lot-e-test.el ends here
