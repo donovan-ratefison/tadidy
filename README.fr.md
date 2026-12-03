@@ -163,28 +163,36 @@ Sans réglage, `EMACS` vaut `emacs`, `RARY` vaut `../rary` et
 `ORG_FILES` (utilisé par `make play`) vaut `~/org/agenda.org`.
 
 - `make showcase` : ouvre un Emacs propre et joue un film d'environ
-  65 secondes sur un agenda fictif (`demo/demo.org`) : objets animés,
+  4 minutes 20 sur un agenda fictif (`demo/demo.org`) : objets animés,
   course et saut, réaction d'un objet, entrée faite, zoom, marques,
   taille par la poignée, suppression, nuit, minuit, journée accomplie,
   vue semaine et vue du mois. Un pointeur montre chaque clic sur sa
   cible, des touches dessinées montrent chaque touche, et un sous-titre
-  dans le jeu explique chaque étape. Une touche ou un clic arrête le
-  film et vous laisse jouer.
+  dans le jeu explique chaque étape. Chaque étape reste le temps de
+  lire son sous-titre. Le pied du sous-titre donne l'étape, le nombre
+  d'étapes et les touches du film : `Espace` met le film en pause ou le
+  relance, `→` passe tout de suite à l'étape suivante (une seule étape
+  en pause), `←` revient à l'étape précédente, `Échap` ou `q` arrête
+  le film. Une autre touche ou un clic arrête le film et vous laisse
+  jouer.
 - `make showcase THEME=modus-vivendi` : le même film en thème sombre.
 - `make shots` : joue le film sans fenêtre visible (serveur Xvfb privé)
   et écrit des captures PNG dans `out/`, en thème clair et sombre.
   Demande `Xvfb`, `import` (ImageMagick) et `xdotool`.
-- `make showcase-hidden-room` : joue un film d'environ 75 secondes sur
+- `make showcase-hidden-room` : joue un film d'environ 3 minutes 15 sur
   les salles secrètes : le souterrain, le palais de mémoire, le
   quartier de projet, l'atelier d'une entrée et la grotte d'une entrée
-  secrète. Voir [Salles secrètes](#salles-secrètes).
+  secrète, avec les mêmes touches du film. Voir
+  [Salles secrètes](#salles-secrètes).
 - `make shots-hidden-room` : joue ce film sans fenêtre visible et écrit
   une capture de chaque étape dans `out/salles/`, en thème clair et
   sombre.
-- `make showcase-memory-palace` : joue un film d'environ 2 minutes 30
-  sur le palais de mémoire, avec les vraies commandes : une pièce
-  depuis le modèle Chambre, ses meubles déplacés, supprimés et
-  modifiés, le catalogue, une image importée, souvenirs, remplir depuis
+- `make showcase-memory-palace` : joue un film d'environ 7 minutes
+  sur le palais de mémoire, avec les vraies commandes et les mêmes
+  touches du film : une pièce depuis le modèle Chambre, son décor
+  passé à Vide puis revenu à Sauge par l'annulation, ses meubles
+  déplacés, supprimés et modifiés, le catalogue, une colonne de la
+  catégorie Palais, une image importée, souvenirs, remplir depuis
   Org, promenade, révision, annuler et rétablir, une pièce enregistrée
   comme modèle, palais du jour. Voir [Le palais de
   mémoire](#le-palais-de-mémoire). `make shots-memory-palace` écrit une
@@ -209,9 +217,10 @@ Tadidy demande trois choses :
 
 - Emacs 32 compilé avec le type d'image canvas ;
 - le paquet [rary](https://github.com/donovan-ratefison/rary) avec
-  l'item calendrier des panneaux (avec son action `month`) et
-  `rary-appearance-changed-hook` (commit `cd96e05` ou plus récent),
-  avec son module `rary-core` compilé ;
+  l'item calendrier des panneaux (avec son action `month`),
+  `rary-appearance-changed-hook` et l'avancée du guide des films
+  `rary-guide-progress` (commit `614789f` ou plus récent), avec son
+  module `rary-core` compilé ;
 - des fichiers dans `org-agenda-files`.
 
 ### 1. Emacs 32 avec canvas et rary
@@ -747,8 +756,9 @@ commandes : la plaque, le souterrain et sa fissure cachée, le palais
 (la bulle d'un objet, un glisser vers un socle, la promenade `P`), le
 quartier (une maison glissée vers `DONE`, la nuit et le jour avec `T`),
 l'atelier de « Repeindre le salon » (`t` sur une sous-tâche) et la
-grotte de l'entrée secrète « Coffre aux souvenirs ». Une touche arrête
-le film. Le film ne change que la copie : votre dossier des salles,
+grotte de l'entrée secrète « Coffre aux souvenirs ». `Espace` met le
+film en pause, `←` et `→` passent d'une étape à l'autre, `Échap`
+l'arrête. Le film ne change que la copie : votre dossier des salles,
 votre fichier d'état et `org-agenda-files` ne changent pas.
 `make shots-hidden-room` écrit une capture de chaque étape dans
 `out/salles/`.
@@ -756,7 +766,7 @@ votre fichier d'état et `org-agenda-files` ne changent pas.
 | | |
 |---|---|
 | ![Le souterrain : un couloir d'arches de briques, des lampes, des canalisations et l'eau, avec une porte par salle](docs/souterrain.png) | ![L'atelier d'une entrée : une tour avec un étage par sous-tâche, allumé quand la sous-tâche est faite, et un établi avec les cases à cocher](docs/atelier.png) |
-| ![Le palais de mémoire : des salles de marbre avec colonnes, lustres et socles, une salle par titre de niveau 1](docs/palais.png) | ![Le quartier de projet la nuit : une maison par entrée TODO, groupées par mot-clé le long d'une rue aux réverbères allumés](docs/quartier.png) |
+| ![Le palais de mémoire : une Cuisine en décor Faïence et une nouvelle Chambre en décor Sauge, avec leurs meubles, une pièce par titre de niveau 1](docs/palais.png) | ![Le quartier de projet la nuit : une maison par entrée TODO, groupées par mot-clé le long d'une rue aux réverbères allumés](docs/quartier.png) |
 | ![La grotte d'une salle secrète : roche violette, cristaux turquoise et lucioles](docs/grotte.png) | |
 
 ### Créer une salle

@@ -1644,6 +1644,9 @@ and `jump'.")
   "Function that returns the keys of the game that are down, or nil.
 When non-nil, it replaces the key tracking of rary: see `tadidy--intent'.
 The film uses it to hold keys.")
+(defvar-local tadidy--film nil
+  "Non-nil while a film plays in the game buffer, see `tadidy-showcase'.
+The keys that are down do not move the player: see `tadidy--intent'.")
 (defvar-local tadidy--held nil "The keys of the game that were down at the last step.")
 (defvar-local tadidy--jump-held nil "Non-nil when the jump key was down at the last step.")
 (defvar-local tadidy--tour nil
@@ -3238,10 +3241,12 @@ Else the key events give the input."
 The keys are `left', `right', `jump', `up' and `down'.  The source is
 `tadidy--intent-function', else the key tracking of rary.  Return
 `none' without a source, while a panel shows (its keys do not move
-the player) and during a pass to another place (see `tadidy--pass')."
+the player) and during a pass to another place (see `tadidy--pass').
+During a film, only `tadidy--intent-function' is a source: see
+`tadidy--film'."
   (cond ((or (rary-panel) (tadidy--passing-p)) 'none)
         (tadidy--intent-function (funcall tadidy--intent-function))
-        ((tadidy--keys-seen-p) (tadidy-motion-keys-of (rary-keys-down)))
+        ((and (not tadidy--film) (tadidy--keys-seen-p)) (tadidy-motion-keys-of (rary-keys-down)))
         (t 'none)))
 
 (defun tadidy--held-input (held)
@@ -14654,7 +14659,8 @@ Rooms (see `tadidy--places'): a place is a view of Org under the road.
   on the wall.  Without it, the room is a house, and the color of its
   wall changes from one room to the next.  The
   right button on the background (\"Décor de cette pièce…\") or on the
-  sign of a room shows the panel of its decor.  The sign gives the
+  sign of a room shows the panel of its decor.  With the tile Vide,
+  the panel shows the line « Couleur »: Auto or a swatch.  The sign gives the
   number of objects and of memories of the room.
   « Nouvelle pièce… » of the menu of the background shows the room
   templates: Chambre, Salon, Cuisine, Salle de bain, Bureau, Jardin,
@@ -14672,8 +14678,9 @@ Rooms (see `tadidy--places'): a place is a view of Org under the road.
   bottom, then a click in a room puts the object of the tile there,
   with no panel.  The first tile is the category: a click on it
   chooses another one (Chambre, Salon, Cuisine, Salle de bain, Bureau,
-  Jardin, Entrée, Palais, Mes images).  A room made from a template
-  shows the category of its template first.  « Importer une image… »
+  Jardin, Entrée, Palais, Mes images).  The category Palais ends with
+  « Colonne »: a column is an object as the others.  A room made from
+  a template shows the category of its template first.  « Importer une image… »
   reads an image file, keeps a copy in the library and arms its tile:
   the next click puts it as an object.  « Fond de la pièce… » puts an
   image on the whole wall of the room of the player; on a room with

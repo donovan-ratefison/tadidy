@@ -93,7 +93,7 @@ ELISP
 # Emacs is a pgtk build: without WAYLAND_DISPLAY and with GDK_BACKEND=x11,
 # it opens on the private X server, not on the desktop.
 env -u WAYLAND_DISPLAY GDK_BACKEND=x11 DISPLAY=:$n SHOTS_DIR="$out" SHOTS_SUFFIX="$suffix" \
-  timeout 300 "$@" --eval "$hook" >/dev/null 2>&1 \
+  timeout 900 "$@" --eval "$hook" >/dev/null 2>&1 \
   || { echo "shots: the film did not end (status $?)" >&2; exit 1; }
 for f in ${SHOTS_FILES-01-ouverture 02-monstre-survol 03-plateforme 04-entree-ouverte 05-fait 06-jour-suivant \
          07-saut 08-chute 09-replanifie 10-editeur 11-minuit 12-semaine 13-barre 14-fait \

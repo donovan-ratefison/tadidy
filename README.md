@@ -160,28 +160,35 @@ With no setting, `EMACS` is `emacs`, `RARY` is `../rary` and
 `ORG_FILES` (used by `make play`) is `~/org/agenda.org`.
 
 - `make showcase`: opens a clean Emacs and plays a film of about
-  65 seconds on a sample agenda (`demo/demo.org`): animated objects,
+  4 minutes 20 on a sample agenda (`demo/demo.org`): animated objects,
   run and jump, reaction of an object, done entry, zoom, marks, size
   with the handle, delete, night, midnight, completed day, week view
   and month view. A pointer shows each click on its target, key caps
-  show each key, and a subtitle in the game explains each step. A key
-  or a click stops the film and lets you play.
+  show each key, and a subtitle in the game explains each step. Each
+  step stays until you can read its subtitle. The foot of the subtitle
+  shows the step, the number of steps and the keys of the film:
+  `Space` pauses the film or plays it again, `→` goes to the next
+  step at once (one step in pause), `←` goes back to the step before,
+  and `Escape` or `q` stops the film. Another key or a click stops the
+  film and lets you play.
 - `make showcase THEME=modus-vivendi`: the same film in a dark theme.
 - `make shots`: plays the film with no visible window (a private Xvfb
   server) and writes PNG screenshots to `out/`, in the light and the
   dark theme. It needs `Xvfb`, `import` (ImageMagick) and `xdotool`.
-- `make showcase-hidden-room`: plays a film of about 75 seconds on the
+- `make showcase-hidden-room`: plays a film of about 3 minutes 15 on the
   secret rooms: the sewer, the memory palace, the project district,
-  the workshop of an entry and the cave of a secret entry. See
-  [Secret rooms](#secret-rooms).
+  the workshop of an entry and the cave of a secret entry, with the
+  same keys of the film. See [Secret rooms](#secret-rooms).
 - `make shots-hidden-room`: plays this film with no visible window and
   writes a screenshot of each step to `out/salles/`, in the light and
   the dark theme.
-- `make showcase-memory-palace`: plays a film of about 2 minutes 30
-  on the memory palace, with the real commands: a new room from the
-  template Chambre, its furniture moved, deleted and changed, the
-  catalogue, an imported image, memories, fill from Org, walk, review,
-  undo and redo, a room saved as a template, palace of the day. See
+- `make showcase-memory-palace`: plays a film of about 7 minutes
+  on the memory palace, with the real commands and the same keys of
+  the film: a new room from the template Chambre, its decor changed
+  to Vide and back to Sauge with the undo, its furniture moved,
+  deleted and changed, the catalogue, a column of the category Palais,
+  an imported image, memories, fill from Org, walk, review, undo and
+  redo, a room saved as a template, palace of the day. See
   [The memory palace](#the-memory-palace). `make shots-memory-palace`
   writes a screenshot of each step to `out/palais/`.
 - `make bench`: measures the smoothness with no visible window. See
@@ -204,9 +211,10 @@ Tadidy needs three things:
 
 - Emacs 32 built with the canvas image type;
 - the package [rary](https://github.com/donovan-ratefison/rary) with
-  the calendar item of panels (with its action `month`) and
-  `rary-appearance-changed-hook` (commit `cd96e05` or later), with its
-  compiled module `rary-core`;
+  the calendar item of panels (with its action `month`),
+  `rary-appearance-changed-hook` and the progress of the film guide
+  `rary-guide-progress` (commit `614789f` or later), with its compiled
+  module `rary-core`;
 - files in `org-agenda-files`.
 
 ### 1. Emacs 32 with canvas and rary
@@ -743,7 +751,8 @@ commands: the manhole, the sewer and its hidden crack, the palace (the
 bubble of an object, a drag to a pedestal, the free walk `P`), the district
 (a house dragged to `DONE`, the night and the day with `T`), the
 workshop of « Repeindre le salon » (`t` on a subtask) and the cave of
-the secret entry « Coffre aux souvenirs ». A key stops the film. The
+the secret entry « Coffre aux souvenirs ». `Space` pauses the film,
+`←` and `→` go from step to step, `Escape` stops it. The
 film changes the copy only: your rooms directory, your state file and
 `org-agenda-files` do not change. `make shots-hidden-room` writes a
 screenshot of each step to `out/salles/`.
@@ -751,7 +760,7 @@ screenshot of each step to `out/salles/`.
 | | |
 |---|---|
 | ![The sewer: a corridor of brick arches, lamps, pipes and water, with a door for each room](docs/souterrain.png) | ![The workshop of an entry: a tower with a floor for each subtask, lit when the subtask is done, and a workbench with the check boxes](docs/atelier.png) |
-| ![The memory palace: marble halls with columns, chandeliers and pedestals, one hall for each heading of level 1](docs/palais.png) | ![The project district at night: a house for each TODO entry, grouped by keyword along a street with lit lamps](docs/quartier.png) |
+| ![The memory palace: a Cuisine in the decor Faïence and a new Chambre in the decor Sauge, with their furniture, one room for each heading of level 1](docs/palais.png) | ![The project district at night: a house for each TODO entry, grouped by keyword along a street with lit lamps](docs/quartier.png) |
 | ![The cave of a secret room: violet rock, turquoise crystals and fireflies](docs/grotte.png) | |
 
 ### Make a room

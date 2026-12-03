@@ -5,9 +5,40 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-Tadidy needs rary at commit `9d9392c` or later (the guide `rary-guide`
-of the films, the calendar item of panels with its action `month`, and
-`rary-appearance-changed-hook`).
+Tadidy needs rary at commit `614789f` or later (the guide `rary-guide`
+of the films with its progress `rary-guide-progress`, the calendar item
+of panels with its action `month`, and `rary-appearance-changed-hook`).
+
+### The films: time to read, pause and steps
+
+- Each step of a film stays until you can read its subtitle: 1.2
+  seconds plus 15 characters per second from the moment the subtitle
+  shows (`tadidy-showcase-reading-speed`), and at least the pause of
+  the step. The films are longer: about 4 minutes 20 for `make showcase`,
+  3 minutes 15 for `make showcase-hidden-room` and 7 minutes for `make
+  showcase-memory-palace`.
+- Keys of the film in the game: `Space` pauses the film or plays it
+  again (in pause, the gesture ends, then the film waits on the
+  subtitle), `→` goes to the next step at once (one step in pause),
+  `←` goes back to the start of the step before, `Escape` or `q` stops
+  the film. Another key or a click stops the film, a move of the mouse
+  does not. The keys are above the keys of a panel and of the review.
+- `←` plays the film again on a new copy of the demo, fast up to the
+  step before (gestures, walks and transitions end at once, no
+  message, no screenshot), with the subtitle « Retour à l'étape N… ».
+  The old copy is deleted. Back to the last step of the film of the
+  palace takes about 2.5 seconds on a private X server.
+- The foot of the subtitle shows the step, the number of steps, the
+  pause and the keys of the film, with a progress bar
+  (`rary-guide-progress`). The first step of each film gives the keys.
+- During a film, the keys that are down no longer move the player:
+  `tadidy--intent` reads the key tracking of rary only when no film
+  plays (`tadidy--film`).
+- The film of the palace shows the panel « Décor de la pièce » of the
+  new Chambre: the decors of a house by default, the tile Vide with
+  the color Sable, « Appliquer », then `C-/` back to Sauge. In the mode
+  Construire, it puts a column of the category Palais and deletes it.
+  The screenshots of `make shots-memory-palace` have new numbers.
 
 ### The palace: rooms of a house, light and shadows
 

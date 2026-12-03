@@ -18,6 +18,22 @@
   "Return the text of FILE."
   (with-temp-buffer (insert-file-contents file) (buffer-string)))
 
+(defun tadidy-showcase-test--palace-file ()
+  "Return the text of rooms/maison.org in the copy of the demo of the film."
+  (tadidy-showcase-test--read (expand-file-name "rooms/maison.org" (file-name-directory tadidy-showcase--file))))
+
+(defun tadidy-showcase-test--wait (seconds)
+  "Let the timers of the film run for SECONDS."
+  (let ((end (+ (float-time) seconds)))
+    (while (< (float-time) end)
+      (accept-process-output nil 0.01))))
+
+(defun tadidy-showcase-test--end ()
+  "Let the film play to its end."
+  (with-timeout (60 (error "The film does not end"))
+    (while tadidy-showcase--timer
+      (accept-process-output nil 0.01))))
+
 (ert-deftest tadidy-showcase-test-rooms ()
   (let* ((rooms (expand-file-name "rooms/" (file-name-directory tadidy--demo)))
          (demo (mapcar #'tadidy-showcase-test--read
@@ -82,6 +98,7 @@
 
 (defmacro tadidy-showcase-test--palace (step &rest body)
   "Play the film of the palace in batch mode, then run BODY.
+BODY runs at the end of the film, or when the film is in pause.
 STEP is a function of the name of each step, called at the end of
 the step.  During the film and BODY, the options of the session
 point to files that do not exist.  At the end, delete the copy of
@@ -105,7 +122,7 @@ the demo."
          (progn
            (tadidy-showcase-palace)
            (with-timeout (60 (error "The film does not end"))
-             (while tadidy-showcase--timer
+             (while (and tadidy-showcase--timer (not tadidy-showcase--paused))
                (accept-process-output nil 0.01)))
            ,@body)
        (tadidy-showcase-stop)
@@ -122,14 +139,17 @@ the demo."
          (demo (mapcar #'tadidy-showcase-test--read
                        (cons tadidy--demo (directory-files rooms t "\\.org\\'"))))
          (names nil)
+         (texts nil)
          (built nil))
     (tadidy-showcase-test--palace
         (lambda (name)
           (push name names)
-          ;; The palace before the palace of the day.
-          (when (equal name "38-route")
-            (setq built (tadidy-showcase-test--read
-                         (expand-file-name "rooms/maison.org" (file-name-directory tadidy-showcase--file))))))
+          ;; The palace after the decor Vide, after its undo and with
+          ;; the column; the palace before the palace of the day.
+          (when (member name '("11-vide" "12-sauge" "25-colonne"))
+            (push (cons name (tadidy-showcase-test--palace-file)) texts))
+          (when (equal name "44-route")
+            (setq built (tadidy-showcase-test--palace-file))))
       ;; Each step ran: an error stops the film before the end.
       (should (equal (mapcar #'car (tadidy-showcase--palace-script)) (nreverse names)))
       (let* ((dir (file-name-directory tadidy-showcase--file))
@@ -148,6 +168,16 @@ the demo."
         ;; The gestures of the mode Construire: the lamp stands on the
         ;; chest of drawers, the rug is back, the window is bigger, a
         ;; drawing and an image are new objects.
+        ;; The decor Vide with the color Sable, then the undo: Sauge again.
+        (should (string-match-p "^\\* Chambre\n:PROPERTIES:\n:TADIDY_DECOR: vide\n\\(?:.*\n\\)*?:TADIDY_COLOR: #EADFCC\n"
+                                (alist-get "11-vide" texts nil nil #'equal)))
+        (let ((sauge (alist-get "12-sauge" texts nil nil #'equal)))
+          (should (string-match-p "^\\* Chambre\n:PROPERTIES:\n:TADIDY_DECOR: sauge\n" sauge))
+          (should-not (string-search "TADIDY_COLOR" sauge)))
+        ;; The column of the category Palais is an object: put, then deleted.
+        (should (string-match-p "^\\*\\* Colonne\n\\(?:.*\n\\)*?:TADIDY_ASSET: palace-column\n"
+                                (alist-get "25-colonne" texts nil nil #'equal)))
+        (should-not (string-search "** Colonne" built))
         (should (string-match-p "^\\*\\* Lampe de chevet\n:PROPERTIES:\n:TADIDY_X: 3[0-9][0-9]\n:TADIDY_Y: -90\n" built))
         (should (string-match-p "^\\*\\* Tapis\n:PROPERTIES:\n:TADIDY_X: 880\n" built))
         (should (string-match-p "^\\*\\* Fenêtre\n:PROPERTIES:\n:TADIDY_X: 640\n\\(?:.*\n\\)*?:TADIDY_SCALE: 1.4\n" built))
@@ -225,6 +255,7 @@ the demo."
             (dolist (form '(node world box panel toolbar))
               (should (assq form clicks)))
             (dolist (target '((panel do room) (panel template "chambre") (panel create) (panel save)
+                              (panel do decor) (panel decor vide) (panel color "#EADFCC") (panel apply)
                               (panel do fill) (panel do template) (toolbar undo) (toolbar redo)))
               (should (member target clicks)))
             ;; The double click on the bed: two clicks on the same node.
@@ -244,6 +275,104 @@ the demo."
             (should (= 2 (length (funcall of 'rary-guide-drag))))))
       (dolist (g gestures)
         (advice-remove g 'tadidy-showcase-test)))))
+
+;;;; The keys of the film
+
+(defvar rary-key-tracking-p)
+
+(ert-deftest tadidy-showcase-test-pause ()
+  ;; The pause holds the film on the subtitle of its step, the foot of
+  ;; the subtitle says it.  In pause, → plays one step.  Espace again
+  ;; plays the film to its end.
+  (let ((names nil))
+    (tadidy-showcase-test--palace
+        (lambda (name)
+          (push name names)
+          (when (equal name "03-palais")
+            (tadidy-showcase-pause)))
+      (let ((game (get-buffer tadidy--buffer))
+            (count (length (tadidy-showcase--palace-script))))
+        (should tadidy-showcase--paused)
+        (should (equal (list 4 count t "Espace reprendre · ← → étapes · Échap quitter")
+                       (buffer-local-value 'rary-guide--progress game)))
+        (tadidy-showcase-test--wait 0.3)
+        (should (equal "03-palais" (car names)))
+        (should tadidy-showcase--timer)
+        ;; → in pause: one step, then the film waits again.
+        (tadidy-showcase-next)
+        (tadidy-showcase-test--wait 0.3)
+        (should (equal '("menu" "03-palais") (take 2 names)))
+        (tadidy-showcase-test--wait 0.3)
+        (should (equal "menu" (car names)))
+        (should (equal 5 (car (buffer-local-value 'rary-guide--progress game))))
+        (tadidy-showcase-pause)
+        (should (equal "Espace pause · ← → étapes · Échap quitter"
+                       (nth 3 (buffer-local-value 'rary-guide--progress game))))
+        (tadidy-showcase-test--end)
+        (should (equal (mapcar #'car (tadidy-showcase--palace-script)) (reverse names)))))))
+
+(ert-deftest tadidy-showcase-test-previous ()
+  ;; ← in the step « 07-creer » plays the film again on a new copy of
+  ;; the demo: fast and without step functions up to the step before,
+  ;; then « 06-chambre ».  The Chambre is not in the new copy yet, and
+  ;; the old copy is gone.
+  (let ((names nil) (old nil) (back nil))
+    (tadidy-showcase-test--palace
+        (lambda (name)
+          (push name names)
+          (cond ((and (equal name "07-creer") (not old))
+                 (setq old (file-name-directory tadidy-showcase--file))
+                 (tadidy-showcase-previous))
+                ((and old (not back))
+                 (setq back (list name tadidy-showcase--step (file-exists-p old)
+                                  (file-name-directory tadidy-showcase--file)
+                                  (tadidy-showcase-test--palace-file))))))
+      (pcase-let* ((all (mapcar #'car (tadidy-showcase--palace-script)))
+                   (n (seq-position all "07-creer"))
+                   (`(,name ,step ,exists ,dir ,text) back))
+        (should (equal "06-chambre" name))
+        (should (= n step))
+        (should-not exists)
+        (should-not (equal old dir))
+        (should (string-match-p "^\\* Cuisine$" text))
+        (should-not (string-match-p "^\\* Chambre$" text))
+        (should (equal (append (take (1+ n) all) (nthcdr (1- n) all)) (reverse names)))))))
+
+(ert-deftest tadidy-showcase-test-keys ()
+  ;; During the film, Espace, ← → and Échap drive the film.  Another key
+  ;; stops it, a move of the mouse does not.  The keys that are down
+  ;; do not move the player.
+  (let ((seen nil))
+    (tadidy-showcase-test--palace
+        (lambda (name)
+          (when (equal name "02-porte")
+            (let ((tadidy--tracking t)
+                  (rary-key-tracking-p t)
+                  (x (tadidy-showcase--x))
+                  (keys (mapcar (lambda (k) (key-binding (kbd k))) '("SPC" "<right>" "<left>" "<escape>" "q"))))
+              ;; The keys go up after 30 frames: the loop ends.
+              (cl-letf (((symbol-function 'rary-keys-down)
+                         (let ((n 0)) (lambda () (and (< (cl-incf n) 30) '("Right" "space"))))))
+                (push (tadidy--intent) seen)
+                (tadidy--motion-start)
+                (push (- (tadidy-showcase--x) x) seen))
+              (push keys seen))
+            (let ((this-command 'tadidy-showcase-next))
+              (tadidy-showcase--input))
+            (let ((last-input-event '(mouse-movement nil))
+                  (this-command 'ignore))
+              (tadidy-showcase--input))
+            (push (and tadidy-showcase--film t) seen)
+            (let ((this-command 'tadidy-right))
+              (tadidy-showcase--input))
+            (push (and tadidy-showcase--film t) seen)))
+      (should (equal '(nil t (tadidy-showcase-pause tadidy-showcase-next tadidy-showcase-previous
+                              tadidy-showcase-stop tadidy-showcase-stop)
+                       0.0 none)
+                     seen))
+      (with-current-buffer tadidy--buffer
+        (should-not tadidy--film)
+        (should-not (eq 'tadidy-showcase-pause (key-binding (kbd "SPC"))))))))
 
 (provide 'tadidy-showcase-test)
 ;;; tadidy-showcase-test.el ends here
