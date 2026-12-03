@@ -896,7 +896,8 @@ next: cream, jade, powder pink, slate blue, then cream again.
 - Each heading of level 2 is an object of its room. Its drawing follows
   the rules of the road (`TADIDY_IMAGE`, `TADIDY_ASSET`, the tags, the
   words of the title). An image of your own has a gold frame behind it.
-  The popover gives the title and the first line of the body.
+  The popover gives its number, its title and its memory (see
+  [Memories on the landmarks](#memories-on-the-landmarks)).
 - The properties `TADIDY_X` and `TADIDY_Y` keep the place of an object:
   the x of its center from the left of its room, and the y of its
   bottom (0 is the floor, -80 the top of a pedestal). An object
@@ -935,13 +936,13 @@ next: cream, jade, powder pink, slate blue, then cream again.
 |---|---|---|
 | Drag an object in its room | Move it: it stands on the floor or on the pedestal just below it, else it stays at its height, from the ceiling or on the wall | `org-set-property` |
 | Drag an object to another room | Move it, and move its subtree under the heading of that room. One undo step | `org-cut-subtree`, `org-paste-subtree` |
-| `r` | The walk of memory: the camera goes through the rooms, stops 1.5 seconds on each object in the order of the file and shows its popover. Any key stops it | |
+| `r` | The walk of memory (free walk): the camera goes through the rooms, stops 1.5 seconds on each object in the order of the path and shows its popover, with its memory. Any key stops it | |
 | `c` | New object at the place of the character, in its room: the object panel | `org-insert-subheading` |
 | Double click on the background, or right click on the background and « Nouvel objet… » (new object) | New object at this point, with the same rule of the hold | `org-insert-subheading` |
 | Right click on an object, « Modifier l'objet… » | The object panel: title, note, drawing and size | `org-edit-headline`, `org-set-property` |
 | Drop an image file on a room | New object under the pointer, with this image | `org-insert-subheading` |
 | Right click on the background, « Nouvelle pièce… » (New room) | New heading of level 1 at the end of the file | `org-insert-heading` |
-| `RET` | The sheet of the entry | |
+| `RET`, or double click on an object | The panel « Souvenir » of the object (see below) | `org-insert-subheading` |
 | `t`, `Suppr`, `C-/` | Done, delete, undo, as on the road | `org-todo`, `org-cut-subtree` |
 
 Jump on a pedestal to get near its object.
@@ -989,6 +990,43 @@ pièce… ». The pointer on a tile gives its name in the echo area.
 Out of the mode Construire, the double click and « Nouvel objet… »
 keep the panel of an object. `M-↑` and `M-↓` change the order of an
 object too.
+
+### Memories on the landmarks
+
+A memory is the first subheading (level 3) of a landmark: its title is
+what you want to keep in mind. Its property `TADIDY_IMAGE` is its image
+(optional), and the first line of its body is its note (optional). The
+other subheadings of the landmark do not count. A landmark without a
+memory is a plain landmark.
+
+```org
+** Canapé                        <- landmark
+*** Acheter du lait              <- memory
+:PROPERTIES:
+:TADIDY_IMAGE: ~/images/vache.png
+:END:
+Au rayon frais, à gauche.
+```
+
+- The image of a memory is on a small card with a red tack, on the top
+  of its landmark: 60 % of the width of the landmark, 48 units at
+  least.
+- The number of a landmark with a memory has a full dot after the
+  digits: you see the empty landmarks at once.
+- The popover of a landmark gives « 3 · Canapé », then the memory and
+  its note. Without a memory: « Aucun souvenir · double clic pour en
+  déposer un ».
+- A landmark opens no workshop: its subheadings are its memory.
+
+| Key or gesture | Action | Org command |
+|---|---|---|
+| Double click on a landmark, `RET` on it, or right click and « Souvenir… » | The panel « Souvenir »: « Ce que je retiens » (the title, necessary), « Note », and the tiles « Image » (the images of your library, « Image personnelle… », « Aucune »). « Enregistrer » (`RET`) writes the memory in one undo step. « Retirer le souvenir » deletes its subtree | `org-insert-subheading`, `org-set-property` |
+| Drop an image file on a landmark | The image of its memory (a copy in your library). A landmark without a memory gets one, with the name of the file as title | `org-set-property` |
+| Right click on the background, « Remplir depuis Org… » | A panel with a search field: choose an Org entry of your agenda files (« Fichier › Parent › Titre »). Its direct subheadings, else the items of its first list, become the memories of the landmarks 1, 2, 3… in the order of the path. A memory that exists is replaced. More elements than landmarks: the toast gives « 12 éléments, 9 repères : 3 non placés ». Less: the next landmarks keep their memory. One undo step | `org-insert-subheading` |
+| Right click on the background, « Vider les souvenirs » | Delete all the memories (all the subheadings of the landmarks). The landmarks stay. One undo step | `org-cut-subtree` |
+
+The simple click on a landmark moves the character to it, and a drag
+moves the landmark: the panel « Souvenir » is on the double click.
 
 ### Decor of the rooms of the palace
 

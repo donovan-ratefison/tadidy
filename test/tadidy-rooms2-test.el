@@ -122,9 +122,10 @@ See `tadidy-rooms-test--with-game'.  The variable `room' is the file."
                      (tadidy-rooms2-test--foot (tadidy-rooms-test--item "Livre rouge"))))
       ;; The popover gives the first line of the body.
       (should (equal "Sous le pot de fleurs." (plist-get (tadidy--item key) :subtitle)))
-      ;; RET opens the sheet of the entry.
+      ;; RET shows the panel of the memory of the landmark.
       (tadidy--activate key)
-      (should (equal "Clé de la cave" (plist-get (rary-panel) :title)))
+      (should (equal "Souvenir" (plist-get (rary-panel) :title)))
+      (should (equal "1 · Clé de la cave" (plist-get (rary-panel) :subtitle)))
       (rary-hide-panel))
     ;; The read writes nothing.
     (should (equal tadidy-rooms2-test--palace (tadidy-rooms2-test--text room)))

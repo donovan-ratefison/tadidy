@@ -813,7 +813,8 @@ units around them, see `tadidy--busy'."
   (tadidy-rooms-test--with-game
     (let ((rows (cdr (seq-drop-while (lambda (r) (not (equal r '("Salles secrètes")))) tadidy--help-rows))))
       (should (equal '(tadidy-down "clic droit" tadidy-capture tadidy-move-up tadidy-refile tadidy-ctrl-c-ctrl-c
-                       "glisser" "passage secret" "Palais de mémoire" tadidy-build tadidy-thread)
+                       "glisser" "passage secret" "Palais de mémoire" tadidy-build tadidy-thread
+                       "double clic")
                      (mapcar #'car rows)))
       ;; The key of Org is the 4th element.
       (should (nth 3 (assoc "passage secret" rows))))

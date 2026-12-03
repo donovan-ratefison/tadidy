@@ -902,8 +902,8 @@ ardoise, puis de nouveau crème.
 - Chaque titre de niveau 2 est un objet de sa pièce. Son dessin suit
   les règles de la route (`TADIDY_IMAGE`, `TADIDY_ASSET`, les
   étiquettes, les mots du titre). Une image personnelle a un cadre
-  doré derrière elle. Le popover donne le titre et la première ligne
-  du corps.
+  doré derrière elle. Le popover donne son numéro, son titre et son
+  souvenir (voir [Souvenirs sur les repères](#souvenirs-sur-les-repères)).
 - Les propriétés `TADIDY_X` et `TADIDY_Y` gardent la place d'un objet :
   le x de son centre depuis la gauche de sa pièce, et le y de son bas
   (0 est le sol, -80 le haut d'un socle). Un objet sans elles se pose
@@ -940,13 +940,13 @@ ardoise, puis de nouveau crème.
 |---|---|---|
 | Glisser un objet dans sa pièce | Le déplacer : il se pose sur le sol ou sur le socle juste au-dessous, sinon il reste à sa hauteur, pendu au plafond ou accroché au mur | `org-set-property` |
 | Glisser un objet dans une autre pièce | Le déplacer, et déplacer son sous-arbre sous le titre de cette pièce. Une seule étape d'annulation | `org-cut-subtree`, `org-paste-subtree` |
-| `r` | La promenade de mémoire : la caméra parcourt les pièces, s'arrête 1,5 s sur chaque objet dans l'ordre du fichier et montre son popover. Une touche l'arrête | |
+| `r` | La promenade de mémoire (promenade libre) : la caméra parcourt les pièces, s'arrête 1,5 s sur chaque objet dans l'ordre du chemin et montre son popover, avec son souvenir. Une touche l'arrête | |
 | `c` | Nouvel objet à la place du personnage, dans sa pièce : le panneau d'objet | `org-insert-subheading` |
 | Double clic sur le fond, ou clic droit sur le fond puis « Nouvel objet… » | Nouvel objet à ce point, avec la même règle d'accroche | `org-insert-subheading` |
 | Clic droit sur un objet, « Modifier l'objet… » | Le panneau d'objet : titre, note, dessin et taille | `org-edit-headline`, `org-set-property` |
 | Déposer un fichier image sur une pièce | Nouvel objet sous le pointeur, avec cette image | `org-insert-subheading` |
 | Clic droit sur le fond, « Nouvelle pièce… » | Nouveau titre de niveau 1 à la fin du fichier | `org-insert-heading` |
-| `RET` | La fiche de l'entrée | |
+| `RET`, ou double clic sur un objet | Le panneau « Souvenir » de l'objet (voir plus bas) | `org-insert-subheading` |
 | `t`, `Suppr`, `C-/` | Fait, supprimer, annuler, comme sur la route | `org-todo`, `org-cut-subtree` |
 
 Sautez sur un socle pour vous approcher de son objet.
@@ -992,6 +992,43 @@ pièce… ». Le pointeur sur une tuile donne son nom dans la zone d'écho.
 
 Hors du mode Construire, le double clic et « Nouvel objet… » gardent le
 panneau d'objet. `M-↑` et `M-↓` changent aussi l'ordre d'un objet.
+
+### Souvenirs sur les repères
+
+Un souvenir est le premier sous-titre (niveau 3) d'un repère : son
+titre est ce que vous voulez retenir. Sa propriété `TADIDY_IMAGE` est
+son image (facultative), la première ligne de son corps est sa note
+(facultative). Les autres sous-titres du repère ne comptent pas. Un
+repère sans souvenir est un simple repère.
+
+```org
+** Canapé                        <- repère
+*** Acheter du lait              <- souvenir
+:PROPERTIES:
+:TADIDY_IMAGE: ~/images/vache.png
+:END:
+Au rayon frais, à gauche.
+```
+
+- L'image d'un souvenir est sur une petite carte avec une punaise
+  rouge, posée sur le haut de son repère : 60 % de la largeur du
+  repère, 48 unités au moins.
+- Le numéro d'un repère avec souvenir a un point plein après les
+  chiffres : on voit d'un coup d'œil les repères vides.
+- Le popover d'un repère donne « 3 · Canapé », puis le souvenir et sa
+  note. Sans souvenir : « Aucun souvenir · double clic pour en déposer
+  un ».
+- Un repère n'ouvre pas d'atelier : ses sous-titres sont son souvenir.
+
+| Touche ou geste | Action | Commande Org |
+|---|---|---|
+| Double clic sur un repère, `RET` sur lui, ou clic droit puis « Souvenir… » | Le panneau « Souvenir » : « Ce que je retiens » (le titre, obligatoire), « Note », et les tuiles « Image » (les images de votre bibliothèque, « Image personnelle… », « Aucune »). « Enregistrer » (`RET`) écrit le souvenir en une étape d'annulation. « Retirer le souvenir » supprime son sous-arbre | `org-insert-subheading`, `org-set-property` |
+| Déposer un fichier image sur un repère | L'image de son souvenir (une copie dans votre bibliothèque). Un repère sans souvenir en reçoit un, avec le nom du fichier comme titre | `org-set-property` |
+| Clic droit sur le fond, « Remplir depuis Org… » | Un panneau avec un champ de recherche : choisissez une entrée Org de vos fichiers d'agenda (« Fichier › Parent › Titre »). Ses sous-titres directs, sinon les éléments de sa première liste, deviennent les souvenirs des repères 1, 2, 3… dans l'ordre du chemin. Un souvenir présent est remplacé. Plus d'éléments que de repères : le toast donne « 12 éléments, 9 repères : 3 non placés ». Moins : les repères suivants gardent leur souvenir. Une étape d'annulation | `org-insert-subheading` |
+| Clic droit sur le fond, « Vider les souvenirs » | Retirer tous les souvenirs (tous les sous-titres des repères). Les repères restent. Une étape d'annulation | `org-cut-subtree` |
+
+Le clic simple sur un repère y amène le personnage, et le glisser
+déplace le repère : le panneau « Souvenir » est sur le double clic.
 
 ### Décor des pièces du palais
 
