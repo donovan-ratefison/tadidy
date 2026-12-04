@@ -340,6 +340,7 @@ visite » du panneau des touches (`?`) la relance. Le film de
 | `r` | Rituel du moment : « Votre journée » le matin, clore la journée le soir. Voir [Rituels et ciel des tâches](#rituels-et-ciel-des-tâches). Dans un palais de mémoire : la révision, voir [Réviser le palais](#réviser-le-palais) |
 | `P` | Dans un palais de mémoire : la promenade libre. Dans un monde : jouer le monde, voir [Jouer un monde](#jouer-un-monde) |
 | `M` | « Grand ménage » : toutes les tâches en retard à aujourd'hui ou à demain, en une seule étape d'annulation |
+| `Q` | Le tableau des quêtes : vos mondes, leur progression et leur prochaine étape. Voir [Le tableau des quêtes](#le-tableau-des-quêtes) |
 | `C-c C-x C-i` ou `I` | Pointer l'entrée : sur l'entrée courante (`org-clock-in`). Voir [Le chrono Org](#le-chrono-org) |
 | `C-c C-x C-o` ou `O` | Pointer la sortie (`org-clock-out`) |
 | `C-c C-x C-j` ou `J` | Aller au chrono (`org-clock-goto`) |
@@ -430,7 +431,9 @@ Souris :
   une action, une taille ou une marque la lance tout de suite et ferme
   le panneau. Au clavier, les flèches choisissent et `RET` lance.
   Ailleurs, un panneau centré : Ajouter ici, Nouvelle salle…, Ranger la
-  journée dans le palais, Descendre au souterrain, Actualiser, Aujourd'hui et Aller à une date…. Voir [Ajouter avec le
+  journée dans le palais, Descendre au souterrain, Quêtes… (voir [Le
+  tableau des quêtes](#le-tableau-des-quêtes)), Actualiser, Aujourd'hui
+  et Aller à une date…. Voir [Ajouter avec le
   clic droit](#ajouter-avec-le-clic-droit).
 - Les touches du jeu ne font pas bouger le personnage pendant qu'un
   panneau est ouvert. `Échap` ou un clic hors du panneau le ferme.
@@ -880,8 +883,9 @@ parchemin.
   « Entrer » dans sa bulle, son popover et son menu. Voir
   [Entrer et sortir](#entrer-et-sortir).
 - Le héraut lève son parchemin quand le personnage s'approche.
-- Sa bulle donne « TITRE DU MONDE · N objets · Total X h YY » (titre
-  du monde, nombre d'objets, temps total du chrono).
+- Sa bulle donne « TITRE · 5/7 complets · Total 1 h 50 » (titre du
+  monde, progression, temps total du chrono). Voir [Le monde
+  grandit](#le-monde-grandit).
 - Quand le chrono tourne sur un titre de ce monde, le héraut a une
   lanterne allumée à la ceinture.
 
@@ -1050,6 +1054,8 @@ la salle.
   fichier comme un monde ». Tadidy demande le fichier (« Importer un
   Org : »), met son chemin dans la liste `:worlds`, et le personnage
   entre dans le monde.
+- Clic droit sur le fond, puis « Quêtes… » : le tableau des quêtes.
+  Voir [Le tableau des quêtes](#le-tableau-des-quêtes).
 
 ### L'atelier d'une entrée
 
@@ -1548,8 +1554,9 @@ Un fichier est un monde dans deux cas :
 
 Le fichier reste à sa place : Tadidy n'en fait pas de copie.
 
-- Un monde a une seule pièce. L'enseigne sur son mur donne « Monde ·
-  7 objets ».
+- Un monde a une seule pièce. L'enseigne sur son mur donne sa
+  progression, par exemple « Monde · 5/7 complets ». Voir [Le monde
+  grandit](#le-monde-grandit).
 - Chaque titre du fichier, à tout niveau, est un objet. L'ordre du
   fichier est le chemin du personnage.
 - La section d'un objet est son corps jusqu'au titre suivant. Ses
@@ -1630,7 +1637,9 @@ glisser : placer · RET ouvrir · Échap sortir ».
 
 La démonstration a un monde : `demo/rooms/article.org`, « Pourquoi Org
 est un moteur de jeu », avec 7 titres. Il montre les cinq façons de
-présenter une section : voir [Jouer un monde](#jouer-un-monde).
+présenter une section : voir [Jouer un monde](#jouer-un-monde). Deux
+de ses titres sont des tâches TODO non faites. Le monde s'ouvre donc à
+« Monde · 5/7 complets », au stade 2.
 
 Dans un monde, la barre du temps donne l'heure, la séance et le total
 du chrono Org, et le monde reste sombre jusqu'au pointage d'entrée.
@@ -1725,9 +1734,18 @@ TADIDY_X et TADIDY_Y gardent la place de chaque objet.
 
 #### La carte
 
-La carte reste entre la barre du temps et la ligne d'aide. Quand il
-n'y a pas de place au-dessus de l'objet, la carte va à côté de lui. Sa
-taille à l'écran est la même à chaque zoom.
+La carte reste entre la barre du temps et la ligne d'aide. Sa taille à
+l'écran est la même à chaque zoom. Sa place suit ces règles, dans cet
+ordre :
+
+1. Au-dessus de son objet, et au-dessus de tous les objets sous la
+   carte.
+2. Sinon à côté de l'objet, d'un côté sans objet sous la carte. Le
+   côté droit passe en premier.
+3. Sinon au-dessus, avec moins de lignes par page.
+
+Ces règles ne valent pas pour `full` : sa carte couvre 80 % du
+canevas.
 
 La carte montre le corps du titre, jusqu'au titre suivant :
 
@@ -1769,6 +1787,134 @@ façons : « Accroche » (la boîte aux lettres, `open`), « Le problème »
 (`board`), « Trop de listes » (`scroll`), « L'idée » (le buste,
 `bubble`) et « Les propriétés sont la carte » (`full`, avec l'image
 `demo/rooms/schema.svg`).
+
+### Le monde grandit
+
+Un monde grandit quand vous écrivez. Chaque objet est complet ou est un
+croquis. La progression du monde donne son stade, et chaque stade
+meuble la pièce.
+
+Un objet est complet dans ces cas :
+
+- L'objet a un mot TODO, et ce mot est un mot-clé fini (`DONE`, par
+  exemple).
+- L'objet n'a pas de mot TODO, et sa section a du texte. Les tiroirs,
+  la ligne de planification et les lignes `#` ne comptent pas.
+
+Un objet qui n'est pas complet est un croquis :
+
+- Un croquis est transparent : son opacité vaut 0,45.
+- Quand un croquis devient complet pendant que le monde s'affiche, il
+  prend ses couleurs en 0,4 s, avec une petite gerbe d'étincelles. Le
+  changement peut venir de la fenêtre Org, de `t` sur une tâche, ou
+  d'un enregistrement hors d'Emacs.
+- À l'ouverture du monde, rien ne se passe.
+- Jouer un monde ne change pas l'aspect des objets.
+
+La progression du monde est le nombre d'objets complets sur le nombre
+d'objets. L'enseigne sur le mur la donne, par exemple « Monde ·
+5/7 complets ». Sans objet, l'enseigne donne « Monde · 0 objet ». Le
+pluriel suit le premier nombre : 0 et 1 sont au singulier, par exemple
+« 1/7 complet ».
+
+Pour compter les mots, mettez le mot-clé `#+TADIDY_WORDS:` avec votre
+objectif en haut du fichier. L'objectif est un nombre plus grand que
+0 :
+
+```org
+#+TITLE: Pourquoi Org est un moteur de jeu
+#+TADIDY_ROOM: world
+#+TADIDY_WORDS: 1500
+```
+
+Avec ce mot-clé, la progression est le nombre de mots de toutes les
+sections divisé par l'objectif, au plus 100 %. Les mots des titres ne
+comptent pas. L'enseigne donne « Monde · 820/1500 mots ».
+
+La progression donne le stade du monde. Le monde est une maison que
+vous meublez en écrivant :
+
+| Stade | Progression | Ce qui arrive dans la pièce |
+|---|---|---|
+| 0 | Sous 25 % | Rien : la pièce nue |
+| 1 | Dès 25 % | Des plantes au pied du mur, et des tapis au sol |
+| 2 | Dès 50 % | Des fenêtres éclairées au mur, et des lampadaires allumés |
+| 3 | Dès 75 % | Des tableaux au mur, et des vases |
+| 4 | 100 % | Une guirlande de petites lumières sous le plafond, et une poussière dorée |
+
+Chaque stade garde les éléments des stades plus bas. Ces éléments sont
+du décor :
+
+- Tadidy les calcule. Il ne les écrit jamais dans Org.
+- Le pointeur et le clic ne font rien sur eux. Ils n'ont pas de
+  plateforme.
+- Ils restent derrière les objets et ne couvrent jamais un objet.
+- Ils ont la même place à chaque dessin.
+- Ils s'affichent aussi dans la grotte (un monde secret) et avec le
+  décor « Vide ».
+
+Quand le stade monte pendant que le monde s'affiche :
+
+- Une douce lueur remplit la pièce, et le toast dit « Le monde
+  grandit ».
+- À 100 %, le feu d'artifice d'une journée accomplie part, avec la
+  bannière « ★ Monde accompli ★ » et le toast « Monde accompli ». Voir
+  [Journée accomplie](#journée-accomplie).
+
+Rien ne se passe à l'ouverture du monde ni quand le stade descend. La
+lumière faible du chrono ne change pas : voir [La barre du
+temps](#la-barre-du-temps).
+
+### Le tableau des quêtes
+
+Le tableau des quêtes liste vos mondes, avec leur progression et leur
+prochaine étape.
+
+Pour ouvrir le tableau des quêtes :
+
+- Appuyez sur `Q`.
+- Clic droit sur le fond de la route, puis « Quêtes… ».
+- Clic droit sur le fond du souterrain, puis « Quêtes… ».
+
+Le panneau « Quêtes » liste chaque monde une seule fois :
+
+- les fichiers de la liste `:worlds` (voir [Les mondes](#les-mondes)) ;
+- les fichiers de la sorte « Monde » dans `tadidy-rooms-directory`.
+
+Les mondes avec une prochaine étape viennent d'abord. Dans chaque
+groupe, les titres donnent l'ordre, de A à Z.
+
+Chaque ligne donne :
+
+- le titre du monde ;
+- un badge avec sa progression : « 5/7 », ou « 820/1500 » avec un
+  objectif de mots ;
+- une ligne de détail : le temps du chrono du monde, puis la prochaine
+  étape.
+
+Le temps du chrono s'écrit « 1 h 50 » ou « 18 min ». À 0, la ligne ne
+donne pas de temps. La prochaine étape est le premier objet qui n'est
+pas complet, dans l'ordre du fichier. La ligne donne « Prochaine
+étape : TITRE · ven. 11 décembre ». La date est celle de son
+`SCHEDULED`, sinon de son `DEADLINE`. Quand tous les objets sont
+complets, la ligne donne « Accompli ».
+
+Par exemple : « 1 h 50 · Prochaine étape : La preuve · ven. 11
+décembre ».
+
+| Touche ou geste | Action |
+|---|---|
+| Clic sur une ligne, ou `RET` | Fermer le panneau, entrer dans le monde et aller à sa prochaine étape |
+| `↑`, `↓` | Choisir une ligne |
+| `Échap` | Fermer le panneau |
+
+Sans monde, le panneau donne « Aucun monde » et le bouton « Nouvelle
+salle… ». Le bouton ouvre le panneau d'une nouvelle salle : voir
+[Créer une salle](#créer-une-salle).
+
+Le tableau des quêtes lit chaque fichier de monde. Quand le fichier
+est fermé, Tadidy l'ouvre, le lit, puis le ferme : aucun tampon ne
+reste ouvert.
 
 ### Passages secrets et grotte
 
@@ -2026,8 +2172,9 @@ panneau de menu commence par « Ajouter ici (10:30) », à l'heure du
 point, ou « Ajouter ici (sans heure) » dans le ciel, sur un nuage et
 dans l'enclos des habitudes. Puis viennent « Nouvelle salle… »,
 « Ranger la journée dans le palais » (voir [Palais du
-jour](#palais-du-jour)) et « Descendre au souterrain » (voir [Créer une
-salle](#créer-une-salle)).
+jour](#palais-du-jour)), « Descendre au souterrain » (voir [Créer une
+salle](#créer-une-salle)) et « Quêtes… » (voir [Le tableau des
+quêtes](#le-tableau-des-quêtes)).
 `RET` ouvre le panneau de création. Un double clic sur le sol l'ouvre
 tout de suite.
 
@@ -2433,6 +2580,7 @@ Les noms :
   `keycap-wide` (touches dessinées), `chrono-arc`, `chrono-sun`,
   `chrono-sun-late` (arc de soleil) ;
 - jouer un monde : `play-roll` (rouleau de la carte de parchemin) ;
+- stade 4 d'un monde : `world-garland` (guirlande de petites lumières) ;
 - boutons de la bulle : `icon-done`, `icon-reopen`, `icon-reschedule`, `icon-open`,
   `icon-delete` ;
 - marques : `mark-star`, `mark-important`, `mark-heart`, `mark-fire`
@@ -2664,6 +2812,11 @@ des captures de `make shots`.
   section avec du texte s'affiche sans son texte.
 - Avec `bubble`, `open` et `scroll`, l'image de la section s'affiche
   seulement sur la dernière page.
+- Un objet qui n'est pas complet a seulement une opacité plus faible :
+  il ne devient pas gris.
+- La guirlande du stade 4 passe derrière le titre du lieu en haut de
+  l'écran.
+- Le tapis est posé au sol devant les objets.
 - Seul GNU/Linux a été testé. Les tests de fenêtre tournent sous Xvfb.
 
 ## Licence

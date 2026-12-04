@@ -9,6 +9,58 @@ Tadidy needs rary at commit `614789f` or later (the guide `rary-guide`
 of the films with its progress `rary-guide-progress`, the calendar item
 of panels with its action `month`, and `rary-appearance-changed-hook`).
 
+### The world grows, and the quest board
+
+- An object of a world is complete when its TODO keyword is a done
+  keyword. An object with no keyword is complete when its section has
+  text (the drawers, the planning line and the `#` lines do not
+  count). An object that is not complete is a sketch, with an opacity
+  of 0.45. When it becomes complete while the world shows (the Org
+  window, `t`, a save out of Emacs), it gets its colors in 0.4 s with
+  a small burst of sparkles. Nothing happens when the world opens. The
+  play does not change the look of the objects.
+- The progress of a world is the number of complete objects of all the
+  objects. With `#+TADIDY_WORDS: N` (N more than 0), it is the words of
+  all the sections divided by N, at most 100 %; the words of the
+  titles do not count.
+- The sign of a world gives the progress in place of « Monde ·
+  N objets »: « Monde · 5/7 complets », « Monde · 820/1500 mots » with
+  a goal of words, or « Monde · 0 objet ». The plural follows the
+  first number. The bubble of the herald gives « TITRE · 5/7 complets ·
+  Total 1 h 50 ».
+- Five stages, from the progress: 0 below 25 %, 1 from 25 % (plants and
+  rugs), 2 from 50 % (windows with light and lit floor lamps), 3 from
+  75 % (pictures and vases), 4 at 100 % (a garland of small lights
+  under the ceiling and golden dust). Each stage keeps the things of
+  the stages below. They are decor: Tadidy never writes them in Org;
+  they take no pointer and no click, have no platform, stay behind the
+  objects and keep their place at each drawing. They show also in the
+  cave and with the decor « Vide ».
+- A stage up while the world shows gives a soft glow and the toast
+  « Le monde grandit ». At 100 %: the fireworks of a completed day, the
+  banner « ★ Monde accompli ★ » and the toast « Monde accompli ».
+  Nothing when the world opens or when the stage goes down. The dim
+  light of the clock does not change.
+- The quest board: `Q`, or « Quêtes… » in the menu of the background of
+  the road and of the sewer. The panel « Quêtes » lists the worlds of
+  `:worlds` and of `tadidy-rooms-directory`, each one time: first the
+  worlds with a next step, then by title. A row gives the title, the
+  progress badge (« 5/7 », « 820/1500 »), the clock time (« 1 h 50 »,
+  « 18 min », nothing at 0) and « Prochaine étape : TITRE · ven.
+  11 décembre » (the first object that is not complete, in the order
+  of the file, with the date of its `SCHEDULED`, else of its
+  `DEADLINE`), or « Accompli ». A click or `RET` enters the world at
+  its next step; `Échap` closes. With no world: « Aucun monde » and the
+  button « Nouvelle salle… ». A closed file is closed again after the
+  read.
+- The card of the play no longer covers the next object. It goes above
+  its object and above all the objects under it, else beside the
+  object on a side with no object under the card (the right first),
+  else above with fewer lines on each page.
+- New drawings: `world-garland` and `world-garland-dark`.
+- The demo world `demo/rooms/article.org` has two TODO tasks: it opens
+  at « Monde · 5/7 complets », at stage 2.
+
 ### Play a world: present its sections
 
 - In a world, `P`, `M-x tadidy-play` or the menu line « Jouer » of the

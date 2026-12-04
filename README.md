@@ -335,6 +335,7 @@ again) of the key panel (`?`) shows it again. The film of
 | `r` | Ritual of the moment: « Votre journée » (Your day) in the morning, close the day in the evening. See [Rituals and the sky of tasks](#rituals-and-the-sky-of-tasks). In a memory palace: the review, see [Review the palace](#review-the-palace) |
 | `P` | In a memory palace: the free walk. In a world: the play, see [Play a world](#play-a-world) |
 | `M` | « Grand ménage » (Big sweep): all the late tasks to today or to tomorrow, in one undo step |
+| `Q` | The quest board: your worlds, their progress and their next step. See [The quest board](#the-quest-board) |
 | `C-c C-x C-i` or `I` | Clock in on the current entry (`org-clock-in`). See [The Org clock](#the-org-clock) |
 | `C-c C-x C-o` or `O` | Clock out (`org-clock-out`) |
 | `C-c C-x C-j` or `J` | Go to the clock (`org-clock-goto`) |
@@ -426,6 +427,7 @@ Mouse:
   At other places, a centered panel: Ajouter ici (Add here), Nouvelle
   salle… (New room), Ranger la journée dans le palais (Put the day in
   the palace), Descendre au souterrain (Go down to the sewer),
+  Quêtes… (Quests, see [The quest board](#the-quest-board)),
   Actualiser (Refresh), Aujourd'hui (Today) and Aller à une date… (Go to a
   date). See [Add with a right click](#add-with-a-right-click).
 - The keys of the game do not move the character while a panel
@@ -873,8 +875,9 @@ beside it, in place of the door. A world is a file with
   « Entrer » (Enter) in its bubble, its popover and its menu. See
   [Ways in and out](#ways-in-and-out).
 - The herald raises its scroll when the character comes near.
-- Its bubble gives « TITRE DU MONDE · N objets · Total X h YY » (title
-  of the world, number of objects, total time of the clock).
+- Its bubble gives « TITRE · 5/7 complets · Total 1 h 50 » (title of
+  the world, progress, total time of the clock). See [The world
+  grows](#the-world-grows).
 - While the clock runs on a heading of that world, the herald has a
   lit lantern at its belt.
 
@@ -1043,6 +1046,8 @@ of the room.
   Org file): « Ouvrir un fichier comme un monde » (Open a file as a
   world). Tadidy asks for the file (« Importer un Org : »), puts its
   path in the list `:worlds`, and the character enters the world.
+- Right click on the background, then « Quêtes… » (Quests): the quest
+  board. See [The quest board](#the-quest-board).
 
 ### The workshop of an entry
 
@@ -1539,8 +1544,9 @@ A file is a world in two cases:
 
 The file stays at its place: Tadidy makes no copy.
 
-- A world has one room. The sign on its wall gives « Monde · 7 objets »
-  (World, 7 objects).
+- A world has one room. The sign on its wall gives its progress, for
+  example « Monde · 5/7 complets » (World, 5/7 complete). See [The
+  world grows](#the-world-grows).
 - Each heading of the file, at any level, is an object. The order of
   the file is the path of the character.
 - The section of an object is its body up to the next heading. Its
@@ -1619,6 +1625,8 @@ glisser : placer · RET ouvrir · Échap sortir ».
 The demo has a world: `demo/rooms/article.org`, « Pourquoi Org est un
 moteur de jeu » (Why Org is a game engine), with 7 headings. It shows
 the five ways to present a section: see [Play a world](#play-a-world).
+Two of its headings are TODO tasks that are not done. Thus the world
+opens at « Monde · 5/7 complets », at stage 2.
 
 In a world, the time bar gives the hour, the session and the total of
 the Org clock, and the world stays dim until you clock in. See
@@ -1713,9 +1721,16 @@ TADIDY_X et TADIDY_Y gardent la place de chaque objet.
 
 #### The card
 
-The card stays between the time bar and the help line. When there is
-no space above the object, the card goes beside it. Its size on the
-screen is the same at each zoom.
+The card stays between the time bar and the help line. Its size on
+the screen is the same at each zoom. Its place follows these rules, in
+this order:
+
+1. Above its object, and above all the objects under the card.
+2. Else beside the object, on a side with no object under the card.
+   The right side comes first.
+3. Else above, with fewer lines on each page.
+
+These rules are not for `full`: its card covers 80 % of the canvas.
 
 The card shows the body of the heading, up to the next heading:
 
@@ -1757,6 +1772,132 @@ The demo world `demo/rooms/article.org` shows the five ways:
 de listes » (`scroll`), « L'idée » (the bust, `bubble`) and « Les
 propriétés sont la carte » (`full`, with the image
 `demo/rooms/schema.svg`).
+
+### The world grows
+
+A world grows when you write. Each object is complete or a sketch. The
+progress of the world gives its stage, and each stage furnishes the
+room.
+
+An object is complete in these cases:
+
+- The object has a TODO keyword, and this keyword is a done keyword
+  (`DONE`, for example).
+- The object has no keyword, and its section has text. The drawers,
+  the planning line and the `#` lines do not count.
+
+An object that is not complete is a sketch:
+
+- A sketch is transparent: its opacity is 0.45.
+- When a sketch becomes complete while the world shows, it gets its
+  colors in 0.4 s, with a small burst of sparkles. The change can come
+  from the Org window, from `t` on a task, or from a save out of Emacs.
+- When the world opens, nothing happens.
+- The play does not change the look of the objects.
+
+The progress of the world is the number of complete objects of all
+the objects. The sign on the wall gives it, for example « Monde ·
+5/7 complets » (World, 5/7 complete). With no object, the sign gives
+« Monde · 0 objet » (World, 0 object). The plural follows the first
+number: 0 and 1 are singular, for example « 1/7 complet ».
+
+To count the words, put the keyword `#+TADIDY_WORDS:` with your goal
+at the top of the file. The goal is a number more than 0:
+
+```org
+#+TITLE: Pourquoi Org est un moteur de jeu
+#+TADIDY_ROOM: world
+#+TADIDY_WORDS: 1500
+```
+
+With this keyword, the progress is the number of words of all the
+sections divided by the goal, at most 100 %. The words of the titles
+do not count. The sign gives « Monde · 820/1500 mots » (World,
+820/1500 words).
+
+The progress gives the stage of the world. The world is a home that
+you furnish when you write:
+
+| Stage | Progress | What comes in the room |
+|---|---|---|
+| 0 | Below 25 % | Nothing: the bare room |
+| 1 | From 25 % | Plants at the foot of the wall, and rugs on the floor |
+| 2 | From 50 % | Windows with light on the wall, and lit floor lamps |
+| 3 | From 75 % | Pictures on the wall, and vases |
+| 4 | 100 % | A garland of small lights under the ceiling, and golden dust |
+
+Each stage keeps the things of the stages below it. These things are
+decor:
+
+- Tadidy calculates them. It never writes them in Org.
+- The pointer and the click do nothing on them. They have no platform.
+- They stay behind the objects and never cover an object.
+- They have the same place at each drawing.
+- They show also in the cave (a secret world) and with the decor
+  « Vide » (Empty).
+
+When the stage goes up while the world shows:
+
+- A soft glow fills the room, and the toast says « Le monde grandit »
+  (The world grows).
+- At 100 %, the fireworks of a completed day go off, with the banner
+  « ★ Monde accompli ★ » and the toast « Monde accompli » (World
+  complete). See [Completed day](#completed-day).
+
+Nothing happens when the world opens or when the stage goes down. The
+dim light of the clock does not change: see [The time
+bar](#the-time-bar).
+
+### The quest board
+
+The quest board lists your worlds, with their progress and their next
+step.
+
+To open the quest board:
+
+- Press `Q`.
+- Right click on the background of the road, then « Quêtes… »
+  (Quests).
+- Right click on the background of the sewer, then « Quêtes… ».
+
+The panel « Quêtes » lists each world one time:
+
+- the files of the list `:worlds` (see [Worlds](#worlds));
+- the files of the kind « Monde » in `tadidy-rooms-directory`.
+
+The worlds with a next step come first. In each group, the titles give
+the order, from A to Z.
+
+Each row gives:
+
+- the title of the world;
+- a badge with its progress: « 5/7 », or « 820/1500 » with a goal of
+  words;
+- a detail line: the time of the clock of the world, then the next
+  step.
+
+The time of the clock reads « 1 h 50 » or « 18 min ». At 0, the line
+gives no time. The next step is the first object that is not complete,
+in the order of the file. The line gives « Prochaine étape : TITRE ·
+ven. 11 décembre » (Next step: TITLE, and its date). The date is the
+date of its `SCHEDULED`, else of its `DEADLINE`. When all the objects
+are complete, the line gives « Accompli » (Complete).
+
+For example: « 1 h 50 · Prochaine étape : La preuve · ven. 11
+décembre ».
+
+| Key or gesture | Action |
+|---|---|
+| Click on a row, or `RET` | Close the panel, enter the world and go to its next step |
+| `↑`, `↓` | Select a row |
+| `Échap` | Close the panel |
+
+With no world, the panel gives « Aucun monde » (No world) and the
+button « Nouvelle salle… » (New room). The button opens the panel of a
+new room: see [Make a room](#make-a-room).
+
+The quest board reads each world file. When the file is closed, Tadidy
+opens it, reads it, and closes it again: no buffer stays open.
 
 ### Secret ways and the cave
 
@@ -2012,9 +2153,10 @@ menu panel starts with « Ajouter ici (10:30) » (Add here), at the time
 of that point, or « Ajouter ici (sans heure) » (Add here, with no time)
 in the sky, on a cloud and in the habit pen. Then come « Nouvelle
 salle… » (New room), « Ranger la journée dans le palais » (Put the day
-in the palace, see [Palace of the day](#palace-of-the-day)) and
-« Descendre au souterrain » (Go down to the sewer): see [Make a
-room](#make-a-room). `RET` opens the creation
+in the palace, see [Palace of the day](#palace-of-the-day)),
+« Descendre au souterrain » (Go down to the sewer, see [Make a
+room](#make-a-room)) and « Quêtes… » (Quests, see [The quest
+board](#the-quest-board)). `RET` opens the creation
 panel. A double click on the ground opens it at once.
 
 The creation panel has the form of the [sheet](#entry-sheet), in two
@@ -2422,6 +2564,7 @@ The names:
   `herald-lit-raise` (with the lit lantern), `keycap`, `keycap-wide`
   (key caps), `chrono-arc`, `chrono-sun`, `chrono-sun-late` (sun arc);
 - play of a world: `play-roll` (roll of the parchment card);
+- stage 4 of a world: `world-garland` (garland of small lights);
 - buttons of the popover: `icon-done`, `icon-reopen`, `icon-reschedule`, `icon-open`,
   `icon-delete`;
 - marks: `mark-star`, `mark-important`, `mark-heart`, `mark-fire`
@@ -2643,6 +2786,11 @@ screenshots of `make shots`.
   text shows without its text.
 - With `bubble`, `open` and `scroll`, the image of the section shows on
   the last page only.
+- An object that is not complete has only a lower opacity: it does
+  not become gray.
+- The garland of stage 4 passes behind the title of the place at the
+  top of the screen.
+- The rug lies on the floor in front of the objects.
 - Only GNU/Linux was tested. The window tests run under Xvfb.
 
 ## License
