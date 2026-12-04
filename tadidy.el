@@ -39,6 +39,7 @@
 (require 'org)
 (require 'org-agenda)
 (require 'org-archive)
+(require 'org-clock)
 (require 'org-capture)
 (require 'org-habit)
 (require 'calendar)
@@ -426,11 +427,15 @@ check boxes: it opens a workshop.  :room is the property TADIDY_ROOM.
 hidden hatch, see `tadidy--hatches'.  :palace is the file of the
 memory palace that :room opens, or nil, and :due is non-nil when the
 SCHEDULED date of an entry with :palace is today or before: its review
-is due, see `tadidy-revise'."
+is due, see `tadidy-revise'.  :herald is the file of the world that
+:room opens, or nil: a herald stands beside the entry, see
+`tadidy-scene'.  :clocking is t when the Org clock runs on the heading,
+`world' when it runs in the world of :herald, else nil."
   (let* ((habit (org-is-habit-p))
          (marker (point-marker))
          (room (org-entry-get nil "TADIDY_ROOM"))
-         (palace (tadidy--palace-file room marker)))
+         (herald (tadidy--herald-file room marker))
+         (palace (and (not herald) (tadidy--palace-file room marker))))
     (list :marker marker
           :title (substring-no-properties
                   (org-link-display-format (org-get-heading t t t t)))
@@ -465,7 +470,21 @@ is due, see `tadidy-revise'."
                     (when-let* ((stamp (org-entry-get nil "SCHEDULED")))
                       (<= (org-time-string-to-absolute stamp) (org-today))))
           :secret (tadidy--secret-value (org-entry-get nil "TADIDY_SECRET"))
+          :herald herald
+          :clocking (cond ((tadidy--chrono-heading-p marker) t)
+                          ((and herald (tadidy--chrono-file-p herald)) 'world))
           :kind kind)))
+
+(defun tadidy--herald-file (room marker)
+  "Return the file of the world of the property TADIDY_ROOM ROOM, or nil.
+MARKER is the entry: see `tadidy--room-file'.  The file must exist and
+open as a world: see `tadidy--world-p'."
+  (when-let* (((and room (not (string-blank-p room))))
+              (file (tadidy--room-file room marker))
+              ((file-regular-p file))
+              ((file-readable-p file))
+              ((tadidy--world-p file)))
+    file))
 
 (defun tadidy--palace-file (room marker)
   "Return the file of the memory palace of the property TADIDY_ROOM ROOM, or nil.
@@ -481,9 +500,10 @@ be a palace: #+TADIDY_ROOM palace, or no kind (see `tadidy--enter')."
 (defvar tadidy--cache (make-hash-table :test #'equal)
   "Entries of one agenda file on one day, with their markers.
 The key is (FILE . ABS), ABS an absolute day.  The value is (STAMP
-. ENTRIES).  STAMP is (BUFFER TICK TODAY): the buffer of FILE, its
-`buffer-chars-modified-tick' and `org-today' at the read, as in the
-cache of the month view.  An entry is valid while its STAMP does not
+. ENTRIES).  STAMP is (BUFFER TICK TODAY CLOCK): the buffer of FILE,
+its `buffer-chars-modified-tick' and `org-today' at the read, as in the
+cache of the month view, and the heading of the Org clock, see
+`tadidy--stamp'.  An entry is valid while its STAMP does not
 change.  See `tadidy--cache-prune'.")
 
 (defun tadidy--read-file (file abs)
@@ -503,9 +523,13 @@ entry: a heading with a time wins over the same heading without time."
     entries))
 
 (defun tadidy--stamp (file)
-  "Return the cache stamp of FILE, or nil when no buffer visits FILE."
+  "Return the cache stamp of FILE, or nil when no buffer visits FILE.
+The heading of the running Org clock is in the stamp: the :clocking of
+the entries changes with it, also when the clock runs in another file."
   (when-let* ((buf (find-buffer-visiting file)))
-    (list buf (buffer-chars-modified-tick buf) (org-today))))
+    (list buf (buffer-chars-modified-tick buf) (org-today)
+          (and (org-clocking-p)
+               (cons (marker-buffer org-clock-hd-marker) (marker-position org-clock-hd-marker))))))
 
 (defun tadidy-day-entries (date &optional files)
   "Return the agenda entries of DATE as a list of plists.
@@ -1074,7 +1098,10 @@ nodes of `tadidy--mark-nodes'.  A done item has 3 sparkle nodes with
 :data (:of ID :sparkle PHASE).
 The smoke above an open restaurant or clinic has :data (:of ID), and
 the door `room-door' beside an entry with the property TADIDY_ROOM too,
-except when the entry is the door of a palace (`palace-door').  Three
+except when the entry is the door of a palace (`palace-door').  The door
+of a world (:herald of the entry) is a herald, `herald-lit' while the
+Org clock runs in the world: its :data also has :herald, the asset.  An
+entry that the Org clock runs on has the badge `badge-clock'.  Three
 clouds in the sky are nodes without data.  The night after
 `tadidy--dusk' and before `tadidy--dawn' has a blue veil above the
 nodes and stars; at night, the sun of now is a moon.  An accomplished
@@ -1309,7 +1336,8 @@ next."
              (done (plist-get it :done))
              (late (and (numberp clock) (tadidy--late-p it clock)))
              ;; The clock of a late entry also says that a review is due.
-             (badges (delq nil (list (and (or late (plist-get it :due)) 'badge-late)
+             (badges (delq nil (list (and (eq (plist-get it :clocking) t) 'badge-clock)
+                                     (and (or late (plist-get it :due)) 'badge-late)
                                      (and (eq (plist-get it :priority) ?A) (not done)
                                           'badge-priority))))
              (bw (car (alist-get 'badge tadidy--asset-size)))
@@ -1346,11 +1374,16 @@ next."
                                 :data (list :of id))
                           (tadidy--frame-keys 'smoke look sid))
                   nodes)))
-        ;; The door of the room of the entry, beside it.
-        (when-let* ((door (and (plist-get it :room) (not (plist-get it :secret))
+        ;; The door of the room of the entry, beside it: a herald for a world.
+        (when-let* ((door-asset (cond ((not (plist-get it :herald)) 'room-door)
+                                      ((eq (plist-get it :clocking) 'world) 'herald-lit)
+                                      (t 'herald)))
+                    (door (and (plist-get it :room) (not (plist-get it :secret))
                                (not (eq asset 'palace-door))
-                               (tadidy--room-node (concat id "-door") 'room-door (+ x w 4) (+ y h -60) look
-                                                  :data (list :of id)))))
+                               (tadidy--room-node (concat id "-door") door-asset (+ x w 4)
+                                                  (- (+ y h) (cdr (tadidy--room-size door-asset))) look
+                                                  :data (list :of id :herald (and (plist-get it :herald)
+                                                                                  door-asset))))))
           (push door nodes))
         (dolist (badge badges)
           (push (list :id (format "%s-%s" id badge) :kind 'image
@@ -1720,6 +1753,23 @@ clicks.  See `tadidy--reorder-start'.")
 (defvar-local tadidy--place-life nil
   "The ambient life of the current place: a list of `tadidy--motes-step', or nil.")
 
+(defvar-local tadidy--place-decor nil
+  "The decor items of the scene of the current place, without the dim layer.
+See `tadidy--dim-decor'.")
+
+(defvar-local tadidy--dim nil
+  "The part of the dim layer of the current place, from 0.0 to 1.0, or nil.
+Nil on the road and in a place without a time bar.  See
+`tadidy--dim-update'.")
+
+(defvar-local tadidy--chrono-timer nil
+  "The repeated timer of the time bar and of the time chip, or nil.
+See `tadidy--chrono-tick'.")
+
+(defvar-local tadidy--chrono-box nil
+  "(X0 X1 Y0 Y1 COMMAND): the box in canvas pixels of the key caps of the
+time bar and their COMMAND, or nil.  See `tadidy--chrono-hud'.")
+
 (defvar-local tadidy--passing nil
   "Time of the start of the pass to another place, or nil.
 See `tadidy--pass' and `tadidy--passing-p'.")
@@ -1899,6 +1949,9 @@ Then the selection hook does not record a click.")
     (tadidy-move-up org-move-subtree-up org-metaup)
     (tadidy-move-down org-move-subtree-down org-metadown)
     (tadidy-refile org-refile org-agenda-refile)
+    (tadidy-clock-in org-clock-in org-agenda-clock-in)
+    (tadidy-clock-out org-clock-out org-agenda-clock-out)
+    (tadidy-clock-goto org-clock-goto org-agenda-clock-goto)
     (tadidy-next-day org-agenda-later)
     (tadidy-previous-day org-agenda-earlier)
     (tadidy-today org-agenda-goto-today)
@@ -1975,10 +2028,13 @@ Then tell in the echo area that the key works as in Org.  See
   "Return non-nil when TEXT starts with an Org key that works in this board.
 A key that is already a key of Tadidy does not count.  See
 `tadidy--org-keys'."
-  (seq-some (pcase-lambda (`(,key ,_ ,_ ,set))
-              (and (eq set t) (string-match-p (concat "\\`" (regexp-quote (key-description key)) "\\(?: \\|\\'\\)")
-                                       text)))
-            tadidy--org-keys))
+  ;; A key is case sensitive: J is not j.
+  (let ((case-fold-search nil))
+    (seq-some (pcase-lambda (`(,key ,_ ,_ ,set))
+                (and (eq set t)
+                     (string-match-p (concat "\\`" (regexp-quote (key-description key)) "\\(?: \\|\\'\\)")
+                                     text)))
+              tadidy--org-keys)))
 
 (defun tadidy--org-hint (spec)
   "Return the Org key of SPEC, a string for `substitute-command-keys'.
@@ -2509,7 +2565,8 @@ window is too narrow for the two side by side: see `tadidy--hud-top'.
 In a place, the title is the breadcrumb: the date, then the places
 \(see `tadidy--crumbs'), and the help line is the line of the place.  In
 the mode Construire of the palace, the tile bar is above the help
-line: see `tadidy--tile-hud'."
+line: see `tadidy--tile-hud'.  A world and a workshop have the time
+bar below the title: see `tadidy--chrono-hud'."
   (tadidy--update-toolbar)
   (unless tadidy--places
     (pcase-let ((`(,k . ,night) (tadidy--seen-now)))
@@ -2536,6 +2593,7 @@ line: see `tadidy--tile-hud'."
                                      (tadidy--place-color (tadidy--place-look place) :hud dark)
                                    (tadidy--color :cream dark)))))
                    (and (not tadidy--week) (not place) (tadidy--hud-signs top dark))
+                   (and place (tadidy--chrono-hud top dark))
                    (if (tadidy--building-p)
                        (tadidy--tile-hud dark)
                      (setq tadidy--tile-boxes nil))))
@@ -2701,9 +2759,11 @@ In a place, do nothing: see `tadidy--places'."
         (tadidy--sync-later)))))
 
 (defun tadidy--cancel-timers ()
-  "Cancel the timers of the road, the week view, the life, the toast, the reminder."
+  "Cancel the timers of the game.
+They are the timers of the road, the week view, the life, the toast,
+the reminder and the time bar."
   (dolist (sym '(tadidy--live-timer tadidy--sync-timer tadidy--week-timer tadidy--life-timer
-                 tadidy--toast-timer tadidy--reminder-timer))
+                 tadidy--toast-timer tadidy--reminder-timer tadidy--chrono-timer))
     (when (timerp (symbol-value sym))
       (cancel-timer (symbol-value sym)))
     (set sym nil)))
@@ -3667,13 +3727,15 @@ the item.  A drag of the right end of a duration band changes the end
 of its entry: see `tadidy--band-drag'.  A drag of a cloud of the sky
 plans its task: see `tadidy--sky-drag'.  The player does not move.
 In a place, a click on a title of the breadcrumb goes back to that
-place: see `tadidy--crumb-depth'.  In the mode Construire of the
-palace, see `tadidy--build-click'.  During the review of the palace,
-see `tadidy--revise-click'."
+place: see `tadidy--crumb-depth'.  A click on the key caps of the time
+bar runs their command: see `tadidy--chrono-click'.  In the mode
+Construire of the palace, see `tadidy--build-click'.  During the
+review of the palace, see `tadidy--revise-click'."
   (interactive "e")
   (if-let* ((depth (tadidy--crumb-depth event)))
       (tadidy--leave depth)
-    (unless (or (tadidy--revise-click event) (tadidy--build-click event))
+    (unless (or (tadidy--chrono-click event) (tadidy--revise-click event)
+                (tadidy--build-click event))
       (tadidy--mouse-press event))))
 
 (defun tadidy--mouse-press (event)
@@ -6608,9 +6670,11 @@ In the week view, it is the selected day."
 The tips of the buttons Annuler and Rétablir give the label of their
 step, and the buttons are gray without a step: see `tadidy-undo' and
 `tadidy-redo'.  In the palace, the buttons of
-`tadidy--palace-buttons' come at the end.  Send it only when it
-changed.  A change of the progress moves the ring from the old value
-to the new one: see `tadidy--ring-to'."
+`tadidy--palace-buttons' come at the end.  While the Org clock runs,
+the time chip is at the left of the progress: see
+`tadidy--chrono-chip'.  Send it only when it changed.  A change of the
+progress moves the ring from the old value to the new one: see
+`tadidy--ring-to'."
   (unless tadidy--toolbar-static
     (tadidy--toolbar-make))
   (pcase-let* ((`(,done . ,total) (tadidy--progress))
@@ -6634,6 +6698,11 @@ to the new one: see `tadidy--ring-to'."
                                                          (concat "Rien à " (downcase verb))))))
                                     (_ b)))
                                 tadidy--toolbar-static))
+               (chip (tadidy--chrono-chip))
+               (buttons (if chip
+                            (mapcan (lambda (b) (if (eq (plist-get b :key) 'progress) (list chip b) (list b)))
+                                    buttons)
+                          buttons))
                (buttons (if (not (tadidy--in-palace-p))
                             buttons
                           (append buttons
@@ -6678,7 +6747,8 @@ This is the animation `tadidy-ring', of `tadidy--ring-time' seconds."
 (defun tadidy--toolbar-click (key)
   "Run the command of the toolbar button KEY.  This is in `rary-toolbar-functions'.
 In the week view, the command of the week view runs, as for its key."
-  (when-let* ((command (nth 2 (assq key (append tadidy--toolbar-buttons tadidy--palace-buttons)))))
+  (when-let* ((command (nth 2 (assq key (append tadidy--toolbar-buttons tadidy--palace-buttons
+                                                '((chrono tb-clock tadidy-clock-goto)))))))
     (call-interactively (or (command-remapping command) command))))
 
 (defun tadidy--side-window (buffer)
@@ -7024,7 +7094,8 @@ object of the palace, the text of its popover (see
 `tadidy--popover').  An item
 that opens a place has the button Entrer, see `tadidy--enter-button'.
 The door of a palace with a review due says so: see
-`tadidy--due-text'.  Do nothing when the mouse points at an item, and
+`tadidy--due-text'.  An entry with a herald gives its world: see
+`tadidy--herald-text'.  Do nothing when the mouse points at an item, and
 during the review of the palace: see `tadidy-revise'."
   (unless (or tadidy--revise (tadidy--hovered-item))
     (let* ((item (tadidy--item id))
@@ -7034,6 +7105,7 @@ during the review of the palace: see `tadidy-revise'."
        id (if landmark (tadidy--object-title item) (plist-get item :title))
        (cond (landmark (tadidy--memory-text (plist-get item :memory)))
              ((plist-get item :due) (tadidy--due-text item))
+             ((plist-get item :herald) (tadidy--herald-text (plist-get item :herald)))
              ((plist-get item :subtitle))
              (done (concat "Fait" (when-let* ((time (tadidy--closed item))) (concat " à " time))))
              ((eq (tadidy--base-asset item) 'panel) (or (tadidy--panel-text item) "Rappel"))
@@ -7157,6 +7229,7 @@ Hide its bubble."
               (id (plist-get r :id))
               (n (gethash id tadidy--nodes)))
     (setq tadidy--reacting nil)
+    (tadidy--herald-raise id nil)
     (when (and (plist-get r :image) (rary-node id))
       (let ((rary-inhibit-change-hooks t))
         (rary-update-node id :image (plist-get n :image) :frames (plist-get n :frames)
@@ -7181,8 +7254,9 @@ Do it only the first time that the player passes this victory."
   "End the last reaction, and make item ID react to the player near it.
 An open item changes its image (and its frames) or moves a little, see
 `tadidy--reactions'.  The other items do a small hop.  A victory
-throws a few sparkles the first time.  The item shows its bubble.  ID
-nil only ends the last reaction."
+throws a few sparkles the first time.  The herald of a world beside
+the item raises its scroll: see `tadidy--herald-raise'.  The item shows
+its bubble.  ID nil only ends the last reaction."
   (tadidy--react-end)
   (when-let* ((item (and id (tadidy--item id))))
     (pcase-let* ((done (plist-get item :done))
@@ -7199,8 +7273,22 @@ nil only ends the last reaction."
                                    :dx 0 :dy 0))
       (when done
         (tadidy--greet id))
+      (tadidy--herald-raise id t)
       (tadidy--bubble id)
       (tadidy--life-wake))))
+
+(defun tadidy--herald-raise (id up)
+  "Show the herald of item ID with its scroll up when UP is non-nil, else down.
+The herald is the door of a world beside the entry, see `tadidy-scene':
+its image ASSET-raise holds the scroll higher.  Do nothing when item ID
+has no herald."
+  (when-let* ((hid (concat id "-door"))
+              (asset (plist-get (plist-get (gethash hid tadidy--nodes) :data) :herald))
+              ((rary-node hid))
+              (file (tadidy-asset-file (if up (intern (format "%s-raise" asset)) asset)
+                                       (tadidy--dark-p))))
+    (let ((rary-inhibit-change-hooks t))
+      (rary-update-node hid :image file))))
 
 (defun tadidy--react-step (dt)
   "Move the item of the reaction for a step of DT seconds.
@@ -7459,13 +7547,16 @@ KEY non-nil records a key: see `tadidy--life-rest'."
                                              (current-buffer)))))
 
 (defun tadidy--life-input ()
-  "Record a key and wake the ambient life.  This is in `post-command-hook'."
-  (tadidy--life-wake t))
+  "Record a key and wake the ambient life and the time bar.
+This is in `post-command-hook'.  See `tadidy--chrono-timer-start'."
+  (tadidy--life-wake t)
+  (tadidy--chrono-timer-start))
 
 (defun tadidy--life-shown (_window)
-  "Wake the ambient life when a window shows the game again.
+  "Wake the ambient life and the time bar when a window shows the game again.
 This is in `window-buffer-change-functions' of the game buffer."
-  (tadidy--life-wake))
+  (tadidy--life-wake)
+  (tadidy--chrono-timer-start))
 
 ;;;;; Live update
 
@@ -8250,13 +8341,16 @@ absolute days that the evening ritual closed.")
 
 (defun tadidy--state ()
   "Return the plist of `tadidy--state-file', or nil without a file.
-Read the file only when it is not the file of `tadidy--state-cache'."
-  (unless (equal (car tadidy--state-cache) tadidy--state-file)
-    (setq tadidy--state-cache
-          (cons tadidy--state-file
-                (ignore-errors (with-temp-buffer
-                                 (insert-file-contents tadidy--state-file)
-                                 (read (current-buffer)))))))
+Read the file only when it is not the file of `tadidy--state-cache'.
+The file is the value of `tadidy--state-file' in the current buffer:
+the film gives the game buffer its own file."
+  (let ((file tadidy--state-file))
+    (unless (equal (car tadidy--state-cache) file)
+      (setq tadidy--state-cache
+            (cons file
+                  (ignore-errors (with-temp-buffer
+                                   (insert-file-contents file)
+                                   (read (current-buffer))))))))
   (cdr tadidy--state-cache))
 
 (defun tadidy--state-put (key value)
@@ -9543,6 +9637,7 @@ shadows of all the rooms of the palace.")
     (district-street-lamp 44 150 nil) (district-leaf 10 8 fx-confetti-0)
     (room-hatch 110 32 panel) (sewer-crack 72 90 sewer-door)
     (cave-crystal 48 54 nil) (cave-rock 90 50 nil) (cave-glow 120 120 nil)
+    (herald 40 70 room-door) (herald-lit 40 70 herald)
     (firefly 6 6 fx-sparkle) (room-hole-front 132 77 nil)
     (room-hatch-slit 120 14 nil))
   "Assets of the places: (ASSET W H FALLBACK).
@@ -9646,6 +9741,10 @@ world (KIND `world', or a file of the list :worlds of the state, see
     (append (list :kind (if (or world (not kind)) 'palace kind) :source file :title title)
             (and world '(:world t))
             more)))
+
+(defun tadidy--world-p (file)
+  "Return non-nil when the room FILE opens as a world: see `tadidy--room-place'."
+  (plist-get (tadidy--room-place file nil (nth 1 (tadidy--room-info file))) :world))
 
 (defun tadidy--world-file-p (file)
   "Return non-nil when FILE is in the list :worlds of `tadidy--state-file'."
@@ -10198,7 +10297,9 @@ BACK is the state of `tadidy--places' to give back, else the player
 comes out of the exit of LAYOUT and the camera follows it.  KEEP
 non-nil keeps the player and the view: a new drawing of the same
 place.  Then the current item and the selection stay on their entries.
-A new place starts out of the mode Construire: see `tadidy-build'."
+A new place starts out of the mode Construire: see `tadidy-build'.  A
+new world or workshop is dim while the Org clock does not run in it,
+see `tadidy--dim-update'; a new drawing keeps the dim layer."
   (unless keep
     (setq tadidy--build-mode nil
           tadidy--tile nil
@@ -10219,7 +10320,10 @@ A new place starts out of the mode Construire: see `tadidy-build'."
       (rary-add-nodes nodes)
       (tadidy--secret-dim nodes)
       (rary-set-backdrop (plist-get scene :backdrop))
-      (rary-set-decor (plist-get scene :decor)))
+      (setq tadidy--place-decor (plist-get scene :decor))
+      (unless keep
+        (setq tadidy--dim (tadidy--dim-target)))
+      (rary-set-decor (tadidy--dim-decor)))
     (setq tadidy--place-layout layout
           tadidy--place-life (plist-get scene :life)
           tadidy--world (tadidy--world-of layout))
@@ -10244,6 +10348,7 @@ A new place starts out of the mode Construire: see `tadidy-build'."
            (apply #'tadidy--set-view (tadidy--camera-target (* (tadidy--game-zoom)
                                                                (max 1.0 tadidy--zoom-factor))))))
     (tadidy--set-hud)
+    (tadidy--chrono-timer-start)
     (tadidy--life-wake)))
 
 (defun tadidy--place-build (force)
@@ -10271,6 +10376,7 @@ The view is the same view of rary as before, not rounded again."
   "Draw the road again, with the player and the camera of BACK.
 BACK is as in `tadidy--places'.  The origin of
 the road does not change: the player gets its place on its day."
+  (setq tadidy--dim nil)
   (tadidy--reset (tadidy--k-date 0))
   (let ((x (tadidy-motion-state-x (plist-get back :body))))
     (setq tadidy--body (tadidy-motion-state-copy (plist-get back :body))
@@ -10808,6 +10914,14 @@ sewer."
 
 (defun tadidy--leave (depth &optional now)
   "Leave the places down to DEPTH places on the stack: 0 is the road.
+See `tadidy--leave-places' for NOW.  When the Org clock runs in a world
+or a workshop that the player leaves, a panel asks first, unless NOW
+is non-nil: see `tadidy--chrono-exit-panel'."
+  (unless (and (not now) (tadidy--chrono-exit-panel depth))
+    (tadidy--leave-places depth now)))
+
+(defun tadidy--leave-places (depth &optional now)
+  "Leave the places down to DEPTH places on the stack: 0 is the road.
 The player and the camera get their places of before.  NOW non-nil
 changes the place at once, with no transition.  A review of the
 palace stops: see `tadidy-revise'."
@@ -10971,9 +11085,11 @@ VIEW is the box of the view.  `tadidy--place-life' gives (ASSET VX VY
 SECONDS EVERY BOX TINT): a mote of ASSET goes at the speed VX, VY
 for SECONDS, from a random point of BOX (X0 Y0 X1 Y1) in the view;
 one comes every EVERY seconds or so, three at most.  The motes have
-the color TINT.  Return non-nil while a mote moves."
+the color TINT.  While the place is dim (see `tadidy--dim'), no new
+mote comes.  Return non-nil while a mote moves."
   (pcase-let ((`(,asset ,vx ,vy ,seconds ,every (,bx0 ,by0 ,bx1 ,by1) ,tint) tadidy--place-life))
-    (when-let* (((and asset view (>= tadidy--life-time tadidy--next-mote) (< (length tadidy--motes) 3)))
+    (when-let* (((and asset view (>= tadidy--life-time tadidy--next-mote) (< (length tadidy--motes) 3)
+                      (not (and tadidy--dim (> tadidy--dim 0)))))
                 (x0 (max bx0 (nth 0 view)))
                 (x1 (min bx1 (nth 2 view)))
                 ((< x0 x1)))
@@ -11748,6 +11864,434 @@ the road.  Return the game buffer."
       (tadidy-goto (calendar-current-date))
       (tadidy--world-enter file))
     buf))
+
+;;;;;; Org clock: the herald and the time bar
+
+;; The clock is the clock of Org: `org-clock-in', `org-clock-out' and
+;; `org-clock-cancel' write the CLOCK lines.  Tadidy reads the state of
+;; Org (`org-clocking-p', `org-clock-hd-marker', `org-clock-start-time',
+;; `org-clock-heading', `org-clock-effort') and keeps no copy of it.
+;; The game never starts the clock by itself: it shows the Org key to
+;; type, and the user types it.
+
+(defconst tadidy--chrono-period 30
+  "Seconds between two updates of the time bar and of the time chip.")
+
+(defconst tadidy--chrono-char 7.6
+  "Estimated width in pixels of one character of the time bar.
+The bar has bold text of 10 and 11 points.")
+
+(defconst tadidy--dim-time 0.6 "Time in seconds of the fade of the dim layer of a place.")
+
+(defun tadidy--chrono-buffer ()
+  "Return the buffer of the heading of the running Org clock, or nil.
+An indirect buffer gives its base buffer."
+  (when-let* (((org-clocking-p))
+              (buf (marker-buffer org-clock-hd-marker)))
+    (or (buffer-base-buffer buf) buf)))
+
+(defun tadidy--chrono-heading-p (marker)
+  "Return non-nil when the Org clock runs on the heading at MARKER."
+  (when-let* ((buf (tadidy--chrono-buffer))
+              (own (marker-buffer marker)))
+    (and (eq buf (or (buffer-base-buffer own) own))
+         (= marker org-clock-hd-marker))))
+
+(defun tadidy--chrono-file-p (file)
+  "Return non-nil when the Org clock runs on a heading of FILE."
+  (when-let* ((buf (tadidy--chrono-buffer))
+              (name (buffer-file-name buf)))
+    (file-equal-p name file)))
+
+(defun tadidy--chrono-place-p (&optional place)
+  "Return non-nil when PLACE has a time bar: a world or a workshop.
+PLACE defaults to the current place."
+  (let ((place (or place (car tadidy--places))))
+    (or (plist-get place :world) (eq (plist-get place :kind) 'workshop))))
+
+(defun tadidy--chrono-in-place-p (place)
+  "Return non-nil when the Org clock runs on a heading of PLACE.
+In a world, it is a heading of its file.  In a workshop, it is its
+entry or one of its subheadings."
+  (cond ((plist-get place :world) (tadidy--chrono-file-p (plist-get place :source)))
+        ((eq (plist-get place :kind) 'workshop)
+         (when-let* ((buf (tadidy--chrono-buffer))
+                     (m (plist-get place :source))
+                     (own (marker-buffer m))
+                     ((eq buf (or (buffer-base-buffer own) own))))
+           (org-with-point-at m
+             (and (<= (point) org-clock-hd-marker)
+                  (< org-clock-hd-marker (save-excursion (org-end-of-subtree t t) (point)))))))))
+
+(defun tadidy--chrono-minutes ()
+  "Return the minutes of the session of the running Org clock, else 0."
+  (if (org-clocking-p)
+      (max 0 (floor (float-time (time-since org-clock-start-time)) 60))
+    0))
+
+(defun tadidy--chrono-hmm (minutes)
+  "Return MINUTES as \"H:MM\", for example \"0:42\"."
+  (format "%d:%02d" (/ minutes 60) (% minutes 60)))
+
+(defun tadidy--chrono-title ()
+  "Return the title of the heading of the running Org clock, as Org gives it."
+  (substring-no-properties (or org-clock-heading "")))
+
+(defun tadidy--chrono-key (command)
+  "Return the key of the Org COMMAND in `org-mode-map' as text.
+A TAB after a prefix key is C-i, as the Org manual writes it:
+\"C-c C-x C-i\" for `org-clock-in'."
+  (string-replace " TAB" " C-i" (tadidy--keys (format "\\<org-mode-map>\\[%s]" command))))
+
+(defun tadidy--chrono-hint (command)
+  "Return the key of the Org COMMAND for a message, as `tadidy--org-hint' does.
+See `tadidy--chrono-key' for the TAB."
+  (string-replace " TAB" " C-i" (tadidy--org-hint (format "\\<org-mode-map>\\[%s]" command))))
+
+(defun tadidy--chrono-total (place)
+  "Return the minutes of all the CLOCK lines of PLACE, with the running session.
+PLACE is a world (all its file) or a workshop (the subtree of its
+entry).  `org-clock-sum' counts the closed CLOCK lines: the session of
+`tadidy--chrono-minutes' comes on top when the clock runs in PLACE."
+  (+ (or (if (plist-get place :world)
+             (when-let* ((buf (tadidy--room-buffer (plist-get place :source))))
+               (with-current-buffer buf
+                 (org-with-wide-buffer
+                  (org-clock-sum)
+                  org-clock-file-total-minutes)))
+           (when-let* ((m (plist-get place :source))
+                       ((buffer-live-p (marker-buffer m))))
+             (org-with-point-at m
+               (org-clock-sum-current-item))))
+         0)
+     (if (tadidy--chrono-in-place-p place) (tadidy--chrono-minutes) 0)))
+
+(defun tadidy--herald-text (file)
+  "Return the text of the bubble of an entry with a herald of the world FILE.
+It is « TITLE · N objets · Total DURATION »: the title of the world,
+its headings and the time of its CLOCK lines, see
+`tadidy--chrono-total'."
+  (let* ((buf (tadidy--room-buffer file))
+         (n (if buf
+                (with-current-buffer buf
+                  (org-with-wide-buffer
+                   (goto-char (point-min))
+                   (how-many org-outline-regexp-bol)))
+              0)))
+    (format "%s · %d objet%s · Total %s" (car (tadidy--room-info file)) n (if (> n 1) "s" "")
+            (tadidy--duration-text (tadidy--chrono-total (list :world t :source file))))))
+
+(defun tadidy--chrono-target ()
+  "Return the marker of the heading that `tadidy-clock-in' clocks, or nil.
+It is the entry of the selected item, else of the item near the
+player, as for `tadidy-done'.  A check box of a workshop is not a
+heading: the entry of the workshop is.  Without such an item, in a
+place: the entry of the workshop, else the entry that opened the
+place, the entry with TADIDY_ROOM (see `tadidy--places')."
+  (let* ((place (car tadidy--places))
+         (id (or (tadidy--selected) (and tadidy--at (tadidy--item tadidy--at) tadidy--at)))
+         (item (and id (tadidy--item id)))
+         (workshop (and (eq (plist-get place :kind) 'workshop) (plist-get place :source))))
+    (cond ((plist-get item :check) workshop)
+          ((plist-get item :marker))
+          (workshop)
+          (place (plist-get (plist-get place :back) :entry)))))
+
+(defun tadidy--chrono-run (marker fn)
+  "Call FN at the Org heading MARKER, then save its buffer.
+Save only when the buffer had no changes before, as the verbs do: see
+`tadidy--change-at'.  The clock is not an undo step of Tadidy."
+  (let* ((buf (marker-buffer marker))
+         (modified (buffer-modified-p buf)))
+    (org-with-point-at marker
+      (funcall fn))
+    (unless modified
+      (with-current-buffer buf
+        (save-buffer)))))
+
+(defun tadidy--chrono-changed ()
+  "Show the new state of the Org clock.
+Draw the days or the place that changed (see `tadidy--build'), the
+HUD and the toolbar, and the dim layer of the place (see
+`tadidy--dim-update'), then start the timer of the time bar."
+  (tadidy--build)
+  (tadidy--set-hud)
+  (tadidy--dim-update)
+  (tadidy--chrono-timer-start))
+
+(defun tadidy--chrono-start (marker)
+  "Start the Org clock on the heading at MARKER with `org-clock-in'.
+Show the toast « Chrono lancé : TITLE » with the button Annuler: see
+`tadidy--chrono-cancel'."
+  (tadidy--chrono-run marker #'org-clock-in)
+  (tadidy--chrono-changed)
+  (tadidy--toast (concat "Chrono lancé : " (tadidy--chrono-title)) nil
+                 :action "Annuler" :hint (tadidy--chrono-key 'org-clock-cancel)
+                 :callback #'tadidy--chrono-cancel)
+  (message "Chrono lancé. Dans Org : %s" (tadidy--chrono-hint 'org-clock-in)))
+
+(defun tadidy--chrono-cancel ()
+  "Cancel the running Org clock with `org-clock-cancel': its CLOCK line goes away.
+This is the button Annuler of the toast of `tadidy-clock-in'."
+  (when (org-clocking-p)
+    (tadidy--chrono-run (copy-marker org-clock-hd-marker) #'org-clock-cancel)
+    (tadidy--chrono-changed)
+    (tadidy--toast "Chrono annulé")))
+
+(defun tadidy-clock-in ()
+  "Start the Org clock on the current entry with `org-clock-in'.
+On the road, the entry is the selected item, else the item near the
+player.  In a place, it is the object or the floor near the player,
+else the entry of the place: see `tadidy--chrono-target'.  Without an
+entry, a toast tells to go near an object.  The game never starts the
+clock by itself: the keys of `org-clock-in' run this command."
+  (interactive)
+  (if-let* ((marker (tadidy--chrono-target)))
+      (tadidy--chrono-start marker)
+    (tadidy--toast (if tadidy--places
+                       "Approchez un objet pour pointer"
+                     "Approchez une entrée pour pointer"))))
+
+(defun tadidy-clock-out ()
+  "Stop the Org clock with `org-clock-out'.
+The toast gives the time of the session, for example « 42 min sur
+TITLE », with the button Reprendre: it starts the clock again on the
+same heading.  Without a running clock, the toast says « Aucun chrono
+en cours »."
+  (interactive)
+  (if (not (org-clocking-p))
+      (tadidy--toast "Aucun chrono en cours")
+    (let ((marker (copy-marker org-clock-hd-marker))
+          (text (format "%s sur %s" (tadidy--duration-text (tadidy--chrono-minutes))
+                        (tadidy--chrono-title))))
+      (tadidy--chrono-run marker #'org-clock-out)
+      (tadidy--chrono-changed)
+      (tadidy--toast text nil :action "Reprendre" :hint (tadidy--chrono-key 'org-clock-in)
+                     :callback (lambda ()
+                                 (if (buffer-live-p (marker-buffer marker))
+                                     (tadidy--chrono-start marker)
+                                   (tadidy--toast "Cette entrée n'existe plus"))))
+      (message "Chrono arrêté. Dans Org : %s" (tadidy--chrono-hint 'org-clock-out)))))
+
+(defun tadidy-clock-goto ()
+  "Go to the heading of the running Org clock.
+In the place of the heading, the player goes to its item.  A heading
+of a world: the player enters the world and goes to its object.  An
+entry of a day of the road: the player goes to it.  Else
+`org-clock-goto' shows the heading in a window at the right of the
+game.  Without a running clock, the toast says « Aucun chrono en
+cours »."
+  (interactive)
+  (if (not (org-clocking-p))
+      (tadidy--toast "Aucun chrono en cours")
+    (let* ((hd org-clock-hd-marker)
+           (file (buffer-file-name (tadidy--chrono-buffer)))
+           (go (lambda ()
+                 (when-let* ((id (tadidy--marker-id hd)))
+                   (tadidy--go id)
+                   t))))
+      (cond ((and tadidy--places (tadidy--chrono-in-place-p (car tadidy--places)) (funcall go)))
+            ((and file (tadidy--world-p file))
+             (tadidy--to-road)
+             (tadidy--enter (list :kind 'room :source file) nil go))
+            ((progn (tadidy--to-road) (funcall go)))
+            (t (let ((display-buffer-overriding-action
+                      '(display-buffer-in-side-window (side . right) (window-width . 0.33))))
+                 (org-clock-goto)))))))
+
+;; The time bar: the HUD of a world and of a workshop.
+
+(defun tadidy--chrono-hud (top dark)
+  "Return the HUD items of the time bar in the theme DARK, or nil.
+Only a world and a workshop have a time bar: see
+`tadidy--chrono-place-p'.  TOP is the top of the title in pixels: the
+bar is below it, at the center, and below the toolbar when they meet.
+The first line gives the hour, « Séance H:MM » (the session of the Org
+clock when it runs in the place, see `tadidy--chrono-in-place-p') and
+« Total » (see `tadidy--chrono-total').  While the clock runs in the
+place, a sun on an arc is at its right: the sun goes from the left to
+the right during the Effort of the heading (1 h without Effort), and
+it is orange after it.  The second line gives the key caps of the Org
+key to type now and its label: « Pointer l'entrée » (`org-clock-in'),
+« Pointer la sortie » (`org-clock-out') when the clock runs in the
+place, else « Pointer ici » when it runs elsewhere, with « Chrono :
+TITLE ailleurs » below.  The keys come from `org-mode-map': see
+`tadidy--chrono-key'.  A click on the caps or on the label runs the
+command: see `tadidy--chrono-click'.  Set `tadidy--chrono-box'.  The
+widths of the texts are estimates, see `tadidy--chrono-char'."
+  (setq tadidy--chrono-box nil)
+  (when (tadidy--chrono-place-p)
+    (let* ((place (car tadidy--places))
+           (win (get-buffer-window nil t))
+           (w (float (if win (window-body-width win t) 1600)))
+           (fx (lambda (x) (min 1.0 (max 0.0 (/ x w)))))
+           (color (tadidy--place-color (tadidy--place-look place) :hud dark))
+           (here (tadidy--chrono-in-place-p place))
+           (session (if here (tadidy--chrono-minutes) 0))
+           (line (format "%s · Séance %s · Total %s" (format-time-string "%H:%M")
+                         (tadidy--chrono-hmm session)
+                         (tadidy--duration-text (tadidy--chrono-total place))))
+           (y1 (if (> (+ (/ w 2) 190) (- w (tadidy--toolbar-px))) (max (+ top 30) 64) (+ top 30)))
+           (y2 (+ y1 24))
+           (keys (split-string (tadidy--chrono-key (if here 'org-clock-out 'org-clock-in))))
+           (label (cond (here "Pointer la sortie") ((org-clocking-p) "Pointer ici") (t "Pointer l'entrée")))
+           ;; A cap of 36 pixels holds 3 characters.
+           (widths (mapcar (lambda (k) (if (> (length k) 3) 52 36)) keys))
+           (caps (+ (apply #'+ widths) (* 4 (1- (length keys)))))
+           (x0 (- (/ w 2) (/ (+ caps 8 (* tadidy--chrono-char (length label))) 2)))
+           (x x0)
+           (items (list (list line 0.5 y1 'center 11 color))))
+      (when here
+        (let* ((ax (+ (/ w 2) (/ (* tadidy--chrono-char (length line)) 2) 12))
+               (effort (or (ignore-errors (org-duration-to-minutes org-clock-effort)) 60))
+               (a (* float-pi (- 1 (min 1.0 (/ session (float (max 1 effort))))))))
+          ;; The arc has a radius of 14 pixels, its center 16 pixels below its top.
+          (push (list nil (funcall fx ax) (1- y1) 'left nil nil
+                      :image (tadidy-asset-file 'chrono-arc dark) :size 36)
+                items)
+          (push (list nil (funcall fx (+ ax 18 (* 14 (cos a)))) (- (+ y1 15) (* 14 (sin a)) 4) 'center nil nil
+                      :image (tadidy-asset-file (if (> session effort) 'chrono-sun-late 'chrono-sun) dark)
+                      :size 8)
+                items)))
+      (cl-loop for key in keys
+               for cw in widths
+               do (push (list nil (funcall fx x) y2 'left nil nil
+                              :image (tadidy-asset-file (if (> cw 36) 'keycap-wide 'keycap) dark) :size cw)
+                        items)
+               (push (list key (funcall fx (+ x (/ cw 2.0))) (+ y2 2) 'center 9 color) items)
+               (setq x (+ x cw 4)))
+      (push (list label (funcall fx (+ x 4)) (+ y2 3) 'left 10 color) items)
+      (setq tadidy--chrono-box (list x0 (+ x 4 (* tadidy--chrono-char (length label))) y2 (+ y2 22)
+                                     (if here 'tadidy-clock-out 'tadidy-clock-in)))
+      (when (and (org-clocking-p) (not here))
+        (push (list (format "Chrono : %s ailleurs" (tadidy--chrono-title)) 0.5 (+ y2 28) 'center 9 color)
+              items))
+      (nreverse items))))
+
+(defun tadidy--chrono-click (event)
+  "Run the command of the key caps of the time bar under the mouse EVENT.
+Return non-nil when EVENT is on the caps or on their label: see
+`tadidy--chrono-box'."
+  ;; ponytail: rary has no public function for the canvas pixel of an event.
+  (pcase-let ((`(,px . ,py) (rary--event-xy event)))
+    (pcase tadidy--chrono-box
+      (`(,x0 ,x1 ,y0 ,y1 ,command)
+       (when (and (<= x0 px x1) (<= y0 py y1))
+         (call-interactively command)
+         t)))))
+
+(defun tadidy--chrono-chip ()
+  "Return the button of the time chip of the toolbar, or nil without a clock.
+Its badge is the session of the running Org clock, « 0:42 ».  A click
+runs `tadidy-clock-goto'."
+  (when (org-clocking-p)
+    (list :key 'chrono :icon (tadidy-asset-file 'tb-clock (tadidy--dark-p))
+          :badge (tadidy--chrono-hmm (tadidy--chrono-minutes))
+          :tip (format "Chrono : %s · %s" (tadidy--chrono-title) (tadidy--chrono-key 'org-clock-goto)))))
+
+(defun tadidy--chrono-timer-start ()
+  "Start the timer of the time bar when it does not run and has work.
+It has work while the Org clock runs (the time chip of the toolbar),
+and in a world or a workshop (the time bar).  See
+`tadidy--chrono-tick'."
+  (when (and tadidy--life-enabled (not tadidy--chrono-timer)
+             (or (org-clocking-p) (tadidy--chrono-place-p)))
+    (setq tadidy--chrono-timer (run-with-timer tadidy--chrono-period tadidy--chrono-period
+                                               #'tadidy--chrono-tick (current-buffer)))))
+
+(defun tadidy--chrono-tick (buf)
+  "Show the time bar, the time chip and the dim layer of the game BUF again.
+This is the function of `tadidy--chrono-timer'.  Stop when no window
+shows the game, or when there is no work: see
+`tadidy--chrono-timer-start'.  Without the focus, do nothing, as the
+ambient life.  Only the HUD, the toolbar and the decor change: the
+scene stays."
+  (when (buffer-live-p buf)
+    (with-current-buffer buf
+      (let ((win (get-buffer-window buf 'visible)))
+        (if (not (and win (or (org-clocking-p) (tadidy--chrono-place-p))))
+            (progn (when (timerp tadidy--chrono-timer)
+                     (cancel-timer tadidy--chrono-timer))
+                   (setq tadidy--chrono-timer nil))
+          (when (frame-focus-state (window-frame win))
+            (tadidy--set-hud)
+            (tadidy--dim-update)))))))
+
+;; The dim layer: the time is the fuel of the world.
+
+(defun tadidy--dim-target ()
+  "Return the dim of the current place: nil without a time bar.
+It is 0.0 while the Org clock runs in the place, else 1.0."
+  (when (tadidy--chrono-place-p)
+    (if (tadidy--chrono-in-place-p (car tadidy--places)) 0.0 1.0)))
+
+(defun tadidy--dim-decor ()
+  "Return the decor of the place, `tadidy--place-decor', with the dim layer.
+The dim layer is a dark rectangle above the nodes, with the opacity
+`tadidy--dim' times 0.2, 0.3 in the dark theme.  As decor, it is below
+the HUD, the toolbar, the panels, the popover and the toasts."
+  (append tadidy--place-decor
+          (and tadidy--dim (> tadidy--dim 0)
+               (list (list 'front 'rect '(-1e6 -1e6 1e6 1e6 0)
+                           (list #x12121f (* tadidy--dim (if (tadidy--dark-p) 0.3 0.2)))
+                           1.0 'over)))))
+
+(defun tadidy--dim-update ()
+  "Fade the dim layer of the place to its state in `tadidy--dim-time' seconds.
+See `tadidy--dim-target': a clock in turns the lights on, a clock out
+turns them down.  This is the animation `tadidy-dim'.  It stops when
+the place changes."
+  (let ((place (car tadidy--places))
+        (from tadidy--dim)
+        (to (tadidy--dim-target))
+        (start nil))
+    (if (not (and from to))
+        (setq tadidy--dim to)
+      (unless (= from to)
+        (rary-run-animation
+         'tadidy-dim
+         (lambda (now)
+           (when (and now (eq place (car tadidy--places)))
+             (let* ((u (if (= now 1.0e+INF)
+                           1.0
+                         (min 1.0 (/ (- now (or start (setq start now))) tadidy--dim-time))))
+                    ;; Steps of 5 %: the decor changes 20 times at most.
+                    (v (/ (fround (* 20 (+ from (* u (- to from))))) 20.0)))
+               (unless (= v tadidy--dim)
+                 (setq tadidy--dim v)
+                 (let ((rary-inhibit-change-hooks t))
+                   (rary-set-decor (tadidy--dim-decor))))
+               (< u 1.0)))))))))
+
+;; Leave a place while the clock runs in it.
+
+(defun tadidy--chrono-exit-panel (depth)
+  "Ask what to do with the Org clock before the player leaves down to DEPTH.
+Return non-nil when the panel shows: the clock runs in a world or a
+workshop that the player leaves.  The panel « Le chrono tourne » gives
+the session and the key of `org-clock-out'.  « Pointer la sortie »
+\(RET) stops the clock, then leaves.  « Laisser tourner » leaves, and
+the clock runs.  `<escape>' stays.  See `tadidy--leave-places'."
+  (when (seq-some #'tadidy--chrono-in-place-p
+                  (seq-take tadidy--places (- (length tadidy--places) depth)))
+    (let ((board (current-buffer)))
+      (rary-show-panel
+       (list :title "Le chrono tourne"
+             :sections
+             `((:items ((:type text
+                         :text ,(format "%s sur %s" (tadidy--duration-text (tadidy--chrono-minutes))
+                                        (tadidy--chrono-title)))
+                        (:type keys :rows ((,(tadidy--chrono-key 'org-clock-out)
+                                            . "Pointer la sortie, dans Org aussi"))))))
+             :buttons '((:key go :label "Laisser tourner")
+                        (:key out :label "Pointer la sortie" :hint "RET" :primary t)))
+       (lambda (action _values)
+         (when (and (memq action '(out go)) (buffer-live-p board))
+           (with-current-buffer board
+             (when (and (eq action 'out) (org-clocking-p))
+               (tadidy-clock-out))
+             (tadidy--leave-places depth))))))
+    t))
 
 ;;;;;; Memory palace
 
