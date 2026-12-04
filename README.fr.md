@@ -234,8 +234,9 @@ Tadidy demande trois choses :
 - Emacs 32 compilé avec le type d'image canvas ;
 - le paquet [rary](https://github.com/donovan-ratefison/rary) avec
   l'item calendrier des panneaux (avec son action `month`),
-  `rary-appearance-changed-hook` et l'avancée du guide des films
-  `rary-guide-progress` (commit `614789f` ou plus récent), avec son
+  `rary-appearance-changed-hook`, l'avancée du guide des films
+  `rary-guide-progress` et les boutons de panneau avec `:stay` (commit
+  `8e32e8c` ou plus récent), avec son
   module `rary-core` compilé ;
 - des fichiers dans `org-agenda-files`.
 

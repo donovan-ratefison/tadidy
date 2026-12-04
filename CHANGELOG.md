@@ -5,9 +5,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-Tadidy needs rary at commit `614789f` or later (the guide `rary-guide`
+Tadidy needs rary at commit `8e32e8c` or later (the guide `rary-guide`
 of the films with its progress `rary-guide-progress`, the calendar item
-of panels with its action `month`, and `rary-appearance-changed-hook`).
+of panels with its action `month`, `rary-appearance-changed-hook`, and
+the panel buttons with `:stay`).
 
 ### The panel Créer, the quests and the menus of tiles
 
@@ -56,6 +57,9 @@ of panels with its action `month`, and `rary-appearance-changed-hook`).
 
 #### Changed
 
+- The panel « Nouvelle section » stays open after « Ajouter », with no
+  fade: its button has `:stay` (rary `8e32e8c`), and its field empties
+  for the next section.
 - The title (the date, or the breadcrumb in a room) and the time bar
   are always on their own line below the toolbar. Before, an estimate
   of the widths put them on the line of the toolbar, and a long title

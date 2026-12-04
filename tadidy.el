@@ -12179,9 +12179,11 @@ a project (#+TADIDY_KIND: project), the heading is a TODO entry.  See
 (defun tadidy--section-panel ()
   "Show the panel « Nouvelle section » of the world: one field Titre.
 Ajouter (or \\`RET' in the field) adds the section (see
-`tadidy--section-add'), then the panel shows again with an empty
-field, for the next section.  The text of the toast goes to the echo
-area: see `tadidy--toast-to-echo'.  Terminer (or \\`<escape>') closes it.
+`tadidy--section-add').  The button has :stay: the panel stays, with
+no fade, and its field is empty for the next section.  While the
+panel shows, the text of the toast goes to the echo area: see
+`tadidy--toast'.  \\[tadidy-undo] removes the last section.
+Terminer (or \\`<escape>') closes it.
 The key \\`c' and the tile Section of the menu of a world show it.
 The tile Modifier of an object shows its full panel: see
 `tadidy--object-panel'."
@@ -12193,17 +12195,15 @@ The tile Modifier of an object shows its full panel: see
                         :sections `((:items ((:type field :key title :label "Titre" :value ""
                                               :placeholder "Conclusion" :submit t :error ,error))))
                         :buttons '((:key back :label "Terminer" :hint "Échap")
-                                   (:key add :label "Ajouter" :hint "RET" :primary t))
+                                   (:key add :label "Ajouter" :hint "RET" :primary t :stay t))
                         :focus 'title))
                 (answer (action values)
                   (let ((title (string-trim (or (alist-get 'title values) ""))))
                     (cond ((not (and (eq action 'add) (buffer-live-p board))))
-                          ((string-empty-p title) (rary-show-panel (spec "Écrivez un titre") #'answer))
+                          ((string-empty-p title) (rary-panel-update (spec "Écrivez un titre")))
                           (t (with-current-buffer board
                                (tadidy--section-add title)
-                               ;; The panel hides the toast: its text goes to the echo area.
-                               (tadidy--toast-to-echo)
-                               (rary-show-panel (spec) #'answer)))))))
+                               (rary-panel-update (spec))))))))
       (rary-show-panel (spec) #'answer))))
 
 (defun tadidy--world-template-panel ()
