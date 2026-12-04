@@ -150,8 +150,8 @@
 (ert-deftest tadidy-panel-test-parse-date ()
   (let* ((today (calendar-absolute-from-gregorian (calendar-current-date)))
          (in (lambda (n) (calendar-gregorian-from-absolute (+ today n))))
-         ;; The next Friday, or today on a Friday.
-         (friday (funcall in (mod (- 5 (calendar-day-of-week (calendar-current-date))) 7))))
+         ;; The next Friday: on a Friday, Org gives the Friday after.
+         (friday (funcall in (1+ (mod (- 4 (calendar-day-of-week (calendar-current-date))) 7)))))
     (should (equal (funcall in 2) (tadidy--parse-date "+2d")))
     (should (equal friday (tadidy--parse-date "ven")))
     (should (equal friday (tadidy--parse-date "Vendredi")))
