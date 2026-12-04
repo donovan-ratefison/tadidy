@@ -9,6 +9,65 @@ Tadidy needs rary at commit `614789f` or later (the guide `rary-guide`
 of the films with its progress `rary-guide-progress`, the calendar item
 of panels with its action `month`, and `rary-appearance-changed-hook`).
 
+### Play a world: present its sections
+
+- In a world, `P`, `M-x tadidy-play` or the menu line « Jouer » of the
+  background (« Présenter les sections une à une ») plays the world.
+  The character walks to each object in the order of the file, from
+  the object near it, else from the first object. The object presents
+  the title and the text of its section on a card, then the play waits:
+  nothing goes on by itself. In a memory palace, `P` stays « Promenade
+  libre ». The help line of a world gives « P jouer ».
+- Keys of the play, before the keys of the game: `→` next page, else
+  next object; `Espace` shows all the text while it types, else as
+  `→`; `←` previous page, else the last page of the previous object;
+  `RET` opens the section in the Org window and stops the play;
+  `Échap` or `q` stops it. A click on an object goes to it. The other
+  keys do nothing; `C-x`, `M-x`, `C-g` and `C-h` keep their command.
+  A click on the toolbar does nothing; the key caps of the time bar
+  and the breadcrumb still work.
+- During the play, the room is lit (the dark layer of the clock comes
+  back at the end when no clock runs in the world). The numbers and
+  the red thread hide; the time bar stays. A line at the bottom gives
+  « 3 / 7 · TITRE · → suivant · ← précédent · Espace page · Échap
+  fin ».
+- Five ways, in the property `TADIDY_SHOW`: `bubble` (« Bulle », a
+  speech bubble, the text types at 40 characters a second, the object
+  plays its reaction), `open` (« Ouvrir », the object grows by 8 % and
+  glows, a card rises from it), `scroll` (« Parchemin », a parchment
+  card that unrolls down), `board` (« Tableau », a white card, one
+  bullet for each line, the image at the right) and `full` (« Plein
+  écran », a card on 80 % of the canvas). With no property (« Auto »),
+  the drawing gives the way: persons, animals and the bust give
+  `bubble`; containers give `open`; all other drawings and your own
+  images give `board`. The popover shows a way that is not automatic,
+  for example « · Bulle ».
+- The object panel of a world has the chips « Présentation »: « Auto »,
+  « Bulle », « Ouvrir », « Parchemin », « Tableau », « Plein écran ».
+  « Enregistrer » or « Créer » writes `TADIDY_SHOW` in the same undo
+  step; « Auto » removes it.
+- The card shows the body of the heading up to the next heading, with
+  no planning line, drawers, `#+` lines or `#` comments. The lines of a
+  paragraph make one line. A list item shows with « • », a check box
+  with « [ ] », « [-] » or « [X] », a link with its description, and
+  no emphasis markers. The first image link (png, svg, jpg, jpeg, gif)
+  shows as an image; a missing file shows nothing. An empty section
+  shows « Section vide ». Pages of 6 lines (`bubble`), 8 (`open`,
+  `scroll`, `board`) or 14 (`full`), with « 2/3 » at the bottom right.
+  The card stays between the time bar and the help line, and keeps its
+  size at each zoom.
+- After the last object, the card « Fin » gives the title of the world
+  and the buttons « Rejouer », « Publier… » and « Fermer » (`RET`,
+  `Échap`). « Publier… », also in the menu of the background of a world
+  (« Exporter avec Org »), runs `org-export-dispatch` on the buffer of
+  the world file, in a window at the right of the game.
+- The key caps of the time bar are larger. They are light with dark
+  text in the light theme, and dark with light text in the dark theme.
+- New drawings: `play-roll`, and the dark variants `keycap-dark` and
+  `keycap-wide-dark`.
+- The demo world `demo/rooms/article.org` shows the five ways, with the
+  image `demo/rooms/schema.svg`.
+
 ### The herald and the time bar: the Org clock as a game
 
 - `tadidy-clock-in`, `tadidy-clock-out` and `tadidy-clock-goto` run on
@@ -84,8 +143,8 @@ of panels with its action `month`, and `rary-appearance-changed-hook`).
   folded). Each change there draws the world again. The numbers and
   the red thread (`F`) go through all the objects, in the order of the
   file.
-- `P` (« Promenade libre ») stops on each object, in the order of the
-  file. `M-↑` and `M-↓` move an object with its subtree among the
+- `P` (« Jouer ») plays the world: see "Play a world: present its
+  sections". `M-↑` and `M-↓` move an object with its subtree among the
   headings of its level (`org-move-subtree-up`, `org-move-subtree-down`),
   with the toast « Aucun objet de même niveau avant » or « … après » at
   the end. A new object (`c`, double click, « Nouvel objet… », the stamp
@@ -99,7 +158,7 @@ of panels with its action `month`, and `rary-appearance-changed-hook`).
   property drawer of the file, before the first heading. When the file
   starts with a heading, an empty line goes first, in the same undo
   step.
-- The menu of the background of a world has « Promenade libre »,
+- The menu of the background of a world has « Jouer », « Publier… »,
   « Nouvel objet… », « Décor du monde… », « Agrandir le monde »,
   « Construire », « Fil rouge » and « Sortir ».
 - The panel « Nouvelle salle » has a third kind, « Monde », with the

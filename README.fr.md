@@ -338,7 +338,7 @@ visite » du panneau des touches (`?`) la relance. Le film de
 | `a` | Agenda Org du jour, dans une fenêtre à côté |
 | `p` | Plan des fichiers d'agenda, dans une fenêtre à côté |
 | `r` | Rituel du moment : « Votre journée » le matin, clore la journée le soir. Voir [Rituels et ciel des tâches](#rituels-et-ciel-des-tâches). Dans un palais de mémoire : la révision, voir [Réviser le palais](#réviser-le-palais) |
-| `P` | Dans un palais de mémoire ou un monde : la promenade libre |
+| `P` | Dans un palais de mémoire : la promenade libre. Dans un monde : jouer le monde, voir [Jouer un monde](#jouer-un-monde) |
 | `M` | « Grand ménage » : toutes les tâches en retard à aujourd'hui ou à demain, en une seule étape d'annulation |
 | `C-c C-x C-i` ou `I` | Pointer l'entrée : sur l'entrée courante (`org-clock-in`). Voir [Le chrono Org](#le-chrono-org) |
 | `C-c C-x C-o` ou `O` | Pointer la sortie (`org-clock-out`) |
@@ -850,7 +850,9 @@ libellé :
 | Le chrono tourne dans un autre lieu | Les touches d'`org-clock-in` | « Pointer ici », et dessous « Chrono : TITRE ailleurs » |
 
 Les touches dessinées montrent vos touches : `C-c C-x C-i` par défaut.
-Un clic sur les touches ou sur le libellé lance la commande.
+Un clic sur les touches ou sur le libellé lance la commande. Dans le
+thème clair, les touches sont claires avec un texte sombre. Dans le
+thème sombre, elles sont sombres avec un texte clair.
 
 Un arc de soleil est à droite de la première ligne. Quand le chrono
 tourne dans ce lieu, le soleil va de gauche à droite pendant l'`Effort`
@@ -1589,14 +1591,17 @@ rouge](#construire-le-palais-numéros-et-fil-rouge).
 Dans un monde, les numéros et le fil rouge (`F`) passent par tous les
 objets, dans l'ordre du fichier. Les libellés disent « monde » à la
 place de « pièce » : par exemple « Fond du monde… » et le toast
-« Monde agrandi : TITRE ».
+« Monde agrandi : TITRE ». Dans un monde, le panneau d'objet a une
+ligne de plus : les puces « Présentation ». Voir [Jouer un
+monde](#jouer-un-monde). La promenade libre existe seulement dans un
+palais de mémoire.
 
 | Touche ou geste | Action | Commande Org |
 |---|---|---|
 | `TAB`, `S-TAB` | Aller à l'objet suivant ou précédent, dans l'ordre du fichier | |
 | `RET`, ou double clic sur un objet | Ouvrir sa section dans une fenêtre Org à droite du jeu, avec le focus. La fenêtre montre seulement ce sous-arbre, dans le tampon « FICHIER · section », avec les tiroirs de propriétés repliés. Écrivez dans Org : chaque modification redessine le monde. Chaque fichier a un seul tampon de ce type : l'objet suivant le reprend | `org-narrow-to-subtree` |
 | `e` | Ouvrir l'objet dans l'éditeur flottant, comme sur la route | |
-| `P`, ou clic droit sur le fond puis « Promenade libre » | La promenade libre : la caméra s'arrête sur chaque objet, dans l'ordre du fichier, et montre son popover. Une touche l'arrête. Sans objet : « Aucun objet dans ce monde » | |
+| `P`, ou clic droit sur le fond puis « Jouer » | Jouer le monde : chaque objet présente sa section, dans l'ordre du fichier. Voir [Jouer un monde](#jouer-un-monde). Sans objet : « Aucun objet dans ce monde » | |
 | `c` | Nouvel objet à la place du personnage : le panneau d'objet | `org-insert-heading` |
 | Double clic sur le fond, ou clic droit sur le fond puis « Nouvel objet… » | Nouvel objet à ce point : le panneau d'objet | `org-insert-heading` |
 | Clic dans le monde, tampon armé (mode Construire) | Nouvel objet à ce point, sans panneau | `org-insert-heading` |
@@ -1614,23 +1619,156 @@ d'annulation.
 - Sans objet à gauche, c'est un titre de niveau 1 avant le premier
   titre.
 
-Le clic droit sur le fond d'un monde donne « Promenade libre »,
+Le clic droit sur le fond d'un monde donne « Jouer », « Publier… »,
 « Nouvel objet… », « Décor du monde… » (le panneau de décor du
 palais), « Agrandir le monde » (un écran de plus, dans
 `TADIDY_WIDTH`), « Construire », « Fil rouge » et « Sortir ».
 
 Après les touches de marche, la ligne d'aide en bas de l'écran donne
-« TAB S-TAB objet suivant, précédent · P promenade · c objet ·
+« TAB S-TAB objet suivant, précédent · P jouer · c objet ·
 glisser : placer · RET ouvrir · Échap sortir ».
 
 La démonstration a un monde : `demo/rooms/article.org`, « Pourquoi Org
-est un moteur de jeu », avec 7 titres.
+est un moteur de jeu », avec 7 titres. Il montre les cinq façons de
+présenter une section : voir [Jouer un monde](#jouer-un-monde).
 
 Dans un monde, la barre du temps donne l'heure, la séance et le total
 du chrono Org, et le monde reste sombre jusqu'au pointage d'entrée.
 Voir [La barre du temps](#la-barre-du-temps). Sur la route, une entrée
 qui ouvre un monde a un héraut à la place de la porte : voir
 [Le héraut](#le-héraut).
+
+### Jouer un monde
+
+Jouer un monde présente ses sections une à une, comme dans un exposé.
+Chaque objet présente sa section sur une carte.
+
+Pour jouer un monde :
+
+- Dans un monde, appuyez sur `P`.
+- Lancez `M-x tadidy-play`.
+- Clic droit sur le fond du monde, puis « Jouer ». Son détail dit
+  « Présenter les sections une à une ».
+
+Dans un palais de mémoire, `P` reste « Promenade libre ».
+
+Quand vous jouez un monde, Tadidy parcourt les objets dans l'ordre du
+fichier. Il commence à l'objet proche du personnage, sinon au premier
+objet. Pour chaque
+objet :
+
+1. Le personnage marche jusqu'à l'objet.
+2. L'objet présente le titre et le texte de sa section.
+3. Tadidy vous attend. Rien n'avance seul.
+
+| Touche ou geste | Action |
+|---|---|
+| `→` | Page suivante, sinon l'objet suivant |
+| `Espace` | Pendant que le texte s'écrit : montrer tout le texte d'un coup. Sinon, comme `→` |
+| `←` | Page précédente, sinon la dernière page de l'objet précédent |
+| `RET` | Ouvrir la section dans la fenêtre Org, comme `RET` dans un monde, et arrêter de jouer |
+| `Échap` ou `q` | Arrêter de jouer |
+| Clic sur un objet | Aller à cet objet |
+
+Ces touches passent avant les autres touches de Tadidy. Les autres touches ne
+font rien. `C-x`, `M-x`, `C-g` et `C-h` gardent leur commande. Un clic
+sur la barre d'outils ne fait rien. Les touches dessinées de la barre
+du temps et le fil d'Ariane marchent toujours.
+
+Pendant que vous jouez un monde :
+
+- La pièce est éclairée. Le voile sombre du chrono se cache. Il
+  revient à la fin quand aucun chrono ne tourne dans le monde.
+- Les numéros et le fil rouge se cachent. La barre du temps reste.
+- Une ligne en bas de l'écran donne « 3 / 7 · TITRE · → suivant ·
+  ← précédent · Espace page · Échap fin ».
+
+#### Les cinq façons
+
+La propriété `TADIDY_SHOW` du titre donne la façon de présenter la
+section. Avec `bubble`, la carte est une bulle de parole.
+
+| `TADIDY_SHOW` | Puce | Ce que vous voyez |
+|---|---|---|
+| `bubble` | « Bulle » | Une bulle de parole au-dessus de l'objet, avec une pointe vers lui. Le texte s'écrit à 40 caractères par seconde. L'objet joue sa réaction |
+| `open` | « Ouvrir » | L'objet grandit de 8 % et brille. Une carte monte de l'objet et apparaît en fondu |
+| `scroll` | « Parchemin » | Une carte de parchemin chaud avec deux rouleaux. Elle se déroule vers le bas |
+| `board` | « Tableau » | Une carte blanche au cadre fin. Chaque ligne est une puce de liste. L'image est à droite |
+| `full` | « Plein écran » | La caméra va à l'objet. Puis une carte couvre 80 % du canvas : grand titre, texte et image. Pour un exposé sur un projecteur |
+
+Sans propriété (« Auto »), le dessin de l'objet donne la façon :
+
+- les personnes, les animaux et le buste : `bubble` ;
+- les contenants : `open`. Ce sont la boîte aux lettres (« Boîte aux
+  lettres »), le coffre, l'armoire, la commode, le placard, le
+  classeur, la bibliothèque et les livres ;
+- tous les autres dessins et vos images personnelles : `board`.
+
+Quand la façon n'est pas automatique, le popover de l'objet la montre
+après sa première ligne, par exemple « · Bulle ».
+
+Pour choisir la façon, utilisez le panneau d'objet d'un monde. Il a
+une ligne de puces « Présentation » : « Auto », « Bulle », « Ouvrir »,
+« Parchemin », « Tableau » et « Plein écran ». « Enregistrer » ou
+« Créer » écrit `TADIDY_SHOW` dans la même étape d'annulation que les
+autres propriétés. « Auto » retire la propriété. Le panneau d'objet
+d'un palais de mémoire n'a pas ces puces.
+
+```org
+** Les propriétés sont la carte
+:PROPERTIES:
+:TADIDY_SHOW: full
+:END:
+TADIDY_X et TADIDY_Y gardent la place de chaque objet.
+[[./schema.svg]]
+```
+
+#### La carte
+
+La carte reste entre la barre du temps et la ligne d'aide. Quand il
+n'y a pas de place au-dessus de l'objet, la carte va à côté de lui. Sa
+taille à l'écran est la même à chaque zoom.
+
+La carte montre le corps du titre, jusqu'au titre suivant :
+
+- La ligne de planification, les tiroirs, les lignes `#+` et les
+  commentaires `#` ne s'affichent pas.
+- Les lignes d'un paragraphe font une seule ligne.
+- Un élément de liste commence par « • ». Une case à cocher montre sa
+  case Org : « [ ] », « [-] » ou « [X] ».
+- Un lien montre sa description. Les marques d'emphase ne s'affichent
+  pas.
+- Une section vide montre « Section vide ».
+
+Le premier lien d'image de la section s'affiche comme une image. Le
+fichier est un fichier PNG, SVG, JPG, JPEG ou GIF, avec un chemin
+relatif au fichier Org. Avec `board` et `full`, l'image est à droite.
+Avec les autres façons, elle est sous le texte de la dernière page. Un
+fichier absent ne montre ni image ni erreur.
+
+Une longue section a des pages : 6 lignes avec `bubble`, 8 avec
+`open`, `scroll` et `board`, 14 avec `full`. La carte montre « 2/3 »
+en bas à droite.
+
+#### La fin et la publication
+
+Après le dernier objet, la carte « Fin » donne le titre du monde. Elle
+a trois boutons :
+
+- « Rejouer » : Tadidy rejoue le monde depuis le premier objet.
+- « Publier… » : exporter le monde, voir plus bas.
+- « Fermer » (`RET` ou `Échap`) : arrêter de jouer.
+
+« Publier… » est aussi dans le menu du fond d'un monde, avec le détail
+« Exporter avec Org ». Il lance `org-export-dispatch` sur le tampon du
+fichier du monde, dans une fenêtre à droite du jeu. Choisissez HTML,
+Markdown ou l'exporteur de votre blog.
+
+Le monde de démonstration `demo/rooms/article.org` montre les cinq
+façons : « Accroche » (la boîte aux lettres, `open`), « Le problème »
+(`board`), « Trop de listes » (`scroll`), « L'idée » (le buste,
+`bubble`) et « Les propriétés sont la carte » (`full`, avec l'image
+`demo/rooms/schema.svg`).
 
 ### Passages secrets et grotte
 
@@ -2294,6 +2432,7 @@ Les noms :
   `herald-lit-raise` (avec la lanterne allumée), `keycap`,
   `keycap-wide` (touches dessinées), `chrono-arc`, `chrono-sun`,
   `chrono-sun-late` (arc de soleil) ;
+- jouer un monde : `play-roll` (rouleau de la carte de parchemin) ;
 - boutons de la bulle : `icon-done`, `icon-reopen`, `icon-reschedule`, `icon-open`,
   `icon-delete` ;
 - marques : `mark-star`, `mark-important`, `mark-heart`, `mark-fire`
@@ -2516,8 +2655,15 @@ des captures de `make shots`.
 - `org-clock-in` garde le comportement d'Org. Par exemple, quand Org
   trouve un chrono ouvert, il demande quoi faire (la question
   d'`org-resolve-clocks`).
-- Les touches dessinées et l'arc de soleil de la barre du temps ont une
-  seule couleur pour les deux thèmes.
+- L'arc de soleil de la barre du temps a une seule couleur pour les
+  deux thèmes.
+- Les largeurs des textes d'une carte sont des estimations (la
+  taille d'un caractère) : une ligne peut être un peu plus courte ou
+  plus longue que la carte.
+- rary ne dessine pas le texte dans une image SVG : une image de
+  section avec du texte s'affiche sans son texte.
+- Avec `bubble`, `open` et `scroll`, l'image de la section s'affiche
+  seulement sur la dernière page.
 - Seul GNU/Linux a été testé. Les tests de fenêtre tournent sous Xvfb.
 
 ## Licence

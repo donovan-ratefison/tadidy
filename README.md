@@ -333,7 +333,7 @@ again) of the key panel (`?`) shows it again. The film of
 | `a` | Org agenda of the day, in a window next to the game |
 | `p` | Outline of the agenda files, in a window next to the game |
 | `r` | Ritual of the moment: « Votre journée » (Your day) in the morning, close the day in the evening. See [Rituals and the sky of tasks](#rituals-and-the-sky-of-tasks). In a memory palace: the review, see [Review the palace](#review-the-palace) |
-| `P` | In a memory palace or a world: the free walk |
+| `P` | In a memory palace: the free walk. In a world: the play, see [Play a world](#play-a-world) |
 | `M` | « Grand ménage » (Big sweep): all the late tasks to today or to tomorrow, in one undo step |
 | `C-c C-x C-i` or `I` | Clock in on the current entry (`org-clock-in`). See [The Org clock](#the-org-clock) |
 | `C-c C-x C-o` or `O` | Clock out (`org-clock-out`) |
@@ -845,7 +845,9 @@ The second line gives key caps and a label:
 | The clock runs in another place | The keys of `org-clock-in` | « Pointer ici » (Clock in here), and below it « Chrono : TITRE ailleurs » (Clock: TITLE elsewhere) |
 
 The key caps show your keys: `C-c C-x C-i` by default. A click on the
-key caps or on the label runs the command.
+key caps or on the label runs the command. In the light theme, the key
+caps are light with dark text. In the dark theme, they are dark with
+light text.
 
 A sun arc is at the right of the first line. While the clock runs in
 this place, the sun goes from the left to the right during the
@@ -1578,14 +1580,16 @@ numbers and red thread](#build-the-palace-numbers-and-red-thread).
 In a world, the numbers and the red thread (`F`) go through all the
 objects, in the order of the file. The labels say « monde » (world) in
 place of « pièce » (room): for example « Fond du monde… » and the toast
-« Monde agrandi : TITRE ».
+« Monde agrandi : TITRE ». In a world, the object panel has one more
+row: the chips « Présentation » (Presentation). See [Play a
+world](#play-a-world). The free walk is only in a memory palace.
 
 | Key or gesture | Action | Org command |
 |---|---|---|
 | `TAB`, `S-TAB` | Go to the next or the previous object, in the order of the file | |
 | `RET`, or double click on an object | Open its section in an Org window at the right of the game, with the focus. The window shows only this subtree, in the buffer « FILE · section », with the property drawers folded. Write in Org: each change draws the world again. Each file has one such buffer: the next object takes it | `org-narrow-to-subtree` |
 | `e` | Open the object in the floating editor, as on the road | |
-| `P`, or right click on the background then « Promenade libre » | The free walk: the camera stops on each object, in the order of the file, and shows its popover. Any key stops it. With no object: « Aucun objet dans ce monde » (No object in this world) | |
+| `P`, or right click on the background then « Jouer » (Play) | The play: each object presents its section, in the order of the file. See [Play a world](#play-a-world). With no object: « Aucun objet dans ce monde » (No object in this world) | |
 | `c` | New object at the place of the character: the object panel | `org-insert-heading` |
 | Double click on the background, or right click on the background then « Nouvel objet… » | New object at this point: the object panel | `org-insert-heading` |
 | Click in the world, stamp armed (mode Construire) | New object at this point, with no panel | `org-insert-heading` |
@@ -1602,23 +1606,157 @@ object from the left to the right. Each new object is one undo step.
 - With no object at the left, it is a heading of level 1 before the
   first heading.
 
-The right click on the background of a world gives « Promenade
-libre », « Nouvel objet… », « Décor du monde… » (Decor of the world:
+The right click on the background of a world gives « Jouer »
+(Play), « Publier… » (Publish), « Nouvel objet… », « Décor du monde… » (Decor of the world:
 the decor panel of the palace), « Agrandir le monde » (Make the world
 wider: one screen more, in `TADIDY_WIDTH`), « Construire », « Fil
 rouge » and « Sortir » (Exit).
 
 After the keys to walk, the help line at the bottom of the screen
-gives « TAB S-TAB objet suivant, précédent · P promenade · c objet ·
+gives « TAB S-TAB objet suivant, précédent · P jouer · c objet ·
 glisser : placer · RET ouvrir · Échap sortir ».
 
 The demo has a world: `demo/rooms/article.org`, « Pourquoi Org est un
-moteur de jeu » (Why Org is a game engine), with 7 headings.
+moteur de jeu » (Why Org is a game engine), with 7 headings. It shows
+the five ways to present a section: see [Play a world](#play-a-world).
 
 In a world, the time bar gives the hour, the session and the total of
 the Org clock, and the world stays dim until you clock in. See
 [The time bar](#the-time-bar). On the road, an entry that opens a
 world has a herald in place of the door: see [The herald](#the-herald).
+
+### Play a world
+
+The play of a world presents its sections one by one, as in a talk.
+Each object presents its section on a card.
+
+To start the play:
+
+- In a world, press `P`.
+- Run `M-x tadidy-play`.
+- Right click on the background of the world, then « Jouer » (Play).
+  Its detail says « Présenter les sections une à une » (Present the
+  sections one by one).
+
+In a memory palace, `P` stays « Promenade libre » (the free walk).
+
+The play goes through the objects in the order of the file. It starts
+at the object near the character, else at the first object. For each
+object:
+
+1. The character walks to the object.
+2. The object presents the title and the text of its section.
+3. The play waits for you. Nothing goes on by itself.
+
+| Key or gesture | Action |
+|---|---|
+| `→` | Next page, else the next object |
+| `Espace` (Space) | While the text types: show all the text at once. Else as `→` |
+| `←` | Previous page, else the last page of the previous object |
+| `RET` | Open the section in the Org window, as `RET` in a world, and stop the play |
+| `Échap` or `q` | Stop the play |
+| Click on an object | Go to this object |
+
+These keys come before the keys of the game. The other keys do
+nothing. `C-x`, `M-x`, `C-g` and `C-h` keep their command. A click on
+the toolbar does nothing. The key caps of the time bar and the
+breadcrumb still work.
+
+During the play:
+
+- The room is lit. The dark layer of the clock hides. It comes back
+  at the end when no clock runs in the world.
+- The numbers and the red thread hide. The time bar stays.
+- A line at the bottom of the screen gives « 3 / 7 · TITRE · → suivant ·
+  ← précédent · Espace page · Échap fin » (object 3 of 7, title, next,
+  previous, page, end).
+
+#### The five ways
+
+The property `TADIDY_SHOW` of the heading gives the way to present
+the section. With `bubble`, the card is a speech bubble.
+
+| `TADIDY_SHOW` | Chip | What you see |
+|---|---|---|
+| `bubble` | « Bulle » (Bubble) | A speech bubble above the object, with a tail to it. The text types at 40 characters a second. The object plays its reaction |
+| `open` | « Ouvrir » (Open) | The object grows by 8 % and glows. A card rises from it and fades in |
+| `scroll` | « Parchemin » (Scroll) | A warm parchment card with two rolls. It unrolls down |
+| `board` | « Tableau » (Board) | A white card with a thin frame. Each line is a bullet. The image is at the right |
+| `full` | « Plein écran » (Full screen) | The camera goes to the object. Then a card covers 80 % of the canvas: large title, text and image. Use it for a talk on a projector |
+
+With no property (« Auto »), the drawing of the object gives the way:
+
+- persons, animals and the bust: `bubble`;
+- containers: `open`. These are the mailbox (« Boîte aux lettres »),
+  the chest, the wardrobe, the chest of drawers, the cupboard, the file
+  cabinet, the bookcase and the books;
+- all the other drawings and your own images: `board`.
+
+When the way is not automatic, the popover of the object shows it after
+its first line, for example « · Bulle ».
+
+To choose the way, use the object panel of a world. It has a row of
+chips « Présentation » (Presentation): « Auto », « Bulle », « Ouvrir »,
+« Parchemin », « Tableau » and « Plein écran ». « Enregistrer » (Save)
+or « Créer » (Create) writes `TADIDY_SHOW` in the same undo step as the
+other properties. « Auto » removes the property. The object panel of a
+memory palace has no such chips.
+
+```org
+** Les propriétés sont la carte
+:PROPERTIES:
+:TADIDY_SHOW: full
+:END:
+TADIDY_X et TADIDY_Y gardent la place de chaque objet.
+[[./schema.svg]]
+```
+
+#### The card
+
+The card stays between the time bar and the help line. When there is
+no space above the object, the card goes beside it. Its size on the
+screen is the same at each zoom.
+
+The card shows the body of the heading, up to the next heading:
+
+- The planning line, the drawers, the `#+` lines and the `#` comments
+  do not show.
+- The lines of a paragraph make one line.
+- A list item starts with « • ». A check box shows its Org box:
+  « [ ] », « [-] » or « [X] ».
+- A link shows its description. The emphasis markers do not show.
+- An empty section shows « Section vide » (Empty section).
+
+The first image link of the section shows as an image. The file is a
+PNG, SVG, JPG, JPEG or GIF file, with a path relative to the Org file.
+With `board` and `full`, the image is at the right. With the other
+ways, it is below the text of the last page. A missing file shows no
+image and no error.
+
+A long section has pages: 6 lines with `bubble`, 8 with `open`,
+`scroll` and `board`, 14 with `full`. The card shows « 2/3 » at its
+bottom right.
+
+#### The end and the publication
+
+After the last object, the card « Fin » (End) gives the title of the
+world. It has three buttons:
+
+- « Rejouer » (Play again): play the world again from the first object.
+- « Publier… » (Publish): export the world, see below.
+- « Fermer » (Close, `RET` or `Échap`): stop the play.
+
+« Publier… » is also in the menu of the background of a world, with
+the detail « Exporter avec Org » (Export with Org). It runs
+`org-export-dispatch` on the buffer of the world file, in a window at
+the right of the game. Choose HTML, Markdown or the exporter of your
+blog.
+
+The demo world `demo/rooms/article.org` shows the five ways:
+« Accroche » (the mailbox, `open`), « Le problème » (`board`), « Trop
+de listes » (`scroll`), « L'idée » (the bust, `bubble`) and « Les
+propriétés sont la carte » (`full`, with the image
+`demo/rooms/schema.svg`).
 
 ### Secret ways and the cave
 
@@ -2283,6 +2421,7 @@ The names:
 - Org clock: `herald`, `herald-raise` (scroll up), `herald-lit`,
   `herald-lit-raise` (with the lit lantern), `keycap`, `keycap-wide`
   (key caps), `chrono-arc`, `chrono-sun`, `chrono-sun-late` (sun arc);
+- play of a world: `play-roll` (roll of the parchment card);
 - buttons of the popover: `icon-done`, `icon-reopen`, `icon-reschedule`, `icon-open`,
   `icon-delete`;
 - marks: `mark-star`, `mark-important`, `mark-heart`, `mark-fire`
@@ -2496,8 +2635,14 @@ screenshots of `make shots`.
 - `org-clock-in` keeps the behavior of Org. For example, when Org
   finds an open clock, it asks what to do (the question of
   `org-resolve-clocks`).
-- The key caps and the sun arc of the time bar have one color for the
-  two themes.
+- The sun arc of the time bar has one color for the two themes.
+- The widths of the texts of a card are estimates (the
+  size of a character): a line can be a little shorter or longer than
+  the card.
+- rary draws no text inside an SVG image: an image of a section with
+  text shows without its text.
+- With `bubble`, `open` and `scroll`, the image of the section shows on
+  the last page only.
 - Only GNU/Linux was tested. The window tests run under Xvfb.
 
 ## License
