@@ -1,0 +1,57 @@
+#+TITLE: Pourquoi Org est un moteur de jeu
+#+TADIDY_ROOM: world
+
+# Données fictives.  Un monde : chaque titre est un objet, l'ordre du
+# fichier est le chemin du personnage.
+
+* Accroche
+:PROPERTIES:
+:TADIDY_X: 250
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-boite-lettres
+:END:
+Un fichier texte peut-il devenir un niveau de jeu ?
+Oui, si chaque titre est un objet que l'on pose.
+* Le problème
+:PROPERTIES:
+:TADIDY_X: 500
+:TADIDY_Y: 0
+:TADIDY_ASSET: cave-rock
+:END:
+Un plan d'article reste une liste plate.
+On ne voit pas son rythme.
+** Trop de listes
+:PROPERTIES:
+:TADIDY_X: 750
+:TADIDY_Y: 0
+:TADIDY_ASSET: palace-obj-livres
+:END:
+* L'idée
+:PROPERTIES:
+:TADIDY_X: 1000
+:TADIDY_Y: 0
+:TADIDY_ASSET: palace-floor-lamp
+:END:
+Org a déjà tout : des titres, un ordre, des propriétés.
+Le jeu lit ces données et les dessine.
+Rien n'est copié : le fichier reste la seule source.
+** Les propriétés sont la carte
+:PROPERTIES:
+:TADIDY_X: 1250
+:TADIDY_Y: 0
+:TADIDY_ASSET: palace-obj-globe
+:END:
+TADIDY_X et TADIDY_Y gardent la place de chaque objet.
+* La preuve
+:PROPERTIES:
+:TADIDY_X: 1500
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-bibliotheque
+:END:
+* Appel à l'action
+:PROPERTIES:
+:TADIDY_X: 1750
+:TADIDY_Y: 0
+:TADIDY_ASSET: palace-obj-cle
+:END:
+Ouvrez votre plan avec M-x tadidy-world.

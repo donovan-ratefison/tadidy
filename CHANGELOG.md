@@ -9,6 +9,59 @@ Tadidy needs rary at commit `614789f` or later (the guide `rary-guide`
 of the films with its progress `rary-guide-progress`, the calendar item
 of panels with its action `month`, and `rary-appearance-changed-hook`).
 
+### Worlds: an Org file as a room
+
+- `M-x tadidy-world` opens an Org file as a world: one room where each
+  heading, at any level, is an object. The order of the file is the
+  path of the character. In an Org buffer, the command opens its file;
+  else it asks for a file (« Monde (fichier Org) : »). It needs no
+  agenda files and writes nothing in the file. The exit of the world
+  goes back to the road.
+- A file is a world with `#+TADIDY_ROOM: world`, or when its path is in
+  the list `:worlds` of the state file (`tadidy/state.eld`). The file
+  stays at its place: no copy.
+- The popover of an object gives its title and the first line of its
+  section (its body up to the next heading), else « Section vide ». The
+  sign gives « Monde · N objets ». A world has no memories: `r` gives
+  « Un monde n'a pas de souvenirs à réviser ».
+- `TAB` and `S-TAB` go to the next and the previous object in the order
+  of the file. `RET` or a double click opens the section of the object
+  in an Org window at the right of the game (an indirect buffer narrowed
+  to the subtree, « FICHIER · section », with the property drawers
+  folded). Each change there draws the world again. The numbers and
+  the red thread (`F`) go through all the objects, in the order of the
+  file.
+- `P` (« Promenade libre ») stops on each object, in the order of the
+  file. `M-↑` and `M-↓` move an object with its subtree among the
+  headings of its level (`org-move-subtree-up`, `org-move-subtree-down`),
+  with the toast « Aucun objet de même niveau avant » or « … après » at
+  the end. A new object (`c`, double click, « Nouvel objet… », the stamp
+  of the mode Construire) is a new heading after the subtree of the
+  object at its left, at the level of that object, in one undo step.
+- A world uses the tools of the memory palace: the mode Construire,
+  the catalogue, the object panel, the drag with its holds, a dropped
+  image file, `t`, `Suppr`, `C-/`, `C-?`, the exit door and the live
+  update. The properties of the world (`TADIDY_DECOR`,
+  `TADIDY_BACKGROUND`, `TADIDY_COLOR`, `TADIDY_WIDTH`) are in the
+  property drawer of the file, before the first heading. When the file
+  starts with a heading, an empty line goes first, in the same undo
+  step.
+- The menu of the background of a world has « Promenade libre »,
+  « Nouvel objet… », « Décor du monde… », « Agrandir le monde »,
+  « Construire », « Fil rouge » and « Sortir ».
+- The panel « Nouvelle salle » has a third kind, « Monde », with the
+  chips « Modèle »: « Article » (default), « Présentation », « Récit »
+  and « Vide ». « Créer » writes the headings of the template at level
+  1, each with its drawing, on the floor, 250 units apart.
+- The sewer has a door « Monde » for each file of `:worlds` that
+  exists, after the doors of `tadidy-rooms-directory`, with no second
+  door for a file in the two places. The menu of this door has
+  « Retirer ce monde »: the path leaves `:worlds`, the file stays
+  (toast « Monde retiré : TITRE »). The menu of the background of the
+  sewer has « Importer un Org… ».
+- The demo has a world: `demo/rooms/article.org`, « Pourquoi Org est
+  un moteur de jeu », with 7 headings.
+
 ### The films: time to read, pause and steps
 
 - Each step of a film stays until you can read its subtitle: 1.2

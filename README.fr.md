@@ -264,6 +264,9 @@ mise à jour :
 demande un cadre graphique. Dans un terminal, utilisez l'agenda Org
 (`C-c a` si la touche est liée).
 
+`M-x tadidy-world` ouvre un fichier Org comme un monde, sans fichier
+d'agenda. Voir [Les mondes](#les-mondes).
+
 ## Premier lancement
 
 Tadidy lit les fichiers de `org-agenda-files`. Un fichier absent
@@ -334,7 +337,7 @@ visite » du panneau des touches (`?`) la relance. Le film de
 | `a` | Agenda Org du jour, dans une fenêtre à côté |
 | `p` | Plan des fichiers d'agenda, dans une fenêtre à côté |
 | `r` | Rituel du moment : « Votre journée » le matin, clore la journée le soir. Voir [Rituels et ciel des tâches](#rituels-et-ciel-des-tâches). Dans un palais de mémoire : la révision, voir [Réviser le palais](#réviser-le-palais) |
-| `P` | Dans un palais de mémoire : la promenade libre |
+| `P` | Dans un palais de mémoire ou un monde : la promenade libre |
 | `M` | « Grand ménage » : toutes les tâches en retard à aujourd'hui ou à demain, en une seule étape d'annulation |
 | `/` | Chercher une entrée dans tous les fichiers d'agenda, par titre ou étiquette. Voir [Lire le jour d'un coup d'œil](#lire-le-jour-dun-coup-dœil) |
 | `v` | Montrer ou cacher le titre de tous les objets. Sur un Emacs `pgtk`, tenir `Alt` les montre |
@@ -749,8 +752,9 @@ annulation que sur la route.
 
 Pour voir les salles sans rien régler, lancez
 `make showcase-hidden-room`. Le film copie l'agenda de démonstration et
-trois salles de démonstration (`demo/rooms/` : un palais de mémoire, un
-quartier de projet et un grenier secret) dans un dossier temporaire.
+les salles de démonstration (`demo/rooms/` : deux palais de mémoire,
+un quartier de projet, un grenier secret et un monde) dans un dossier
+temporaire.
 Le personnage marche jusqu'à chaque entrée et utilise les vraies
 commandes : la plaque, le souterrain et sa fissure cachée, le palais
 (la bulle d'un objet, un glisser vers un socle, la promenade `P`), le
@@ -784,11 +788,25 @@ Trois chemins mènent à une salle, sans écrire de propriété à la main :
   le panneau « Salle de l'entrée ».
 
 Le panneau de la nouvelle salle a un nom, une sorte en tuiles avec leur
-dessin (« Palais de mémoire » ou « Quartier de projet ») et
+dessin (« Palais de mémoire », « Quartier de projet » ou « Monde ») et
 l'interrupteur « Salle secrète » : une fissure cachée dans le mur du
 souterrain. « Créer » fait le fichier dans `tadidy-rooms-directory`
-avec `#+TITLE:`, `#+TADIDY_ROOM: palace` ou `district`, et
-`#+TADIDY_SECRET: t` pour une salle secrète. Depuis le bouton droit
+avec `#+TITLE:`, `#+TADIDY_ROOM: palace`, `district` ou `world`, et
+`#+TADIDY_SECRET: t` pour une salle secrète.
+
+Avec la sorte « Monde », le panneau montre une rangée de puces
+« Modèle ». « Créer » écrit les titres du modèle au niveau 1. Chaque
+titre a son dessin (`TADIDY_ASSET`) et se pose sur le sol, à 250
+unités du précédent, de gauche à droite :
+
+| Modèle | Titres |
+|---|---|
+| Article (par défaut) | Accroche, Problème, Idée, Preuve, Exemple, Appel à l'action |
+| Présentation | Situation, Complication, Question, Réponse |
+| Récit | Avant, Déclencheur, Épreuve, Changement, Après |
+| Vide | Aucun titre |
+
+Voir [Les mondes](#les-mondes). Depuis le bouton droit
 sur un jour, « Créer » fait aussi une entrée sur ce jour, à l'heure du
 clic (sans heure dans le ciel ou dans la vue semaine). Son titre est
 le nom de la salle, et sa propriété `TADIDY_ROOM` ouvre la salle.
@@ -822,7 +840,7 @@ plus.
 |---|---|---|
 | La plaque d'égout de chaque jour, au sol après l'enclos des habitudes | `↓` | Le souterrain |
 | Une entrée avec des sous-titres ou des cases à cocher | `↓` près d'elle | Son atelier |
-| Une entrée avec la propriété `TADIDY_ROOM` (une porte à côté) | `↑` près d'elle | Sa salle : un palais de mémoire ou un quartier de projet |
+| Une entrée avec la propriété `TADIDY_ROOM` (une porte à côté) | `↑` près d'elle | Sa salle : un palais de mémoire, un quartier de projet ou un monde |
 | Une porte du souterrain | `↑` | Sa salle |
 | La sortie d'une salle | `↑` | Le lieu d'avant |
 | Partout dans une salle | `Échap` | Le lieu d'avant |
@@ -874,9 +892,21 @@ la salle.
 - Chaque fichier Org de `tadidy-rooms-directory` a une porte, avec une
   enseigne au-dessus. Son nom (`#+TITLE`, sinon le nom du fichier)
   s'affiche sous le pointeur.
+- La porte d'un monde a le sous-titre « Monde ». Chaque fichier de la
+  liste `:worlds` du fichier d'état a aussi une porte, après les portes
+  de `tadidy-rooms-directory`. Un fichier présent aux deux endroits a
+  une seule porte. Un fichier qui n'existe pas n'a pas de porte. Voir
+  [Les mondes](#les-mondes).
+- Le menu de la porte d'un monde de la liste (clic droit) a « Retirer
+  ce monde » : « Le fichier reste à sa place ». Il retire le chemin de
+  la liste `:worlds`, avec le toast « Monde retiré : TITRE ».
 - La porte « Nouvelle salle… », ou `c`, ouvre le panneau de la
   nouvelle salle : voir [Créer une salle](#créer-une-salle). Tadidy
   crée le dossier s'il n'existe pas.
+- Clic droit sur le fond, puis « Importer un Org… » : « Ouvrir un
+  fichier comme un monde ». Tadidy demande le fichier (« Importer un
+  Org : »), met son chemin dans la liste `:worlds`, et le personnage
+  entre dans le monde.
 
 ### L'atelier d'une entrée
 
@@ -1337,6 +1367,119 @@ et des oiseaux traversent le ciel.
 | `RET` | La fiche de l'entrée | |
 | `c` | Nouvelle entrée TODO à la fin du fichier | `org-insert-todo-heading` |
 | `Suppr`, `C-/` | Supprimer, annuler | `org-cut-subtree` |
+
+### Les mondes
+
+Un monde est un fichier Org vu comme une seule salle : par exemple le
+plan d'un article, d'un exposé ou d'un récit. Chaque titre est un
+objet, et l'ordre du fichier est le chemin du personnage. Un monde
+n'est pas le [Monde vivant](#monde-vivant) de la route.
+
+Pour ouvrir un monde :
+
+- Dans un tampon Org qui visite un fichier, lancez `M-x tadidy-world`.
+  Tadidy ouvre ce fichier comme un monde.
+- Dans un autre tampon, `M-x tadidy-world` demande le fichier :
+  « Monde (fichier Org) : ».
+- Dans le souterrain, clic droit sur le fond, puis « Importer un
+  Org… ». Voir [Le souterrain](#le-souterrain).
+- Pour créer un monde, utilisez le panneau « Nouvelle salle » avec la
+  sorte « Monde ». Voir [Créer une salle](#créer-une-salle).
+
+`M-x tadidy-world` n'a pas besoin de fichiers d'agenda :
+`org-agenda-files` peut être vide. Il montre le jeu, et le personnage
+entre tout de suite dans le monde. La sortie du monde ramène sur la
+route. Ouvrir un monde n'écrit rien dans le fichier.
+
+Un fichier est un monde dans deux cas :
+
+- le fichier a `#+TADIDY_ROOM: world` ;
+- son chemin est dans la liste `:worlds` du fichier d'état
+  (`tadidy/state.eld` dans `user-emacs-directory`, le fichier de la
+  liste `:found`). `M-x tadidy-world` et « Importer un Org… » mettent
+  le chemin dans cette liste.
+
+Le fichier reste à sa place : Tadidy n'en fait pas de copie.
+
+- Un monde a une seule pièce. L'enseigne sur son mur donne « Monde ·
+  7 objets ».
+- Chaque titre du fichier, à tout niveau, est un objet. L'ordre du
+  fichier est le chemin du personnage.
+- La section d'un objet est son corps jusqu'au titre suivant. Ses
+  sous-titres sont d'autres objets.
+- Le popover d'un objet donne son titre et la première ligne de sa
+  section, sinon « Section vide ».
+- Un monde n'a ni souvenirs ni révision.
+- Les propriétés du monde (`TADIDY_DECOR`, `TADIDY_BACKGROUND`,
+  `TADIDY_COLOR`, `TADIDY_WIDTH`) sont dans le tiroir de propriétés du
+  fichier, avant le premier titre. Quand le fichier commence par un
+  titre, Tadidy ajoute d'abord une ligne vide en haut, dans la même
+  étape d'annulation.
+- Chaque objet garde ses propriétés dans son propre titre (`TADIDY_X`,
+  `TADIDY_Y`, `TADIDY_ASSET`, `TADIDY_IMAGE`, `TADIDY_SCALE`), comme
+  dans le palais. Un objet sans `TADIDY_X` ni `TADIDY_Y` se pose sur le
+  sol, à la prochaine place libre. Tadidy les écrit au premier
+  déplacement de l'objet seulement : lire un monde n'écrit rien.
+
+```org
+#+TITLE: Pourquoi Org est un moteur de jeu
+#+TADIDY_ROOM: world
+* Accroche                <- objet, niveau 1
+:PROPERTIES:
+:TADIDY_X: 250
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-boite-lettres
+:END:
+Un fichier texte peut-il devenir un niveau de jeu ?   <- section d'Accroche
+** Trop de listes         <- objet, niveau 2
+```
+
+Un monde utilise les outils du palais de mémoire : le mode Construire
+(`E`), le catalogue et sa barre de tuiles, le panneau d'objet, le
+glisser d'un objet avec son accroche (sol, mur, plafond, surface), le
+dépôt d'un fichier image, la porte de sortie, le fil d'Ariane et la
+mise à jour en direct. Voir [Le palais de mémoire](#le-palais-de-mémoire)
+et [Construire le palais, numéros et fil
+rouge](#construire-le-palais-numéros-et-fil-rouge).
+Dans un monde, les numéros et le fil rouge (`F`) passent par tous les
+objets, dans l'ordre du fichier. Les libellés disent « monde » à la
+place de « pièce » : par exemple « Fond du monde… » et le toast
+« Monde agrandi : TITRE ».
+
+| Touche ou geste | Action | Commande Org |
+|---|---|---|
+| `TAB`, `S-TAB` | Aller à l'objet suivant ou précédent, dans l'ordre du fichier | |
+| `RET`, ou double clic sur un objet | Ouvrir sa section dans une fenêtre Org à droite du jeu, avec le focus. La fenêtre montre seulement ce sous-arbre, dans le tampon « FICHIER · section », avec les tiroirs de propriétés repliés. Écrivez dans Org : chaque modification redessine le monde. Chaque fichier a un seul tampon de ce type : l'objet suivant le reprend | `org-narrow-to-subtree` |
+| `e` | Ouvrir l'objet dans l'éditeur flottant, comme sur la route | |
+| `P`, ou clic droit sur le fond puis « Promenade libre » | La promenade libre : la caméra s'arrête sur chaque objet, dans l'ordre du fichier, et montre son popover. Une touche l'arrête. Sans objet : « Aucun objet dans ce monde » | |
+| `c` | Nouvel objet à la place du personnage : le panneau d'objet | `org-insert-heading` |
+| Double clic sur le fond, ou clic droit sur le fond puis « Nouvel objet… » | Nouvel objet à ce point : le panneau d'objet | `org-insert-heading` |
+| Clic dans le monde, tampon armé (mode Construire) | Nouvel objet à ce point, sans panneau | `org-insert-heading` |
+| `M-↑`, `M-↓` | Déplacer l'objet et son sous-arbre avant ou après le titre de même niveau : le chemin change. Une seule étape d'annulation. Sans un tel titre : le toast « Aucun objet de même niveau avant » ou « … après » | `org-move-subtree-up`, `org-move-subtree-down` |
+| Glisser un objet | Le déplacer dans le monde | `org-set-property` |
+| `t`, `Suppr`, `C-/`, `C-?` | Fait (pour un titre avec un mot TODO), supprimer, annuler, refaire | `org-todo`, `org-cut-subtree` |
+| `r` | Pas de révision : le message « Un monde n'a pas de souvenirs à réviser » | |
+
+La place d'un nouveau titre dans le fichier suit la place de l'objet,
+de gauche à droite. Chaque nouvel objet fait une seule étape
+d'annulation.
+
+- Le nouveau titre va après le sous-arbre de l'objet au plus grand x à
+  gauche du nouvel objet, au niveau de cet objet.
+- Sans objet à gauche, c'est un titre de niveau 1 avant le premier
+  titre.
+
+Le clic droit sur le fond d'un monde donne « Promenade libre »,
+« Nouvel objet… », « Décor du monde… » (le panneau de décor du
+palais), « Agrandir le monde » (un écran de plus, dans
+`TADIDY_WIDTH`), « Construire », « Fil rouge » et « Sortir ».
+
+Après les touches de marche, la ligne d'aide en bas de l'écran donne
+« TAB S-TAB objet suivant, précédent · P promenade · c objet ·
+glisser : placer · RET ouvrir · Échap sortir ».
+
+La démonstration a un monde : `demo/rooms/article.org`, « Pourquoi Org
+est un moteur de jeu », avec 7 titres.
 
 ### Passages secrets et grotte
 
@@ -2202,6 +2345,15 @@ des captures de `make shots`.
 - Un fichier de salle secrète n'est pas surveillé sur le disque : une
   modification hors d'Emacs s'affiche à la prochaine modification dans
   Emacs, ou avec `g`.
+- Un monde a une seule pièce. Son panneau de décor, son catalogue et
+  son panneau d'objet sont ceux du palais, et ses décors sont les
+  décors des pièces du palais.
+- Dans un monde secret (le décor de la grotte), tous les objets se
+  posent sur le sol, comme dans un palais secret.
+- Un fichier de la liste `:worlds` hors de `tadidy-rooms-directory`
+  n'est pas surveillé sur le disque quand aucun tampon ne le visite :
+  une modification hors d'Emacs s'affiche à la prochaine modification
+  dans Emacs, ou avec `g`.
 - Seul GNU/Linux a été testé. Les tests de fenêtre tournent sous Xvfb.
 
 ## Licence

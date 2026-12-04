@@ -257,6 +257,9 @@ makes the game stutter. Compile them again after each update:
 needs a graphic frame. In a terminal, use the Org agenda (`C-c a` when
 the key is bound).
 
+`M-x tadidy-world` opens an Org file as a world, with no agenda files.
+See [Worlds](#worlds).
+
 ## First start
 
 Tadidy reads the files of `org-agenda-files`. A file that does not
@@ -329,7 +332,7 @@ again) of the key panel (`?`) shows it again. The film of
 | `a` | Org agenda of the day, in a window next to the game |
 | `p` | Outline of the agenda files, in a window next to the game |
 | `r` | Ritual of the moment: « Votre journée » (Your day) in the morning, close the day in the evening. See [Rituals and the sky of tasks](#rituals-and-the-sky-of-tasks). In a memory palace: the review, see [Review the palace](#review-the-palace) |
-| `P` | In a memory palace: the free walk |
+| `P` | In a memory palace or a world: the free walk |
 | `M` | « Grand ménage » (Big sweep): all the late tasks to today or to tomorrow, in one undo step |
 | `/` | Search an entry in all the agenda files, by title or tag. See [Read the day at a glance](#read-the-day-at-a-glance) |
 | `v` | Show or hide the titles of all the objects. On a `pgtk` Emacs, hold `Alt` to show them |
@@ -744,9 +747,9 @@ runs the real Org command, with the same toast and the same undo as
 on the road.
 
 To see the rooms with no setup, run `make showcase-hidden-room`. The
-film copies the demo agenda and three demo rooms (`demo/rooms/`: a
-memory palace, a project district and a secret attic) to a temporary
-directory. The character walks to each way in and uses the real
+film copies the demo agenda and the demo rooms (`demo/rooms/`: two
+memory palaces, a project district, a secret attic and a world) to a
+temporary directory. The character walks to each way in and uses the real
 commands: the manhole, the sewer and its hidden crack, the palace (the
 bubble of an object, a drag to a pedestal, the free walk `P`), the district
 (a house dragged to `DONE`, the night and the day with `T`), the
@@ -780,12 +783,26 @@ Three paths lead to a room. You do not write a property by hand:
   entry).
 
 The panel of the new room has a name, a kind in tiles with their
-drawing (« Palais de mémoire », memory palace, or « Quartier de
-projet », project district) and the switch « Salle secrète » (Secret
-room): a hidden crack in the wall of the sewer. « Créer » (Create)
-makes the file in `tadidy-rooms-directory` with `#+TITLE:`,
-`#+TADIDY_ROOM: palace` or `district`, and `#+TADIDY_SECRET: t` for a
-secret room. From the right click on a day, « Créer » also makes an
+drawing (« Palais de mémoire », memory palace, « Quartier de
+projet », project district, or « Monde », world) and the switch
+« Salle secrète » (Secret room): a hidden crack in the wall of the
+sewer. « Créer » (Create) makes the file in `tadidy-rooms-directory`
+with `#+TITLE:`, `#+TADIDY_ROOM: palace`, `district` or `world`, and
+`#+TADIDY_SECRET: t` for a secret room.
+
+With the kind « Monde », the panel shows a row of chips « Modèle »
+(Template). « Créer » writes the headings of the template at level 1.
+Each heading has its drawing (`TADIDY_ASSET`) and stands on the floor,
+250 units from the one before, from the left to the right:
+
+| Modèle | Headings |
+|---|---|
+| Article (default) | Accroche, Problème, Idée, Preuve, Exemple, Appel à l'action |
+| Présentation (Talk) | Situation, Complication, Question, Réponse |
+| Récit (Story) | Avant, Déclencheur, Épreuve, Changement, Après |
+| Vide (Empty) | No heading |
+
+See [Worlds](#worlds). From the right click on a day, « Créer » also makes an
 entry on this day, at the time of the click (no time in the sky or in
 the week view). Its title is the name of the room, and its property
 `TADIDY_ROOM` opens the room. « Annuler » (Undo) of the toast deletes
@@ -819,7 +836,7 @@ it yourself if you do not want it.
 |---|---|---|
 | The manhole of each day, on the ground after the habit pen | `↓` | The sewer |
 | An entry with subheadings or check boxes | `↓` near it | Its workshop |
-| An entry with the property `TADIDY_ROOM` (a door beside it) | `↑` near it | Its room: a memory palace or a project district |
+| An entry with the property `TADIDY_ROOM` (a door beside it) | `↑` near it | Its room: a memory palace, a project district or a world |
 | A door of the sewer | `↑` | Its room |
 | The exit of a room | `↑` | Back to the place of before |
 | Anywhere in a room | `Échap` (Escape) | Back to the place of before |
@@ -869,9 +886,22 @@ of the room.
 - Each Org file of `tadidy-rooms-directory` has a door, with a sign
   above it. Its name (`#+TITLE`, else the file name) shows under the
   pointer.
+- The door of a world has the subtitle « Monde » (World). Each file of
+  the list `:worlds` of the state file has a door too, after the doors
+  of `tadidy-rooms-directory`. A file in the two places has one door
+  only. A file that does not exist has no door. See [Worlds](#worlds).
+- The menu of the door of a world of the list (right click) has
+  « Retirer ce monde » (Remove this world): « Le fichier reste à sa
+  place » (The file stays at its place). It removes the path from the
+  list `:worlds`, with the toast « Monde retiré : TITRE » (World
+  removed: TITLE).
 - The door « Nouvelle salle… » (New room), or `c`, opens the panel of
   the new room: see [Make a room](#make-a-room). Tadidy makes the
   directory when it does not exist.
+- Right click on the background, then « Importer un Org… » (Import an
+  Org file): « Ouvrir un fichier comme un monde » (Open a file as a
+  world). Tadidy asks for the file (« Importer un Org : »), puts its
+  path in the list `:worlds`, and the character enters the world.
 
 ### The workshop of an entry
 
@@ -1331,6 +1361,117 @@ light the sidewalk. Leaves fly, and birds cross the sky.
 | `RET` | The sheet of the entry | |
 | `c` | New TODO entry at the end of the file | `org-insert-todo-heading` |
 | `Suppr`, `C-/` | Delete, undo | `org-cut-subtree` |
+
+### Worlds
+
+A world is an Org file as one room: for example the plan of an
+article, of a talk or of a story. Each heading is an object, and the
+order of the file is the path of the character. A world is not the
+[Living world](#living-world) of the road.
+
+To open a world:
+
+- In an Org buffer that visits a file, run `M-x tadidy-world`. Tadidy
+  opens this file as a world.
+- In another buffer, `M-x tadidy-world` asks for the file: « Monde
+  (fichier Org) : » (World, Org file).
+- In the sewer, right click on the background, then « Importer un
+  Org… » (Import an Org file). See [The sewer](#the-sewer).
+- To make a new world, use the panel « Nouvelle salle » with the kind
+  « Monde ». See [Make a room](#make-a-room).
+
+`M-x tadidy-world` needs no agenda files: `org-agenda-files` can be
+empty. It shows the game, and the character enters the world at once.
+The exit of the world goes back to the road. To open a world writes
+nothing in the file.
+
+A file is a world in two cases:
+
+- the file has `#+TADIDY_ROOM: world`;
+- its path is in the list `:worlds` of the state file
+  (`tadidy/state.eld` in `user-emacs-directory`, the file of the list
+  `:found`). `M-x tadidy-world` and « Importer un Org… » put the path
+  in this list.
+
+The file stays at its place: Tadidy makes no copy.
+
+- A world has one room. The sign on its wall gives « Monde · 7 objets »
+  (World, 7 objects).
+- Each heading of the file, at any level, is an object. The order of
+  the file is the path of the character.
+- The section of an object is its body up to the next heading. Its
+  subheadings are other objects.
+- The popover of an object gives its title and the first line of its
+  section, else « Section vide » (Empty section).
+- A world has no memories and no review.
+- The properties of the world (`TADIDY_DECOR`, `TADIDY_BACKGROUND`,
+  `TADIDY_COLOR`, `TADIDY_WIDTH`) are in the property drawer of the
+  file, before the first heading. When the file starts with a heading,
+  Tadidy first adds an empty line at the top, in the same undo step.
+- Each object keeps its properties in its own heading (`TADIDY_X`,
+  `TADIDY_Y`, `TADIDY_ASSET`, `TADIDY_IMAGE`, `TADIDY_SCALE`), as in
+  the palace. An object without `TADIDY_X` and `TADIDY_Y` stands on the
+  floor at the next free place. Tadidy writes them at the first move of
+  the object only: to read a world writes nothing.
+
+```org
+#+TITLE: Pourquoi Org est un moteur de jeu
+#+TADIDY_ROOM: world
+* Accroche                <- object, level 1
+:PROPERTIES:
+:TADIDY_X: 250
+:TADIDY_Y: 0
+:TADIDY_ASSET: home-boite-lettres
+:END:
+Un fichier texte peut-il devenir un niveau de jeu ?   <- section of Accroche
+** Trop de listes         <- object, level 2
+```
+
+A world uses the tools of the memory palace: the mode Construire
+(`E`), the catalogue and its bar of tiles, the object panel, the drag
+of an object with its hold (floor, wall, ceiling, surface), the drop of
+an image file, the exit door, the breadcrumb and the live update. See
+[The memory palace](#the-memory-palace) and [Build the palace,
+numbers and red thread](#build-the-palace-numbers-and-red-thread).
+In a world, the numbers and the red thread (`F`) go through all the
+objects, in the order of the file. The labels say « monde » (world) in
+place of « pièce » (room): for example « Fond du monde… » and the toast
+« Monde agrandi : TITRE ».
+
+| Key or gesture | Action | Org command |
+|---|---|---|
+| `TAB`, `S-TAB` | Go to the next or the previous object, in the order of the file | |
+| `RET`, or double click on an object | Open its section in an Org window at the right of the game, with the focus. The window shows only this subtree, in the buffer « FILE · section », with the property drawers folded. Write in Org: each change draws the world again. Each file has one such buffer: the next object takes it | `org-narrow-to-subtree` |
+| `e` | Open the object in the floating editor, as on the road | |
+| `P`, or right click on the background then « Promenade libre » | The free walk: the camera stops on each object, in the order of the file, and shows its popover. Any key stops it. With no object: « Aucun objet dans ce monde » (No object in this world) | |
+| `c` | New object at the place of the character: the object panel | `org-insert-heading` |
+| Double click on the background, or right click on the background then « Nouvel objet… » | New object at this point: the object panel | `org-insert-heading` |
+| Click in the world, stamp armed (mode Construire) | New object at this point, with no panel | `org-insert-heading` |
+| `M-↑`, `M-↓` | Move the object and its subtree before or after the heading of the same level: the path changes. One undo step. With no such heading: the toast « Aucun objet de même niveau avant » (No object of the same level before) or « … après » (after) | `org-move-subtree-up`, `org-move-subtree-down` |
+| Drag an object | Move it in the world | `org-set-property` |
+| `t`, `Suppr`, `C-/`, `C-?` | Done (for a heading with a TODO keyword), delete, undo, redo | `org-todo`, `org-cut-subtree` |
+| `r` | No review: the message « Un monde n'a pas de souvenirs à réviser » (A world has no memories to review) | |
+
+The place of a new heading in the file follows the place of the
+object from the left to the right. Each new object is one undo step.
+
+- The new heading goes after the subtree of the object with the
+  largest x at the left of the new object, at the level of that object.
+- With no object at the left, it is a heading of level 1 before the
+  first heading.
+
+The right click on the background of a world gives « Promenade
+libre », « Nouvel objet… », « Décor du monde… » (Decor of the world:
+the decor panel of the palace), « Agrandir le monde » (Make the world
+wider: one screen more, in `TADIDY_WIDTH`), « Construire », « Fil
+rouge » and « Sortir » (Exit).
+
+After the keys to walk, the help line at the bottom of the screen
+gives « TAB S-TAB objet suivant, précédent · P promenade · c objet ·
+glisser : placer · RET ouvrir · Échap sortir ».
+
+The demo has a world: `demo/rooms/article.org`, « Pourquoi Org est un
+moteur de jeu » (Why Org is a game engine), with 7 headings.
 
 ### Secret ways and the cave
 
@@ -2189,6 +2330,14 @@ screenshots of `make shots`.
   until the image `sewer-crack` exists. The fireflies of the cave use
   the sparkle image until the image `firefly` exists.
 - A secret room file is not watched on the disk: a change out of Emacs
+  shows at the next change in Emacs, or with `g`.
+- A world has one room only. Its decor panel, its catalogue and its
+  object panel are those of the palace, and its decors are the decors
+  of the rooms of the palace.
+- In a secret world (the decor of the cave), all the objects stand on
+  the floor, as in a secret palace.
+- A file of the list `:worlds` out of `tadidy-rooms-directory` is not
+  watched on the disk when no buffer visits it: a change out of Emacs
   shows at the next change in Emacs, or with `g`.
 - Only GNU/Linux was tested. The window tests run under Xvfb.
 

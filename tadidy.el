@@ -3572,14 +3572,17 @@ comes from, and looks at the item."
   "Move to the next item in direction DIR, 1 or -1, by center x.
 Start from the current item, else from the player.  On the road, the
 items are the Org entries: the manholes do not count.  In a place, all
-the items count."
+the items count.  In a world, the objects count, in the order of the
+file: see `tadidy--world-ids'."
   (let* ((cx (lambda (id) (let ((it (tadidy--item id)))
                             (+ (plist-get it :x) (/ (plist-get it :w) 2.0)))))
-         (ids (sort (seq-filter (lambda (id)
-                                  (when-let* ((it (tadidy--item id)))
-                                    (or tadidy--places (plist-get it :marker))))
-                                (hash-table-keys tadidy--nodes))
-                    :key (lambda (id) (list (funcall cx id) id))))
+         (ids (if (tadidy--in-world-p)
+                  (tadidy--world-ids)
+                (sort (seq-filter (lambda (id)
+                                    (when-let* ((it (tadidy--item id)))
+                                      (or tadidy--places (plist-get it :marker))))
+                                  (hash-table-keys tadidy--nodes))
+                      :key (lambda (id) (list (funcall cx id) id)))))
          (pos (seq-position ids tadidy--at))
          (px (tadidy-motion-state-x tadidy--body))
          (target (cond (pos (and (>= (+ pos dir) 0) (nth (+ pos dir) ids)))
@@ -3704,7 +3707,8 @@ see `tadidy--revise-click'."
   "Open the sheet of the entry of item ID, see `tadidy--sheet'.
 A check box of a workshop has its own sheet, see `tadidy--check-sheet'.
 An object of the palace shows the panel of its memory: see
-`tadidy--memory-panel'.  A node with :data (:of ID), as a badge,
+`tadidy--memory-panel'.  An object of a world opens its section: see
+`tadidy--world-open'.  A node with :data (:of ID), as a badge,
 acts as the item ID.
 An item that is not an Org entry (a door, the exit, the manhole) is
 used: see `tadidy--use'.  This is the only function of
@@ -3713,6 +3717,7 @@ rary-text does not open."
   (when-let* ((id (if (tadidy--item id) id (plist-get (plist-get (gethash id tadidy--nodes) :data) :of)))
               (item (tadidy--item id)))
     (cond ((not (plist-get item :marker)) (tadidy--use id))
+          ((and (plist-get item :object) (tadidy--in-world-p)) (tadidy--world-open id))
           ((tadidy--palace-object-p item) (tadidy--memory-panel id))
           ((plist-get item :check) (tadidy--check-sheet id))
           (t (tadidy--sheet id)))))
@@ -4360,7 +4365,9 @@ Fait (Rouvrir for a done entry, Cocher for a check box) and
 Supprimer.  An object of the palace has Souvenir… in place of Ouvrir
 \(see `tadidy--memory-panel'), and also \"Modifier l'objet…\" (see
 `tadidy--object-panel') and the chips Taille.  The sign of a room of
-the palace has \"Décor de la pièce…\": see `tadidy--decor-panel'."
+the palace has \"Décor de la pièce…\": see `tadidy--decor-panel'.  The
+door of a file of the list :worlds in the sewer has « Retirer ce
+monde »: see `tadidy--world-forget'."
   (let* ((board (current-buffer))
          (marker (plist-get item :marker))
          (object (plist-get item :object))
@@ -4389,7 +4396,11 @@ the palace has \"Décor de la pièce…\": see `tadidy--decor-panel'."
                                                                   (t "Fait"))
                                         :badge ,(tadidy--key 'tadidy-done))
                                        (:value delete :title "Supprimer" :badge ,(tadidy--key 'tadidy-delete))))
-                              ,@(and room '((:value decor :title "Décor de la pièce…")))))))
+                              ,@(and room `((:value decor :title ,(tadidy--room-noun "Décor de la pièce…"
+                                                                                       "Décor du monde…"))))
+                              ,@(and (plist-get item :world-file)
+                                     '((:value forget :title "Retirer ce monde"
+                                        :detail "Le fichier reste à sa place")))))))
              ,@(and object
                     `((:label "Taille"
                        :items ((:type chips :key size :value ,(car (assoc scale tadidy--sizes))
@@ -4409,7 +4420,8 @@ the palace has \"Décor de la pièce…\": see `tadidy--decor-panel'."
                  ('edit (tadidy--object-panel nil nil id))
                  ('done (tadidy--done id))
                  ('delete (tadidy--delete id))
-                 ('decor (tadidy--decor-panel room)))))))))))
+                 ('decor (tadidy--decor-panel room))
+                 ('forget (tadidy--world-forget (plist-get item :world-file) (plist-get item :title))))))))))))
 
 ;;;;; Verbs
 
@@ -4473,12 +4485,14 @@ entry for `tadidy-undo' (see `tadidy--undo-steps'), and show LABEL in a
 toast with the button Annuler.  FN can set `tadidy--undo-extra'.  In
 `tadidy--grouped', only call FN, save and keep the subtree.  WHOLE
 non-nil keeps the whole buffer in place of the subtree: for a verb
-that changes two subtrees, or that adds text after the last one."
+that changes two subtrees, or that adds text after the last one.  A
+MARKER before the first heading (the room of a world) keeps the whole
+buffer too."
   (let* ((buf (marker-buffer marker))
          (modified (buffer-modified-p buf))
          (tadidy--undo-extra nil)
          (region (org-with-point-at marker
-                   (if whole
+                   (if (or whole (org-before-first-heading-p))
                        (cons (copy-marker (point-min)) (copy-marker (point-max) t))
                      (tadidy--subtree-region))))
          (before (tadidy--region-text region)))
@@ -9622,6 +9636,26 @@ of its #+TADIDY_ROOM, or nil.  SECRET is non-nil with #+TADIDY_SECRET."
                    (and (re-search-forward "^#\\+TADIDY_SECRET:[ \t]*\\(.*\\)$" nil t)
                         (tadidy--secret-value (match-string 1))))))))
 
+(defun tadidy--room-place (file title kind &rest more)
+  "Return the place of the room FILE with TITLE and KIND, with the keys MORE.
+KIND is the kind of `tadidy--room-info'.  No KIND gives a palace.  A
+world (KIND `world', or a file of the list :worlds of the state, see
+`tadidy--world-file-p') is a palace with :world t: see
+`tadidy--palace-rooms'."
+  (let ((world (or (eq kind 'world) (tadidy--world-file-p file))))
+    (append (list :kind (if (or world (not kind)) 'palace kind) :source file :title title)
+            (and world '(:world t))
+            more)))
+
+(defun tadidy--world-file-p (file)
+  "Return non-nil when FILE is in the list :worlds of `tadidy--state-file'."
+  (member (expand-file-name file) (mapcar #'expand-file-name (plist-get (tadidy--state) :worlds))))
+
+(defun tadidy--worlds ()
+  "Return the files of the list :worlds of the state that exist.
+The names are absolute."
+  (seq-filter #'file-exists-p (mapcar #'expand-file-name (plist-get (tadidy--state) :worlds))))
+
 (defun tadidy--room-file (path marker)
   "Return the file of the property TADIDY_ROOM PATH of the entry at MARKER.
 PATH is relative to the directory of the file of the entry when that
@@ -9688,22 +9722,30 @@ the player goes through it, see `tadidy--pass'."
 The sewer is a corridor of arches of 600 units, 1.5 times as wide as
 the view at least.  The doors stand at the center of the arches, from
 the second arch.  The rooms are the Org files of
-`tadidy-rooms-directory'.  A secret room (#+TADIDY_SECRET) has a crack
-in the wall, hidden until the player finds it: it opens the cave.  The
-last door makes a new room: see `tadidy--new-room-panel'."
+`tadidy-rooms-directory', then the files of the list :worlds of the
+state (see `tadidy--worlds') that are not in this directory.  The
+door of a file of :worlds has :world-file: its menu can remove it from
+the list, see `tadidy--place-item-menu'.  A secret room
+\(#+TADIDY_SECRET) has a crack in the wall, hidden until the player
+finds it: it opens the cave.  The last door makes a new room: see
+`tadidy--new-room-panel'."
   (let* ((x 900)
          (w (car (tadidy--room-size 'sewer-door)))
-         (items (list (tadidy--exit-item 40))))
-    (dolist (file (tadidy--room-files))
+         (items (list (tadidy--exit-item 40)))
+         (rooms (tadidy--room-files))
+         (worlds (tadidy--worlds)))
+    (dolist (file (append rooms (seq-remove (lambda (f) (member f rooms)) worlds)))
       (pcase-let ((`(,title ,kind ,secret) (tadidy--room-info file)))
-        (push (if secret
-                  ;; A crack in the wall, hidden until the player finds it.
-                  (tadidy--room-item 'sewer-crack (- x (/ w 2)) 0 :title title :subtitle "Fissure"
-                                     :secret (abbreviate-file-name file)
-                                     :up (list :kind (or kind 'palace) :source file :title title
-                                               :look 'cave))
-                (tadidy--room-item 'sewer-door (- x (/ w 2)) 0 :title title :subtitle "Salle"
-                                   :up (list :kind (or kind 'palace) :source file :title title)))
+        (push (append
+               (if secret
+                   ;; A crack in the wall, hidden until the player finds it.
+                   (tadidy--room-item 'sewer-crack (- x (/ w 2)) 0 :title title :subtitle "Fissure"
+                                      :secret (abbreviate-file-name file)
+                                      :up (tadidy--room-place file title kind :look 'cave))
+                 (let ((up (tadidy--room-place file title kind)))
+                   (tadidy--room-item 'sewer-door (- x (/ w 2)) 0 :title title
+                                      :subtitle (if (plist-get up :world) "Monde" "Salle") :up up)))
+               (and (member file worlds) (list :world-file file)))
               items)
         (setq x (+ x 600))))
     (push (tadidy--room-item 'sewer-door (- x (/ w 2)) 0 :title "Nouvelle salle…" :subtitle "Créer une salle"
@@ -10479,8 +10521,8 @@ the entry, in the decor of the cave.  Its :secret is the key of
                  :secret (format "%s::%s" (abbreviate-file-name (or (buffer-file-name (marker-buffer marker)) ""))
                                  (plist-get entry :title))
                  :down (if room
-                           (list :kind (or (nth 1 info) 'palace) :source file
-                                 :title (or (car info) (plist-get entry :title)) :look 'cave)
+                           (tadidy--room-place file (or (car info) (plist-get entry :title)) (nth 1 info)
+                                               :look 'cave)
                          (list :kind 'workshop :source marker :title (plist-get entry :title) :look 'cave)))))
      (unless ground
        ;; The viewBox of `room-hatch-slit' is 120 by 14.
@@ -10728,7 +10770,8 @@ FROM nil is the player.  THEN, a function or nil, runs in the place
 at the end of the pass.  See `tadidy--pass'.  The place keeps the
 player and the camera when it opens, for the exit.  A room of the
 property TADIDY_ROOM (kind `room') gets the kind of its file, `palace'
-by default, and the title of its file (see `tadidy--room-info').  A
+by default, and the title of its file (see `tadidy--room-info' and
+`tadidy--room-place').  A
 place of a kind that is not open yet (see `tadidy--place-open-p'), or
 a room without its file, shows a toast; from the road, it opens the
 sewer."
@@ -10737,7 +10780,7 @@ sewer."
               (file (plist-get place :source))
               ((file-readable-p file)))
     (pcase-let ((`(,title ,kind) (tadidy--room-info file)))
-      (setq place (plist-put (plist-put (copy-sequence place) :kind (or kind 'palace)) :title title))))
+      (setq place (append (tadidy--room-place file title kind) place))))
   (if (not (tadidy--place-open-p place))
       (progn
         (unless tadidy--places
@@ -10907,13 +10950,18 @@ review of the palace, see `tadidy--revise-help-line'."
                                (tadidy--key 'tadidy-done) (tadidy--key 'tadidy-capture)))
             ('sewer (format "%s entrer · %s nouvelle salle · "
                             (tadidy--key 'tadidy-up) (tadidy--key 'tadidy-capture)))
+            ((and 'palace (guard (tadidy--in-world-p)))
+             (format "%s%s objet suivant, précédent · %s promenade · %s objet · glisser : placer · "
+                     (tadidy--key 'tadidy-next) (tadidy--key 'tadidy-previous)
+                     (tadidy--key 'tadidy-walk) (tadidy--key 'tadidy-capture)))
             ('palace (format "%s réviser · %s promenade · %s objet · glisser : placer · "
                              (tadidy--key 'tadidy-ritual) (tadidy--key 'tadidy-walk)
                              (tadidy--key 'tadidy-capture)))
             ('district (format "%s fait · %s entrée · glisser : changer l'état · "
                                (tadidy--key 'tadidy-done) (tadidy--key 'tadidy-capture))))
           (format "%s %s · %s sortir" (tadidy--key 'rary-activate)
-                  (if (tadidy--in-palace-p) "souvenir" "ouvrir") (tadidy--key 'tadidy-escape))))))
+                  (if (and (tadidy--in-palace-p) (not (tadidy--in-world-p))) "souvenir" "ouvrir")
+                  (tadidy--key 'tadidy-escape))))))
 
 ;;;;;; Ambient life of the places
 
@@ -11029,7 +11077,9 @@ The undo step keeps the subtree of the workshop entry."
 A floor goes one floor up or down, see `tadidy--reorder'.  An object
 goes before the object before it, or after the object after it, with
 `org-move-subtree-up' or `org-move-subtree-down': the walk of memory
-follows the order of the file.  Elsewhere, only tell it."
+follows the order of the file.  An object of a world moves among the
+headings of its level, with its subtree; without such a heading, a
+toast tells it.  Elsewhere, only tell it."
   (let* ((id (tadidy--selected-or-error))
          (item (tadidy--item id)))
     (cond ((plist-get item :floor)
@@ -11038,6 +11088,10 @@ follows the order of the file.  Elsewhere, only tell it."
                                          (plist-get tadidy--place-layout :items)))
                  (tadidy--reorder id target)
                (user-error (if up "Cet étage est en haut" "Cet étage est en bas")))))
+          ((and (plist-get item :object) (tadidy--in-world-p)
+                (not (org-with-point-at (plist-get item :marker)
+                       (if up (org-get-previous-sibling) (org-get-next-sibling)))))
+           (tadidy--toast (if up "Aucun objet de même niveau avant" "Aucun objet de même niveau après")))
           ((plist-get item :object)
            (unless (org-with-point-at (plist-get item :marker)
                      (if up (org-get-previous-sibling) (org-get-next-sibling)))
@@ -11073,6 +11127,9 @@ place of the new room.  See `tadidy--refile'."
          (rooms (and (plist-get item :object) (remove here (plist-get tadidy--place-layout :rooms)))))
     (cond ((not (plist-get item :object))
            (user-error "Seul un objet de palais change de pièce ici"))
+          ((tadidy--in-world-p)
+           (user-error "Un monde a un seul lieu : %s et %s changent l'ordre"
+                       (tadidy--key 'tadidy-move-up) (tadidy--key 'tadidy-move-down)))
           ((not rooms) (user-error "Le palais n'a pas d'autre pièce"))
           (t (tadidy--show-menu
               (list :title (format "Déplacer « %s »" (plist-get item :title))
@@ -11180,23 +11237,54 @@ The name of the file is NAME in lower case, with dashes."
   (when-let* ((base (tadidy--file-base name)))
     (expand-file-name (concat base ".org") tadidy-rooms-directory)))
 
-(defun tadidy--create-room (name kind &optional secret)
+(defun tadidy--create-room (name kind &optional secret template)
   "Make the Org file of the room NAME of KIND, and return the file.
-KIND is `palace' or `district'.  The file has #+TITLE, #+TADIDY_ROOM
-and, with SECRET non-nil, #+TADIDY_SECRET: t.  A palace has its first
-room: the room of the template « entree » (see `tadidy--room-templates'),
-else the heading \"* Entrée\".  Make the directory first.  The undo
-of Tadidy does not delete the file."
+KIND is `palace', `district' or `world'.  The file has #+TITLE,
+#+TADIDY_ROOM and, with SECRET non-nil, #+TADIDY_SECRET: t.  A palace
+has its first room: the room of the template « entree » (see
+`tadidy--room-templates'), else the heading \"* Entrée\".  A world has
+the headings of TEMPLATE, a key of `tadidy--world-templates': see
+`tadidy--world-text'.  Make the directory first.  The undo of Tadidy
+does not delete the file."
   (let ((file (tadidy--room-path name))
         (entree (assoc "entree" (tadidy--room-templates))))
     (make-directory (file-name-directory file) t)
     (with-temp-file file
       (insert (format "#+TITLE: %s\n#+TADIDY_ROOM: %s\n" name kind)
               (if secret "#+TADIDY_SECRET: t\n" "")
-              (if (eq kind 'palace)
-                  (concat (or (and entree (tadidy--template-room (nth 3 entree) (nth 1 entree))) "* Entrée") "\n")
-                "")))
+              (pcase kind
+                ('palace
+                 (concat (or (and entree (tadidy--template-room (nth 3 entree) (nth 1 entree))) "* Entrée") "\n"))
+                ('world (tadidy--world-text template))
+                (_ ""))))
     file))
+
+(defconst tadidy--world-templates
+  '((article "Article"
+             ("Accroche" home-boite-lettres) ("Problème" cave-rock) ("Idée" palace-floor-lamp)
+             ("Preuve" home-bibliotheque) ("Exemple" palace-obj-globe) ("Appel à l'action" palace-obj-cle))
+    (presentation "Présentation"
+                  ("Situation" home-fauteuil) ("Complication" cave-rock) ("Question" palace-obj-buste)
+                  ("Réponse" palace-floor-lamp))
+    (recit "Récit"
+           ("Avant" home-arbre) ("Déclencheur" home-boite-lettres) ("Épreuve" cave-rock)
+           ("Changement" home-balancoire) ("Après" home-banc))
+    (vide "Vide"))
+  "The templates of a new world: (KEY LABEL (TITLE ASSET) ...).
+LABEL is the label of its chip in the panel « Nouvelle salle ».  Each
+\(TITLE ASSET) is a heading of level 1, with a drawing of
+`tadidy--palace-catalogue' that stands on the floor: see
+`tadidy--world-text'.")
+
+(defun tadidy--world-text (template)
+  "Return the headings of the world TEMPLATE, a key of `tadidy--world-templates'.
+Each heading has its drawing in TADIDY_ASSET, and TADIDY_X and
+TADIDY_Y: on the floor, 250 units apart, from the left to the right in
+the order of the file."
+  (cl-loop for (title asset) in (cddr (assq template tadidy--world-templates))
+           for x from 250 by 250
+           concat (format "* %s\n:PROPERTIES:\n:TADIDY_X: %d\n:TADIDY_Y: 0\n:TADIDY_ASSET: %s\n:END:\n"
+                          title x asset)))
 
 (defun tadidy--note-found (key)
   "Put the secret way KEY in the list :found of `tadidy--state-file'.
@@ -11221,7 +11309,9 @@ ASSET is the drawing of its tile in the room panels.")
 
 (defun tadidy--new-room-panel (&optional minutes date)
   "Show the panel of a new room: its name, its kind, and the switch Salle secrète.
-The kinds are tiles: Palais de mémoire and Quartier de projet.  Créer
+The kinds are tiles: Palais de mémoire, Quartier de projet and Monde.
+With Monde, the chips Modèle give the headings of the world: see
+`tadidy--world-templates'.  Créer
 makes the Org file in `tadidy-rooms-directory' (see
 `tadidy--create-room'), then enters the new room at once, as its
 door in the sewer.  A secret room has a crack in the wall of the
@@ -11235,14 +11325,22 @@ the target of the entries is a file that Tadidy does not read, the
 panel of `tadidy--choose-target' comes first: Annuler there makes
 nothing."
   (let ((board (current-buffer)))
-    (cl-labels ((spec (name kind secret &optional error)
+    (cl-labels ((spec (name kind secret template &optional error)
                   (list :title "Nouvelle salle"
                         :width 480
                         :sections `((:items ((:type field :key name :label "Nom" :value ,name
                                               :placeholder "Projet Atlas" :submit t :error ,error)))
                                     (:label "Sorte"
                                      :items ((:type chips :key kind :value ,kind
-                                              :options ,(tadidy--room-tiles tadidy--room-kinds))))
+                                              :options ,(tadidy--room-tiles
+                                                         (append tadidy--room-kinds
+                                                                 '((world "Monde" palace-obj-globe)))))))
+                                    ,@(and (eq kind 'world)
+                                           `((:label "Modèle"
+                                              :items ((:type chips :key template :value ,template
+                                                       :options ,(mapcar (lambda (tpl)
+                                                                           (list :value (car tpl) :label (nth 1 tpl)))
+                                                                         tadidy--world-templates))))))
                                     (:items ((:type toggle :key secret :label "Salle secrète"
                                               :detail "Une fissure cachée dans le mur du souterrain"
                                               :value ,secret))))
@@ -11251,22 +11349,26 @@ nothing."
                         :footer (abbreviate-file-name tadidy-rooms-directory)
                         :focus 'name))
                 (answer (action values)
-                  (when (eq action 'create)
-                    (let* ((name (string-trim (or (alist-get 'name values) "")))
-                           (kind (or (alist-get 'kind values) 'palace))
-                           (secret (alist-get 'secret values))
-                           (file (tadidy--room-path name))
-                           (problem (cond ((not file) "Écrivez un nom")
-                                          ((file-exists-p file) "Une salle porte déjà ce nom"))))
-                      (cond (problem (rary-show-panel (spec name kind secret problem) #'answer))
-                            ((buffer-live-p board)
-                             (with-current-buffer board
-                               (if (and date (tadidy--target-unread-p))
-                                   ;; No room file without its entry.
-                                   (tadidy--choose-target (lambda () (make name kind secret)))
-                                 (make name kind secret))))))))
-                (make (name kind secret)
-                  (let ((file (tadidy--create-room name kind secret)))
+                  (let ((name (string-trim (or (alist-get 'name values) "")))
+                        (kind (or (alist-get 'kind values) 'palace))
+                        (secret (alist-get 'secret values))
+                        (template (or (alist-get 'template values) 'article)))
+                    (pcase action
+                      ;; The chips Modèle show with the kind Monde only.
+                      ('change (rary-panel-update (spec (or (alist-get 'name values) "") kind secret template)))
+                      ('create
+                       (let* ((file (tadidy--room-path name))
+                              (problem (cond ((not file) "Écrivez un nom")
+                                             ((file-exists-p file) "Une salle porte déjà ce nom"))))
+                         (cond (problem (rary-show-panel (spec name kind secret template problem) #'answer))
+                               ((buffer-live-p board)
+                                (with-current-buffer board
+                                  (if (and date (tadidy--target-unread-p))
+                                      ;; No room file without its entry.
+                                      (tadidy--choose-target (lambda () (make name kind secret template)))
+                                    (make name kind secret template))))))))))
+                (make (name kind secret template)
+                  (let ((file (tadidy--create-room name kind secret template)))
                     (when secret
                       (tadidy--note-found (abbreviate-file-name file)))
                     (if date
@@ -11280,7 +11382,7 @@ nothing."
                       (with-current-buffer board
                         (tadidy--enter (append (list :kind 'room :source file :title name)
                                                (and secret '(:look cave)))))))))
-      (rary-show-panel (spec "" 'palace nil) #'answer))))
+      (rary-show-panel (spec "" 'palace nil 'article) #'answer))))
 
 (defun tadidy--entry-room-spec (item kind values files &optional error)
   "Return the spec of the panel « Salle de l'entrée » of ITEM.
@@ -11453,10 +11555,15 @@ elements of an Org entry to the objects (see `tadidy--fill-panel'),
 palace of the day, in the state: see `tadidy--day-palace'.  The
 option `tadidy-day-palace' wins over it.  « Agrandir la pièce » makes
 the room at X, else the room of the player, wider by the width of the
-view: see `tadidy--room-wider'."
+view: see `tadidy--room-wider'.  A world (see `tadidy-world') has no
+Réviser, Nouvelle pièce, « Enregistrer comme modèle… », Changer
+l'ordre, « Remplir depuis Org… », « Vider les souvenirs » and « Palais
+du jour ».  The sewer has « Importer un Org… »: see
+`tadidy--world-import'."
   (let* ((board (current-buffer))
          (place (car tadidy--places))
          (kind (plist-get place :kind))
+         (world (plist-get place :world))
          (here (and (eq kind 'palace) (tadidy--palace-room-at (or x (tadidy-motion-state-x tadidy--body)))))
          (room (and (not (plist-get place :look)) here)))
     (tadidy--show-menu
@@ -11465,41 +11572,48 @@ view: see `tadidy--room-wider'."
            :sections `((:items ((:type choice :key do :radio nil :value nil
                                  :rows (,@(pcase kind
                                             ('workshop '((:value create :title "Nouvelle sous-tâche…")))
-                                            ('sewer '((:value create :title "Nouvelle salle…")))
-                                            ('palace `((:value revise :title "Réviser"
-                                                        :detail "Retrouver chaque souvenir caché"
-                                                        :badge ,(tadidy--key 'tadidy-ritual))
+                                            ('sewer '((:value create :title "Nouvelle salle…")
+                                                      (:value import :title "Importer un Org…"
+                                                       :detail "Ouvrir un fichier comme un monde")))
+                                            ('palace `(,@(unless world
+                                                           `((:value revise :title "Réviser"
+                                                              :detail "Retrouver chaque souvenir caché"
+                                                              :badge ,(tadidy--key 'tadidy-ritual))))
                                                        (:value walk :title "Promenade libre"
                                                         :detail "Tout est visible"
                                                         :badge ,(tadidy--key 'tadidy-walk))
                                                        (:value create :title "Nouvel objet…")
-                                                       (:value room :title "Nouvelle pièce…")
-                                                       ,@(and here `((:value template :title "Enregistrer comme modèle…"
-                                                                      :detail ,(nth 3 here))))
-                                                       ,@(and room '((:value decor :title "Décor de cette pièce…")))
-                                                       ,@(and here `((:value wider :title "Agrandir la pièce"
+                                                       ,@(unless world '((:value room :title "Nouvelle pièce…")))
+                                                       ,@(and here (not world)
+                                                              `((:value template :title "Enregistrer comme modèle…"
+                                                                 :detail ,(nth 3 here))))
+                                                       ,@(and room `((:value decor :title ,(if world "Décor du monde…"
+                                                                                             "Décor de cette pièce…"))))
+                                                       ,@(and here `((:value wider :title ,(if world "Agrandir le monde"
+                                                                                             "Agrandir la pièce")
                                                                       :detail ,(concat "+ un écran · " (nth 3 here)))))
                                                        (:value build :title ,(if tadidy--build-mode "Terminer la construction"
                                                                                "Construire")
                                                         :badge ,(tadidy--key 'tadidy-build))
-                                                       ,@(and tadidy--build-mode
+                                                       ,@(and tadidy--build-mode (not world)
                                                               '((:value reorder :title "Changer l'ordre"
                                                                  :detail "Cliquer les objets dans l'ordre")))
                                                        (:value thread :title "Fil rouge"
                                                         :detail ,(if (tadidy--thread-p) "Affiché" "Caché")
                                                         :badge ,(tadidy--key 'tadidy-thread))
-                                                       (:value fill :title "Remplir depuis Org…"
-                                                        :detail "Les éléments d'une entrée sur les objets")
-                                                       (:value clear :title "Vider les souvenirs"
-                                                        :disabled ,(not (seq-some (lambda (it) (plist-get it :memory))
-                                                                                  (plist-get tadidy--place-layout :items))))
-                                                       ,(let* ((day (or tadidy-day-palace (plist-get (tadidy--state) :day-palace)))
-                                                               (same (and day (file-equal-p day (plist-get place :source)))))
-                                                          `(:value day :title "Palais du jour"
-                                                            :detail ,(cond (same "Celui-ci")
-                                                                           (tadidy-day-palace "Réglé par tadidy-day-palace")
-                                                                           (t "Choisir celui-ci"))
-                                                            :disabled ,(or same tadidy-day-palace)))))
+                                                       ,@(unless world
+                                                           `((:value fill :title "Remplir depuis Org…"
+                                                              :detail "Les éléments d'une entrée sur les objets")
+                                                             (:value clear :title "Vider les souvenirs"
+                                                              :disabled ,(not (seq-some (lambda (it) (plist-get it :memory))
+                                                                                        (plist-get tadidy--place-layout :items))))
+                                                             ,(let* ((day (or tadidy-day-palace (plist-get (tadidy--state) :day-palace)))
+                                                                     (same (and day (file-equal-p day (plist-get place :source)))))
+                                                                `(:value day :title "Palais du jour"
+                                                                  :detail ,(cond (same "Celui-ci")
+                                                                                 (tadidy-day-palace "Réglé par tadidy-day-palace")
+                                                                                 (t "Choisir celui-ci"))
+                                                                  :disabled ,(or same tadidy-day-palace)))))))
                                             ('district '((:value create :title "Nouvelle entrée…"))))
                                         (:value leave :title "Sortir"
                                          :badge ,(tadidy--key 'tadidy-escape))))))))
@@ -11516,6 +11630,7 @@ view: see `tadidy--room-wider'."
              ('reorder (tadidy--reorder-start))
              ('thread (tadidy-thread))
              ('fill (tadidy--fill-panel))
+             ('import (tadidy--world-import))
              ('revise (tadidy-revise))
              ('walk (tadidy-walk))
              ('clear (tadidy--palace-clear (plist-get place :source)))
@@ -11546,6 +11661,93 @@ The change is one undo step with the toast LABEL: see
                          (insert "\n"))
                        (insert heading "\n"))
                      label t))
+
+;;;;;; Worlds
+
+;; A world is an Org file as one room of the palace: each heading, at
+;; any level, is an object, and the order of the file is the path.
+;; The file stays in its place: the list :worlds of the state keeps
+;; its name.  See `tadidy-world' and `tadidy--palace-rooms'.
+
+(defun tadidy--world-add (file)
+  "Put FILE in the list :worlds of `tadidy--state-file'.
+Write nothing when FILE is in the list.  Return the absolute name of
+FILE."
+  (unless (tadidy--world-file-p file)
+    (tadidy--state-put :worlds (append (plist-get (tadidy--state) :worlds)
+                                       (list (abbreviate-file-name (expand-file-name file))))))
+  (expand-file-name file))
+
+(defun tadidy--world-forget (file title)
+  "Remove FILE from the list :worlds of the state: the file stays.
+Show a toast with TITLE and draw the place again: the sewer loses the
+door of FILE."
+  (tadidy--state-put :worlds (seq-remove (lambda (f) (equal (expand-file-name f) (expand-file-name file)))
+                                         (plist-get (tadidy--state) :worlds)))
+  (tadidy--toast (concat "Monde retiré : " title))
+  (when tadidy--places
+    (tadidy--place-build t)))
+
+(defun tadidy--world-enter (file)
+  "Put FILE in the list :worlds, then enter it as a world.
+See `tadidy--world-add' and `tadidy--enter'."
+  (tadidy--enter (list :kind 'room :source (tadidy--world-add file))))
+
+(defun tadidy--world-import ()
+  "Read an Org file, then enter it as a world: see `tadidy--world-enter'."
+  (tadidy--world-enter (read-file-name "Importer un Org : " nil nil t)))
+
+(defun tadidy--world-ids ()
+  "Return the node IDs of the objects of the world, in the order of the file."
+  (delq nil (mapcar (lambda (it) (and (plist-get it :object) (tadidy--marker-id (plist-get it :marker))))
+                    (plist-get tadidy--place-layout :items))))
+
+(defun tadidy--world-open (id)
+  "Open the section of the object of item ID in an Org window beside the game.
+The window shows an indirect buffer of the file of the world, narrowed
+to the subtree of the object, at the right of the game, and gets the
+focus.  Each file has one such buffer: the next object takes it.  A
+change in it draws the world again: see `tadidy--source-changed'.
+Return the buffer."
+  (let* ((marker (plist-get (tadidy--item id) :marker))
+         (base (marker-buffer marker))
+         (name (concat (buffer-name base) " · section"))
+         (old (get-buffer name))
+         (buf (if (and old (eq (buffer-base-buffer old) base))
+                  old
+                (make-indirect-buffer base (generate-new-buffer-name name) t))))
+    (with-current-buffer buf
+      (widen)
+      (goto-char marker)
+      (org-narrow-to-subtree)
+      ;; The drawers keep the place of the objects: hide them for the text.
+      (org-fold-hide-drawer-all)
+      ;; The hooks of the base buffer do not run for a change here.
+      (dolist (hook tadidy--watch-hooks)
+        (add-hook hook #'tadidy--source-changed nil t)))
+    (when-let* ((win (display-buffer buf '(display-buffer-in-direction (direction . right)
+                                                                       (window-width . 0.4)))))
+      (select-window win))
+    buf))
+
+;;;###autoload
+(defun tadidy-world (file)
+  "Open the Org FILE as a world: one room where each heading is an object.
+Interactively, FILE is the file of the current Org buffer, else a file
+that you choose.  The file stays in its place: its name goes in the
+list :worlds of `tadidy--state-file', and the sewer shows its door.
+Nothing is written in FILE.  The agenda files are not necessary.  Show
+the game as `tadidy' does, then enter the world: its exit goes back to
+the road.  Return the game buffer."
+  (interactive (list (if (and (derived-mode-p 'org-mode) buffer-file-name)
+                         buffer-file-name
+                       (read-file-name "Monde (fichier Org) : " nil nil t))))
+  (let ((buf (tadidy--board)))
+    (with-current-buffer buf
+      (tadidy--to-road)
+      (tadidy-goto (calendar-current-date))
+      (tadidy--world-enter file))
+    buf))
 
 ;;;;;; Memory palace
 
@@ -11687,7 +11889,7 @@ The planning line, the properties and the drawers do not count."
            (re-search-forward "^[ \t]*\\([^ \t\n].*?\\)[ \t]*$" end t)
            (org-link-display-format (match-string-no-properties 1))))))
 
-(defun tadidy--palace-rooms (buf)
+(defun tadidy--palace-rooms (buf &optional world)
   "Return the rooms of the palace in the Org buffer BUF, in the order of the file.
 A room is a plist (:marker MARKER :title TITLE :objects OBJECTS
 :decor DECOR :background FILE :color COLOR :width WIDTH), with DECOR,
@@ -11703,32 +11905,46 @@ landmark: a step of the path.
 The memory is a plist (:marker MARKER :title TITLE :image FILE :note
 NOTE): FILE is the absolute name of its property TADIDY_IMAGE, or nil,
 and NOTE the first line of its body, or nil.  The other subheadings
-do not count."
+do not count.
+WORLD, a string or nil, is the title of a world: then the file is one
+room with this title.  Its marker is the start of the buffer, so its
+properties are in the property drawer of the file, before the first
+heading.  Each heading, at any level, is an object of the room, in
+the order of the file, with no memory.  Its :subtitle is the first
+line of its section (the body up to the next heading), else
+« Section vide ».  A world that starts with a heading has no file
+drawer: its room has no properties, see `tadidy--room-prop'."
   (with-current-buffer buf
     (org-with-wide-buffer
      (goto-char (point-min))
-     (let (rooms)
-       (while (re-search-forward "^\\(\\*\\*?\\) " nil t)
+     (let* (rooms
+            (bare (and world (org-at-heading-p)))
+            (get (lambda (property) (unless bare (org-entry-get nil property))))
+            (room (lambda (title)
+                    (pcase-let ((`(,decor ,file ,color) (tadidy--palace-room-decor (funcall get "TADIDY_DECOR")
+                                                                                    (funcall get "TADIDY_BACKGROUND")
+                                                                                    (length rooms)
+                                                                                    (funcall get "TADIDY_COLOR"))))
+                      (push (list :marker (point-marker) :title title
+                                  :objects nil :decor decor :background file :color color
+                                  :width (when-let* ((w (funcall get "TADIDY_WIDTH")))
+                                           (and (> (string-to-number w) 0) (string-to-number w))))
+                            rooms)))))
+       (when world
+         (funcall room world))
+       (while (re-search-forward (if world "^\\(\\*+\\) " "^\\(\\*\\*?\\) ") nil t)
          (goto-char (match-beginning 0))
-         (if (= 1 (length (match-string 1)))
-             (pcase-let ((`(,decor ,file ,color) (tadidy--palace-room-decor (org-entry-get nil "TADIDY_DECOR")
-                                                                             (org-entry-get nil "TADIDY_BACKGROUND")
-                                                                             (length rooms)
-                                                                             (org-entry-get nil "TADIDY_COLOR"))))
-               (push (list :marker (point-marker)
-                           :title (substring-no-properties (org-link-display-format (org-get-heading t t t t)))
-                           :objects nil :decor decor :background file :color color
-                           :width (when-let* ((w (org-entry-get nil "TADIDY_WIDTH")))
-                                    (and (> (string-to-number w) 0) (string-to-number w))))
-                     rooms))
+         (if (and (not world) (= 1 (length (match-string 1))))
+             (funcall room (substring-no-properties (org-link-display-format (org-get-heading t t t t))))
            (when rooms
              (let ((x (org-entry-get nil "TADIDY_X"))
                    (y (org-entry-get nil "TADIDY_Y")))
                ;; Its subheadings are its memory, not a workshop.
                (push (append (plist-put (tadidy--entry-here nil nil (org-get-todo-state) nil 'sky) :inner nil)
                              (list :at (and x y (cons (string-to-number x) (min 0 (string-to-number y))))
-                                   :subtitle (or (tadidy--first-line) "Objet")
-                                   :memory (save-excursion (and (org-goto-first-child) (tadidy--memory-here)))))
+                                   :subtitle (or (tadidy--first-line) (if world "Section vide" "Objet"))
+                                   :memory (and (not world)
+                                                (save-excursion (and (org-goto-first-child) (tadidy--memory-here))))))
                      (plist-get (car rooms) :objects)))))
          (forward-line 1))
        (nreverse (mapcar (lambda (r) (plist-put r :objects (nreverse (plist-get r :objects)))) rooms))))))
@@ -11773,7 +11989,9 @@ See `tadidy--palace-hangers'."
 The exit (the door `palace-exit'), then the rooms from the left to the
 right, with an arch between two rooms.  A room has a sign with its
 title on the wall, and the number of its objects and of its
-memories.  An object with :at has its place: X is its center from the
+memories.  A world (:world in PLACE) has one room, see
+`tadidy--palace-rooms', and its sign gives the number of its objects
+only.  An object with :at has its place: X is its center from the
 left of its room, Y its bottom, and `tadidy--palace-hold' gives its
 :hang and its bottom for its drawing.  An object without :at stands
 on the floor at the next free place of its room,
@@ -11791,12 +12009,13 @@ is as wide as the view at least.  The layout also has :rooms
 :decor, the :background and the :color of `tadidy--palace-rooms'."
   (when-let* ((buf (tadidy--room-buffer (plist-get place :source))))
     (let* ((secret (plist-get place :look))
+           (world (and (plist-get place :world) (plist-get place :title)))
            (arch (car (tadidy--room-size 'palace-arch)))
            (slot (lambda (i) (+ 150 (* tadidy--palace-slot i))))
            (x 160)
            (items (list (tadidy--exit-item 40 'palace-exit)))
            platforms rooms)
-      (dolist (room (tadidy--palace-rooms buf))
+      (dolist (room (tadidy--palace-rooms buf world))
         (let* ((objects (plist-get room :objects))
                (free (seq-filter (lambda (o) (plist-get o :at)) objects))
                (taken (lambda (cx) (seq-some (lambda (o) (< (abs (- (car (plist-get o :at)) cx)) 60)) free)))
@@ -11807,8 +12026,10 @@ is as wide as the view at least.  The layout also has :rooms
           (let ((n (length objects))
                 (m (seq-count (lambda (o) (plist-get o :memory)) objects)))
             (push (tadidy--room-item 'room-sign (+ x 40) -500 :title (plist-get room :title)
-                                      :subtitle (format "Pièce · %d objet%s · %d souvenir%s"
-                                                        n (if (> n 1) "s" "") m (if (> m 1) "s" "")))
+                                      :subtitle (if world
+                                                    (format "Monde · %d objet%s" n (if (> n 1) "s" ""))
+                                                  (format "Pièce · %d objet%s · %d souvenir%s"
+                                                          n (if (> n 1) "s" "") m (if (> m 1) "s" ""))))
                   items))
           ;; First the places and the tops of the drawings, then the holds.
           (dolist (o objects)
@@ -12407,15 +12628,19 @@ The order is the order of the file.  The camera stops
 `tadidy--palace-tour-stop' seconds on each object and shows its
 popover: its number, its title and its memory (see `tadidy--popover').
 This is the free walk: all shows.  An object without a memory is not
-a stop.  Any key stops the walk.  See `tadidy--review-run'."
-  (let ((stops (delq nil (mapcar (lambda (it)
-                                   (when-let* (((tadidy--palace-object-p it))
-                                               ((plist-get it :memory))
-                                               (id (tadidy--marker-id (plist-get it :marker))))
-                                     (cons (+ (plist-get it :x) (/ (plist-get it :w) 2.0)) id)))
-                                 (plist-get tadidy--place-layout :items)))))
+a stop.  In a world, each object is a stop, in the order of the file:
+see `tadidy--world-ids'.  Any key stops the walk.  See
+`tadidy--review-run'."
+  (let ((stops (if (tadidy--in-world-p)
+                   (mapcar (lambda (id) (cons (tadidy--node-cx id) id)) (tadidy--world-ids))
+                 (delq nil (mapcar (lambda (it)
+                                     (when-let* (((tadidy--palace-object-p it))
+                                                 ((plist-get it :memory))
+                                                 (id (tadidy--marker-id (plist-get it :marker))))
+                                       (cons (+ (plist-get it :x) (/ (plist-get it :w) 2.0)) id)))
+                                   (plist-get tadidy--place-layout :items))))))
     (if (not stops)
-        (message "Aucun souvenir dans le palais")
+        (message (if (tadidy--in-world-p) "Aucun objet dans ce monde" "Aucun souvenir dans le palais"))
       (tadidy--review-run (tadidy-motion-state-x tadidy--body) (car (car (last stops)))
                           tadidy--palace-tour-speed tadidy--palace-tour-stop stops))))
 
@@ -12563,6 +12788,8 @@ at X, and its x stays in the room.  Its y gets the hold of
 `tadidy--palace-hold' for its height and its drawing; in a secret
 palace, it is 0.  Its heading goes after the last object of its
 room that is at its left: the path goes from the left to the right.
+In a world, it goes after the object with the largest x at its left,
+at the level of that object: see `tadidy--add-object'.
 See `tadidy--add-object' for NOTE, KIND, SCALE and LABEL."
   (pcase-let* ((`(,rx0 ,rx1 ,marker) (tadidy--palace-room-at x))
                (rx (round (max 40 (min (- rx1 rx0 40) (- x rx0)))))
@@ -12574,42 +12801,52 @@ See `tadidy--add-object' for NOTE, KIND, SCALE and LABEL."
                       0
                     (cdr (tadidy--palace-hold tadidy--world (+ rx0 rx) y h
                                               (plist-get tadidy--place-layout :ceiling) asset))))
-               (after (plist-get (car (last (seq-filter
-                                              (lambda (it)
-                                                (let ((cx (+ (plist-get it :x) (/ (plist-get it :w) 2.0))))
-                                                  (and (plist-get it :object) (< rx0 cx rx1) (< cx (+ rx0 rx)))))
-                                              (plist-get tadidy--place-layout :items))))
-                                 :marker)))
+               (cx (lambda (it) (+ (plist-get it :x) (/ (plist-get it :w) 2.0))))
+               (left (seq-filter (lambda (it)
+                                   (let ((cx (funcall cx it)))
+                                     (and (plist-get it :object) (< rx0 cx rx1) (< cx (+ rx0 rx)))))
+                                 (plist-get tadidy--place-layout :items)))
+               (after (plist-get (car (last (if (tadidy--in-world-p) (sort left :key cx) left))) :marker)))
     (tadidy--add-object marker rx (round y) title note kind scale after label)))
 
 (defun tadidy--add-object (marker x y title &optional note kind scale after label)
   "Add the object TITLE at X, Y in the room at MARKER.
 Its heading goes after the subtree of the object at AFTER, a marker,
-else it is the first subheading of the room.  X and Y go in the
+at the level of that object.  Else it is the first subheading of the
+room; in a world, a heading of level 1 before the first heading, and
+the undo step keeps the whole buffer.  X and Y go in the
 properties TADIDY_X and TADIDY_Y.  NOTE is the first line of its body,
 KIND its drawing for `tadidy--put-image' and SCALE its size for
 `tadidy--put-scale'.  Nil gives nothing.  One undo step, with the
 toast LABEL, \"Objet créé : TITLE\" by default."
-  (tadidy--change-at marker
-                     (lambda ()
-                       (let ((end (save-excursion (org-end-of-subtree t t) (point))))
-                         (if after
-                             (progn (goto-char after)
-                                    (org-end-of-subtree t t))
-                           (outline-next-heading)
-                           (goto-char (min (point) end))))
-                       (unless (bolp)
-                         (insert "\n"))
-                       (insert "** " title "\n")
-                       (forward-line -1)
-                       (org-entry-put nil "TADIDY_X" (number-to-string x))
-                       (org-entry-put nil "TADIDY_Y" (number-to-string y))
-                       (when kind
-                         (tadidy--put-image kind))
-                       (when (and scale (/= scale 1.0))
-                         (tadidy--put-scale scale))
-                       (tadidy--put-first-line note))
-                     (or label (concat "Objet créé : " title))))
+  (let ((world (tadidy--in-world-p)))
+    (tadidy--change-at
+     marker
+     (lambda ()
+       (let ((level (cond (after (save-excursion (goto-char after) (org-outline-level)))
+                          (world 1)
+                          (t 2))))
+         (cond (after (goto-char after)
+                      (org-end-of-subtree t t))
+               (world (goto-char (point-min))
+                      (unless (org-at-heading-p)
+                        (outline-next-heading)))
+               (t (let ((end (save-excursion (org-end-of-subtree t t) (point))))
+                    (outline-next-heading)
+                    (goto-char (min (point) end)))))
+         (unless (bolp)
+           (insert "\n"))
+         (insert (make-string level ?*) " " title "\n"))
+       (forward-line -1)
+       (org-entry-put nil "TADIDY_X" (number-to-string x))
+       (org-entry-put nil "TADIDY_Y" (number-to-string y))
+       (when kind
+         (tadidy--put-image kind))
+       (when (and scale (/= scale 1.0))
+         (tadidy--put-scale scale))
+       (tadidy--put-first-line note))
+     (or label (concat "Objet créé : " title))
+     world)))
 
 (defun tadidy--put-first-line (text)
   "Give the heading at point the first line TEXT in its body.
@@ -12833,6 +13070,42 @@ The toast says « Modèle enregistré : TITLE »."
            (with-current-buffer board
              (funcall write))))))))
 
+(defun tadidy--room-prop (marker property)
+  "Return the PROPERTY of the room of the palace at MARKER, or nil.
+The room of a world has its properties in the property drawer of the
+file only: a world that starts with a heading has none.  The heading
+of its first object does not count."
+  (unless (and (tadidy--in-world-p) (org-with-point-at marker (org-at-heading-p)))
+    (org-entry-get marker property)))
+
+(defun tadidy--room-change (marker fn label)
+  "Call FN at the room of the palace at MARKER, in one undo step.
+LABEL is the text of the toast, see `tadidy--change-at'.  In a
+world, FN writes the property drawer of the file, before the first
+heading: when the buffer starts with a heading, an empty line goes
+first, in the same undo step.  When FN writes no drawer, the empty
+line goes away."
+  (if (not (tadidy--in-world-p))
+      (tadidy--change-at marker fn label)
+    (tadidy--change-at marker
+                       (lambda ()
+                         (goto-char (point-min))
+                         (let ((added (org-at-heading-p)))
+                           (when added
+                             (insert "\n")
+                             (goto-char (point-min)))
+                           (funcall fn)
+                           (goto-char (point-min))
+                           (when (and added (looking-at "\n\\*+ "))
+                             (delete-char 1))))
+                       label t)))
+
+(defun tadidy--room-noun (palace world)
+  "Return the text WORLD in a world, else the text PALACE.
+The labels of a room of the palace say « pièce »: a world is not a
+room of a house."
+  (if (tadidy--in-world-p) world palace))
+
 (defun tadidy--set-decor (marker title decor &optional color)
   "Give the room TITLE of the palace at MARKER the decor DECOR, in one undo step.
 DECOR is a key of `tadidy--palace-decors', (image FILE) for an image
@@ -12840,9 +13113,10 @@ file, or `default'.  It goes in the properties TADIDY_DECOR and
 TADIDY_BACKGROUND of the heading of the room: `default' removes the
 two.  COLOR, a string or nil, goes in the property TADIDY_COLOR for
 the decor `vide'; other decors and nil remove it.  The toast says
-\"Décor changé : TITLE\"."
+\"Décor changé : TITLE\".  In a world, the properties go in the
+property drawer of the file: see `tadidy--room-change'."
   (let ((file (pcase decor (`(image ,file) (abbreviate-file-name file)))))
-    (tadidy--change-at marker
+    (tadidy--room-change marker
                        (lambda ()
                          (tadidy--put-property "TADIDY_DECOR" (cond (file "image")
                                                                     ((eq decor 'default) nil)
@@ -12906,7 +13180,7 @@ and the color of the room when it is not in the list.  Appliquer
                              :image (funcall thumb (car (tadidy--palace-room-decor nil nil rank))))))))
     (cl-labels
         ((spec ()
-           (list :title "Décor de la pièce"
+           (list :title (tadidy--room-noun "Décor de la pièce" "Décor du monde")
                  :subtitle title
                  :width 600
                  :sections `((:items ((:type chips :key decor :value ,value :options ,options)
@@ -12954,8 +13228,12 @@ does not hide a tile.")
   "Colors of the red thread and of the numbers: (LIGHT . DARK).")
 
 (defun tadidy--in-palace-p ()
-  "Return non-nil when the current place is a memory palace."
+  "Return non-nil when the current place is a memory palace, or a world."
   (eq 'palace (plist-get (car tadidy--places) :kind)))
+
+(defun tadidy--in-world-p ()
+  "Return non-nil when the current place is a world: see `tadidy-world'."
+  (plist-get (car tadidy--places) :world))
 
 (defun tadidy--building-p ()
   "Return non-nil when the mode Construire is on in the palace."
@@ -13024,7 +13302,7 @@ TADIDY_TEMPLATE, without accents (see `tadidy--room-templates'), else
 « Palais »."
   (or tadidy--category
       (when-let* ((room (and tadidy--body (tadidy--palace-room-at (tadidy-motion-state-x tadidy--body))))
-                  (template (org-entry-get (nth 2 room) "TADIDY_TEMPLATE")))
+                  (template (tadidy--room-prop (nth 2 room) "TADIDY_TEMPLATE")))
         (car (seq-find (lambda (category)
                          (equal (string-trim template)
                                 (replace-regexp-in-string
@@ -13064,7 +13342,8 @@ is the image of the tile in the theme of now, or nil."
             tiles
             (list (list "Importer une image…" 'import (tadidy-asset-file 'tile-import dark))
                   nil
-                  (list "Fond de la pièce…" 'background (tadidy-asset-file 'tile-background dark))))))
+                  (list (tadidy--room-noun "Fond de la pièce…" "Fond du monde…") 'background
+                        (tadidy-asset-file 'tile-background dark))))))
 
 (defun tadidy--category-menu ()
   "Show the menu of the categories of the tile bar.
@@ -13147,13 +13426,16 @@ PX, PY is the canvas pixel of the pointer.  This is in
       (setq tadidy--tile-shown tile)
       (when tile
         (message "%s" (pcase (nth 1 tile)
-                        ('background "Fond de la pièce… : Met une image sur tout le mur de la pièce")
+                        ('background (tadidy--room-noun "Fond de la pièce… : Met une image sur tout le mur de la pièce"
+                                                        "Fond du monde… : Met une image sur tout le mur du monde"))
                         ('import "Importer une image… : une image de votre disque, posée comme objet")
                         ('category (concat (car tile) " : clic pour choisir une autre catégorie"))
                         (`(,label ,_ ,place . ,_)
-                         (concat label " : clic, puis clic dans la pièce pour le poser"
+                         (concat label (tadidy--room-noun " : clic, puis clic dans la pièce pour le poser"
+                                                          " : clic, puis clic dans le monde pour le poser")
                                  (pcase place ('floor " · au sol") ('wall " · au mur") ('ceiling " · au plafond"))))
-                        (_ (concat (car tile) " : clic, puis clic dans la pièce pour le poser"))))))))
+                        (_ (concat (car tile) (tadidy--room-noun " : clic, puis clic dans la pièce pour le poser"
+                                                                 " : clic, puis clic dans le monde pour le poser")))))))))
 
 (defun tadidy--tile-press (tile)
   "Take a click on TILE of the tile bar.
@@ -13187,7 +13469,7 @@ there as an object: see `tadidy--stamp-at'."
          (label (file-name-base copy)))
     (setq tadidy--tile (list label (list 'image copy) copy))
     (tadidy--set-hud)
-    (message "Image importée : %s · clic dans la pièce pour la poser" label)))
+    (message "Image importée : %s · clic dans %s pour la poser" label (tadidy--room-noun "la pièce" "le monde"))))
 
 (defun tadidy--build-click (event)
   "Take the mouse press EVENT in the mode Construire, and return non-nil.
@@ -13247,15 +13529,19 @@ palace keeps the decor of the cave."
                  (`(,_ ,_ ,marker ,title ,decor) (or (tadidy--palace-room-at (tadidy-motion-state-x tadidy--body))
                                                      (user-error "Ce palais n'a pas de pièce")))
                  (read (lambda ()
-                         (let ((file (tadidy--read-image (format "Fond de la pièce « %s » " title) t)))
+                         (let ((file (tadidy--read-image (format "%s « %s » " (tadidy--room-noun "Fond de la pièce"
+                                                                                                  "Fond du monde")
+                                                                 title)
+                                                         t)))
                            (tadidy--set-decor marker title (list 'image (tadidy--copy-image file)))))))
       (if (not (eq decor 'image))
           (funcall read)
         (rary-show-panel
-         (list :title "Fond de la pièce"
+         (list :title (tadidy--room-noun "Fond de la pièce" "Fond du monde")
                :subtitle title
                :width 420
-               :sections '((:items ((:type text :text "Une image couvre tout le mur de cette pièce."))))
+               :sections `((:items ((:type text :text ,(tadidy--room-noun "Une image couvre tout le mur de cette pièce."
+                                                                           "Une image couvre tout le mur de ce monde.")))))
                :buttons '((:key remove :label "Retirer le fond")
                           (:key back :label "Annuler" :hint "Échap")
                           (:key pick :label "Changer l'image…" :hint "RET" :primary t)))
@@ -13277,14 +13563,19 @@ palace keeps the decor of the cave."
 ROOM is (X0 X1 MARKER TITLE ...) of `tadidy--palace-layout'.  WIDTH
 goes in the property TADIDY_WIDTH of the heading of the room; nil
 removes it.  The toast says « Pièce agrandie : TITLE », or « Pièce
-réduite : TITLE ».  Without a change, write nothing and draw the palace
-again."
+réduite : TITLE »; « Monde agrandi », « Monde réduit » in a world,
+where the width goes in the property drawer of the file (see
+`tadidy--room-change').  Without a change, write nothing and draw the
+palace again."
   (pcase-let* ((`(,x0 ,x1 ,marker ,title) room)
                (value (and width (number-to-string (round width)))))
-    (if (equal value (org-with-point-at marker (org-entry-get nil "TADIDY_WIDTH")))
+    (if (equal value (tadidy--room-prop marker "TADIDY_WIDTH"))
         (tadidy--palace-redraw)
-      (tadidy--change-at marker (lambda () (tadidy--put-property "TADIDY_WIDTH" value))
-                         (concat (if (> (or width 0) (- x1 x0)) "Pièce agrandie : " "Pièce réduite : ") title)))))
+      (tadidy--room-change marker (lambda () (tadidy--put-property "TADIDY_WIDTH" value))
+                           (concat (if (> (or width 0) (- x1 x0))
+                                       (tadidy--room-noun "Pièce agrandie : " "Monde agrandi : ")
+                                     (tadidy--room-noun "Pièce réduite : " "Monde réduit : "))
+                                   title)))))
 
 (defun tadidy--room-wider (room)
   "Make ROOM of the palace wider by the width of the view.
@@ -13328,8 +13619,8 @@ changes nothing."
   (if tadidy--reorder
       (format "clic sur les objets dans l'ordre du chemin · RET ou %s : fin" (tadidy--key 'tadidy-escape))
     (concat (and tadidy--tile (format "Tampon : %s · " (car tadidy--tile)))
-            (format "clic sur une tuile, puis dans la pièce : poser · glisser : déplacer · poignée : largeur · %s : retirer · %s : fin"
-                    (tadidy--key 'tadidy-delete) (tadidy--key 'tadidy-escape)))))
+            (format "clic sur une tuile, puis dans %s : poser · glisser : déplacer · poignée : largeur · %s : retirer · %s : fin"
+                    (tadidy--room-noun "la pièce" "le monde") (tadidy--key 'tadidy-delete) (tadidy--key 'tadidy-escape)))))
 
 (defun tadidy--build-escape ()
   "End the order of the path, else disarm the tile, else end the mode Construire."
@@ -13425,6 +13716,8 @@ ITEMS are the items of the layout; the node of item N is PREFIX
 followed by N.  The path goes through the landmarks (the objects with
 a memory) in the order of the file: the number of a landmark is its
 rank among them, from 1.  An object without a memory has no number.
+In a world, the path goes through all the objects, in the order of
+the file.
 While the user gives a new order (see `tadidy--reorder'), the path
 has only the objects of the clicks, in their order, with or without
 a memory.  A number is a
@@ -13442,7 +13735,9 @@ Construire always."
          (path (if tadidy--reorder
                    (delq nil (mapcar (lambda (m) (seq-find (lambda (o) (equal m (plist-get (cdr o) :marker))) objects))
                                      (cdr tadidy--reorder)))
-                 (seq-filter (lambda (o) (plist-get (cdr o) :memory)) objects)))
+                 (if (tadidy--in-world-p)
+                     objects
+                   (seq-filter (lambda (o) (plist-get (cdr o) :memory)) objects))))
          (thread (tadidy--thread-p))
          (color (if dark (cdr tadidy--thread-colors) (car tadidy--thread-colors))))
     (cons (and (or thread (tadidy--building-p))
@@ -13568,8 +13863,9 @@ An object stays in its room, with its subtree."
 ;; landmark, a step of the path.  See `tadidy--palace-rooms'.
 
 (defun tadidy--palace-object-p (item)
-  "Return non-nil when ITEM is an object of the palace: an image put in a room."
-  (and (plist-get item :object) (tadidy--in-palace-p)))
+  "Return non-nil when ITEM is an object of the palace: an image put in a room.
+An object of a world is not: it has no memory."
+  (and (plist-get item :object) (tadidy--in-palace-p) (not (tadidy--in-world-p))))
 
 (defun tadidy--object-title (item)
   "Return the title of the object ITEM of the palace for a popover or a panel.
@@ -13989,6 +14285,8 @@ and the date of the next review, written in Org: see
   (interactive)
   (unless (tadidy--in-palace-p)
     (user-error "Réviser : entrez d'abord dans un palais de mémoire"))
+  (when (tadidy--in-world-p)
+    (user-error "Un monde n'a pas de souvenirs à réviser"))
   (let ((steps (tadidy--revise-steps (plist-get tadidy--place-layout :items))))
     (if (not steps)
         (tadidy--toast "Aucun souvenir à réviser : déposez-en d'abord")
@@ -14819,6 +15117,19 @@ in `kill-buffer-hook' of the game buffer."
   (tadidy--track nil)
   (remove-function after-focus-change-function #'tadidy--focus-changed))
 
+(defun tadidy--board ()
+  "Show the game buffer in the selected window, in `tadidy-mode', and return it.
+Signal an error without a graphic frame."
+  (when (and tadidy--need-graphic (not (display-graphic-p)))
+    (user-error "Tadidy demande un cadre graphique. Ici, utilisez l'agenda : %s"
+                (substitute-command-keys "\\[org-agenda]")))
+  (let ((buf (get-buffer-create tadidy--buffer)))
+    (with-current-buffer buf
+      (unless (derived-mode-p 'tadidy-mode)
+        (tadidy-mode)))
+    (pop-to-buffer-same-window buf)
+    buf))
+
 ;;;###autoload
 (defun tadidy (&optional date ritual)
   "Show the Org agenda of DATE as a platform game.
@@ -14828,14 +15139,7 @@ At the first start, show the guided tour: see `tadidy-tour'.  Else
 RITUAL non-nil (the interactive call) shows the morning ritual at the
 first call of the day, see `tadidy-morning-ritual'."
   (interactive (list nil t))
-  (when (and tadidy--need-graphic (not (display-graphic-p)))
-    (user-error "Tadidy demande un cadre graphique. Ici, utilisez l'agenda : %s"
-                (substitute-command-keys "\\[org-agenda]")))
-  (let ((buf (get-buffer-create tadidy--buffer)))
-    (with-current-buffer buf
-      (unless (derived-mode-p 'tadidy-mode)
-        (tadidy-mode)))
-    (pop-to-buffer-same-window buf)
+  (let ((buf (tadidy--board)))
     (with-current-buffer buf
       (tadidy-goto (or date (calendar-current-date)))
       (if (tadidy--files)

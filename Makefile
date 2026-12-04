@@ -37,7 +37,7 @@ test:
 	  -l test/tadidy-showcase-test.el -l test/tadidy-chords-test.el -l test/tadidy-lot-a-test.el \
 	  -l test/tadidy-lot-b-test.el -l test/tadidy-lot-c-test.el -l test/tadidy-lot-d-test.el \
 	  -l test/tadidy-lot-e-test.el -l test/tadidy-lot-f-test.el -l test/tadidy-palace-home-test.el \
-	  -l test/tadidy-ambiance-test.el \
+	  -l test/tadidy-ambiance-test.el -l test/tadidy-world-test.el \
 	  -f ert-run-tests-batch-and-exit
 
 # Compile on each run and delete the .elc files at the end: a stale

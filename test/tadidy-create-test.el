@@ -110,7 +110,7 @@
                    (seq-subseq (tadidy-test--labels 'do) 1 4)))
     (tadidy-test--press 'run 'do 'new-room)
     (should (equal "Nouvelle salle" (plist-get (rary-panel) :title)))
-    (should (equal '("Palais de mémoire" "Quartier de projet") (tadidy-test--labels 'kind)))
+    (should (equal '("Palais de mémoire" "Quartier de projet" "Monde") (tadidy-test--labels 'kind)))
     (dolist (option (plist-get (tadidy-test--item 'kind) :options))
       (should (file-exists-p (plist-get option :image))))
     (should (tadidy-test--item 'secret))
