@@ -787,8 +787,10 @@ La cible du pointage d'entrée :
   pointer ».
 - Dans un monde ou un atelier : l'objet ou l'étage près du personnage.
   Une case à cocher donne l'entrée de son atelier. Sans objet proche,
-  la cible est l'entrée de l'atelier, sinon l'entrée avec
-  `TADIDY_ROOM` qui a ouvert le lieu. Sans rien de cela, le toast dit
+  la cible dans un monde est l'objet le plus proche du personnage : le
+  temps va dans le fichier du monde. Dans un atelier, c'est l'entrée
+  de l'atelier, sinon l'entrée avec `TADIDY_ROOM` qui a ouvert le lieu.
+  Sans rien de cela, le toast dit
   « Approchez un objet pour pointer ».
 
 Les toasts :
@@ -883,8 +885,9 @@ parchemin.
   « Entrer » dans sa bulle, son popover et son menu. Voir
   [Entrer et sortir](#entrer-et-sortir).
 - Le héraut lève son parchemin quand le personnage s'approche.
-- Sa bulle donne « TITRE · 5/7 complets · Total 1 h 50 » (titre du
-  monde, progression, temps total du chrono). Voir [Le monde
+- Sa bulle donne « 5/7 complets · Total 1 h 50 · TITRE » (progression,
+  temps total du chrono, titre du monde). Le titre vient en dernier :
+  un titre long est coupé, les nombres restent. Voir [Le monde
   grandit](#le-monde-grandit).
 - Quand le chrono tourne sur un titre de ce monde, le héraut a une
   lanterne allumée à la ceinture.
@@ -1897,7 +1900,8 @@ donne pas de temps. La prochaine étape est le premier objet qui n'est
 pas complet, dans l'ordre du fichier. La ligne donne « Prochaine
 étape : TITRE · ven. 11 décembre ». La date est celle de son
 `SCHEDULED`, sinon de son `DEADLINE`. Quand tous les objets sont
-complets, la ligne donne « Accompli ».
+complets, la ligne donne « Accompli ». Un monde sans objet donne
+« Aucun objet ».
 
 Par exemple : « 1 h 50 · Prochaine étape : La preuve · ven. 11
 décembre ».

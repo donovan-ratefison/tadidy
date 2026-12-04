@@ -98,7 +98,7 @@ TEXT nil empties the section."
     (should (= 1.0 (gethash (tadidy-growth-test--title-id "Faite") rary--opacity 1.0)))
     (should (= 1.0 (gethash (tadidy-growth-test--title-id "Texte") rary--opacity 1.0)))
     ;; The herald gives the progress.
-    (should (string-prefix-p "Atlas · 2/4 complets · Total " (tadidy--herald-text room)))
+    (should (string-match-p "\\`2/4 complets · Total .* · Atlas\\'" (tadidy--herald-text room)))
     ;; The read writes nothing.
     (should (equal tadidy-growth-test--world (tadidy-rooms2-test--text room)))))
 
@@ -108,7 +108,7 @@ TEXT nil empties the section."
     ;; The words of the sections, the titles out: 3 of 10.
     (should (equal "Monde · 3/10 mots" (tadidy-growth-test--sign)))
     (should (= 1 (plist-get tadidy--place-layout :stage)))
-    (should (string-prefix-p "Atlas · 3/10 mots · Total " (tadidy--herald-text room)))
+    (should (string-match-p "\\`3/10 mots · Total .* · Atlas\\'" (tadidy--herald-text room)))
     ;; More words than the goal: 100 %.
     (tadidy-growth-test--write room "Vide" "a b c d e f g h")
     (should (equal "Monde · 11/10 mots" (tadidy-growth-test--sign)))
@@ -243,6 +243,11 @@ with article.org again.  No buffer visits the files.  The variable
     (should (equal "Prochaine étape : Début" (plist-get (tadidy-test--option 'do "Conte") :detail)))
     (should (equal "Accompli" (plist-get (tadidy-test--option 'do "Bilan") :detail)))
     (should (equal "1/1" (plist-get (tadidy-test--option 'do "Bilan") :badge)))
+    (rary-hide-panel)
+    ;; A world with no object is not complete.
+    (write-region "#+TITLE: Zéro\n#+TADIDY_ROOM: world\n" nil (expand-file-name "zero.org" tadidy-rooms-directory))
+    (tadidy-quests)
+    (should (equal "Aucun objet" (plist-get (tadidy-test--option 'do "Zéro") :detail)))
     ;; Choose a row: the world opens, the player goes to the next step.
     (tadidy-test--press 'run 'do article)
     (should-not (rary-panel))

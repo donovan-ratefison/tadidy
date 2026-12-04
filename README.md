@@ -780,8 +780,10 @@ The target of a clock-in:
   (Go near an entry to clock in).
 - In a world or a workshop: the object or the floor near the
   character. A check box gives the entry of its workshop. With no item
-  near, the target is the entry of the workshop, else the entry with
-  `TADIDY_ROOM` that opened the place. With none, the toast says
+  near, the target in a world is the object nearest to the character:
+  the time goes in the file of the world. In a workshop, it is the
+  entry of the workshop, else the entry with `TADIDY_ROOM` that opened
+  the place. With none, the toast says
   « Approchez un objet pour pointer » (Go near an object to clock in).
 
 The toasts:
@@ -875,8 +877,9 @@ beside it, in place of the door. A world is a file with
   « Entrer » (Enter) in its bubble, its popover and its menu. See
   [Ways in and out](#ways-in-and-out).
 - The herald raises its scroll when the character comes near.
-- Its bubble gives « TITRE · 5/7 complets · Total 1 h 50 » (title of
-  the world, progress, total time of the clock). See [The world
+- Its bubble gives « 5/7 complets · Total 1 h 50 · TITRE » (progress,
+  total time of the clock, title of the world). The title comes last:
+  a long title is cut, the numbers stay. See [The world
   grows](#the-world-grows).
 - While the clock runs on a heading of that world, the herald has a
   lit lantern at its belt.
@@ -1881,7 +1884,8 @@ gives no time. The next step is the first object that is not complete,
 in the order of the file. The line gives « Prochaine étape : TITRE ·
 ven. 11 décembre » (Next step: TITLE, and its date). The date is the
 date of its `SCHEDULED`, else of its `DEADLINE`. When all the objects
-are complete, the line gives « Accompli » (Complete).
+are complete, the line gives « Accompli » (Complete). A world with no
+object gives « Aucun objet » (No object).
 
 For example: « 1 h 50 · Prochaine étape : La preuve · ven. 11
 décembre ».

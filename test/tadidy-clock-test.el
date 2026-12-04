@@ -127,11 +127,13 @@ See `tadidy-rooms2-test--with-room'.  The variable `room' is the file."
 (ert-deftest tadidy-clock-test-target-world ()
   (tadidy-clock-test--with-world
     (tadidy-world-test--enter room)
-    ;; No object near, no entry that opened the world: a toast.
+    ;; No object near: the object nearest to the player, in the file of
+    ;; the world, so that the world is lit.
     (tadidy-clock-test--select nil)
     (tadidy-clock-in)
-    (should-not (org-clocking-p))
-    (should (equal "Approchez un objet pour pointer" (tadidy-test--toast)))
+    (should (member (tadidy-clock-test--clocked) '("Un" "Deux" "Trois" "Quatre")))
+    (should (tadidy--chrono-in-place-p (car tadidy--places)))
+    (org-clock-cancel)
     ;; The object near the player.
     (tadidy-clock-test--select (tadidy-rooms-test--item "Deux"))
     (tadidy-clock-in)
@@ -140,14 +142,16 @@ See `tadidy-rooms2-test--with-room'.  The variable `room' is the file."
 
 (ert-deftest tadidy-clock-test-target-world-entry ()
   (tadidy-clock-test--with-world
-    ;; A world opened by an entry with TADIDY_ROOM: that entry, with no object near.
+    ;; A world opened by an entry with TADIDY_ROOM, no object near: the
+    ;; nearest object of the world, not the entry of the road.
     (tadidy-rooms-test--put "* TODO Appeler Rado" "TADIDY_ROOM" "atlas.org")
     (tadidy-rooms-test--stand (tadidy-rooms-test--item "Appeler Rado"))
     (tadidy-up)
     (should (tadidy--in-world-p))
     (tadidy-clock-test--select nil)
     (tadidy-clock-in)
-    (should (equal "Appeler Rado" (tadidy-clock-test--clocked)))))
+    (should-not (equal "Appeler Rado" (tadidy-clock-test--clocked)))
+    (should (tadidy--chrono-in-place-p (car tadidy--places)))))
 
 (ert-deftest tadidy-clock-test-target-workshop ()
   (tadidy-clock-test--with-world
@@ -297,7 +301,7 @@ See `tadidy-rooms2-test--with-room'.  The variable `room' is the file."
         ;; Near it, the herald raises its scroll, and the bubble gives the world.
         (tadidy--react rado)
         (should (equal (tadidy-asset-file 'herald-raise) (rary-node-image (rary-node herald))))
-        (should (equal "Atlas · 0/3 complet · Total 1 h 50" (tadidy--herald-text room)))
+        (should (equal "0/3 complet · Total 1 h 50 · Atlas" (tadidy--herald-text room)))
         (tadidy--react nil)
         (should (equal (tadidy-asset-file 'herald) (rary-node-image (rary-node herald))))
         ;; The clock runs in the world: the herald has its lantern.

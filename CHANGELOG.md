@@ -26,8 +26,11 @@ of panels with its action `month`, and `rary-appearance-changed-hook`).
 - The sign of a world gives the progress in place of « Monde ·
   N objets »: « Monde · 5/7 complets », « Monde · 820/1500 mots » with
   a goal of words, or « Monde · 0 objet ». The plural follows the
-  first number. The bubble of the herald gives « TITRE · 5/7 complets ·
-  Total 1 h 50 ».
+  first number. The bubble of the herald gives « 5/7 complets · Total
+  1 h 50 · TITRE »: the title comes last, so a long title is cut and
+  the numbers stay. The quest board gives « Aucun objet » for a world
+  with no object. In a world, a clock-in with no item near clocks the
+  object nearest to the character.
 - Five stages, from the progress: 0 below 25 %, 1 from 25 % (plants and
   rugs), 2 from 50 % (windows with light and lit floor lamps), 3 from
   75 % (pictures and vases), 4 at 100 % (a garland of small lights
@@ -163,8 +166,8 @@ of panels with its action `month`, and `rary-appearance-changed-hook`).
   `q` asks nothing.
 - An entry whose `TADIDY_ROOM` opens a world has a herald in place of
   the door, with the same ways in. The herald raises its scroll when
-  the character comes near. Its bubble gives « TITRE DU MONDE ·
-  N objets · Total X h YY ». While the clock runs in that world, it
+  the character comes near. Its bubble gives the progress, the
+  total time and the title of the world. While the clock runs in that world, it
   has a lit lantern at its belt.
 - On the road, the clocked entry has a lantern badge. The toolbar has
   the time chip « 0:42 » at the left of the progress ring while a

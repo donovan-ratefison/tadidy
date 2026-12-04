@@ -11975,6 +11975,11 @@ Return the buffer."
         (add-hook hook #'tadidy--source-changed nil t)))
     (when-let* ((win (display-buffer buf '(display-buffer-in-direction (direction . right)
                                                                        (window-width . 0.4)))))
+      ;; The game window is narrower now: keep the object in its view.
+      (pcase-let* ((it (tadidy--item id))
+                   (`(,_ ,y ,zoom) (tadidy--cam-view)))
+        (tadidy--glide (- (+ (plist-get it :x) (/ (plist-get it :w) 2.0)) (/ (car (tadidy--window-size)) 2.0))
+                       y zoom 0.4))
       (select-window win))
     buf))
 
@@ -12073,7 +12078,9 @@ salle… » opens the panel of a new room (see `tadidy--new-room-panel')."
                                                                 (if (plist-get q :index)
                                                                     (concat "Prochaine étape : " (plist-get q :next)
                                                                             (and date (concat " · " (tadidy--short-date date))))
-                                                                  "Accompli")))
+                                                                  (if (> (cadr (plist-get q :progress)) 0)
+                                                                      "Accompli"
+                                                                    "Aucun objet"))))
                                                     " · "))))
                                  quests))))))
        (lambda (values)
@@ -12201,28 +12208,37 @@ BUF, when non-nil, is the buffer of the file of the world."
 
 (defun tadidy--herald-text (file)
   "Return the text of the bubble of an entry with a herald of the world FILE.
-It is « TITLE · 5/7 complets · Total DURATION »: the title of the
-world, its progress (see `tadidy--progress-text') and the time of its
-CLOCK lines, see `tadidy--chrono-total'."
+It is « 5/7 complets · Total DURATION · TITLE »: the progress of the
+world (see `tadidy--progress-text'), the time of its CLOCK lines (see
+`tadidy--chrono-total') and its title.  The title comes last: a long
+title is cut, the numbers stay."
   (let* ((title (car (tadidy--room-info file)))
          (buf (tadidy--room-buffer file)))
-    (format "%s · %s · Total %s" title
+    (format "%s · Total %s · %s"
             (tadidy--progress-text (tadidy--world-progress (and buf (car (tadidy--palace-rooms buf title)))))
-            (tadidy--duration-text (tadidy--chrono-total (list :world t :source file))))))
+            (tadidy--duration-text (tadidy--chrono-total (list :world t :source file)))
+            title)))
 
 (defun tadidy--chrono-target ()
   "Return the marker of the heading that `tadidy-clock-in' clocks, or nil.
 It is the entry of the selected item, else of the item near the
 player, as for `tadidy-done'.  A check box of a workshop is not a
 heading: the entry of the workshop is.  Without such an item, in a
-place: the entry of the workshop, else the entry that opened the
-place, the entry with TADIDY_ROOM (see `tadidy--places')."
+world: the object nearest to the player, so that the time goes in the
+file of the world.  In another place: the entry of the workshop, else
+the entry that opened the place, the entry with TADIDY_ROOM (see
+`tadidy--places')."
   (let* ((place (car tadidy--places))
          (id (or (tadidy--selected) (and tadidy--at (tadidy--item tadidy--at) tadidy--at)))
          (item (and id (tadidy--item id)))
          (workshop (and (eq (plist-get place :kind) 'workshop) (plist-get place :source))))
     (cond ((plist-get item :check) workshop)
           ((plist-get item :marker))
+          ((plist-get place :world)
+           (when-let* ((px (tadidy-motion-state-x tadidy--body))
+                       (near (car (seq-sort-by (lambda (i) (abs (- (tadidy--node-cx i) px))) #'<
+                                               (tadidy--world-ids)))))
+             (plist-get (tadidy--item near) :marker)))
           (workshop)
           (place (plist-get (plist-get place :back) :entry)))))
 
@@ -12598,8 +12614,9 @@ heading.  The planning line, the drawers and the lines that start
 with # (#+ and comments) do not show.  A paragraph is one line, and
 an empty line separates two paragraphs.  A list item (-, +, 1. or 1))
 is one line that starts with « • », a check box with its Org box
-« [ ] », « [-] » or « [X] »; its indent stays.  The links show as their description, with
-no emphasis markers: see `tadidy--play-plain'.  IMAGE is the absolute
+« [ ] », « [-] » or « [X] »; its indent stays.  The links show as
+their description, with no emphasis markers: see
+`tadidy--play-plain'.  IMAGE is the absolute
 name of the file of the first image link (png, svg, jpg, jpeg or gif,
 relative to the Org file), or nil when the file is not readable.  That
 link does not show in LINES."
