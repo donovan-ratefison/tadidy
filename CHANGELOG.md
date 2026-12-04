@@ -9,6 +9,16 @@ Tadidy needs rary at commit `614789f` or later (the guide `rary-guide`
 of the films with its progress `rary-guide-progress`, the calendar item
 of panels with its action `month`, and `rary-appearance-changed-hook`).
 
+### The film of the worlds
+
+- `make showcase-world` plays a film of about 3 minutes 20 on the demo
+  world, from the herald to the quest board: the dim world and the Org
+  chord, the clock-in, « Le monde grandit », « Monde accompli », the
+  play in the five ways and « Le chrono tourne ». `make shots-world`
+  writes a screenshot of each numbered step to `out/monde/`, in the
+  light and the dark theme. The film adds the entry « Écrire
+  l'article » to its copy of the demo only.
+
 ### The world grows, and the quest board
 
 - An object of a world is complete when its TODO keyword is a done

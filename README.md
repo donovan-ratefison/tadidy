@@ -192,6 +192,15 @@ With no setting, `EMACS` is `emacs`, `RARY` is `../rary` and
   redo, a room saved as a template, palace of the day. See
   [The memory palace](#the-memory-palace). `make shots-memory-palace`
   writes a screenshot of each step to `out/palais/`.
+- `make showcase-world`: plays a film of about 3 minutes 20 on the
+  demo world `rooms/article.org`, with the same keys of the film. The
+  film adds the entry « Écrire l'article » at 16:00 to its copy of the
+  demo. It shows the herald, the dim world and the Org chord of the
+  time bar, the clock-in, the red thread, the mode Construire, « Le
+  monde grandit », the section in the Org window, « Monde accompli »,
+  the play in the five ways, « Le chrono tourne » and the quest board.
+  See [Worlds](#worlds). `make shots-world` writes a screenshot of
+  each numbered step to `out/monde/`, in the light and the dark theme.
 - `make bench`: measures the smoothness with no visible window. See
   [Performance](#performance).
 - `make play`: opens Tadidy on your Org files, with no film. The list
@@ -199,8 +208,9 @@ With no setting, `EMACS` is `emacs`, `RARY` is `../rary` and
   editor write to these files.
 
 `make showcase`, `make showcase-hidden-room`,
-`make showcase-memory-palace`, `make shots`, `make shots-hidden-room`,
-`make shots-memory-palace` and `make play` first build the rary
+`make showcase-memory-palace`, `make showcase-world`, `make shots`,
+`make shots-hidden-room`, `make shots-memory-palace`,
+`make shots-world` and `make play` first build the rary
 module (`make build` in rary, with cargo). `make bench` uses the
 module as it is. All of them compile the Lisp files of rary into
 `out/elc` and the Lisp files of Tadidy in the repository, then delete
