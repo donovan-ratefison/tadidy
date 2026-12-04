@@ -142,7 +142,7 @@ the state file is in the copy.  There is no transition: see
       (should (= 1 (length tadidy--places)))
       (should (eq 'sewer (plist-get (car tadidy--places) :kind)))
       (should (equal "Jeudi 8 octobre › Souterrain" (car (nth 0 rary--hud))))
-      (should (string-search "nouvelle salle" (car (nth 1 rary--hud))))
+      (should (string-search "n créer · Q quêtes" (car (nth 1 rary--hud))))
       (should (= 0 (hash-table-count tadidy--days)))
       ;; Another place: other backdrop, decor and nodes.
       (should-not (rary-node "d0:h9"))

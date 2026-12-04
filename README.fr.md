@@ -62,6 +62,7 @@ dessine la scène, en construit une.
 - [Installer](#installer)
 - [Premier lancement](#premier-lancement)
 - [Démarrage rapide](#démarrage-rapide)
+- [Créer](#créer)
 - [Touches et souris](#touches-et-souris)
 - [Touches Org dans Tadidy](#touches-org-dans-tadidy)
 - [Route sans fin](#route-sans-fin)
@@ -105,8 +106,10 @@ dessine la scène, en construit une.
   crée une entrée (`org-capture`). Chaque fois, un toast confirme
   l'action avec un bouton « Annuler », et le message donne la touche
   Org.
-- **Ajouter au bon endroit.** Bouton droit sur le sol : « Ajouter ici »
-  à l'heure du point. Un panneau sur le canevas demande le titre, le
+- **Créer une tâche, un projet ou un article.** `n` ouvre le panneau
+  « Créer ». Voir [Créer](#créer).
+- **Ajouter au bon endroit.** Bouton droit sur le sol, puis la tuile
+  « Tâche » : l'heure est celle du point. Un panneau sur le canevas demande le titre, le
   type (appel, rendez-vous, habitude...) ou votre propre image, et
   l'heure.
 - **Supprimer, agrandir, marquer, annuler.** `Suppr` supprime une
@@ -132,7 +135,7 @@ dessine la scène, en construit une.
 | ![Le coffre fait est plus grand, doré, avec un fanion. La bulle dit « Fait à 06:38 »](docs/victoire.png) | ![Des étoiles et des confettis jaillissent du coffre que le personnage vient de marquer comme fait](docs/confettis.png) |
 | **La bulle de survol** | **L'éditeur flottant de rary** |
 | ![La bulle du monstre : « Migration base de données », 10:00-12:00, et les boutons Fait, Replanifier et Ouvrir](docs/survol.png) | ![La fiche de l'entrée « Déjeuner » : titre, heure, durée, lieu, priorité, étiquettes, dessins en couleur, taille et marque, avec les boutons Fait, Org brut, Annuler et Enregistrer](docs/editeur.png) |
-| **La barre d'outils et son infobulle** | **Le menu du clic droit** |
+| **La barre d'outils et son infobulle** | **Le panneau de création** |
 | ![L'infobulle du bouton Agenda : « Agenda du jour (a) · Dans Org : M-x org-agenda a »](docs/barre.png) | ![Le panneau de création « Nouvelle entrée » : un champ de titre, les types, les habitudes, vos images et l'heure](docs/menu.png) |
 | **La vue semaine** | **La vue du mois** |
 | ![Les 7 jours de la semaine avec leurs objets, la météo de leur charge, une jauge et la couronne d'une journée accomplie](docs/semaine.png) | ![Le mois de décembre en tuiles : chaque jour montre ses objets marquants, sa météo et sa jauge](docs/mois.png) |
@@ -198,10 +201,11 @@ Sans réglage, `EMACS` vaut `emacs`, `RARY` vaut `../rary` et
   comme modèle, palais du jour. Voir [Le palais de
   mémoire](#le-palais-de-mémoire). `make shots-memory-palace` écrit une
   capture de chaque étape dans `out/palais/`.
-- `make showcase-world` : joue un film d'environ 3 minutes 20 sur le
+- `make showcase-world` : joue un film d'environ 3 minutes 30 sur le
   monde de démonstration `rooms/article.org`, avec les mêmes touches
   du film. Le film ajoute l'entrée « Écrire l'article » à 16 h à sa
-  copie de la démo. Il montre le héraut, le monde sombre et la touche
+  copie de la démo. Il commence par le panneau « Créer » et le menu du
+  jour en tuiles. Puis il montre le héraut, le monde sombre et la touche
   Org de la barre du temps, le pointage d'entrée, le fil rouge, le
   mode Construire, « Le monde grandit », la section dans la fenêtre
   Org, « Monde accompli », le monde joué dans les cinq façons, « Le
@@ -315,10 +319,43 @@ visite » du panneau des touches (`?`) la relance. Le film de
    personnage à l'entrée suivante.
 3. `RET` ouvre la fiche de l'entrée : titre, heure, lieu, dessin...
    `t` la marque comme faite.
-4. Bouton droit sur le sol : « Ajouter ici ». Tapez le titre,
-   choisissez un type, appuyez sur `RET`.
-5. `+` et `-` zooment, `w` montre la semaine, `m` le mois, `?` toutes
+4. Bouton droit sur le sol, puis cliquez sur la tuile « Tâche ».
+   Tapez le titre, choisissez un type, appuyez sur `RET`.
+5. `n` ouvre le panneau « Créer » : une tâche, un projet, un article.
+   Voir [Créer](#créer).
+6. `+` et `-` zooment, `w` montre la semaine, `m` le mois, `?` toutes
    les touches.
+
+## Créer
+
+Le panneau « Créer » fait une tâche, un projet, un article, une
+présentation ou un palais de mémoire. Un projet est une quête : voir
+[Le tableau des quêtes](#le-tableau-des-quêtes).
+
+<p align="center">
+  <img src="docs/creer.png" alt="Le panneau « Créer » : les tuiles Tâche, Projet, Article, Présentation, Palais, Importer et Autre…, le champ Nom, et les boutons Annuler et Créer" width="500">
+</p>
+
+1. Appuyez sur `n`, ou cliquez sur le bouton « Créer » (+) de la barre
+   d'outils.
+2. Cliquez sur une tuile.
+3. Tapez le nom, puis appuyez sur `RET`.
+
+- Tâche : une entrée `TODO` à l'heure du personnage.
+- Projet, Article, Présentation : un monde avec les titres de son
+  modèle (voir [Créer une salle](#créer-une-salle)). Le personnage
+  entre dans le monde. Un toast dit « Clic sur un objet : écrire sa
+  section ».
+- Palais : un palais de mémoire. Le personnage y entre.
+- Sur la route, un monde ou un palais reçoit aussi une entrée sur le
+  jour, à l'heure du personnage. L'entrée d'un monde a son héraut :
+  voir [Le héraut](#le-héraut).
+- Importer ouvre un fichier Org comme un monde. Autre… ouvre le
+  panneau « Nouvelle salle » : voir [Créer une
+  salle](#créer-une-salle).
+
+`c` reste la capture rapide (`org-capture`). Dans une salle, `n` fait
+comme `c`.
 
 ## Touches et souris
 
@@ -333,6 +370,7 @@ visite » du panneau des touches (`?`) la relance. Le film de
 | `e` | Ouvrir l'entrée courante dans l'éditeur flottant (Org brut) |
 | `t` | Marquer l'entrée comme faite (`org-todo`). Sur une entrée faite : la rouvrir. Voir [Victoires et journée accomplie](#victoires-et-journée-accomplie) |
 | `c` | Créer une entrée à l'heure du personnage (`org-capture`). Sur un nuage : sans heure |
+| `n` | Le panneau « Créer » : une tâche, un projet, un article, une présentation ou un palais. Voir [Créer](#créer). Dans une salle : comme `c` |
 | `Suppr` ou `DEL` | Supprimer l'entrée courante (`org-cut-subtree`). Voir [Supprimer et archiver](#supprimer-et-archiver) |
 | `C-/` ou `C-_` | Annuler la dernière action de Tadidy dans Org. Voir [Toasts et annulation](#toasts-et-annulation) |
 | `C-?` ou `C-M-_` | Rétablir la dernière action annulée |
@@ -362,6 +400,10 @@ visite » du panneau des touches (`?`) la relance. Le film de
 | `h` | Aide complète du mode |
 | `q` | Fermer la fenêtre |
 
+La ligne d'aide en bas de l'écran donne les touches principales :
+« ←→ marcher · SPC sauter · TAB objet suivant · RET ouvrir · t fait ·
+n créer · Q quêtes · clic droit : menu ».
+
 Zoom : `+` et `-` zooment par paliers de x 1,15 autour du personnage,
 de 0,5 à 2,5 fois le zoom de départ. La molette (avec ou sans `Ctrl`)
 fait de même autour du pointeur. Le zoom glisse en 0,15 s. La caméra
@@ -387,7 +429,7 @@ Souris :
     5 minutes. La hauteur ne compte pas : relâcher au sol, sur une
     plateforme ou dans le ciel donne la même heure. La durée reste.
   - Une entrée sans heure (sur un nuage) prend l'heure du relâcher.
-    Pour retirer l'heure : « Retirer l'heure » dans le panneau de
+    Pour retirer l'heure : la tuile « Sans heure » dans le panneau de
     menu de l'entrée (bouton droit).
   - Entrée planifiée (`SCHEDULED`) : `org-schedule` à la date du jour
     du relâcher et à la nouvelle heure. Échéance seule :
@@ -399,7 +441,7 @@ Souris :
     (sur son propre jour), la répétition (`.+1d`...) et
     `:STYLE: habit`. Elle se place alors sur la route, à son heure.
     Relâchée dans l'enclos des habitudes, elle perd son heure et
-    revient dans l'enclos (comme « Retirer l'heure »). L'enclos
+    revient dans l'enclos (comme « Sans heure »). L'enclos
     contient les habitudes sans heure.
   - `Échap` pendant le glisser, ou un relâcher d'une autre entrée dans
     l'enclos des habitudes, ne change rien : l'objet revient à sa
@@ -434,18 +476,17 @@ Souris :
   l'objet. Voir [Taille et marques](#taille-et-marques).
 - Clic sur un badge : comme un clic sur son entrée.
 - Bouton droit sur une entrée, un badge ou la bulle : le panneau de
-  menu de l'entrée, à côté d'elle. Les actions sont Ouvrir (la fiche),
-  Fait, Replanifier…, Retirer l'heure (pour une entrée avec une heure),
-  Changer l'image… (la fiche, sur ses dessins), Ajouter une salle… (voir
-  [Créer une salle](#créer-une-salle)), Supprimer et Archiver.
-  Dessous, les puces Taille et Marquer. Comme dans un menu, un clic sur
-  une action, une taille ou une marque la lance tout de suite et ferme
-  le panneau. Au clavier, les flèches choisissent et `RET` lance.
-  Ailleurs, un panneau centré : Ajouter ici, Nouvelle salle…, Ranger la
-  journée dans le palais, Descendre au souterrain, Quêtes… (voir [Le
-  tableau des quêtes](#le-tableau-des-quêtes)), Actualiser, Aujourd'hui
-  et Aller à une date…. Voir [Ajouter avec le
-  clic droit](#ajouter-avec-le-clic-droit).
+  menu de l'entrée, à côté d'elle. Les actions sont des tuiles : Entrer
+  (pour une entrée qui ouvre un lieu), Ouvrir (la fiche), Fait (ou
+  Rouvrir), Replanifier, Sans heure (pour une entrée avec une heure),
+  Image (la fiche, sur ses dessins), Salle (voir [Créer une
+  salle](#créer-une-salle)), Archiver et Supprimer. Dessous, les puces
+  Taille et Marquer. Le pied du panneau donne les touches des actions
+  principales. Comme dans un menu, un clic sur une tuile, une taille ou
+  une marque la lance tout de suite et ferme le panneau. Au clavier,
+  `←` et `→` choisissent une tuile et `RET` la lance.
+  Ailleurs, un panneau centré en trois sections : Créer, Aller et
+  Jour. Voir [Ajouter avec le clic droit](#ajouter-avec-le-clic-droit).
 - Les touches du jeu ne font pas bouger le personnage pendant qu'un
   panneau est ouvert. `Échap` ou un clic hors du panneau le ferme.
 
@@ -659,8 +700,9 @@ changez s'affiche.
 | Semaine, carte | Vue semaine (`w`), vue du mois (`m`) |
 | Agenda | Le vrai agenda Org du jour affiché, dans une fenêtre à côté (`a`). Dans Org : `C-c a a` |
 | Plan | Les titres de niveau 1 et 2 des fichiers d'agenda, à côté (`p`). `RET` ou un clic ouvre le titre. Dans Org : `S-TAB` |
-| Plus | Nouvelle entrée (`c`, `org-capture`) |
+| Plus, « Créer » | Le panneau « Créer » (`n`) : voir [Créer](#créer). L'infobulle donne la touche Org de `org-capture` |
 | Œil | Rituel du moment (`r`), voir [Rituels et ciel des tâches](#rituels-et-ciel-des-tâches) |
+| Parchemin, « Quêtes » | Le tableau des quêtes (`Q`), voir [Le tableau des quêtes](#le-tableau-des-quêtes) |
 | Chrono, à gauche de l'anneau de progression | La puce du chrono, par exemple « 0:42 » : une icône d'horloge et le temps de la séance. Elle s'affiche seulement quand un chrono tourne. Son infobulle est « Chrono : TITRE · C-c C-x C-j ». Un clic va au chrono. Voir [Le chrono Org](#le-chrono-org) |
 | Progression | Un anneau et « 6/11 » : les entrées faites du jour. Il suit chaque verbe. Un clic lance la revue du jour |
 | `?` | Panneau des touches sur le canevas, en deux colonnes. La touche Org est en fin de ligne |
@@ -935,17 +977,24 @@ votre fichier d'état et `org-agenda-files` ne changent pas.
 
 ### Créer une salle
 
-Trois chemins mènent à une salle, sans écrire de propriété à la main :
+Quatre chemins mènent à une salle, sans écrire de propriété à la
+main :
 
-- Bouton droit sur le sol de la route (aussi dans la vue semaine) :
-  « Nouvelle salle… » ouvre le panneau de la nouvelle salle, et
-  « Descendre au souterrain » entre dans le souterrain par la plaque du
-  jour du personnage, avec la même scène que `↓` sur la plaque.
+- `n` › Projet, Article, Présentation ou Palais : le panneau « Créer »
+  fait un monde ou un palais. Voir [Créer](#créer).
+- `n` › Autre… ouvre le panneau de la nouvelle salle, pour les autres
+  sortes : Quartier de projet, les modèles Récit et Vide, ou une salle
+  secrète. Sur la route, le bouton droit › Plus… › Autre… fait de
+  même.
 - Dans le souterrain, la porte « Nouvelle salle… », ou `c`, ouvre le
-  même panneau.
-- Bouton droit sur une entrée : « Ajouter une salle… » (« Salle… »
-  quand l'entrée a déjà une salle, des sous-titres ou des cases) ouvre
-  le panneau « Salle de l'entrée ».
+  panneau de la nouvelle salle.
+- Bouton droit sur une entrée : la tuile « Salle » ouvre le panneau
+  « Salle de l'entrée ».
+
+Pour aller dans le souterrain, bouton droit sur le sol de la route
+(aussi dans la vue semaine), puis cliquez sur la tuile « Souterrain ».
+Le personnage descend par la plaque de son jour, avec la même scène
+que `↓` sur la plaque.
 
 Le panneau de la nouvelle salle a un nom, une sorte en tuiles avec leur
 dessin (« Palais de mémoire », « Quartier de projet » ou « Monde ») et
@@ -961,14 +1010,16 @@ unités du précédent, de gauche à droite :
 
 | Modèle | Titres |
 |---|---|
+| Projet | TODO Définir le but, TODO Première étape, TODO Livrer |
 | Article (par défaut) | Accroche, Problème, Idée, Preuve, Exemple, Appel à l'action |
 | Présentation | Situation, Complication, Question, Réponse |
 | Récit | Avant, Déclencheur, Épreuve, Changement, Après |
 | Vide | Aucun titre |
 
-Voir [Les mondes](#les-mondes). Depuis le bouton droit
-sur un jour, « Créer » fait aussi une entrée sur ce jour, à l'heure du
-clic (sans heure dans le ciel ou dans la vue semaine). Son titre est
+Voir [Les mondes](#les-mondes). Sur la route, « Créer » fait aussi une
+entrée sur le jour : à l'heure du clic droit, sinon à l'heure du
+personnage (sans heure dans le ciel ou dans la vue semaine). Dans le
+souterrain, la salle ne reçoit pas d'entrée. Son titre est
 le nom de la salle, et sa propriété `TADIDY_ROOM` ouvre la salle.
 « Annuler » du toast retire l'entrée ; le fichier reste. Puis le
 personnage entre tout de suite dans la nouvelle salle. La fissure d'une salle secrète
@@ -1058,17 +1109,19 @@ la salle.
   de `tadidy-rooms-directory`. Un fichier présent aux deux endroits a
   une seule porte. Un fichier qui n'existe pas n'a pas de porte. Voir
   [Les mondes](#les-mondes).
-- Le menu de la porte d'un monde de la liste (clic droit) a « Retirer
-  ce monde » : « Le fichier reste à sa place ». Il retire le chemin de
-  la liste `:worlds`, avec le toast « Monde retiré : TITRE ».
+- Le menu de la porte d'un monde de la liste (clic droit) a la tuile
+  « Retirer ». Le pied du panneau dit « Retirer : le fichier reste à sa
+  place ». Il retire le chemin de la liste `:worlds`, avec le toast
+  « Monde retiré : TITRE ».
 - La porte « Nouvelle salle… », ou `c`, ouvre le panneau de la
   nouvelle salle : voir [Créer une salle](#créer-une-salle). Tadidy
   crée le dossier s'il n'existe pas.
-- Clic droit sur le fond, puis « Importer un Org… » : « Ouvrir un
-  fichier comme un monde ». Tadidy demande le fichier (« Importer un
-  Org : »), met son chemin dans la liste `:worlds`, et le personnage
-  entre dans le monde.
-- Clic droit sur le fond, puis « Quêtes… » : le tableau des quêtes.
+- `n`, ou clic droit sur le fond puis « Créer » : le panneau
+  « Créer ». Voir [Créer](#créer).
+- Clic droit sur le fond, puis « Importer ». Tadidy demande le fichier
+  (« Importer un Org : »), met son chemin dans la liste `:worlds`, et
+  le personnage entre dans le monde.
+- Clic droit sur le fond, puis « Quêtes » : le tableau des quêtes.
   Voir [Le tableau des quêtes](#le-tableau-des-quêtes).
 
 ### L'atelier d'une entrée
@@ -1119,8 +1172,8 @@ dans la lumière.
 
 - Chaque titre de niveau 1 est une pièce. Les pièces sont côte à côte,
   dans l'ordre du fichier, avec une cloison et un passage entre deux
-  pièces. Une pièce sans objet reste visible, vide. Un nouveau palais (« Nouvelle
-  salle… ») a déjà sa première pièce : la pièce « Entrée » de son
+  pièces. Une pièce sans objet reste visible, vide. Un nouveau palais (`n` ›
+  Palais) a déjà sa première pièce : la pièce « Entrée » de son
   modèle, avec ses objets (voir [Modèles de pièce](#modèles-de-pièce)).
   L'enseigne sur son mur, au-dessus des fenêtres, donne son titre sous
   le pointeur, et « Pièce · 7 objets · 2 souvenirs » (ses objets et ses
@@ -1179,7 +1232,7 @@ dans la lumière.
   `TADIDY_ASSET`), les images de votre bibliothèque, « Image personnelle… » (avec l'interrupteur « Garder
   l'image dans ma bibliothèque », dans `TADIDY_IMAGE`) et « Par
   défaut ». Créer écrit tout en une seule étape d'annulation.
-- Le menu d'un objet (clic droit) a « Modifier l'objet… » : le même
+- Le menu d'un objet (clic droit) a la tuile « Modifier » : le même
   panneau, avec les valeurs de l'objet et le bouton Enregistrer. Il a
   aussi les puces Taille, comme le menu d'une entrée sur la route.
 - Déposez un fichier image (SVG ou PNG) depuis le gestionnaire de
@@ -1192,13 +1245,13 @@ dans la lumière.
 | Glisser un objet dans sa pièce | Le déplacer : la place de son dessin donne son accroche (sol, mur, plafond, ou une surface juste au-dessous) | `org-set-property` |
 | Glisser un objet dans une autre pièce | Le déplacer, et déplacer son sous-arbre sous le titre de cette pièce. Une seule étape d'annulation | `org-cut-subtree`, `org-paste-subtree` |
 | `r`, ou clic droit sur le fond puis « Réviser » | La révision : voir [Réviser le palais](#réviser-le-palais) | `org-schedule` |
-| `P`, ou clic droit sur le fond puis « Promenade libre » | La promenade libre : la caméra parcourt les pièces, s'arrête 1,5 s sur chaque repère (un objet avec souvenir) dans l'ordre du chemin et montre son popover, avec son souvenir. Tout est visible, rien n'est écrit. Une touche l'arrête | |
+| `P`, ou clic droit sur le fond puis « Promenade » | La promenade libre : la caméra parcourt les pièces, s'arrête 1,5 s sur chaque repère (un objet avec souvenir) dans l'ordre du chemin et montre son popover, avec son souvenir. Tout est visible, rien n'est écrit. Une touche l'arrête | |
 | `c` | Nouvel objet à la place du personnage, dans sa pièce : le panneau d'objet | `org-insert-subheading` |
-| Double clic sur le fond, ou clic droit sur le fond puis « Nouvel objet… » | Nouvel objet à ce point, avec la même règle d'accroche | `org-insert-subheading` |
-| Clic droit sur un objet, « Modifier l'objet… » | Le panneau d'objet : titre, note, dessin et taille | `org-edit-headline`, `org-set-property` |
+| Double clic sur le fond, ou clic droit sur le fond puis « Objet » | Nouvel objet à ce point, avec la même règle d'accroche | `org-insert-subheading` |
+| Clic droit sur un objet, « Modifier » | Le panneau d'objet : titre, note, dessin et taille | `org-edit-headline`, `org-set-property` |
 | Déposer un fichier image sur une pièce | Nouvel objet sous le pointeur, avec cette image | `org-insert-subheading` |
-| Clic droit sur le fond, « Nouvelle pièce… » | Le panneau « Nouvelle pièce » : un modèle de pièce et un titre. La pièce neuve va à la fin du fichier | `org-insert-heading` |
-| Clic droit sur le fond, « Enregistrer comme modèle… » | Enregistrer la pièce sous le pointeur (sinon celle du personnage) comme modèle de pièce, sans ses souvenirs | |
+| Clic droit sur le fond, « Pièce » | Le panneau « Nouvelle pièce » : un modèle de pièce et un titre. La pièce neuve va à la fin du fichier | `org-insert-heading` |
+| Clic droit sur le fond, « Modèle » | Enregistrer la pièce sous le pointeur (sinon celle du personnage) comme modèle de pièce, sans ses souvenirs | |
 | `RET`, ou double clic sur un objet | Le panneau « Souvenir » de l'objet (voir plus bas) | `org-insert-subheading` |
 | `t`, `Suppr`, `C-/` | Fait, supprimer, annuler, comme sur la route | `org-todo`, `org-cut-subtree` |
 
@@ -1248,19 +1301,19 @@ tuile). La pièce a `TADIDY_DECOR`, `TADIDY_WIDTH` et `TADIDY_TEMPLATE`
 - Vos modèles sont dans `tadidy-room-templates-directory`
   (`~/.emacs.d/tadidy/templates/` par défaut). Un fichier à vous de
   même nom remplace le modèle de Tadidy.
-- « Nouvelle pièce… » montre une tuile par modèle, puis le champ Titre.
+- La tuile « Pièce » du menu montre une tuile par modèle, puis le champ Titre.
   Le titre est celui du modèle, avec « 2 », « 3 »… quand le palais a
   déjà une pièce de ce titre. Il suit la tuile tant que vous ne le
   changez pas. « Créer » copie la pièce du modèle à la fin du palais,
   avec votre titre, en une étape d'annulation : toast « Pièce créée :
   Chambre ». Puis le personnage va à la nouvelle pièce. Ses objets se
   déplacent, se suppriment et se modifient comme les autres.
-- « Enregistrer comme modèle… » écrit la pièce dans
+- La tuile « Modèle » du menu écrit la pièce dans
   `tadidy-room-templates-directory`, dans un fichier au titre de la
   pièce en minuscules avec des tirets. Les souvenirs (les titres de
   niveau 3 ou plus) ne vont pas dans le modèle. Si le fichier existe,
   un panneau demande d'abord. Toast « Modèle enregistré : Salon ». Le
-  modèle apparaît aussitôt dans « Nouvelle pièce… ».
+  modèle apparaît aussitôt dans le panneau « Nouvelle pièce ».
 
 ### Construire le palais, numéros et fil rouge
 
@@ -1308,27 +1361,27 @@ tuile donne son nom dans la zone d'écho.
   devient pas plus étroite que son objet le plus à droite plus 100
   unités ; à cette largeur, `TADIDY_WIDTH` disparaît. La poignée de la
   dernière pièce est sur le mur du fond.
-- L'interrupteur « Fil rouge » montre ou cache le fil et les numéros.
+- « Fil rouge » montre ou cache le fil et les numéros.
   Tadidy garde sa valeur (affiché par défaut). En mode Construire, les
   numéros sont toujours visibles.
 
 | Touche ou geste | Action | Commande Org |
 |---|---|---|
-| `E`, ou clic droit sur le fond puis « Construire », ou le bouton Construire de la barre en haut à droite | Mode Construire : marche, arrêt | |
+| `E`, ou clic droit sur le fond puis « Construire » (« Terminer » dans le mode), ou le bouton Construire de la barre en haut à droite | Mode Construire : marche, arrêt | |
 | Clic sur une tuile | La tuile est en surbrillance : le tampon est armé. Un nouveau clic sur la même tuile le désarme | |
 | Clic sur la tuile de la catégorie | Le menu des catégories : choisir les dessins de la barre | |
 | Clic dans une pièce, tampon armé | Nouvel objet à ce point, sans panneau : son titre et son dessin sont ceux de la tuile, sa place celle du dessin. Le tampon reste armé. Toast « Objet posé : Vase », une étape d'annulation | `org-insert-heading`, `org-set-property` |
 | Clic sur « Importer une image… » | Lire un fichier image, le copier dans la bibliothèque et armer sa tuile | |
 | Clic sur « Fond de la pièce… » | Mettre une image sur tout le mur de la pièce, ou la retirer | `org-set-property` |
 | Glisser la poignée d'une pièce | Changer sa largeur, écrite au relâcher (`TADIDY_WIDTH`) | `org-set-property` |
-| Clic droit sur le fond, « Agrandir la pièce » | La pièce sous le pointeur (sinon celle du personnage) gagne une largeur d'écran | `org-set-property` |
+| Clic droit sur le fond, « Agrandir » | La pièce sous le pointeur (sinon celle du personnage) gagne une largeur d'écran | `org-set-property` |
 | Glisser un objet | Le déplacer, comme hors du mode | `org-set-property` |
 | `Suppr` sur l'objet sélectionné | Le supprimer avec son sous-arbre (son souvenir aussi), une étape d'annulation | `org-cut-subtree` |
 | `Échap`, ou clic droit | Désarmer le tampon ; `Échap` sans tampon quitte le mode Construire (pas le palais) | |
-| Clic droit sur le fond, « Changer l'ordre » (mode Construire) | Chaque clic sur un objet (avec ou sans souvenir) lui donne le numéro suivant, montré à mesure. `RET` ou `Échap` écrit l'ordre en une étape d'annulation : dans chaque pièce, les objets cliqués d'abord, dans l'ordre des clics, puis les autres dans leur ordre. Un objet ne change pas de pièce | `org-move-subtree-up`, `org-move-subtree-down` |
-| `F`, ou clic droit sur le fond puis « Fil rouge », ou le bouton Fil rouge | Montrer ou cacher le fil rouge et les numéros | |
+| Clic droit sur le fond, « Ordre » (mode Construire) | Chaque clic sur un objet (avec ou sans souvenir) lui donne le numéro suivant, montré à mesure. `RET` ou `Échap` écrit l'ordre en une étape d'annulation : dans chaque pièce, les objets cliqués d'abord, dans l'ordre des clics, puis les autres dans leur ordre. Un objet ne change pas de pièce | `org-move-subtree-up`, `org-move-subtree-down` |
+| `F`, ou clic droit sur le fond puis « Fil rouge » (« Cacher le fil » quand il est affiché), ou le bouton Fil rouge | Montrer ou cacher le fil rouge et les numéros | |
 
-Hors du mode Construire, le double clic et « Nouvel objet… » gardent le
+Hors du mode Construire, le double clic et la tuile « Objet » gardent le
 panneau d'objet. `M-↑` et `M-↓` changent aussi l'ordre d'un objet.
 
 ### Souvenirs sur les repères
@@ -1359,10 +1412,10 @@ Au rayon frais, à gauche.
 
 | Touche ou geste | Action | Commande Org |
 |---|---|---|
-| Double clic sur un objet, `RET` sur lui, ou clic droit puis « Souvenir… » | Le panneau « Souvenir » : « Ce que je retiens » (le titre, obligatoire), « Note », et les tuiles « Image » (les images de votre bibliothèque, « Image personnelle… », « Aucune »). « Enregistrer » (`RET`) écrit le souvenir en une étape d'annulation. « Retirer le souvenir » supprime son sous-arbre | `org-insert-subheading`, `org-set-property` |
+| Double clic sur un objet, `RET` sur lui, ou clic droit puis « Souvenir » | Le panneau « Souvenir » : « Ce que je retiens » (le titre, obligatoire), « Note », et les tuiles « Image » (les images de votre bibliothèque, « Image personnelle… », « Aucune »). « Enregistrer » (`RET`) écrit le souvenir en une étape d'annulation. « Retirer le souvenir » supprime son sous-arbre | `org-insert-subheading`, `org-set-property` |
 | Déposer un fichier image sur un objet | L'image de son souvenir (une copie dans votre bibliothèque). Un objet sans souvenir en reçoit un, avec le nom du fichier comme titre | `org-set-property` |
-| Clic droit sur le fond, « Remplir depuis Org… » | Un panneau avec un champ de recherche : choisissez une entrée Org de vos fichiers d'agenda (« Fichier › Parent › Titre »). Ses sous-titres directs, sinon les éléments de sa première liste, deviennent les souvenirs des objets, dans l'ordre du fichier, avec ou sans souvenir. Un souvenir présent est remplacé. Plus d'éléments que d'objets : le toast donne « 12 éléments, 9 objets : 3 non placés ». Moins : les objets suivants gardent leur souvenir. Une étape d'annulation | `org-insert-subheading` |
-| Clic droit sur le fond, « Vider les souvenirs » | Retirer tous les souvenirs (tous les sous-titres des objets). Les objets restent. Une étape d'annulation | `org-cut-subtree` |
+| Clic droit sur le fond, « Remplir » | Un panneau avec un champ de recherche : choisissez une entrée Org de vos fichiers d'agenda (« Fichier › Parent › Titre »). Ses sous-titres directs, sinon les éléments de sa première liste, deviennent les souvenirs des objets, dans l'ordre du fichier, avec ou sans souvenir. Un souvenir présent est remplacé. Plus d'éléments que d'objets : le toast donne « 12 éléments, 9 objets : 3 non placés ». Moins : les objets suivants gardent leur souvenir. Une étape d'annulation | `org-insert-subheading` |
+| Clic droit sur le fond, « Vider » | Retirer tous les souvenirs (tous les sous-titres des objets). Les objets restent. Une étape d'annulation. La tuile est grise quand le palais n'a pas de souvenir | `org-cut-subtree` |
 
 Le clic simple sur un objet y amène le personnage, et le glisser
 déplace l'objet : le panneau « Souvenir » est sur le double clic.
@@ -1388,7 +1441,7 @@ Tadidy écrit la prochaine révision dans l'entrée du palais sur
 l'agenda : l'entrée dont la propriété `TADIDY_ROOM` désigne le fichier
 du palais. C'est l'entrée par laquelle le personnage est entré, sinon
 la première de ces entrées dans vos fichiers d'agenda. Sans entrée,
-Tadidy la crée comme « Nouvelle salle… » : le titre du palais,
+Tadidy la crée comme le panneau « Créer » sur la route : le titre du palais,
 `TADIDY_ROOM`, à la date de la prochaine révision.
 
 - La propriété `TADIDY_STEP` est le palier de l'entrée (0 par défaut).
@@ -1431,21 +1484,22 @@ Le palais du jour aide à retenir le plan de la journée sans regarder
 l'agenda. Les tâches du jour se posent sur les objets d'un palais,
 dans l'ordre des heures. Puis vous faites le tour du palais.
 
-- Clic droit sur un jour, puis « Ranger la journée dans le palais ». Ou,
-  dans le rituel du matin, le bouton « Ranger la journée dans le
-  palais » (`p`).
+- Clic droit sur un jour, puis la tuile « Ranger ». Ou, dans le rituel
+  du matin, le bouton « Ranger la journée dans le palais » (`p`).
 - Au premier usage, le panneau « Palais du jour » montre une tuile pour
   chaque palais du dossier des salles. « Choisir » garde le choix dans
   `~/.emacs.d/tadidy/state.eld`. L'option `tadidy-day-palace` (le
   fichier d'un palais), si elle est réglée, l'emporte. Pour changer de
-  choix : clic droit dans un palais, puis « Palais du jour ». Sans palais, le
-  toast dit « Créez d'abord un palais : clic droit sur un jour,
-  Nouvelle salle… ».
+  choix : clic droit dans un palais, puis la tuile « Du jour ». La
+  tuile est grise quand ce palais est déjà le palais du jour, ou quand
+  `tadidy-day-palace` est réglée. Sans palais, le toast dit « Créez
+  d'abord un palais : clic droit sur un jour, Plus…, Autre… ». `n` ›
+  Palais en crée un aussi.
 - Les souvenirs sont les entrées du jour dans l'ordre des heures, puis
   les entrées sans heure : « 09:30 Appeler Rado », ou le titre seul. Les
   entrées faites et l'entrée du palais ne comptent pas.
 - Le premier objet reçoit la première entrée, et ainsi de suite, comme
-  « Remplir depuis Org… ». Les souvenirs sont des copies : les entrées
+  la tuile « Remplir ». Les souvenirs sont des copies : les entrées
   de l'agenda ne changent pas. Une seule étape d'annulation.
 - Puis le personnage entre dans le palais et la promenade libre démarre.
   Le toast dit « Journée rangée : 6 tâches sur 9 objets ». Avec plus
@@ -1492,8 +1546,8 @@ pièce. Lire le palais n'écrit rien.
   restent lisibles sur un décor clair comme sur un décor sombre.
 
 Pour changer le décor sans écrire dans Org : clic droit sur le fond du
-palais, « Décor de cette pièce… » (la pièce sous le pointeur), ou clic
-droit sur l'enseigne d'une pièce, « Décor de la pièce… ». Le panneau
+palais, puis la tuile « Décor » (la pièce sous le pointeur), ou clic
+droit sur l'enseigne d'une pièce, puis la tuile « Décor ». Le panneau
 « Décor de la pièce » montre une vignette pour chaque décor,
 « Image personnelle… », les images de votre bibliothèque et « Par
 défaut ». Avec la vignette « Vide », la ligne « Couleur » apparaît :
@@ -1548,10 +1602,12 @@ Pour ouvrir un monde :
   Tadidy ouvre ce fichier comme un monde.
 - Dans un autre tampon, `M-x tadidy-world` demande le fichier :
   « Monde (fichier Org) : ».
-- Dans le souterrain, clic droit sur le fond, puis « Importer un
-  Org… ». Voir [Le souterrain](#le-souterrain).
-- Pour créer un monde, utilisez le panneau « Nouvelle salle » avec la
-  sorte « Monde ». Voir [Créer une salle](#créer-une-salle).
+- `n` › Importer, ou dans le souterrain, clic droit sur le fond, puis
+  « Importer ». Voir [Le souterrain](#le-souterrain).
+- Pour créer un monde : `n` › Projet, Article ou Présentation. Voir
+  [Créer](#créer). Les modèles Récit et Vide sont dans le panneau
+  « Nouvelle salle » (`n` › Autre…, sorte « Monde ») : voir [Créer une
+  salle](#créer-une-salle).
 
 `M-x tadidy-world` n'a pas besoin de fichiers d'agenda :
 `org-agenda-files` peut être vide. Il montre le jeu, et le personnage
@@ -1563,7 +1619,7 @@ Un fichier est un monde dans deux cas :
 - le fichier a `#+TADIDY_ROOM: world` ;
 - son chemin est dans la liste `:worlds` du fichier d'état
   (`tadidy/state.eld` dans `user-emacs-directory`, le fichier de la
-  liste `:found`). `M-x tadidy-world` et « Importer un Org… » mettent
+  liste `:found`). `M-x tadidy-world` et la tuile « Importer » mettent
   le chemin dans cette liste.
 
 Le fichier reste à sa place : Tadidy n'en fait pas de copie.
@@ -1624,7 +1680,7 @@ palais de mémoire.
 | `e` | Ouvrir l'objet dans l'éditeur flottant, comme sur la route | |
 | `P`, ou clic droit sur le fond puis « Jouer » | Jouer le monde : chaque objet présente sa section, dans l'ordre du fichier. Voir [Jouer un monde](#jouer-un-monde). Sans objet : « Aucun objet dans ce monde » | |
 | `c` | Nouvel objet à la place du personnage : le panneau d'objet | `org-insert-heading` |
-| Double clic sur le fond, ou clic droit sur le fond puis « Nouvel objet… » | Nouvel objet à ce point : le panneau d'objet | `org-insert-heading` |
+| Double clic sur le fond, ou clic droit sur le fond puis « Section » | Nouvel objet à ce point : le panneau d'objet | `org-insert-heading` |
 | Clic dans le monde, tampon armé (mode Construire) | Nouvel objet à ce point, sans panneau | `org-insert-heading` |
 | `M-↑`, `M-↓` | Déplacer l'objet et son sous-arbre avant ou après le titre de même niveau : le chemin change. Une seule étape d'annulation. Sans un tel titre : le toast « Aucun objet de même niveau avant » ou « … après » | `org-move-subtree-up`, `org-move-subtree-down` |
 | Glisser un objet | Le déplacer dans le monde | `org-set-property` |
@@ -1640,13 +1696,17 @@ d'annulation.
 - Sans objet à gauche, c'est un titre de niveau 1 avant le premier
   titre.
 
-Le clic droit sur le fond d'un monde donne « Jouer », « Publier… »,
-« Nouvel objet… », « Décor du monde… » (le panneau de décor du
-palais), « Agrandir le monde » (un écran de plus, dans
-`TADIDY_WIDTH`), « Construire », « Fil rouge » et « Sortir ».
+Le clic droit sur le fond d'un monde donne des tuiles en trois
+sections, puis « Sortir » :
+
+- Présenter : « Jouer » et « Publier ».
+- Créer : « Section » (un nouvel objet).
+- Construire : « Construire », « Décor » (le panneau de décor du
+  palais), « Agrandir » (un écran de plus, dans `TADIDY_WIDTH`) et
+  « Fil rouge ».
 
 Après les touches de marche, la ligne d'aide en bas de l'écran donne
-« TAB S-TAB objet suivant, précédent · P jouer · c objet ·
+« TAB S-TAB objet suivant, précédent · P jouer · c section ·
 glisser : placer · RET ouvrir · Échap sortir ».
 
 La démonstration a un monde : `demo/rooms/article.org`, « Pourquoi Org
@@ -1670,10 +1730,10 @@ Pour jouer un monde :
 
 - Dans un monde, appuyez sur `P`.
 - Lancez `M-x tadidy-play`.
-- Clic droit sur le fond du monde, puis « Jouer ». Son détail dit
-  « Présenter les sections une à une ».
+- Clic droit sur le fond du monde, puis « Jouer ».
 
-Dans un palais de mémoire, `P` reste « Promenade libre ».
+Dans un palais de mémoire, `P` reste la promenade libre (la tuile
+« Promenade »).
 
 Quand vous jouez un monde, Tadidy parcourt les objets dans l'ordre du
 fichier. Il commence à l'objet proche du personnage, sinon au premier
@@ -1791,8 +1851,8 @@ a trois boutons :
 - « Publier… » : exporter le monde, voir plus bas.
 - « Fermer » (`RET` ou `Échap`) : arrêter de jouer.
 
-« Publier… » est aussi dans le menu du fond d'un monde, avec le détail
-« Exporter avec Org ». Il lance `org-export-dispatch` sur le tampon du
+La tuile « Publier » du menu du fond d'un monde fait de même. Elle
+lance `org-export-dispatch` sur le tampon du
 fichier du monde, dans une fenêtre à droite du jeu. Choisissez HTML,
 Markdown ou l'exporteur de votre blog.
 
@@ -1887,8 +1947,9 @@ prochaine étape.
 Pour ouvrir le tableau des quêtes :
 
 - Appuyez sur `Q`.
-- Clic droit sur le fond de la route, puis « Quêtes… ».
-- Clic droit sur le fond du souterrain, puis « Quêtes… ».
+- Cliquez sur le bouton « Quêtes » de la barre d'outils : le parchemin.
+- Clic droit sur le fond de la route, puis « Quêtes ».
+- Clic droit sur le fond du souterrain, puis « Quêtes ».
 
 Le panneau « Quêtes » liste chaque monde une seule fois :
 
@@ -1921,11 +1982,10 @@ décembre ».
 |---|---|
 | Clic sur une ligne, ou `RET` | Fermer le panneau, entrer dans le monde et aller à sa prochaine étape |
 | `↑`, `↓` | Choisir une ligne |
+| `n`, ou le bouton « Nouvelle quête… » | Ouvrir le panneau « Créer » sur la tuile Projet. Voir [Créer](#créer) |
 | `Échap` | Fermer le panneau |
 
-Sans monde, le panneau donne « Aucun monde » et le bouton « Nouvelle
-salle… ». Le bouton ouvre le panneau d'une nouvelle salle : voir
-[Créer une salle](#créer-une-salle).
+Sans monde, le panneau donne « Aucune quête ».
 
 Le tableau des quêtes lit chaque fichier de monde. Quand le fichier
 est fermé, Tadidy l'ouvre, le lit, puis le ferme : aucun tampon ne
@@ -1994,8 +2054,9 @@ du personnage, du lundi au dimanche. Au zoom le plus faible du jeu,
 | `m` | Vue du mois du jour choisi |
 
 Souris : un clic choisit un jour, un double clic l'ouvre dans le jeu.
-Le bouton droit sur un jour donne « Ajouter ce jour-là… » : le panneau
-de création, sans heure. `j` ouvre le panneau de date.
+Le bouton droit sur un jour donne le menu du jour (voir [Ajouter avec
+le clic droit](#ajouter-avec-le-clic-droit)). Sa tuile « Tâche » ouvre
+le panneau de création, sans heure. `j` ouvre le panneau de date.
 Glisser une image dans la colonne d'un autre jour : son entrée prend ce jour et garde son heure (`org-schedule`, `org-deadline` ou l'horodatage), puis la semaine se redessine. `Échap` pendant le glisser ne change rien.
 
 ## Vue du mois
@@ -2157,7 +2218,7 @@ L'annulation de Tadidy n'est pas celle d'Emacs : dans un tampon Org,
 
 ## Panneau de date
 
-`j`, le bouton calendrier, « Aller à une date… » et « Replanifier… »
+`j`, le bouton calendrier, la tuile « Date… » et « Replanifier »
 ouvrent un panneau sur le canevas :
 
 - quatre puces : Aujourd'hui, Demain, Lundi prochain et Dans une
@@ -2183,15 +2244,29 @@ l'horodatage d'un rendez-vous).
 ## Ajouter avec le clic droit
 
 Bouton droit sur le sol, le ciel, un nuage vide ou une plateforme : le
-panneau de menu commence par « Ajouter ici (10:30) », à l'heure du
-point, ou « Ajouter ici (sans heure) » dans le ciel, sur un nuage et
-dans l'enclos des habitudes. Puis viennent « Nouvelle salle… »,
-« Ranger la journée dans le palais » (voir [Palais du
-jour](#palais-du-jour)), « Descendre au souterrain » (voir [Créer une
-salle](#créer-une-salle)) et « Quêtes… » (voir [Le tableau des
-quêtes](#le-tableau-des-quêtes)).
-`RET` ouvre le panneau de création. Un double clic sur le sol l'ouvre
-tout de suite.
+panneau de menu du jour. Son titre est la date. Son sous-titre est
+l'heure du point (« 10:30 »), ou « sans heure » dans le ciel, sur un
+nuage et dans l'enclos des habitudes.
+
+<p align="center">
+  <img src="docs/clic-droit.png" alt="Le menu d'un jour : « Vendredi 4 décembre », « sans heure ». La section Créer a les tuiles Tâche, Projet, Article et Plus…. La section Aller a Quêtes, Aujourd'hui, Date… et Souterrain. La section Jour a Ranger et Actualiser. Le pied donne « n Créer · Q Quêtes · . Aujourd'hui »" width="460">
+</p>
+
+- Créer : « Tâche » ouvre le panneau de création ci-dessous, à l'heure
+  du point. « Projet » et « Article » ouvrent le panneau « Créer » sur
+  cette tuile. « Plus… » l'ouvre sur toutes ses tuiles. Voir
+  [Créer](#créer).
+- Aller : « Quêtes » (voir [Le tableau des
+  quêtes](#le-tableau-des-quêtes)), « Aujourd'hui », « Date… » (le
+  [panneau de date](#panneau-de-date)) et « Souterrain » (voir [Créer
+  une salle](#créer-une-salle)).
+- Jour : « Ranger » (voir [Palais du jour](#palais-du-jour)) et
+  « Actualiser ».
+
+Le pied du panneau donne les touches des actions principales. Un clic
+sur une tuile la lance tout de suite. Au clavier, `←` et `→`
+choisissent une tuile et `RET` la lance. Un double clic sur le sol
+ouvre tout de suite le panneau de création.
 
 Le panneau de création a la forme de la [fiche](#fiche-dentrée), sur
 deux colonnes. À gauche :
@@ -2270,7 +2345,7 @@ copie, gardez le fichier à sa place.
 L'image tient dans 120 x 80 unités et garde ses proportions. Faite,
 elle grandit comme les autres victoires.
 
-Sur une entrée, « Changer l'image… » du panneau de menu ouvre la
+Sur une entrée, la tuile « Image » du panneau de menu ouvre la
 [fiche](#fiche-dentrée) de l'entrée, sur sa section « Dessin ».
 « Enregistrer » écrit ou remplace la propriété avec `org-entry-put`
 (dans Org : `C-c C-x p`) : `:TADIDY_ASSET:` pour un type,
@@ -2278,9 +2353,10 @@ Sur une entrée, « Changer l'image… » du panneau de menu ouvre la
 propriété est retirée). « Par défaut » retire les deux. Seul le jour
 de l'entrée se redessine.
 
-Dans la vue semaine et dans la vue du mois, le bouton droit sur un
-jour donne « Ajouter ce jour-là… » : le même panneau de création, sans
-heure.
+Dans la vue semaine, la tuile « Tâche » du menu d'un jour ouvre le même
+panneau de création, sans heure. Dans la vue du mois, le bouton droit
+sur un jour donne « Ajouter ce jour-là… » : le même panneau de
+création, sans heure.
 
 ### Bibliothèque d'images
 

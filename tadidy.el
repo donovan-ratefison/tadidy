@@ -11257,10 +11257,10 @@ of a world, see `tadidy--play-help-line'."
             ('workshop (format "%s%s monter, descendre · %s fait · %s sous-tâche · "
                                (tadidy--key 'tadidy-up) (tadidy--key 'tadidy-down)
                                (tadidy--key 'tadidy-done) (tadidy--key 'tadidy-capture)))
-            ('sewer (format "%s entrer · %s nouvelle salle · "
-                            (tadidy--key 'tadidy-up) (tadidy--key 'tadidy-capture)))
+            ('sewer (format "%s entrer · %s créer · %s quêtes · "
+                            (tadidy--key 'tadidy-up) (tadidy--key 'tadidy-create) (tadidy--key 'tadidy-quests)))
             ((and 'palace (guard (tadidy--in-world-p)))
-             (format "%s%s objet suivant, précédent · %s jouer · %s objet · glisser : placer · "
+             (format "%s%s objet suivant, précédent · %s jouer · %s section · glisser : placer · "
                      (tadidy--key 'tadidy-next) (tadidy--key 'tadidy-previous)
                      (tadidy--key 'tadidy-walk) (tadidy--key 'tadidy-capture)))
             ('palace (format "%s réviser · %s promenade · %s objet · glisser : placer · "

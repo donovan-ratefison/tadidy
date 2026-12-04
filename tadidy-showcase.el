@@ -1013,6 +1013,14 @@ The names that start with two digits are the screenshots of \"make
 shots-world\"."
   `(("01-route" 1.5 "Les mondes : un fichier Org devient une salle, chaque titre un objet, l'ordre du fichier le chemin. Espace met le film en pause, ← et → changent d'étape, Échap l'arrête."
      ignore)
+    ("creer" 2.5 "n ou le bouton + : le panneau « Créer ». Une tuile, un nom, RET. Projet, Article et Présentation donnent un monde comme celui du film."
+     ,(lambda () (tadidy-showcase--press '("n") (lambda () (tadidy--create-panel 'project)))))
+    ("fin-creer" 0.3 "Échap : le film continue avec un monde déjà rempli."
+     ,(lambda () (tadidy-showcase--press '("Échap") #'rary-hide-panel)))
+    ("clic-droit" 2.0 "Clic droit sur le jour : les mêmes choix en tuiles, avec Quêtes, Aujourd'hui, Date… et Souterrain."
+     ,(lambda () (tadidy-showcase--menu-at (+ (tadidy-showcase--x) 120) -20)))
+    ("fin-clic-droit" 0.3 "Échap."
+     ,(lambda () (tadidy-showcase--press '("Échap") #'rary-hide-panel)))
     ("02-heraut" 2.0 "« Écrire l'article » a un héraut : sa propriété TADIDY_ROOM ouvre un monde. La bulle donne le titre du monde et sa progression, 5/7 complets."
      ,(lambda () (tadidy-showcase--walk (tadidy-showcase--id tadidy-showcase--herald))))
     ("03-monde-sombre" 2.0 "↑ : le monde « Pourquoi Org est un moteur de jeu ». Il reste sombre : la barre donne l'heure, la séance, le total et la touche Org pour pointer."
@@ -1313,7 +1321,8 @@ the film."
 ;;;###autoload
 (defun tadidy-showcase-world ()
   "Play a film of about 3 minutes 30 that shows a world on a demo agenda.
-The entry « Écrire l'article » of today opens the demo world
+The film shows the panel « Créer » and the menu of the day first.  The
+entry « Écrire l'article » of today opens the demo world
 rooms/article.org.  The player goes in by the herald, clocks in with
 the Org key, follows the order of the file, opens the object panel,
 marks a task done in the game and one in the Org window up to « Monde

@@ -61,6 +61,7 @@ in parentheses the first time.
 - [Install](#install)
 - [First start](#first-start)
 - [Quick start](#quick-start)
+- [Create](#create)
 - [Keys and mouse](#keys-and-mouse)
 - [Org keys in Tadidy](#org-keys-in-tadidy)
 - [Endless road](#endless-road)
@@ -103,10 +104,12 @@ in parentheses the first time.
   (`org-todo`), a drag reschedules it (`org-schedule`), `c` adds an
   entry (`org-capture`). Each time, a toast confirms the action with
   an « Annuler » (Undo) button, and the message gives the Org key.
-- **Add at the right place.** Right click on the ground: « Ajouter
-  ici » (Add here) at the time of that point. A panel on the canvas
-  asks the title, the type (call, meeting, habit...) or your own image,
-  and the time.
+- **Create a task, a project or an article.** `n` opens the panel
+  « Créer » (Create). See [Create](#create).
+- **Add at the right place.** Right click on the ground, then the tile
+  « Tâche » (Task): the time is the time of that point. A panel on the
+  canvas asks the title, the type (call, meeting, habit...) or your own
+  image, and the time.
 - **Delete, enlarge, mark, undo.** `Suppr` deletes an entry
   (`org-cut-subtree`). The handle changes the size of an object. `*`
   gives it a mark to show it in the day. `C-/` undoes the last action
@@ -129,7 +132,7 @@ in parentheses the first time.
 | ![The done chest is larger, golden, with a pennant. The popover says « Fait à 06:38 » (Done at 06:38)](docs/victoire.png) | ![Stars and confetti burst from the chest that the character just marked as done](docs/confettis.png) |
 | **The hover popover** | **The floating editor of rary** |
 | ![The popover of the monster: « Migration base de données » (Database migration), 10:00-12:00, and the buttons Fait (Done), Replanifier (Reschedule) and Ouvrir (Open)](docs/survol.png) | ![The sheet of the entry « Déjeuner » (Lunch): title, time, duration, place, priority, tags, the drawings in colour, size and mark, with the buttons Fait (Done), Org brut (Raw Org), Annuler (Cancel) and Enregistrer (Save)](docs/editeur.png) |
-| **The toolbar and its tooltip** | **The right click menu** |
+| **The toolbar and its tooltip** | **The creation panel** |
 | ![The tooltip of the Agenda button: « Agenda du jour (a) · Dans Org : M-x org-agenda a » (Agenda of the day (a), in Org: M-x org-agenda a)](docs/barre.png) | ![The creation panel « Nouvelle entrée » (New entry): a title field, the types, the habits, your images and the time](docs/menu.png) |
 | **The week view** | **The month view** |
 | ![The 7 days of the week with their objects, the weather of their load, a gauge and the crown of a completed day](docs/semaine.png) | ![The month of December as tiles: each day shows its important objects, its weather and its gauge](docs/mois.png) |
@@ -192,10 +195,11 @@ With no setting, `EMACS` is `emacs`, `RARY` is `../rary` and
   redo, a room saved as a template, palace of the day. See
   [The memory palace](#the-memory-palace). `make shots-memory-palace`
   writes a screenshot of each step to `out/palais/`.
-- `make showcase-world`: plays a film of about 3 minutes 20 on the
+- `make showcase-world`: plays a film of about 3 minutes 30 on the
   demo world `rooms/article.org`, with the same keys of the film. The
   film adds the entry « Écrire l'article » at 16:00 to its copy of the
-  demo. It shows the herald, the dim world and the Org chord of the
+  demo. It starts with the panel « Créer » and the menu of the day in
+  tiles. Then it shows the herald, the dim world and the Org chord of the
   time bar, the clock-in, the red thread, the mode Construire, « Le
   monde grandit », the section in the Org window, « Monde accompli »,
   the play in the five ways, « Le chrono tourne » and the quest board.
@@ -309,10 +313,42 @@ again) of the key panel (`?`) shows it again. The film of
    the next entry.
 3. `RET` opens the sheet of the entry: title, time, place, drawing...
    `t` marks it as done.
-4. Right click on the ground: « Ajouter ici » (Add here). Type the
-   title, choose a type, press `RET`.
-5. `+` and `-` zoom, `w` shows the week, `m` the month, `?` all the
+4. Right click on the ground, then click the tile « Tâche » (Task).
+   Type the title, choose a type, press `RET`.
+5. `n` opens the panel « Créer » (Create): a task, a project, an
+   article. See [Create](#create).
+6. `+` and `-` zoom, `w` shows the week, `m` the month, `?` all the
    keys.
+
+## Create
+
+The panel « Créer » (Create) makes a task, a project, an article, a
+talk or a memory palace. A project is a quest: see [The quest
+board](#the-quest-board).
+
+<p align="center">
+  <img src="docs/creer.png" alt="The panel « Créer » (Create): the tiles Tâche (Task), Projet (Project), Article, Présentation (Talk), Palais (Palace), Importer (Import) and Autre… (Other), the field Nom (Name), and the buttons Annuler (Cancel) and Créer (Create)" width="500">
+</p>
+
+1. Press `n`, or click the button « Créer » (+) of the toolbar.
+2. Click a tile.
+3. Type the name, then press `RET`.
+
+- Tâche (Task): a `TODO` entry at the time of the character.
+- Projet (Project), Article, Présentation (Talk): a world with the
+  headings of its template (see [Make a room](#make-a-room)). The
+  character enters the world. A toast says « Clic sur un objet :
+  écrire sa section » (Click an object: write its section).
+- Palais (Palace): a memory palace. The character enters it.
+- On the road, a world or a palace also gets an entry on the day, at
+  the time of the character. The entry of a world has its herald: see
+  [The herald](#the-herald).
+- Importer (Import) opens an Org file as a world. Autre… (Other) opens
+  the panel « Nouvelle salle » (New room): see [Make a
+  room](#make-a-room).
+
+`c` stays the quick capture (`org-capture`). In a room, `n` does the
+same as `c`.
 
 ## Keys and mouse
 
@@ -327,6 +363,7 @@ again) of the key panel (`?`) shows it again. The film of
 | `e` | Open the current entry in the floating editor (Org brut, raw Org) |
 | `t` | Mark the entry as done (`org-todo`). On a done entry: open it again. See [Wins and completed days](#wins-and-completed-days) |
 | `c` | Add an entry at the time of the character (`org-capture`). On a cloud: with no time |
+| `n` | The panel « Créer » (Create): a task, a project, an article, a talk or a palace. See [Create](#create). In a room: the same as `c` |
 | `Suppr` or `DEL` | Delete the current entry (`org-cut-subtree`). See [Delete and archive](#delete-and-archive) |
 | `C-/` or `C-_` | Undo the last action of Tadidy in Org. See [Toasts and undo](#toasts-and-undo) |
 | `C-?` or `C-M-_` | Redo the last action that you undid |
@@ -356,6 +393,11 @@ again) of the key panel (`?`) shows it again. The film of
 | `h` | Full help of the mode |
 | `q` | Close the window |
 
+The help line at the bottom of the screen gives the main keys:
+« ←→ marcher · SPC sauter · TAB objet suivant · RET ouvrir · t fait ·
+n créer · Q quêtes · clic droit : menu » (walk, jump, next object,
+open, done, create, quests, right click: menu).
+
 Zoom: `+` and `-` zoom in steps of x 1.15 around the character, from
 0.5 to 2.5 times the start zoom. The wheel (with or without `Ctrl`)
 does the same around the pointer. The zoom glides in 0.15 s. The
@@ -380,8 +422,8 @@ Mouse:
     minutes. The height does not count: a release on the ground, on a
     platform or in the sky gives the same time. The duration stays.
   - An entry with no time (on a cloud) gets the time of the release.
-    To remove the time, use « Retirer l'heure » (Remove the time) in
-    the menu panel of the entry (right click).
+    To remove the time, use the tile « Sans heure » (No time) in the
+    menu panel of the entry (right click).
   - Scheduled entry (`SCHEDULED`): `org-schedule` at the date of the
     day of the release and at the new time. Deadline only:
     `org-deadline`. Meeting (active timestamp): the timestamp takes the
@@ -390,7 +432,7 @@ Mouse:
     `org-schedule` keeps the date of its `SCHEDULED` (on its own day),
     the repeater (`.+1d`...) and `:STYLE: habit`. It then stands on the
     road at its time. Released in the habit pen, it loses its time and
-    goes back to the pen (as « Retirer l'heure »). The pen holds the
+    goes back to the pen (as « Sans heure »). The pen holds the
     habits with no time.
   - `Échap` (Escape) during the drag, or a release of another entry in
     the habit pen, changes nothing: the object goes back to its place.
@@ -426,20 +468,19 @@ Mouse:
   See [Size and marks](#size-and-marks).
 - Click on a badge: the same as a click on its entry.
 - Right click on an entry, a badge or the popover: the menu panel of
-  the entry, next to it. The actions are Ouvrir (Open: the sheet), Fait (Done),
-  Replanifier… (Reschedule), Retirer l'heure (Remove the time, for an
-  entry with a time), Changer l'image… (Change the image: the sheet,
-  on its drawings), Ajouter une salle… (Add a room, see [Make a
-  room](#make-a-room)), Supprimer (Delete) and Archiver (Archive). Below them, the chips Taille (Size)
-  and Marquer (Mark). As in a menu, a click on an action, a size or a
-  mark runs it at once and closes the panel. With the keyboard, the
-  arrows select and `RET` runs.
-  At other places, a centered panel: Ajouter ici (Add here), Nouvelle
-  salle… (New room), Ranger la journée dans le palais (Put the day in
-  the palace), Descendre au souterrain (Go down to the sewer),
-  Quêtes… (Quests, see [The quest board](#the-quest-board)),
-  Actualiser (Refresh), Aujourd'hui (Today) and Aller à une date… (Go to a
-  date). See [Add with a right click](#add-with-a-right-click).
+  the entry, next to it. The actions are tiles: Entrer (Enter, for an
+  entry that opens a place), Ouvrir (Open: the sheet), Fait (Done, or
+  Rouvrir, Reopen), Replanifier (Reschedule), Sans heure (No time, for
+  an entry with a time), Image (the sheet, on its drawings), Salle
+  (Room, see [Make a room](#make-a-room)), Archiver (Archive) and
+  Supprimer (Delete). Below them, the chips Taille (Size) and Marquer
+  (Mark). The foot of the panel gives the keys of the main actions. As
+  in a menu, a click on a tile, a size or a mark runs it at once and
+  closes the panel. With the keyboard, `←` and `→` select a tile and
+  `RET` runs it.
+  At other places, a centered panel with three sections: Créer
+  (Create), Aller (Go) and Jour (Day). See [Add with a right
+  click](#add-with-a-right-click).
 - The keys of the game do not move the character while a panel
   shows. `Échap` (Escape) or a click out of the panel closes it.
 
@@ -650,8 +691,9 @@ key that you change shows.
 | Week, map | Week view (`w`), month view (`m`) |
 | Agenda | The real Org agenda of the day on the screen, in a window next to the game (`a`). In Org: `C-c a a` |
 | Outline | The level 1 and level 2 headings of the agenda files, next to the game (`p`). `RET` or a click opens the heading. In Org: `S-TAB` |
-| Plus | New entry (`c`, `org-capture`) |
+| Plus, « Créer » (Create) | The panel « Créer » (`n`): see [Create](#create). The tooltip gives the Org key of `org-capture` |
 | Eye | Ritual of the moment (`r`), see [Rituals and the sky of tasks](#rituals-and-the-sky-of-tasks) |
+| Scroll, « Quêtes » (Quests) | The quest board (`Q`), see [The quest board](#the-quest-board) |
 | Clock, at the left of the progress ring | The time chip, for example « 0:42 »: a clock icon and the time of the session. It shows only while a clock runs. Its tooltip is « Chrono : TITRE · C-c C-x C-j » (Clock: TITLE). A click goes to the clock. See [The Org clock](#the-org-clock) |
 | Progress | A ring and « 6/11 »: the done entries of the day. It follows each verb. A click starts the review of the day |
 | `?` | Key panel on the canvas, in two columns. The Org key is at the end of each line |
@@ -923,19 +965,23 @@ screenshot of each step to `out/salles/`.
 
 ### Make a room
 
-Three paths lead to a room. You do not write a property by hand:
+Four paths lead to a room. You do not write a property by hand:
 
-- Right click on the ground of the road (also in the week view):
-  « Nouvelle salle… » (New room) opens the panel of the new room, and
-  « Descendre au souterrain » (Go down to the sewer) goes into the
-  sewer by the manhole of the day of the character, with the same
-  scene as `↓` on the manhole.
-- In the sewer, the door « Nouvelle salle… », or `c`, opens the same
-  panel.
-- Right click on an entry: « Ajouter une salle… » (Add a room), or
-  « Salle… » (Room) when the entry already has a room, subheadings or
-  check boxes, opens the panel « Salle de l'entrée » (Room of the
-  entry).
+- `n` › Projet, Article, Présentation or Palais: the panel « Créer »
+  makes a world or a palace. See [Create](#create).
+- `n` › Autre… (Other) opens the panel of the new room, for the other
+  kinds: Quartier de projet, the templates Récit and Vide, or a secret
+  room. On the road, the right click › Plus… (More) › Autre… does the
+  same.
+- In the sewer, the door « Nouvelle salle… » (New room), or `c`, opens
+  the panel of the new room.
+- Right click on an entry: the tile « Salle » (Room) opens the panel
+  « Salle de l'entrée » (Room of the entry).
+
+To go into the sewer, right click on the ground of the road (also in
+the week view), then click the tile « Souterrain » (Sewer). The
+character goes down the manhole of its day, with the same scene as
+`↓` on the manhole.
 
 The panel of the new room has a name, a kind in tiles with their
 drawing (« Palais de mémoire », memory palace, « Quartier de
@@ -952,14 +998,16 @@ Each heading has its drawing (`TADIDY_ASSET`) and stands on the floor,
 
 | Modèle | Headings |
 |---|---|
+| Projet (Project) | TODO Définir le but, TODO Première étape, TODO Livrer (Define the goal, First step, Deliver) |
 | Article (default) | Accroche, Problème, Idée, Preuve, Exemple, Appel à l'action |
 | Présentation (Talk) | Situation, Complication, Question, Réponse |
 | Récit (Story) | Avant, Déclencheur, Épreuve, Changement, Après |
 | Vide (Empty) | No heading |
 
-See [Worlds](#worlds). From the right click on a day, « Créer » also makes an
-entry on this day, at the time of the click (no time in the sky or in
-the week view). Its title is the name of the room, and its property
+See [Worlds](#worlds). On the road, « Créer » also makes an entry on
+the day: at the time of the right click, else at the time of the
+character (no time in the sky or in the week view). In the sewer, the
+room gets no entry. Its title is the name of the room, and its property
 `TADIDY_ROOM` opens the room. « Annuler » (Undo) of the toast deletes
 the entry; the file stays. Then the character goes into the new room
 at once. The crack of a secret room that you make this way is already
@@ -1047,19 +1095,20 @@ of the room.
   the list `:worlds` of the state file has a door too, after the doors
   of `tadidy-rooms-directory`. A file in the two places has one door
   only. A file that does not exist has no door. See [Worlds](#worlds).
-- The menu of the door of a world of the list (right click) has
-  « Retirer ce monde » (Remove this world): « Le fichier reste à sa
-  place » (The file stays at its place). It removes the path from the
-  list `:worlds`, with the toast « Monde retiré : TITRE » (World
-  removed: TITLE).
+- The menu of the door of a world of the list (right click) has the
+  tile « Retirer » (Remove). The foot of the panel says « Retirer : le
+  fichier reste à sa place » (Remove: the file stays at its place). It
+  removes the path from the list `:worlds`, with the toast « Monde
+  retiré : TITRE » (World removed: TITLE).
 - The door « Nouvelle salle… » (New room), or `c`, opens the panel of
   the new room: see [Make a room](#make-a-room). Tadidy makes the
   directory when it does not exist.
-- Right click on the background, then « Importer un Org… » (Import an
-  Org file): « Ouvrir un fichier comme un monde » (Open a file as a
-  world). Tadidy asks for the file (« Importer un Org : »), puts its
-  path in the list `:worlds`, and the character enters the world.
-- Right click on the background, then « Quêtes… » (Quests): the quest
+- `n`, or right click on the background then « Créer » (Create): the
+  panel « Créer ». See [Create](#create).
+- Right click on the background, then « Importer » (Import). Tadidy
+  asks for the file (« Importer un Org : »), puts its path in the list
+  `:worlds`, and the character enters the world.
+- Right click on the background, then « Quêtes » (Quests): the quest
   board. See [The quest board](#the-quest-board).
 
 ### The workshop of an entry
@@ -1108,7 +1157,7 @@ floats in the light.
 
 - Each heading of level 1 is a room. The rooms stand side by side, in
   the order of the file, with a partition and a passage between two
-  rooms. A room without objects shows, empty. A new palace (« Nouvelle salle… »)
+  rooms. A room without objects shows, empty. A new palace (`n` › Palais)
   has its first room: the room « Entrée » of its template, with its
   objects (see [Room templates](#room-templates)). The sign on its
   wall, above the windows, gives its title under the pointer, and
@@ -1169,8 +1218,8 @@ floats in the light.
   switch « Garder l'image dans ma bibliothèque », keep the image in my
   library, in `TADIDY_IMAGE`) and « Par défaut » (default). Créer
   (create) writes all in one undo step.
-- The menu of an object (right click) has « Modifier l'objet… » (edit
-  the object): the same panel, with the values of the object and the
+- The menu of an object (right click) has the tile « Modifier »
+  (Edit): the same panel, with the values of the object and the
   button Enregistrer (save). It also has the chips Taille, as the menu
   of an entry on the road.
 - Drop an image file (SVG or PNG) from the file manager on a room: an
@@ -1182,13 +1231,13 @@ floats in the light.
 | Drag an object in its room | Move it: the place of its drawing gives its hold (floor, wall, ceiling, or a surface just below it) | `org-set-property` |
 | Drag an object to another room | Move it, and move its subtree under the heading of that room. One undo step | `org-cut-subtree`, `org-paste-subtree` |
 | `r`, or right click on the background and « Réviser » | The review: see [Review the palace](#review-the-palace) | `org-schedule` |
-| `P`, or right click on the background and « Promenade libre » | The free walk: the camera goes through the rooms, stops 1.5 seconds on each landmark (an object with a memory) in the order of the path and shows its popover, with its memory. All shows, and nothing is written. Any key stops it | |
+| `P`, or right click on the background and « Promenade » (Walk) | The free walk: the camera goes through the rooms, stops 1.5 seconds on each landmark (an object with a memory) in the order of the path and shows its popover, with its memory. All shows, and nothing is written. Any key stops it | |
 | `c` | New object at the place of the character, in its room: the object panel | `org-insert-subheading` |
-| Double click on the background, or right click on the background and « Nouvel objet… » (new object) | New object at this point, with the same rule of the hold | `org-insert-subheading` |
-| Right click on an object, « Modifier l'objet… » | The object panel: title, note, drawing and size | `org-edit-headline`, `org-set-property` |
+| Double click on the background, or right click on the background and « Objet » (Object) | New object at this point, with the same rule of the hold | `org-insert-subheading` |
+| Right click on an object, « Modifier » (Edit) | The object panel: title, note, drawing and size | `org-edit-headline`, `org-set-property` |
 | Drop an image file on a room | New object under the pointer, with this image | `org-insert-subheading` |
-| Right click on the background, « Nouvelle pièce… » (New room) | The panel « Nouvelle pièce »: a room template and a title. The new room is at the end of the file | `org-insert-heading` |
-| Right click on the background, « Enregistrer comme modèle… » (Save as template) | Save the room under the pointer (else the room of the character) as a room template, without its memories | |
+| Right click on the background, « Pièce » (Room) | The panel « Nouvelle pièce » (New room): a room template and a title. The new room is at the end of the file | `org-insert-heading` |
+| Right click on the background, « Modèle » (Template) | Save the room under the pointer (else the room of the character) as a room template, without its memories | |
 | `RET`, or double click on an object | The panel « Souvenir » of the object (see below) | `org-insert-subheading` |
 | `t`, `Suppr`, `C-/` | Done, delete, undo, as on the road | `org-todo`, `org-cut-subtree` |
 
@@ -1238,19 +1287,19 @@ file without `.org`).
 - Your templates are in `tadidy-room-templates-directory`
   (`~/.emacs.d/tadidy/templates/` by default). A file of yours with the
   same name replaces the template of Tadidy.
-- « Nouvelle pièce… » shows a tile for each template, then the field
+- The tile « Pièce » of the menu shows a tile for each template, then the field
   Titre (title). The title is the title of the template, with « 2 »,
   « 3 »… when the palace has a room with this title. It follows the
   tile while you do not change it. « Créer » copies the room of the
   template at the end of the palace, with your title, in one undo
   step: toast « Pièce créée : Chambre ». Then the character goes to
   the new room. Move, delete or change its objects as other objects.
-- « Enregistrer comme modèle… » writes the room in
+- The tile « Modèle » of the menu writes the room in
   `tadidy-room-templates-directory`, in a file with the title of the
   room in lower case, with dashes. The memories (the headings of level
   3 or more) do not go in the template. When the file exists, a panel
   asks first. Toast « Modèle enregistré : Salon ». The template shows
-  in « Nouvelle pièce… » at once.
+  in the panel « Nouvelle pièce » at once.
 
 ### Build the palace, numbers and red thread
 
@@ -1299,27 +1348,27 @@ echo area.
   than its object at the right end plus 100 units; at this width,
   `TADIDY_WIDTH` goes away. The grip of the last room is on the wall at
   the end.
-- The switch « Fil rouge » shows or hides the thread and the numbers.
+- « Fil rouge » (Red thread) shows or hides the thread and the numbers.
   Tadidy keeps its value (on by default). In the mode Construire, the
   numbers always show.
 
 | Key or gesture | Action | Org command |
 |---|---|---|
-| `E`, or right click on the background then « Construire », or the button Construire of the bar at the top right | Mode Construire: on, off | |
+| `E`, or right click on the background then « Construire » (« Terminer », Finish, in the mode), or the button Construire of the bar at the top right | Mode Construire: on, off | |
 | Click a tile | The tile is highlighted: the stamp is armed. A click on the same tile again disarms it | |
 | Click the tile of the category | The menu of the categories: choose the drawings of the bar | |
 | Click in a room, stamp armed | New object at this point, with no panel: its title and its drawing are those of the tile, its place the place of the drawing. The stamp stays armed. Toast « Objet posé : Vase », one undo step | `org-insert-heading`, `org-set-property` |
 | Click « Importer une image… » | Read an image file, copy it to the library and arm its tile | |
 | Click « Fond de la pièce… » | Put an image on all the wall of the room, or remove it | `org-set-property` |
 | Drag the grip of a room | Change its width, written at the release (`TADIDY_WIDTH`) | `org-set-property` |
-| Right click on the background, « Agrandir la pièce » (make the room wider) | The room under the pointer (else the room of the character) gets the width of the screen more | `org-set-property` |
+| Right click on the background, « Agrandir » (Make wider) | The room under the pointer (else the room of the character) gets the width of the screen more | `org-set-property` |
 | Drag an object | Move it, as out of the mode | `org-set-property` |
 | `Delete` on the selected object | Delete it with its subtree (its memory too), one undo step | `org-cut-subtree` |
 | `Escape`, or right click | Disarm the stamp; `Escape` with no stamp ends the mode Construire (not the palace) | |
-| Right click on the background, « Changer l'ordre » (mode Construire) | Each click on an object (with or without a memory) gives it the next number, which shows at once. `RET` or `Escape` writes the order in one undo step: in each room, the clicked objects first, in the order of the clicks, then the other objects in their order. An object stays in its room | `org-move-subtree-up`, `org-move-subtree-down` |
-| `F`, or right click on the background then « Fil rouge », or the button Fil rouge | Show or hide the red thread and the numbers | |
+| Right click on the background, « Ordre » (Order, mode Construire) | Each click on an object (with or without a memory) gives it the next number, which shows at once. `RET` or `Escape` writes the order in one undo step: in each room, the clicked objects first, in the order of the clicks, then the other objects in their order. An object stays in its room | `org-move-subtree-up`, `org-move-subtree-down` |
+| `F`, or right click on the background then « Fil rouge » (« Cacher le fil », Hide the thread, when it shows), or the button Fil rouge | Show or hide the red thread and the numbers | |
 
-Out of the mode Construire, the double click and « Nouvel objet… »
+Out of the mode Construire, the double click and the tile « Objet »
 keep the panel of an object. `M-↑` and `M-↓` change the order of an
 object too.
 
@@ -1351,10 +1400,10 @@ Au rayon frais, à gauche.
 
 | Key or gesture | Action | Org command |
 |---|---|---|
-| Double click on an object, `RET` on it, or right click and « Souvenir… » | The panel « Souvenir »: « Ce que je retiens » (the title, necessary), « Note », and the tiles « Image » (the images of your library, « Image personnelle… », « Aucune »). « Enregistrer » (`RET`) writes the memory in one undo step. « Retirer le souvenir » deletes its subtree | `org-insert-subheading`, `org-set-property` |
+| Double click on an object, `RET` on it, or right click and « Souvenir » (Memory) | The panel « Souvenir »: « Ce que je retiens » (the title, necessary), « Note », and the tiles « Image » (the images of your library, « Image personnelle… », « Aucune »). « Enregistrer » (`RET`) writes the memory in one undo step. « Retirer le souvenir » deletes its subtree | `org-insert-subheading`, `org-set-property` |
 | Drop an image file on an object | The image of its memory (a copy in your library). An object without a memory gets one, with the name of the file as title | `org-set-property` |
-| Right click on the background, « Remplir depuis Org… » | A panel with a search field: choose an Org entry of your agenda files (« Fichier › Parent › Titre »). Its direct subheadings, else the items of its first list, become the memories of the objects, in the order of the file, with or without a memory. A memory that exists is replaced. More elements than objects: the toast gives « 12 éléments, 9 objets : 3 non placés ». Less: the next objects keep their memory. One undo step | `org-insert-subheading` |
-| Right click on the background, « Vider les souvenirs » | Delete all the memories (all the subheadings of the objects). The objects stay. One undo step | `org-cut-subtree` |
+| Right click on the background, « Remplir » (Fill) | A panel with a search field: choose an Org entry of your agenda files (« Fichier › Parent › Titre »). Its direct subheadings, else the items of its first list, become the memories of the objects, in the order of the file, with or without a memory. A memory that exists is replaced. More elements than objects: the toast gives « 12 éléments, 9 objets : 3 non placés ». Less: the next objects keep their memory. One undo step | `org-insert-subheading` |
+| Right click on the background, « Vider » (Clear) | Delete all the memories (all the subheadings of the objects). The objects stay. One undo step. The tile is gray when the palace has no memory | `org-cut-subtree` |
 
 The simple click on an object moves the character to it, and a drag
 moves the object: the panel « Souvenir » is on the double click.
@@ -1379,7 +1428,7 @@ Tadidy writes the next review in the entry of the palace on the
 agenda: the entry with the property `TADIDY_ROOM` for the file of the
 palace. It is the entry that the character came in by, else the first
 of these entries in your agenda files. Without an entry, Tadidy makes
-it as « Nouvelle salle… » does: the title of the palace and
+it as the panel « Créer » does on the road: the title of the palace and
 `TADIDY_ROOM`, on the date of the next review.
 
 - The property `TADIDY_STEP` is the step of the entry (0 by default).
@@ -1421,21 +1470,24 @@ The palace of the day helps you keep the plan of the day in mind
 without the agenda. The tasks of the day go on the objects of a
 palace, in the order of their time. Then you walk through the palace.
 
-- Right click on a day, then « Ranger la journée dans le palais » (Put
-  the day in the palace). Or, in the morning ritual, the button « Ranger
-  la journée dans le palais » (`p`).
+- Right click on a day, then the tile « Ranger » (Put away). Or, in
+  the morning ritual, the button « Ranger la journée dans le palais »
+  (Put the day in the palace, `p`).
 - At the first use, the panel « Palais du jour » (Palace of the day)
   shows a tile for each palace of the directory of the rooms. « Choisir »
   (Choose) keeps the choice in `~/.emacs.d/tadidy/state.eld`. The option
   `tadidy-day-palace` (the file of a palace), when it is set, wins. To
-  change the choice, open the menu in a palace (right click) and select
-  « Palais du jour ». Without a palace, the toast says « Créez d'abord un palais : clic
-  droit sur un jour, Nouvelle salle… » (Make a palace first).
+  change the choice, open the menu in a palace (right click) and click
+  the tile « Du jour » (Of the day). The tile is gray when this palace
+  is already the palace of the day, or when `tadidy-day-palace` is set.
+  Without a palace, the toast says « Créez d'abord un palais : clic
+  droit sur un jour, Plus…, Autre… » (Make a palace first). `n` ›
+  Palais makes one too.
 - The memories are the entries of the day in the order of their time,
   then the entries without a time: « 09:30 Appeler Rado », or the title
   only. The done entries and the entry of the palace do not count.
-- The first object gets the first entry, and so on, as « Remplir
-  depuis Org… ». The memories are copies: the entries of the agenda do not
+- The first object gets the first entry, and so on, as the tile
+  « Remplir » (Fill). The memories are copies: the entries of the agenda do not
   change. One undo step.
 - Then the character enters the palace and the free walk starts. The
   toast says « Journée rangée : 6 tâches sur 9 objets » (Day put away:
@@ -1481,9 +1533,9 @@ room. To read the palace writes nothing.
   outline: you can read them on a light decor and on a dark decor.
 
 To change the decor with no writing in Org: right click on the
-background of the palace, « Décor de cette pièce… » (Decor of this
-room: the room under the pointer), or right click on the sign of a
-room, « Décor de la pièce… ». The panel « Décor de la pièce » (Decor
+background of the palace, then the tile « Décor » (Decor: the room
+under the pointer), or right click on the sign of a room, then the
+tile « Décor ». The panel « Décor de la pièce » (Decor
 of the room) shows a thumbnail for each decor, « Image personnelle… »
 (Your own image), the images of your library and « Par défaut »
 (Default). With the thumbnail « Vide », the line « Couleur » (Color)
@@ -1537,10 +1589,12 @@ To open a world:
   opens this file as a world.
 - In another buffer, `M-x tadidy-world` asks for the file: « Monde
   (fichier Org) : » (World, Org file).
-- In the sewer, right click on the background, then « Importer un
-  Org… » (Import an Org file). See [The sewer](#the-sewer).
-- To make a new world, use the panel « Nouvelle salle » with the kind
-  « Monde ». See [Make a room](#make-a-room).
+- `n` › Importer (Import), or in the sewer, right click on the
+  background, then « Importer ». See [The sewer](#the-sewer).
+- To make a new world: `n` › Projet, Article or Présentation. See
+  [Create](#create). The templates Récit and Vide are in the panel
+  « Nouvelle salle » (`n` › Autre…, kind « Monde »): see [Make a
+  room](#make-a-room).
 
 `M-x tadidy-world` needs no agenda files: `org-agenda-files` can be
 empty. It shows the game, and the character enters the world at once.
@@ -1552,7 +1606,7 @@ A file is a world in two cases:
 - the file has `#+TADIDY_ROOM: world`;
 - its path is in the list `:worlds` of the state file
   (`tadidy/state.eld` in `user-emacs-directory`, the file of the list
-  `:found`). `M-x tadidy-world` and « Importer un Org… » put the path
+  `:found`). `M-x tadidy-world` and the tile « Importer » put the path
   in this list.
 
 The file stays at its place: Tadidy makes no copy.
@@ -1610,7 +1664,7 @@ world](#play-a-world). The free walk is only in a memory palace.
 | `e` | Open the object in the floating editor, as on the road | |
 | `P`, or right click on the background then « Jouer » (Play) | The play: each object presents its section, in the order of the file. See [Play a world](#play-a-world). With no object: « Aucun objet dans ce monde » (No object in this world) | |
 | `c` | New object at the place of the character: the object panel | `org-insert-heading` |
-| Double click on the background, or right click on the background then « Nouvel objet… » | New object at this point: the object panel | `org-insert-heading` |
+| Double click on the background, or right click on the background then « Section » | New object at this point: the object panel | `org-insert-heading` |
 | Click in the world, stamp armed (mode Construire) | New object at this point, with no panel | `org-insert-heading` |
 | `M-↑`, `M-↓` | Move the object and its subtree before or after the heading of the same level: the path changes. One undo step. With no such heading: the toast « Aucun objet de même niveau avant » (No object of the same level before) or « … après » (after) | `org-move-subtree-up`, `org-move-subtree-down` |
 | Drag an object | Move it in the world | `org-set-property` |
@@ -1625,14 +1679,17 @@ object from the left to the right. Each new object is one undo step.
 - With no object at the left, it is a heading of level 1 before the
   first heading.
 
-The right click on the background of a world gives « Jouer »
-(Play), « Publier… » (Publish), « Nouvel objet… », « Décor du monde… » (Decor of the world:
-the decor panel of the palace), « Agrandir le monde » (Make the world
-wider: one screen more, in `TADIDY_WIDTH`), « Construire », « Fil
-rouge » and « Sortir » (Exit).
+The right click on the background of a world gives tiles in three
+sections, then « Sortir » (Exit):
+
+- Présenter (Present): « Jouer » (Play) and « Publier » (Publish).
+- Créer (Create): « Section » (a new object).
+- Construire (Build): « Construire », « Décor » (the decor panel of
+  the palace), « Agrandir » (Make wider: one screen more, in
+  `TADIDY_WIDTH`) and « Fil rouge ».
 
 After the keys to walk, the help line at the bottom of the screen
-gives « TAB S-TAB objet suivant, précédent · P jouer · c objet ·
+gives « TAB S-TAB objet suivant, précédent · P jouer · c section ·
 glisser : placer · RET ouvrir · Échap sortir ».
 
 The demo has a world: `demo/rooms/article.org`, « Pourquoi Org est un
@@ -1656,10 +1713,9 @@ To start the play:
 - In a world, press `P`.
 - Run `M-x tadidy-play`.
 - Right click on the background of the world, then « Jouer » (Play).
-  Its detail says « Présenter les sections une à une » (Present the
-  sections one by one).
 
-In a memory palace, `P` stays « Promenade libre » (the free walk).
+In a memory palace, `P` stays the free walk (the tile « Promenade »,
+Walk).
 
 The play goes through the objects in the order of the file. It starts
 at the object near the character, else at the first object. For each
@@ -1774,8 +1830,8 @@ world. It has three buttons:
 - « Publier… » (Publish): export the world, see below.
 - « Fermer » (Close, `RET` or `Échap`): stop the play.
 
-« Publier… » is also in the menu of the background of a world, with
-the detail « Exporter avec Org » (Export with Org). It runs
+The tile « Publier » (Publish) of the menu of the background of a
+world does the same. It runs
 `org-export-dispatch` on the buffer of the world file, in a window at
 the right of the game. Choose HTML, Markdown or the exporter of your
 blog.
@@ -1869,9 +1925,9 @@ step.
 To open the quest board:
 
 - Press `Q`.
-- Right click on the background of the road, then « Quêtes… »
-  (Quests).
-- Right click on the background of the sewer, then « Quêtes… ».
+- Click the button « Quêtes » (Quests) of the toolbar: the scroll.
+- Right click on the background of the road, then « Quêtes ».
+- Right click on the background of the sewer, then « Quêtes ».
 
 The panel « Quêtes » lists each world one time:
 
@@ -1904,11 +1960,10 @@ décembre ».
 |---|---|
 | Click on a row, or `RET` | Close the panel, enter the world and go to its next step |
 | `↑`, `↓` | Select a row |
+| `n`, or the button « Nouvelle quête… » (New quest) | Open the panel « Créer » on the tile Projet (Project). See [Create](#create) |
 | `Échap` | Close the panel |
 
-With no world, the panel gives « Aucun monde » (No world) and the
-button « Nouvelle salle… » (New room). The button opens the panel of a
-new room: see [Make a room](#make-a-room).
+With no world, the panel gives « Aucune quête » (No quest).
 
 The quest board reads each world file. When the file is closed, Tadidy
 opens it, reads it, and closes it again: no buffer stays open.
@@ -1974,8 +2029,9 @@ game, `-` and the wheel down do the same.
 | `m` | Month view of the selected day |
 
 Mouse: a click selects a day, a double click opens it in the game. A
-right click on a day gives « Ajouter ce jour-là… » (Add on this day):
-the creation panel, with no time. `j` opens the date panel.
+right click on a day gives the menu of the day (see [Add with a right
+click](#add-with-a-right-click)). Its tile « Tâche » (Task) opens the
+creation panel, with no time. `j` opens the date panel.
 Drag an image to the column of another day: its entry gets this day and keeps its time (`org-schedule`, `org-deadline` or the timestamp), then the week draws again. `Échap` (Escape) during the drag changes nothing.
 
 ## Month view
@@ -2138,8 +2194,8 @@ is the undo of Org, as usual.
 
 ## Date panel
 
-`j`, the calendar button, « Aller à une date… » (Go to a date) and
-« Replanifier… » (Reschedule) open a panel on the canvas:
+`j`, the calendar button, the tile « Date… » and « Replanifier »
+(Reschedule) open a panel on the canvas:
 
 - four chips: Aujourd'hui (Today), Demain (Tomorrow), Lundi prochain
   (Next Monday) and Dans une semaine (In a week);
@@ -2163,15 +2219,29 @@ of the entry and uses the Org command of its kind (`org-schedule`,
 ## Add with a right click
 
 Right click on the ground, the sky, an empty cloud or a platform: the
-menu panel starts with « Ajouter ici (10:30) » (Add here), at the time
-of that point, or « Ajouter ici (sans heure) » (Add here, with no time)
-in the sky, on a cloud and in the habit pen. Then come « Nouvelle
-salle… » (New room), « Ranger la journée dans le palais » (Put the day
-in the palace, see [Palace of the day](#palace-of-the-day)),
-« Descendre au souterrain » (Go down to the sewer, see [Make a
-room](#make-a-room)) and « Quêtes… » (Quests, see [The quest
-board](#the-quest-board)). `RET` opens the creation
-panel. A double click on the ground opens it at once.
+menu panel of the day. Its title is the date. Its subtitle is the time
+of that point (« 10:30 »), or « sans heure » (no time) in the sky, on
+a cloud and in the habit pen.
+
+<p align="center">
+  <img src="docs/clic-droit.png" alt="The menu of a day: « Vendredi 4 décembre », « sans heure » (Friday 4 December, no time). The section Créer (Create) has the tiles Tâche (Task), Projet (Project), Article and Plus… (More). The section Aller (Go) has Quêtes (Quests), Aujourd'hui (Today), Date… and Souterrain (Sewer). The section Jour (Day) has Ranger (Put away) and Actualiser (Refresh). The foot gives « n Créer · Q Quêtes · . Aujourd'hui »" width="460">
+</p>
+
+- Créer (Create): « Tâche » (Task) opens the creation panel below, at
+  the time of the point. « Projet » (Project) and « Article » open the
+  panel « Créer » on that tile. « Plus… » (More) opens it on all its
+  tiles. See [Create](#create).
+- Aller (Go): « Quêtes » (Quests, see [The quest
+  board](#the-quest-board)), « Aujourd'hui » (Today), « Date… » (the
+  [date panel](#date-panel)) and « Souterrain » (Sewer, see [Make a
+  room](#make-a-room)).
+- Jour (Day): « Ranger » (Put away, see [Palace of the
+  day](#palace-of-the-day)) and « Actualiser » (Refresh).
+
+The foot of the panel gives the keys of the main actions. A click on a
+tile runs it at once. With the keyboard, `←` and `→` select a tile and
+`RET` runs it. A double click on the ground opens the creation panel
+at once.
 
 The creation panel has the form of the [sheet](#entry-sheet), in two
 columns. At the left:
@@ -2253,17 +2323,17 @@ file (with `~`) in the property `:TADIDY_IMAGE:`. With no copy, keep
 the file at its place. The image fits in 120 x 80 units and keeps its proportions.
 When it is done, it grows as the other wins do.
 
-On an entry, « Changer l'image… » (Change the image) in the menu
-panel opens the [sheet](#entry-sheet) of the entry, on its section
+On an entry, the tile « Image » in the menu panel opens the [sheet](#entry-sheet) of the entry, on its section
 « Dessin » (Drawing). « Enregistrer » (Save) writes or replaces the
 property with `org-entry-put` (in Org: `C-c C-x p`): `:TADIDY_ASSET:`
 for a type, `:TADIDY_IMAGE:` for an image of your library (Tadidy
 removes the other property). « Par défaut » (Default) removes the two.
 Only the day of the entry draws again.
 
-In the week view and in the month view, a right click on a day gives
-« Ajouter ce jour-là… » (Add on this day): the same creation panel,
-with no time.
+In the week view, the tile « Tâche » of the menu of a day opens the
+same creation panel, with no time. In the month view, a right click on
+a day gives « Ajouter ce jour-là… » (Add on this day): the same
+creation panel, with no time.
 
 ### Image library
 

@@ -9,6 +9,55 @@ Tadidy needs rary at commit `614789f` or later (the guide `rary-guide`
 of the films with its progress `rary-guide-progress`, the calendar item
 of panels with its action `month`, and `rary-appearance-changed-hook`).
 
+### The panel Créer, the quests and the menus of tiles
+
+#### Added
+
+- The panel « Créer » (Create): `n`, or the button « + » of the
+  toolbar, now named « Créer ». Its tiles with a drawing are Tâche,
+  Projet, Article, Présentation, Palais, Importer and Autre…, then the
+  field Nom and Créer (`RET`). Tâche makes a `TODO` entry. Projet,
+  Article and Présentation make a world from the templates `projet`,
+  `article` and `presentation`; Palais makes a memory palace. On the
+  road, the room also gets an entry on the day (its herald for a
+  world). The character enters the new room, and the toast says « Clic
+  sur un objet : écrire sa section ». Importer opens an Org file as a
+  world. Autre… opens the panel « Nouvelle salle » (Quartier, Récit,
+  Vide, Salle secrète). In a room, `n` does the same as `c`. `c` stays
+  the quick capture. See [Create](README.md#create).
+- The world template Projet: three `TODO` headings, « Définir le
+  but », « Première étape » and « Livrer ». It is also a chip Modèle
+  of the panel « Nouvelle salle ».
+- The button « Quêtes » (a scroll) in the toolbar opens the quest
+  board. The quest board always has the button « Nouvelle quête… »
+  (`n`): it opens the panel « Créer » on the tile Projet. With no
+  world, the board says « Aucune quête », in place of « Aucun monde »
+  and the button « Nouvelle salle… ».
+
+#### Changed
+
+- The menus of the right click are grids of tiles with a pictogram,
+  in sections, with the keys of the main actions in the foot. A click
+  on a tile runs it at once; `←`, `→` and `RET` do the same with the
+  keyboard. The menu of a day: Créer (Tâche, Projet, Article, Plus…),
+  Aller (Quêtes, Aujourd'hui, Date…, Souterrain), Jour (Ranger,
+  Actualiser). The menu of an entry: Entrer, Ouvrir, Fait or Rouvrir,
+  Replanifier, Sans heure, Image, Salle, Archiver, Supprimer, then
+  Taille and Marquer. The menu of a palace: Parcourir (Réviser,
+  Promenade), Créer (Objet, Pièce, Modèle), Construire (Construire,
+  Ordre, Décor, Agrandir, Fil rouge or Cacher le fil), Souvenirs
+  (Remplir, Vider, Du jour), then Sortir. The menu of a world:
+  Présenter (Jouer, Publier), Créer (Section), Construire, then
+  Sortir. The menu of the sewer: Créer, Importer, Quêtes, Sortir. The
+  short labels replace « Ajouter ici », « Nouvelle salle… », « Ranger
+  la journée dans le palais », « Retirer l'heure », « Changer
+  l'image… », « Promenade libre », « Remplir depuis Org… » and the
+  other long labels.
+- The help line at the bottom of the road gives « … t fait · n créer ·
+  Q quêtes · clic droit : menu », in place of « c créer · w semaine ».
+  The help line of the sewer gives « n créer · Q quêtes », and the
+  help line of a world « c section ».
+
 ### The film of the worlds
 
 - `make showcase-world` plays a film of about 3 minutes 20 on the demo
