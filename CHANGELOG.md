@@ -5,6 +5,29 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-04
+
+The second version. The road gets rooms under it and Org files become
+places: secret rooms, a memory palace and worlds. Highlights:
+
+- Secret rooms: the sewer under each day, the workshop of the subtasks
+  of an entry, the district of a project and secret ways.
+- The memory palace: rooms of a house, a catalogue of drawings, room
+  templates, the red thread, the review and the palace of the day.
+- Worlds: an Org file as a room. Play its sections like a talk. The
+  world grows with your words, and the quest board lists the next steps.
+- The Org clock as a game: the herald and the time bar.
+- The panel « Créer » (Create): a task, a project or an article.
+- Panels on the canvas, toasts with undo and redo, the entry sheet,
+  the calendar of the date panel.
+- The morning and evening rituals, the sky of tasks, the big sweep,
+  the weather of the day and the reminders.
+- The Org keys work in Tadidy.
+- Guided films with pause and steps: `make showcase-hidden-room`,
+  `make showcase-memory-palace` and `make showcase-world`.
+- The README is short. The full text is in `docs/manual.md` and
+  `docs/manuel.md`.
+
 Tadidy needs rary at commit `6d44ec4` or later (the guide `rary-guide`
 of the films with its progress `rary-guide-progress`, the calendar item
 of panels with its action `month`, `rary-appearance-changed-hook`, and
@@ -44,14 +67,14 @@ the panel buttons with `:stay`, the labels of the editor
   object presents its section, as in the play. After its last page,
   `→` stops the preview, with no card « Fin ». The help line of a
   world gives `i aperçu`. See [Preview an
-  object](README.md#preview-an-object).
+  object](docs/manual.md#preview-an-object).
 - The keys near an object: when the character stands still near an
   object, its key caps and their actions show below it, for example
   « RET Ouvrir · t Fait · i Aperçu ». Entrer or Sortir for a door,
   Souvenir in a palace, Rouvrir or Cocher when they apply. The help
   hides when the character moves, during a play or a review, in the
   mode Construire and under a panel. The key caps are the caps of the
-  time bar. See [Living world](README.md#living-world).
+  time bar. See [Living world](docs/manual.md#living-world).
 
 ### The panel Créer, the quests and the menus of tiles
 
@@ -67,7 +90,7 @@ the panel buttons with `:stay`, the labels of the editor
   switch « Salle secrète ». On the road, the room also gets an entry
   on the day (its herald for a world). The character enters the new
   room. In a room, `n` does the same as `c`. `c` stays the quick
-  capture. See [Create](README.md#create).
+  capture. See [Create](docs/manual.md#create).
 - Free sections for a world: the field « Sections » (« Étapes » for a
   project) takes titles with a comma between them. Each title is a
   heading of level 1, a `TODO` heading in a project. With no title,
@@ -910,3 +933,7 @@ and rary at commit `14524fa` or later (`rary-view-changed-hook`).
   below the toolbar in a narrow window.
 - `make showcase`, `make shots`, `make bench`, `make play` and
   `make demo-video` on the sample agenda `demo/demo.org`.
+
+[Unreleased]: https://github.com/donovan-ratefison/tadidy/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/donovan-ratefison/tadidy/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/donovan-ratefison/tadidy/releases/tag/v0.1.0

@@ -3,7 +3,7 @@
 ;; Copyright (C) 2026 Donovan
 
 ;; Author: Donovan
-;; Version: 0.1.0
+;; Version: 0.2.0
 ;; Package-Requires: ((emacs "32.0"))
 ;; Keywords: calendar, outlines, games
 ;; SPDX-License-Identifier: GPL-3.0-or-later
