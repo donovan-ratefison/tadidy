@@ -6,7 +6,7 @@
 
 ;; ERT tests of the creation panel in the form of the sheet (two
 ;; columns, tiles with drawings, all the values written in one undo
-;; step), of the menu of the day (Plus… then Palais, Ranger,
+;; step), of the menu of the day (Palais, Ranger,
 ;; Souterrain), of a new room in the panel « Créer » (Salle
 ;; secrète) and of the
 ;; panel « Salle de l'entrée ».  Run with "make test", after
@@ -104,17 +104,14 @@
 
 (ert-deftest tadidy-create-test-day-menu ()
   (tadidy-rooms-test--with-game
-    ;; Plus…, then the tile Palais: the same panel, with the switch Salle secrète.
+    ;; The tile Palais: the panel « Créer » on Palais, with the switch Salle secrète.
     (tadidy--menu nil 0 0)
-    (should (equal '("Plus…" "Souterrain" "Ranger")
+    (should (equal '("Palais" "Souterrain" "Ranger")
                    (mapcar (lambda (l) (car (member l (tadidy-test--labels 'do))))
-                           '("Plus…" "Souterrain" "Ranger"))))
-    (tadidy-test--press 'run 'do 'other)
+                           '("Palais" "Souterrain" "Ranger"))))
+    (tadidy-test--press 'run 'do 'palace)
     (should (equal "Créer" (plist-get (rary-panel) :title)))
-    (should-not (tadidy-test--item 'secret))
-    (let ((this-command 'rary-panel-click))
-      (tadidy-test--set 'kind 'palace))
-    (should (equal "Créer" (plist-get (rary-panel) :title)))
+    (should (eq 'palace (plist-get (tadidy-test--item 'kind) :value)))
     (dolist (option (plist-get (tadidy-test--item 'kind) :options))
       (should (file-exists-p (plist-get option :image))))
     (should (tadidy-test--item 'secret))

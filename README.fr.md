@@ -1006,7 +1006,8 @@ main :
 
 - `n` › Projet, Article, Présentation, Palais ou Quartier : le panneau
   « Créer » fait un monde, un palais ou un quartier. Voir
-  [Créer](#créer). Sur la route, le bouton droit › Plus… fait de même.
+  [Créer](#créer). Sur la route, le bouton droit sur un jour donne les
+  mêmes tuiles.
 - Dans le souterrain, la porte « Nouvelle salle… », ou `c`, ouvre le
   panneau « Créer » sur la tuile Palais.
 - Bouton droit sur une entrée : la tuile « Salle » ouvre le panneau
@@ -1516,7 +1517,7 @@ dans l'ordre des heures. Puis vous faites le tour du palais.
   choix : clic droit dans un palais, puis la tuile « Du jour ». La
   tuile est grise quand ce palais est déjà le palais du jour, ou quand
   `tadidy-day-palace` est réglée. Sans palais, le toast dit « Créez
-  d'abord un palais : clic droit sur un jour, Plus…, Palais ». `n` ›
+  d'abord un palais : clic droit sur un jour, Palais ». `n` ›
   Palais en crée un aussi.
 - Les souvenirs sont les entrées du jour dans l'ordre des heures, puis
   les entrées sans heure : « 09:30 Appeler Rado », ou le titre seul. Les
@@ -2298,13 +2299,13 @@ l'heure du point (« 10:30 »), ou « sans heure » dans le ciel, sur un
 nuage et dans l'enclos des habitudes.
 
 <p align="center">
-  <img src="docs/clic-droit.png" alt="Le menu d'un jour : « Vendredi 4 décembre », « sans heure ». La section Créer a les tuiles Tâche, Projet, Article et Plus…. La section Aller a Quêtes, Aujourd'hui, Date… et Souterrain. La section Jour a Ranger et Actualiser. Le pied donne « n Créer · Q Quêtes · . Aujourd'hui »" width="460">
+  <img src="docs/clic-droit.png" alt="Le menu d'un jour : « Vendredi 4 décembre », « sans heure ». La section Créer a les tuiles Tâche, Projet, Article, Présentation, Palais, Quartier et Importer. La section Aller a Quêtes, Aujourd'hui, Date… et Souterrain. La section Jour a Ranger et Actualiser. Le pied donne « n Créer · Q Quêtes · . Aujourd'hui »" width="460">
 </p>
 
 - Créer : « Tâche » ouvre le panneau de création ci-dessous, à l'heure
-  du point. « Projet » et « Article » ouvrent le panneau « Créer » sur
-  cette tuile. « Plus… » l'ouvre sur toutes ses tuiles. Voir
-  [Créer](#créer).
+  du point. Les autres tuiles (Projet, Article, Présentation, Palais,
+  Quartier, Importer) ouvrent le panneau « Créer » sur cette tuile.
+  Voir [Créer](#créer).
 - Aller : « Quêtes » (voir [Le tableau des
   quêtes](#le-tableau-des-quêtes)), « Aujourd'hui », « Date… » (le
   [panneau de date](#panneau-de-date)) et « Souterrain » (voir [Créer

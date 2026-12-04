@@ -57,6 +57,10 @@ the panel buttons with `:stay`).
 
 #### Changed
 
+- The menu of a day gives all the kinds of the panel « Créer » as
+  tiles: Tâche, Projet, Article, Présentation, Palais, Quartier and
+  Importer. The tile « Plus… » (More) is gone: it opened the panel
+  « Créer » as one more step.
 - The panel « Nouvelle section » stays open after « Ajouter », with no
   fade: its button has `:stay` (rary `8e32e8c`), and its field empties
   for the next section.
@@ -67,9 +71,9 @@ the panel buttons with `:stay`).
 - The menus of the right click are grids of tiles with a pictogram,
   in sections, with the keys of the main actions in the foot. A click
   on a tile runs it at once; `←`, `→` and `RET` do the same with the
-  keyboard. The menu of a day: Créer (Tâche, Projet, Article, Plus…),
-  Aller (Quêtes, Aujourd'hui, Date…, Souterrain), Jour (Ranger,
-  Actualiser). The menu of an entry: Entrer, Ouvrir, Fait or Rouvrir,
+  keyboard. The menu of a day: Créer (Tâche, Projet, Article,
+  Présentation, Palais, Quartier, Importer), Aller (Quêtes,
+  Aujourd'hui, Date…, Souterrain), Jour (Ranger, Actualiser). The menu of an entry: Entrer, Ouvrir, Fait or Rouvrir,
   Replanifier, Sans heure, Image, Salle, Archiver, Supprimer, then
   Taille and Marquer. The menu of a palace: Parcourir (Réviser,
   Promenade), Créer (Objet, Pièce, Modèle), Construire (Construire,

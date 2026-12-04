@@ -995,8 +995,8 @@ Three paths lead to a room. You do not write a property by hand:
 
 - `n` › Projet, Article, Présentation, Palais or Quartier: the panel
   « Créer » makes a world, a palace or a district. See
-  [Create](#create). On the road, the right click › Plus… (More) does
-  the same.
+  [Create](#create). On the road, the right click on a day gives the
+  same tiles.
 - In the sewer, the door « Nouvelle salle… » (New room), or `c`, opens
   the panel « Créer » on the tile Palais.
 - Right click on an entry: the tile « Salle » (Room) opens the panel
@@ -1506,7 +1506,7 @@ palace, in the order of their time. Then you walk through the palace.
   the tile « Du jour » (Of the day). The tile is gray when this palace
   is already the palace of the day, or when `tadidy-day-palace` is set.
   Without a palace, the toast says « Créez d'abord un palais : clic
-  droit sur un jour, Plus…, Palais » (Make a palace first). `n` ›
+  droit sur un jour, Palais » (Make a palace first). `n` ›
   Palais makes one too.
 - The memories are the entries of the day in the order of their time,
   then the entries without a time: « 09:30 Appeler Rado », or the title
@@ -2277,13 +2277,13 @@ of that point (« 10:30 »), or « sans heure » (no time) in the sky, on
 a cloud and in the habit pen.
 
 <p align="center">
-  <img src="docs/clic-droit.png" alt="The menu of a day: « Vendredi 4 décembre », « sans heure » (Friday 4 December, no time). The section Créer (Create) has the tiles Tâche (Task), Projet (Project), Article and Plus… (More). The section Aller (Go) has Quêtes (Quests), Aujourd'hui (Today), Date… and Souterrain (Sewer). The section Jour (Day) has Ranger (Put away) and Actualiser (Refresh). The foot gives « n Créer · Q Quêtes · . Aujourd'hui »" width="460">
+  <img src="docs/clic-droit.png" alt="The menu of a day: « Vendredi 4 décembre », « sans heure » (Friday 4 December, no time). The section Créer (Create) has the tiles Tâche (Task), Projet (Project), Article, Présentation (Presentation), Palais (Palace), Quartier (District) and Importer (Import). The section Aller (Go) has Quêtes (Quests), Aujourd'hui (Today), Date… and Souterrain (Sewer). The section Jour (Day) has Ranger (Put away) and Actualiser (Refresh). The foot gives « n Créer · Q Quêtes · . Aujourd'hui »" width="460">
 </p>
 
 - Créer (Create): « Tâche » (Task) opens the creation panel below, at
-  the time of the point. « Projet » (Project) and « Article » open the
-  panel « Créer » on that tile. « Plus… » (More) opens it on all its
-  tiles. See [Create](#create).
+  the time of the point. The other tiles (Projet, Article, Présentation,
+  Palais, Quartier, Importer) open the panel « Créer » on that tile.
+  See [Create](#create).
 - Aller (Go): « Quêtes » (Quests, see [The quest
   board](#the-quest-board)), « Aujourd'hui » (Today), « Date… » (the
   [date panel](#date-panel)) and « Souterrain » (Sewer, see [Make a

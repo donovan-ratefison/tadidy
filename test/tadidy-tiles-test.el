@@ -7,8 +7,8 @@
 ;; ERT tests of the menus of the right click as grids of tiles: each
 ;; action is a tile with an image, a click on a tile runs it at once, a
 ;; disabled tile does nothing, the arrows select one tile in the whole
-;; panel and RET runs it, the tiles Projet, Article and « Plus… » of
-;; the menu of a day open the panel « Créer », and each action of the
+;; panel and RET runs it, the tiles of the kinds of the panel « Créer »
+;; in the menu of a day open that panel, and each action of the
 ;; menus of lines of before is still a tile.  Run with "make test",
 ;; after test/tadidy-test.el, test/tadidy-rooms-test.el and
 ;; test/tadidy-rooms2-test.el: the tests use their macros.
@@ -81,20 +81,20 @@ image, that the panel has the width of the menus and a short footer."
         (should (equal "10:30" (plist-get (rary-panel) :subtitle)))
         (should (equal "n Créer · Q Quêtes · . Aujourd'hui" (plist-get (rary-panel) :footer)))
         (let ((values (tadidy-tiles-test--values)))
-          (should (equal '(add project article other tadidy-quests tadidy-today tadidy-goto-date sewer
-                               tidy tadidy-refresh)
+          (should (equal '(task project article presentation palace district import
+                               tadidy-quests tadidy-today tadidy-goto-date sewer tidy tadidy-refresh)
                          values))
           ;; « Nouvelle salle… » of before is the tile Palais of the panel « Créer ».
           (should-not (tadidy-tiles-test--lost
-                       '(add tidy sewer tadidy-quests tadidy-refresh tadidy-today tadidy-goto-date)
+                       '(task tidy sewer tadidy-quests tadidy-refresh tadidy-today tadidy-goto-date)
                        values)))
-        ;; Projet, Article and « Plus… »: the panel « Créer » with that tile.
-        (dolist (tile '((project . project) (article . article) (other . nil)))
+        ;; The kinds after Tâche: the panel « Créer » with that tile.
+        (dolist (kind '(project article presentation palace district import))
           (setq calls nil)
           (tadidy--menu nil x -10)
-          (tadidy-tiles-test--click 'do (car tile))
+          (tadidy-tiles-test--click 'do kind)
           (should-not (rary-panel))
-          (should (equal (list (list (cdr tile) 630 date)) calls)))
+          (should (equal (list (list kind 630 date)) calls)))
         ;; The arrows select one tile in the whole panel; RET runs it.
         (setq calls nil)
         (tadidy--menu nil x -10)

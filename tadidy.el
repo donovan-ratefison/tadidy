@@ -4385,6 +4385,8 @@ their gaps of 8 go on a row.  See `tadidy--tile-sections'.")
   '((0.7 "Petit") (1.0 "Normal") (1.4 "Grand") (2.0 "Très grand"))
   "Sizes of the menu panel of an item: (SCALE LABEL).")
 
+(defvar tadidy--create-kinds)
+
 (defun tadidy--menu (hit x y)
   "Show the menu panel of HIT at the world point X, Y.
 HIT is a value of `rary-hit'.  The actions are tiles: see
@@ -4396,10 +4398,10 @@ sheet, on its section Dessin), Salle (see `tadidy--entry-room-panel'),
 Archiver and Supprimer, and the chips Taille and Marquer.
 
 Else the panel is centered, with the time of the point (see
-`tadidy--target') as subtitle, and three sections.  Créer: Tâche (see
-`tadidy--add-panel', « Ajouter ce jour-là » in the week view), Projet
-and Article (the panel « Créer » with that tile), and « Plus… » (the
-panel « Créer » with all the kinds, see `tadidy--create-panel').
+`tadidy--target') as subtitle, and three sections.  Créer: the kinds
+of `tadidy--create-kinds'.  Tâche gives `tadidy--add-panel' (« Ajouter
+ce jour-là » in the week view).  The other kinds give the panel
+« Créer » with that tile: see `tadidy--create-panel'.
 Aller: Quêtes (see `tadidy-quests'), Aujourd'hui, « Date… » and
 Souterrain (see `tadidy--to-sewer').  Jour: Ranger (see
 `tadidy--tidy-day') and Actualiser.
@@ -4487,10 +4489,7 @@ RET runs.  In a place, and for an item that is not an Org entry, see
                                           'tadidy-today "Aujourd'hui")
                :sections
                (tadidy--tile-sections
-                '(("Créer" (add "Tâche" menu-task)
-                           (project "Projet" menu-project)
-                           (article "Article" menu-article)
-                           (other "Plus…" menu-other))
+                `(("Créer" ,@(mapcar (lambda (k) (seq-take k 3)) tadidy--create-kinds))
                   ("Aller" (tadidy-quests "Quêtes" menu-quests)
                            (tadidy-today "Aujourd'hui" menu-today)
                            (tadidy-goto-date "Date…" menu-date)
@@ -4502,9 +4501,9 @@ RET runs.  In a place, and for an item that is not an Org entry, see
              (with-current-buffer board
                (pcase (alist-get 'do values)
                  ('nil nil)
-                 ('add (tadidy--add-panel minutes date))
-                 ((and kind (or 'project 'article)) (tadidy--create-panel kind minutes date))
-                 ('other (tadidy--create-panel nil minutes date))
+                 ('task (tadidy--add-panel minutes date))
+                 ((and kind (guard (assq kind tadidy--create-kinds)))
+                  (tadidy--create-panel kind minutes date))
                  ('tidy (tadidy--tidy-day date))
                  ('sewer (tadidy--to-sewer k))
                  ;; In the week view, a command of the week view runs, as for its key.
@@ -16404,7 +16403,7 @@ keeps the choice in the state.  Without a palace, show a toast."
     (cond
      (tadidy-day-palace (funcall then (expand-file-name tadidy-day-palace)))
      ((and kept (file-readable-p kept)) (funcall then kept))
-     ((not palaces) (tadidy--toast "Créez d'abord un palais : clic droit sur un jour, Plus…, Palais"))
+     ((not palaces) (tadidy--toast "Créez d'abord un palais : clic droit sur un jour, Palais"))
      (t
       (let ((door (tadidy-asset-file 'palace-door (tadidy--dark-p))))
         (rary-show-panel
@@ -16806,8 +16805,8 @@ Rooms (see `tadidy--places'): a place is a view of Org under the road.
   lamps and drops.  The sewer has a door for each Org file of
   `tadidy-rooms-directory', and the door « Nouvelle salle… » that
   makes one.  Its door opens the room.
-- The right click on the ground gives « Plus… » (the panel « Créer »,
-  its tiles Palais and Quartier make a room file, see
+- The right click on the ground gives the tiles Palais and Quartier
+  (the panel « Créer » with that tile makes a room file, see
   `tadidy--create-panel') and Souterrain (the manhole of the day).
   The switch « Salle secrète » of a new room gives it a crack in the
   wall of the sewer.

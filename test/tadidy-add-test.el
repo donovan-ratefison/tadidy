@@ -50,13 +50,13 @@
     (let ((inhibit-message t))
       ;; The ground at 10:30: the time of the point.
       (tadidy--menu nil (tadidy-time-x 630) -10)
-      (should (equal '("Tâche" "Projet" "Article" "Plus…" "Quêtes" "Aujourd'hui" "Date…" "Souterrain"
+      (should (equal '("Tâche" "Projet" "Article" "Présentation" "Palais" "Quartier" "Importer" "Quêtes" "Aujourd'hui" "Date…" "Souterrain"
                        "Ranger" "Actualiser")
                      (tadidy-test--labels 'do)))
       (should (equal "10:30" (plist-get (rary-panel) :subtitle)))
       (should-not (plist-get (rary-panel) :anchor))
       ;; Tâche: the creation panel, with the kinds and the times.
-      (tadidy-test--press 'run 'do 'add)
+      (tadidy-test--press 'run 'do 'task)
       (should (equal "Nouvelle entrée" (plist-get (rary-panel) :title)))
       (should (equal tadidy-add-test--panel-kinds (tadidy-test--labels 'kind)))
       (should (equal '("Sport" "Plantes" "Lecture" "Méditation" "Eau" "Journal" "Sommeil")
@@ -82,7 +82,7 @@
       (dolist (point (list (cons (tadidy-time-x 630) -300) (cons 100 -10)))
         (tadidy--menu nil (car point) (cdr point))
         (should (equal "sans heure" (plist-get (rary-panel) :subtitle)))
-        (tadidy-test--press 'run 'do 'add)
+        (tadidy-test--press 'run 'do 'task)
         (should-not (tadidy-test--item 'when))
         (rary-hide-panel))
       ;; The menu of an item: next to it, with its actions, size and mark.
@@ -160,7 +160,7 @@
       (should (equal "Tâche" (car (tadidy-test--labels 'do))))
       (should-not (plist-get (rary-panel) :subtitle))
       (should (= 1 (plist-get (gethash 1 tadidy--days) :total)))
-      (tadidy-test--press 'run 'do 'add)
+      (tadidy-test--press 'run 'do 'task)
       ;; No time in the week view.
       (should-not (tadidy-test--item 'when))
       (tadidy-test--press 'create 'title "Banque" 'kind (assoc "Appel" tadidy--kinds))

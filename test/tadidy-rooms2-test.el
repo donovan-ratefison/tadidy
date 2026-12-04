@@ -362,12 +362,10 @@ See `tadidy-rooms-test--with-game'.  The variable `room' is the file."
   (tadidy-rooms-test--with-game
     (let ((before (tadidy-rooms-test--org))
           (room (expand-file-name "projet-atlas.org" tadidy-rooms-directory)))
-      ;; Plus… of the menu of a day, then the tile Quartier: the room file
-      ;; and an entry at the time of the click, in one undo step.
+      ;; The tile Quartier of the menu of a day: the room file and an
+      ;; entry at the time of the click, in one undo step.
       (tadidy--menu nil (tadidy-time-x 630) -10)
-      (tadidy-test--press 'run 'do 'other)
-      (let ((this-command 'rary-panel-click))
-        (tadidy-test--set 'kind 'district))
+      (tadidy-test--press 'run 'do 'district)
       (should (equal "Créer" (plist-get (rary-panel) :title)))
       (tadidy-test--press 'create 'name "Projet Atlas")
       (should (file-exists-p room))

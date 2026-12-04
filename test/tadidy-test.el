@@ -375,7 +375,7 @@ The panel closes, then its callback gets BUTTON and the values."
 This is the menu panel of the background, then the creation panel.
 VALUES (KEY VALUE ...) are more values of the creation panel."
   (tadidy--menu nil x y)
-  (tadidy-test--press 'run 'do 'add)
+  (tadidy-test--press 'run 'do 'task)
   (let ((key (seq-find (lambda (k) (tadidy-test--option k kind)) '(kind habit image))))
     (apply #'tadidy-test--press 'create 'title title
            key (plist-get (tadidy-test--option key kind) :value) values)))
@@ -818,7 +818,7 @@ Call the function FN after each frame.  Use it in
       (should (equal "RET Ouvrir · t Rouvrir · Suppr Supprimer" (plist-get (rary-panel) :footer)))
       ;; The background: centered.
       (tadidy--menu nil 0 0)
-      (should (equal '("Tâche" "Projet" "Article" "Plus…" "Quêtes" "Aujourd'hui" "Date…" "Souterrain"
+      (should (equal '("Tâche" "Projet" "Article" "Présentation" "Palais" "Quartier" "Importer" "Quêtes" "Aujourd'hui" "Date…" "Souterrain"
                        "Ranger" "Actualiser")
                      (tadidy-test--labels 'do)))
       (should (equal "sans heure" (plist-get (rary-panel) :subtitle)))
