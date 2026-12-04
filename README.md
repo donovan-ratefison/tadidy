@@ -2614,6 +2614,14 @@ closed, and that is not complete, has a moon below its date.
   `LAST_REPEAT` of a habit). The object gets its image back when the
   character goes away. There is no bubble when the mouse already
   points at an object.
+- When the character stands still near an object, the keys of the
+  object show below it, as key caps with their action: for example
+  `↑` Entrer (Enter) for a door, `RET` Ouvrir (Open, Souvenir in a
+  palace), `t` Fait (Done, or Rouvrir, Cocher) for an Org entry, `i`
+  Aperçu (Preview) in a world. The keys come from the key map: a key
+  that you change shows too. The help hides when the character walks
+  or jumps, during the play of a world, the review of a palace and the
+  mode Construire, and while a panel or a menu shows.
 - The objects move: the fountain sprays, the plants swing, the candle
   flame flickers, the monster breathes and blinks, the pennant of the
   wins flies. Each object has its own offset: two fountains do not

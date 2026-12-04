@@ -2627,6 +2627,15 @@ et qui n'est pas accompli, a une lune sous sa date.
   (`CLOSED`, ou `LAST_REPEAT` d'une habitude). L'objet reprend son
   image quand le personnage s'éloigne. Pas de bulle quand la souris
   pointe déjà un objet.
+- Quand le personnage s'arrête près d'un objet, les touches de
+  l'objet s'affichent sous lui, en touches dessinées avec leur action :
+  par exemple `↑` Entrer pour une porte, `RET` Ouvrir (Souvenir dans un
+  palais), `t` Fait (ou Rouvrir, Cocher) pour une entrée Org, `i`
+  Aperçu dans un monde. Les touches viennent de la table des touches :
+  une touche que vous changez s'affiche aussi. L'aide se cache quand
+  le personnage marche ou saute, quand vous jouez un monde, pendant la
+  révision d'un palais et en mode Construire, et quand un panneau ou
+  un menu s'affiche.
 - Les objets sont animés : la fontaine jaillit, les plantes se
   balancent, la flamme de la bougie vacille, le monstre respire et
   cligne des yeux, le fanion des victoires flotte. Chaque objet a son
