@@ -109,7 +109,7 @@ The agenda has the entry of the palace at 08:00 on the fixture day."
       (tadidy--day-palace (lambda (f) (setq got f)))
       (should-not got)
       (should-not (rary-panel))
-      (should (equal "Créez d'abord un palais : clic droit sur un jour, Plus…, Autre…" (tadidy-test--toast))))))
+      (should (equal "Créez d'abord un palais : clic droit sur un jour, Plus…, Palais" (tadidy-test--toast))))))
 
 (ert-deftest tadidy-lot-d-test-tidy ()
   (tadidy-lot-d-test--with-palace 9

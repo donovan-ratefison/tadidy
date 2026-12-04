@@ -351,16 +351,19 @@ the state file is in the copy.  There is no transition: see
     (should (eq 'district (plist-get (car tadidy--places) :kind)))
     (tadidy-leave)
     (should (= 1 (length tadidy--places)))
-    ;; The door of the new room: the panel, then the file.
+    ;; The door of the new room: the panel « Créer » on the tile Palais, then the file.
     (tadidy-rooms-test--stand (tadidy-rooms-test--item "Nouvelle salle…"))
     (tadidy-up)
-    (should (equal "Nouvelle salle" (plist-get (rary-panel) :title)))
+    (should (equal "Créer" (plist-get (rary-panel) :title)))
+    (should (eq 'palace (plist-get (tadidy-test--item 'kind) :value)))
     (tadidy-test--press 'create 'name "  ")
     (should (equal "Écrivez un nom" (plist-get (tadidy-test--item 'name) :error)))
     (tadidy-test--press 'create 'name "A")
     (should (equal "Une salle porte déjà ce nom" (plist-get (tadidy-test--item 'name) :error)))
     (rary-hide-panel)
+    ;; c in the sewer: the same panel.
     (tadidy-capture)
+    (should (eq 'palace (plist-get (tadidy-test--item 'kind) :value)))
     (tadidy-test--press 'create 'name "Projet Atlas" 'kind 'district)
     (let ((new (expand-file-name "projet-atlas.org" tadidy-rooms-directory)))
       (should (file-exists-p new))
@@ -777,11 +780,10 @@ units around them, see `tadidy--busy'."
   (should (tadidy--place-color 'palace :outline t)))
 
 (ert-deftest tadidy-rooms-test-crumbs-fit ()
-  ;; A canvas of 1600 pixels and a toolbar of 554 pixels: the title cuts
-  ;; only when, centered, it would meet the toolbar.
+  ;; A window of 600 pixels: the title cuts only when it is wider than
+  ;; the window less its margins.
   (cl-letf (((symbol-function 'get-buffer-window) (lambda (&rest _) 'win))
-            ((symbol-function 'window-body-width) (lambda (&rest _) 1600))
-            ((symbol-function 'tadidy--toolbar-px) (lambda () 554)))
+            ((symbol-function 'window-body-width) (lambda (&rest _) 600)))
     (let ((fits '("Mercredi 2 décembre" "Souterrain" "Palais")))
       (should (equal fits (tadidy--crumbs-fit fits))))
     (let ((long '("Mercredi 2 décembre" "Souterrain" "Préparer le déménagement de la cave")))

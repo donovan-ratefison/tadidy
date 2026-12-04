@@ -329,30 +329,53 @@ visite » du panneau des touches (`?`) la relance. Le film de
 ## Créer
 
 Le panneau « Créer » fait une tâche, un projet, un article, une
-présentation ou un palais de mémoire. Un projet est une quête : voir
-[Le tableau des quêtes](#le-tableau-des-quêtes).
+présentation, un palais de mémoire ou un quartier de projet. Il
+importe aussi un fichier Org comme un monde. Un projet est une
+quête : voir [Le tableau des quêtes](#le-tableau-des-quêtes).
 
 <p align="center">
-  <img src="docs/creer.png" alt="Le panneau « Créer » : les tuiles Tâche, Projet, Article, Présentation, Palais, Importer et Autre…, le champ Nom, et les boutons Annuler et Créer" width="500">
+  <img src="docs/creer.png" alt="Le panneau « Créer » : les tuiles Tâche, Projet, Article, Présentation, Palais, Quartier et Importer, les champs de la tuile, et les boutons Annuler et Créer" width="500">
 </p>
 
 1. Appuyez sur `n`, ou cliquez sur le bouton « Créer » (+) de la barre
    d'outils.
-2. Cliquez sur une tuile.
+2. Cliquez sur une tuile. Le panneau reste : il montre les champs de
+   la tuile. Le nom déjà tapé reste.
 3. Tapez le nom, puis appuyez sur `RET`.
 
-- Tâche : une entrée `TODO` à l'heure du personnage.
-- Projet, Article, Présentation : un monde avec les titres de son
-  modèle (voir [Créer une salle](#créer-une-salle)). Le personnage
-  entre dans le monde. Un toast dit « Clic sur un objet : écrire sa
-  section ».
-- Palais : un palais de mémoire. Le personnage y entre.
-- Sur la route, un monde ou un palais reçoit aussi une entrée sur le
-  jour, à l'heure du personnage. L'entrée d'un monde a son héraut :
-  voir [Le héraut](#le-héraut).
-- Importer ouvre un fichier Org comme un monde. Autre… ouvre le
-  panneau « Nouvelle salle » : voir [Créer une
-  salle](#créer-une-salle).
+| Tuile | Champs | « Créer » fait |
+|---|---|---|
+| Tâche | Nom | Une entrée `TODO` à l'heure du personnage |
+| Projet, Article, Présentation | Nom, Modèle, Sections (Étapes pour un projet), Salle secrète | Un monde avec une section pour chaque titre. Le personnage entre dans le monde |
+| Palais, Quartier | Nom, Salle secrète | Un palais de mémoire ou un quartier de projet. Le personnage y entre |
+| Importer | Fichier | Le bouton est « Importer ». Il ouvre le fichier Org comme un monde |
+
+Les sections d'un nouveau monde :
+
+- Tapez les titres dans le champ « Sections », avec une virgule entre
+  deux titres : par exemple « Introduction, Méthode, Conclusion ».
+  Chaque titre est un titre de niveau 1. Dans un projet, chaque titre
+  est un titre `TODO`.
+- Avec un champ vide, le monde n'a aucune section. Vous ajoutez les
+  sections dans le jeu : voir [Les mondes](#les-mondes).
+- Une puce « Modèle » met les titres de son modèle dans le champ. Vous
+  pouvez les changer avant « Créer ». « Libre » (par défaut) vide le
+  champ quand il contient les titres d'un modèle. Les modèles sont
+  dans [Créer une salle](#créer-une-salle). Vos modèles viennent
+  après : voir [Les mondes](#les-mondes).
+- Le toast dit « Clic sur un objet : écrire sa section ». Pour un
+  monde sans section, il dit « c : ajouter une section ».
+
+Le champ « Fichier » de la tuile Importer propose les fichiers Org
+connus : les fichiers d'agenda, les fichiers Org de `org-directory`
+(trois niveaux de dossiers, 200 fichiers au plus) et les fichiers Org
+de `recentf`. Un champ vide donne l'erreur « Choisissez un fichier
+Org ». Un fichier absent donne « Fichier introuvable ».
+
+Sur la route, un monde, un palais ou un quartier reçoit aussi une
+entrée sur le jour, à l'heure du personnage. L'entrée d'un monde a son
+héraut : voir [Le héraut](#le-héraut). Dans le souterrain, la salle ne
+reçoit pas d'entrée.
 
 `c` reste la capture rapide (`org-capture`). Dans une salle, `n` fait
 comme `c`.
@@ -885,9 +908,9 @@ rien demander.
 ### La barre du temps
 
 La barre du temps s'affiche seulement dans un monde et dans un
-atelier. Elle est en haut au centre, sous le titre (le fil d'Ariane).
-Quand elle toucherait la barre d'outils, elle passe sous la barre
-d'outils.
+atelier. Elle est en haut au centre, sous le titre (le fil d'Ariane). Le
+titre et la barre du temps sont sous la barre d'outils : ils ne la
+touchent jamais.
 
 La première ligne donne l'heure, la séance et le total, par exemple
 « 10:42 · Séance 0:18 · Total 12 h 40 » :
@@ -977,17 +1000,14 @@ votre fichier d'état et `org-agenda-files` ne changent pas.
 
 ### Créer une salle
 
-Quatre chemins mènent à une salle, sans écrire de propriété à la
+Trois chemins mènent à une salle, sans écrire de propriété à la
 main :
 
-- `n` › Projet, Article, Présentation ou Palais : le panneau « Créer »
-  fait un monde ou un palais. Voir [Créer](#créer).
-- `n` › Autre… ouvre le panneau de la nouvelle salle, pour les autres
-  sortes : Quartier de projet, les modèles Récit et Vide, ou une salle
-  secrète. Sur la route, le bouton droit › Plus… › Autre… fait de
-  même.
+- `n` › Projet, Article, Présentation, Palais ou Quartier : le panneau
+  « Créer » fait un monde, un palais ou un quartier. Voir
+  [Créer](#créer). Sur la route, le bouton droit › Plus… fait de même.
 - Dans le souterrain, la porte « Nouvelle salle… », ou `c`, ouvre le
-  panneau de la nouvelle salle.
+  panneau « Créer » sur la tuile Palais.
 - Bouton droit sur une entrée : la tuile « Salle » ouvre le panneau
   « Salle de l'entrée ».
 
@@ -996,25 +1016,26 @@ Pour aller dans le souterrain, bouton droit sur le sol de la route
 Le personnage descend par la plaque de son jour, avec la même scène
 que `↓` sur la plaque.
 
-Le panneau de la nouvelle salle a un nom, une sorte en tuiles avec leur
-dessin (« Palais de mémoire », « Quartier de projet » ou « Monde ») et
-l'interrupteur « Salle secrète » : une fissure cachée dans le mur du
-souterrain. « Créer » fait le fichier dans `tadidy-rooms-directory`
-avec `#+TITLE:`, `#+TADIDY_ROOM: palace`, `district` ou `world`, et
-`#+TADIDY_SECRET: t` pour une salle secrète.
+Dans le panneau « Créer », l'interrupteur « Salle secrète » fait une
+fissure cachée dans le mur du souterrain. « Créer » fait le fichier
+dans `tadidy-rooms-directory` avec `#+TITLE:`, `#+TADIDY_ROOM: palace`,
+`district` ou `world`, et `#+TADIDY_SECRET: t` pour une salle secrète.
+Un monde a aussi `#+TADIDY_KIND: project`, `article` ou
+`presentation`.
 
-Avec la sorte « Monde », le panneau montre une rangée de puces
-« Modèle ». « Créer » écrit les titres du modèle au niveau 1. Chaque
-titre a son dessin (`TADIDY_ASSET`) et se pose sur le sol, à 250
-unités du précédent, de gauche à droite :
+Chaque section d'un nouveau monde a son dessin (`TADIDY_ASSET`) et se
+pose sur le sol, à 250 unités de la précédente, de gauche à droite. Un
+titre d'un modèle garde le dessin de son modèle. Les autres titres
+prennent à tour de rôle les dessins du sol : Socle, Fauteuil,
+Lampadaire, Bibliothèque, Coffre, Arbre, Banc, Fontaine.
 
-| Modèle | Titres |
-|---|---|
-| Projet | TODO Définir le but, TODO Première étape, TODO Livrer |
-| Article (par défaut) | Accroche, Problème, Idée, Preuve, Exemple, Appel à l'action |
-| Présentation | Situation, Complication, Question, Réponse |
-| Récit | Avant, Déclencheur, Épreuve, Changement, Après |
-| Vide | Aucun titre |
+| Tuile | Modèle | Titres |
+|---|---|---|
+| Toutes | Libre (par défaut) | Les titres du champ, ou aucun titre |
+| Projet | Trois étapes | TODO Définir le but, TODO Première étape, TODO Livrer |
+| Article | Classique | Accroche, Problème, Idée, Preuve, Exemple, Appel à l'action |
+| Présentation | SCQA | Situation, Complication, Question, Réponse |
+| Article, Présentation | Récit | Avant, Déclencheur, Épreuve, Changement, Après |
 
 Voir [Les mondes](#les-mondes). Sur la route, « Créer » fait aussi une
 entrée sur le jour : à l'heure du clic droit, sinon à l'heure du
@@ -1082,7 +1103,7 @@ de suite.
 
 Dans une salle, le titre en haut est un fil d'Ariane, par exemple
 « Jeudi 8 octobre › Migration DB › Bascule ». Un clic sur un titre
-remonte jusqu'à ce lieu. Quand le titre toucherait la barre d'outils,
+remonte jusqu'à ce lieu. Quand le titre est plus large que la fenêtre,
 les titres du milieu deviennent « … », puis le dernier est coupé. Le
 titre complet s'affiche dans la zone d'écho sous le pointeur.
 
@@ -1113,14 +1134,15 @@ la salle.
   « Retirer ». Le pied du panneau dit « Retirer : le fichier reste à sa
   place ». Il retire le chemin de la liste `:worlds`, avec le toast
   « Monde retiré : TITRE ».
-- La porte « Nouvelle salle… », ou `c`, ouvre le panneau de la
-  nouvelle salle : voir [Créer une salle](#créer-une-salle). Tadidy
-  crée le dossier s'il n'existe pas.
+- La porte « Nouvelle salle… », ou `c`, ouvre le panneau « Créer »
+  sur la tuile Palais : voir [Créer une salle](#créer-une-salle).
+  Tadidy crée le dossier s'il n'existe pas.
 - `n`, ou clic droit sur le fond puis « Créer » : le panneau
   « Créer ». Voir [Créer](#créer).
-- Clic droit sur le fond, puis « Importer ». Tadidy demande le fichier
-  (« Importer un Org : »), met son chemin dans la liste `:worlds`, et
-  le personnage entre dans le monde.
+- Clic droit sur le fond, puis « Importer » : le panneau « Créer » sur
+  la tuile Importer. Choisissez le fichier dans le champ « Fichier ».
+  Tadidy met son chemin dans la liste `:worlds`, et le personnage
+  entre dans le monde.
 - Clic droit sur le fond, puis « Quêtes » : le tableau des quêtes.
   Voir [Le tableau des quêtes](#le-tableau-des-quêtes).
 
@@ -1493,7 +1515,7 @@ dans l'ordre des heures. Puis vous faites le tour du palais.
   choix : clic droit dans un palais, puis la tuile « Du jour ». La
   tuile est grise quand ce palais est déjà le palais du jour, ou quand
   `tadidy-day-palace` est réglée. Sans palais, le toast dit « Créez
-  d'abord un palais : clic droit sur un jour, Plus…, Autre… ». `n` ›
+  d'abord un palais : clic droit sur un jour, Plus…, Palais ». `n` ›
   Palais en crée un aussi.
 - Les souvenirs sont les entrées du jour dans l'ordre des heures, puis
   les entrées sans heure : « 09:30 Appeler Rado », ou le titre seul. Les
@@ -1603,11 +1625,10 @@ Pour ouvrir un monde :
 - Dans un autre tampon, `M-x tadidy-world` demande le fichier :
   « Monde (fichier Org) : ».
 - `n` › Importer, ou dans le souterrain, clic droit sur le fond, puis
-  « Importer ». Voir [Le souterrain](#le-souterrain).
+  « Importer » : le champ « Fichier » du panneau « Créer ». Voir
+  [Créer](#créer).
 - Pour créer un monde : `n` › Projet, Article ou Présentation. Voir
-  [Créer](#créer). Les modèles Récit et Vide sont dans le panneau
-  « Nouvelle salle » (`n` › Autre…, sorte « Monde ») : voir [Créer une
-  salle](#créer-une-salle).
+  [Créer](#créer).
 
 `M-x tadidy-world` n'a pas besoin de fichiers d'agenda :
 `org-agenda-files` peut être vide. Il montre le jeu, et le personnage
@@ -1679,8 +1700,8 @@ palais de mémoire.
 | `RET`, ou double clic sur un objet | Ouvrir sa section dans une fenêtre Org à droite du jeu, avec le focus. La fenêtre montre seulement ce sous-arbre, dans le tampon « FICHIER · section », avec les tiroirs de propriétés repliés. Écrivez dans Org : chaque modification redessine le monde. Chaque fichier a un seul tampon de ce type : l'objet suivant le reprend | `org-narrow-to-subtree` |
 | `e` | Ouvrir l'objet dans l'éditeur flottant, comme sur la route | |
 | `P`, ou clic droit sur le fond puis « Jouer » | Jouer le monde : chaque objet présente sa section, dans l'ordre du fichier. Voir [Jouer un monde](#jouer-un-monde). Sans objet : « Aucun objet dans ce monde » | |
-| `c` | Nouvel objet à la place du personnage : le panneau d'objet | `org-insert-heading` |
-| Double clic sur le fond, ou clic droit sur le fond puis « Section » | Nouvel objet à ce point : le panneau d'objet | `org-insert-heading` |
+| `c`, ou clic droit sur le fond puis « Section » | Le panneau « Nouvelle section » : voir plus bas | `org-insert-heading` |
+| Double clic sur le fond | Nouvel objet à ce point : le panneau d'objet | `org-insert-heading` |
 | Clic dans le monde, tampon armé (mode Construire) | Nouvel objet à ce point, sans panneau | `org-insert-heading` |
 | `M-↑`, `M-↓` | Déplacer l'objet et son sous-arbre avant ou après le titre de même niveau : le chemin change. Une seule étape d'annulation. Sans un tel titre : le toast « Aucun objet de même niveau avant » ou « … après » | `org-move-subtree-up`, `org-move-subtree-down` |
 | Glisser un objet | Le déplacer dans le monde | `org-set-property` |
@@ -1700,10 +1721,37 @@ Le clic droit sur le fond d'un monde donne des tuiles en trois
 sections, puis « Sortir » :
 
 - Présenter : « Jouer » et « Publier ».
-- Créer : « Section » (un nouvel objet).
+- Créer : « Section » (le panneau « Nouvelle section ») et « Modèle »
+  (enregistrer les sections du monde comme modèle).
 - Construire : « Construire », « Décor » (le panneau de décor du
   palais), « Agrandir » (un écran de plus, dans `TADIDY_WIDTH`) et
   « Fil rouge ».
+
+Ajouter des sections vite :
+
+1. Appuyez sur `c`. Le panneau « Nouvelle section » s'ouvre, avec le
+   champ « Titre ».
+2. Tapez le titre, puis appuyez sur `RET` (« Ajouter »). La section va
+   à la fin du fichier, à 250 unités à droite du dernier objet, avec
+   le dessin du sol suivant. Dans un projet, c'est un titre `TODO`.
+3. Le panneau reste, avec un champ vide : tapez le titre suivant.
+4. Appuyez sur `Échap` (« Terminer ») pour fermer le panneau.
+
+Chaque section fait une seule étape d'annulation. Le monde s'élargit
+avec ses objets. Pour changer le dessin ou la note d'une section,
+utilisez la tuile « Modifier » de son objet : le panneau d'objet.
+
+Enregistrer un modèle à vous :
+
+1. Clic droit sur le fond, puis « Modèle ».
+2. Tapez le nom du modèle (d'abord le titre du monde), puis appuyez
+   sur `RET` (« Enregistrer »).
+
+Le modèle garde les titres de niveau 1, sans mot-clé `TODO`, dans la
+liste `:world-templates` du fichier d'état. Un modèle de même nom est
+remplacé. Le toast dit « Modèle enregistré : NOM ». Les puces
+« Modèle » de Projet, Article et Présentation montrent vos modèles
+après les modèles de Tadidy.
 
 Après les touches de marche, la ligne d'aide en bas de l'écran donne
 « TAB S-TAB objet suivant, précédent · P jouer · c section ·

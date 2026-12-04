@@ -873,15 +873,12 @@ Call the function FN after each frame.  Use it in
 
 ;; ponytail: the hook of rary runs in `rary-redraw', which needs a graphic
 ;; window: the test calls `tadidy--view-moved' as the hook does.
-(ert-deftest tadidy-test-hud-title-goes-below-a-toolbar-it-meets ()
-  "In a narrow window, the date goes below the toolbar of 14 buttons."
-  (let ((bar (list 'top-right (append (make-list 14 '(:key k)) (make-list 4 '(:key nil))))))
-    (cl-letf (((symbol-function 'get-buffer-window) (lambda (&rest _) 'win))
-              ((symbol-function 'rary-toolbar) (lambda () bar)))
-      (cl-letf (((symbol-function 'window-body-width) (lambda (&rest _) 735)))
-        (should (= 64 (tadidy--hud-top "Lundi 30 novembre"))))
-      (cl-letf (((symbol-function 'window-body-width) (lambda (&rest _) 1508)))
-        (should (= 20 (tadidy--hud-top "Lundi 30 novembre")))))))
+(ert-deftest tadidy-test-hud-title-is-below-the-toolbar ()
+  "The title has its own line below the toolbar, in a wide window too."
+  (tadidy-test--with-game
+    (should (= tadidy--title-top (nth 2 (car rary--hud))))
+    ;; The toolbar is 40 pixels high, 10 pixels from the top.
+    (should (> tadidy--title-top 50))))
 
 (ert-deftest tadidy-test-game-pan-shows-the-seen-day ()
   ;; A pan of the view to the next day: the HUD shows its date, the road

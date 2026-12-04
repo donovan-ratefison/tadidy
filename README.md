@@ -323,29 +323,54 @@ again) of the key panel (`?`) shows it again. The film of
 ## Create
 
 The panel « Créer » (Create) makes a task, a project, an article, a
-talk or a memory palace. A project is a quest: see [The quest
+talk, a memory palace or a project district. It also imports an Org
+file as a world. A project is a quest: see [The quest
 board](#the-quest-board).
 
 <p align="center">
-  <img src="docs/creer.png" alt="The panel « Créer » (Create): the tiles Tâche (Task), Projet (Project), Article, Présentation (Talk), Palais (Palace), Importer (Import) and Autre… (Other), the field Nom (Name), and the buttons Annuler (Cancel) and Créer (Create)" width="500">
+  <img src="docs/creer.png" alt="The panel « Créer » (Create): the tiles Tâche (Task), Projet (Project), Article, Présentation (Talk), Palais (Palace), Quartier (District) and Importer (Import), the fields of the tile, and the buttons Annuler (Cancel) and Créer (Create)" width="500">
 </p>
 
 1. Press `n`, or click the button « Créer » (+) of the toolbar.
-2. Click a tile.
+2. Click a tile. The panel stays: it shows the fields of the tile. The
+   name that you typed stays.
 3. Type the name, then press `RET`.
 
-- Tâche (Task): a `TODO` entry at the time of the character.
-- Projet (Project), Article, Présentation (Talk): a world with the
-  headings of its template (see [Make a room](#make-a-room)). The
-  character enters the world. A toast says « Clic sur un objet :
-  écrire sa section » (Click an object: write its section).
-- Palais (Palace): a memory palace. The character enters it.
-- On the road, a world or a palace also gets an entry on the day, at
-  the time of the character. The entry of a world has its herald: see
-  [The herald](#the-herald).
-- Importer (Import) opens an Org file as a world. Autre… (Other) opens
-  the panel « Nouvelle salle » (New room): see [Make a
-  room](#make-a-room).
+| Tile | Fields | « Créer » makes |
+|---|---|---|
+| Tâche (Task) | Nom (Name) | A `TODO` entry at the time of the character |
+| Projet (Project), Article, Présentation (Talk) | Nom, Modèle (Template), Sections (Étapes, Steps, for a project), Salle secrète (Secret room) | A world with a section for each title. The character enters the world |
+| Palais (Palace), Quartier (District) | Nom, Salle secrète | A memory palace or a project district. The character enters it |
+| Importer (Import) | Fichier (File) | The button is « Importer ». It opens the Org file as a world |
+
+The sections of a new world:
+
+- Type the titles in the field « Sections », with a comma between two
+  titles: for example « Introduction, Méthode, Conclusion ». Each
+  title is a heading of level 1. In a project, each title is a `TODO`
+  heading.
+- With an empty field, the world has no section. You add the sections
+  in the game: see [Worlds](#worlds).
+- A chip « Modèle » (Template) puts the titles of its template in the
+  field. You can change them before « Créer ». « Libre » (Free, the
+  default) clears the field when it has the titles of a template. The
+  templates are in [Make a room](#make-a-room). Your templates come
+  after them: see [Worlds](#worlds).
+- The toast says « Clic sur un objet : écrire sa section » (Click an
+  object: write its section). For a world with no section, it says
+  « c : ajouter une section » (c: add a section).
+
+The field « Fichier » (File) of the tile Importer proposes the Org
+files that you know: the agenda files, the Org files of
+`org-directory` (three levels of directories, 200 files at most) and
+the Org files of `recentf`. An empty field gives the error « Choisissez
+un fichier Org » (Choose an Org file). A file that is not there gives
+« Fichier introuvable » (File not found).
+
+On the road, a world, a palace or a district also gets an entry on
+the day, at the time of the character. The entry of a world has its
+herald: see [The herald](#the-herald). In the sewer, the room gets no
+entry.
 
 `c` stays the quick capture (`org-capture`). In a room, `n` does the
 same as `c`.
@@ -880,8 +905,8 @@ nothing.
 ### The time bar
 
 The time bar shows in a world and in a workshop only. It is at the
-top center, below the title (the breadcrumb). When it would meet the
-toolbar, it goes below the toolbar.
+top center, below the title (the breadcrumb). The title and the time
+bar are below the toolbar: they never meet it.
 
 The first line gives the hour, the session and the total, for example
 « 10:42 · Séance 0:18 · Total 12 h 40 » (Session 0:18):
@@ -965,16 +990,14 @@ screenshot of each step to `out/salles/`.
 
 ### Make a room
 
-Four paths lead to a room. You do not write a property by hand:
+Three paths lead to a room. You do not write a property by hand:
 
-- `n` › Projet, Article, Présentation or Palais: the panel « Créer »
-  makes a world or a palace. See [Create](#create).
-- `n` › Autre… (Other) opens the panel of the new room, for the other
-  kinds: Quartier de projet, the templates Récit and Vide, or a secret
-  room. On the road, the right click › Plus… (More) › Autre… does the
-  same.
+- `n` › Projet, Article, Présentation, Palais or Quartier: the panel
+  « Créer » makes a world, a palace or a district. See
+  [Create](#create). On the road, the right click › Plus… (More) does
+  the same.
 - In the sewer, the door « Nouvelle salle… » (New room), or `c`, opens
-  the panel of the new room.
+  the panel « Créer » on the tile Palais.
 - Right click on an entry: the tile « Salle » (Room) opens the panel
   « Salle de l'entrée » (Room of the entry).
 
@@ -983,26 +1006,26 @@ the week view), then click the tile « Souterrain » (Sewer). The
 character goes down the manhole of its day, with the same scene as
 `↓` on the manhole.
 
-The panel of the new room has a name, a kind in tiles with their
-drawing (« Palais de mémoire », memory palace, « Quartier de
-projet », project district, or « Monde », world) and the switch
-« Salle secrète » (Secret room): a hidden crack in the wall of the
-sewer. « Créer » (Create) makes the file in `tadidy-rooms-directory`
-with `#+TITLE:`, `#+TADIDY_ROOM: palace`, `district` or `world`, and
-`#+TADIDY_SECRET: t` for a secret room.
+In the panel « Créer », the switch « Salle secrète » (Secret room)
+makes a hidden crack in the wall of the sewer. « Créer » (Create)
+makes the file in `tadidy-rooms-directory` with `#+TITLE:`,
+`#+TADIDY_ROOM: palace`, `district` or `world`, and
+`#+TADIDY_SECRET: t` for a secret room. A world also has
+`#+TADIDY_KIND: project`, `article` or `presentation`.
 
-With the kind « Monde », the panel shows a row of chips « Modèle »
-(Template). « Créer » writes the headings of the template at level 1.
-Each heading has its drawing (`TADIDY_ASSET`) and stands on the floor,
-250 units from the one before, from the left to the right:
+Each section of a new world has its drawing (`TADIDY_ASSET`) and
+stands on the floor, 250 units from the one before, from the left to
+the right. A title of a template keeps the drawing of its template.
+The other titles take the drawings of the floor in turn: Socle,
+Fauteuil, Lampadaire, Bibliothèque, Coffre, Arbre, Banc, Fontaine.
 
-| Modèle | Headings |
-|---|---|
-| Projet (Project) | TODO Définir le but, TODO Première étape, TODO Livrer (Define the goal, First step, Deliver) |
-| Article (default) | Accroche, Problème, Idée, Preuve, Exemple, Appel à l'action |
-| Présentation (Talk) | Situation, Complication, Question, Réponse |
-| Récit (Story) | Avant, Déclencheur, Épreuve, Changement, Après |
-| Vide (Empty) | No heading |
+| Tile | Modèle | Headings |
+|---|---|---|
+| All | Libre (Free, default) | The titles of the field, or no heading |
+| Projet (Project) | Trois étapes (Three steps) | TODO Définir le but, TODO Première étape, TODO Livrer (Define the goal, First step, Deliver) |
+| Article | Classique (Classic) | Accroche, Problème, Idée, Preuve, Exemple, Appel à l'action |
+| Présentation (Talk) | SCQA | Situation, Complication, Question, Réponse |
+| Article, Présentation | Récit (Story) | Avant, Déclencheur, Épreuve, Changement, Après |
 
 See [Worlds](#worlds). On the road, « Créer » also makes an entry on
 the day: at the time of the right click, else at the time of the
@@ -1070,7 +1093,7 @@ changes at once.
 
 In a room, the title at the top is a breadcrumb, for example
 « Jeudi 8 octobre › Migration DB › Bascule ». A click on a title goes
-back to that place. When the title would meet the toolbar, the titles
+back to that place. When the title is wider than the window, the titles
 of the middle become « … », then the last title is cut. The full
 title shows in the echo area under the pointer.
 
@@ -1100,14 +1123,15 @@ of the room.
   fichier reste à sa place » (Remove: the file stays at its place). It
   removes the path from the list `:worlds`, with the toast « Monde
   retiré : TITRE » (World removed: TITLE).
-- The door « Nouvelle salle… » (New room), or `c`, opens the panel of
-  the new room: see [Make a room](#make-a-room). Tadidy makes the
-  directory when it does not exist.
+- The door « Nouvelle salle… » (New room), or `c`, opens the panel
+  « Créer » on the tile Palais: see [Make a room](#make-a-room). Tadidy
+  makes the directory when it does not exist.
 - `n`, or right click on the background then « Créer » (Create): the
   panel « Créer ». See [Create](#create).
-- Right click on the background, then « Importer » (Import). Tadidy
-  asks for the file (« Importer un Org : »), puts its path in the list
-  `:worlds`, and the character enters the world.
+- Right click on the background, then « Importer » (Import): the
+  panel « Créer » on the tile Importer. Choose the file in the field
+  « Fichier » (File). Tadidy puts its path in the list `:worlds`, and
+  the character enters the world.
 - Right click on the background, then « Quêtes » (Quests): the quest
   board. See [The quest board](#the-quest-board).
 
@@ -1481,7 +1505,7 @@ palace, in the order of their time. Then you walk through the palace.
   the tile « Du jour » (Of the day). The tile is gray when this palace
   is already the palace of the day, or when `tadidy-day-palace` is set.
   Without a palace, the toast says « Créez d'abord un palais : clic
-  droit sur un jour, Plus…, Autre… » (Make a palace first). `n` ›
+  droit sur un jour, Plus…, Palais » (Make a palace first). `n` ›
   Palais makes one too.
 - The memories are the entries of the day in the order of their time,
   then the entries without a time: « 09:30 Appeler Rado », or the title
@@ -1590,11 +1614,10 @@ To open a world:
 - In another buffer, `M-x tadidy-world` asks for the file: « Monde
   (fichier Org) : » (World, Org file).
 - `n` › Importer (Import), or in the sewer, right click on the
-  background, then « Importer ». See [The sewer](#the-sewer).
+  background, then « Importer »: the field « Fichier » (File) of the
+  panel « Créer ». See [Create](#create).
 - To make a new world: `n` › Projet, Article or Présentation. See
-  [Create](#create). The templates Récit and Vide are in the panel
-  « Nouvelle salle » (`n` › Autre…, kind « Monde »): see [Make a
-  room](#make-a-room).
+  [Create](#create).
 
 `M-x tadidy-world` needs no agenda files: `org-agenda-files` can be
 empty. It shows the game, and the character enters the world at once.
@@ -1663,8 +1686,8 @@ world](#play-a-world). The free walk is only in a memory palace.
 | `RET`, or double click on an object | Open its section in an Org window at the right of the game, with the focus. The window shows only this subtree, in the buffer « FILE · section », with the property drawers folded. Write in Org: each change draws the world again. Each file has one such buffer: the next object takes it | `org-narrow-to-subtree` |
 | `e` | Open the object in the floating editor, as on the road | |
 | `P`, or right click on the background then « Jouer » (Play) | The play: each object presents its section, in the order of the file. See [Play a world](#play-a-world). With no object: « Aucun objet dans ce monde » (No object in this world) | |
-| `c` | New object at the place of the character: the object panel | `org-insert-heading` |
-| Double click on the background, or right click on the background then « Section » | New object at this point: the object panel | `org-insert-heading` |
+| `c`, or right click on the background then « Section » | The panel « Nouvelle section » (New section): see below | `org-insert-heading` |
+| Double click on the background | New object at this point: the object panel | `org-insert-heading` |
 | Click in the world, stamp armed (mode Construire) | New object at this point, with no panel | `org-insert-heading` |
 | `M-↑`, `M-↓` | Move the object and its subtree before or after the heading of the same level: the path changes. One undo step. With no such heading: the toast « Aucun objet de même niveau avant » (No object of the same level before) or « … après » (after) | `org-move-subtree-up`, `org-move-subtree-down` |
 | Drag an object | Move it in the world | `org-set-property` |
@@ -1683,10 +1706,39 @@ The right click on the background of a world gives tiles in three
 sections, then « Sortir » (Exit):
 
 - Présenter (Present): « Jouer » (Play) and « Publier » (Publish).
-- Créer (Create): « Section » (a new object).
+- Créer (Create): « Section » (the panel « Nouvelle section ») and
+  « Modèle » (Template: save the sections of the world as a template).
 - Construire (Build): « Construire », « Décor » (the decor panel of
   the palace), « Agrandir » (Make wider: one screen more, in
   `TADIDY_WIDTH`) and « Fil rouge ».
+
+Add sections fast:
+
+1. Press `c`. The panel « Nouvelle section » (New section) shows, with
+   the field « Titre » (Title).
+2. Type the title, then press `RET` (« Ajouter », Add). The section
+   goes at the end of the file, 250 units at the right of the last
+   object, with the next drawing of the floor. In a project, it is a
+   `TODO` heading.
+3. The panel stays, with an empty field: type the next title.
+4. Press `Escape` (« Terminer », Done) to close the panel.
+
+Each section is one undo step. The world gets wider with its
+objects. To change the drawing or the note of a section, use the tile
+« Modifier » (Edit) of its object: the object panel.
+
+Save a template of yours:
+
+1. Right click on the background, then « Modèle » (Template).
+2. Type the name of the template (first the title of the world), then
+   press `RET` (« Enregistrer », Save).
+
+The template keeps the titles of the headings of level 1, with no
+`TODO` keyword, in the list `:world-templates` of the state file. A
+template with the same name is replaced. The toast says « Modèle
+enregistré : NOM » (Template saved: NAME). The chips « Modèle » of
+Projet, Article and Présentation show your templates after the
+templates of Tadidy.
 
 After the keys to walk, the help line at the bottom of the screen
 gives « TAB S-TAB objet suivant, précédent · P jouer · c section ·

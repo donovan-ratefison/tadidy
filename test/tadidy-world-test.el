@@ -200,9 +200,12 @@ Texte de quatre.
                              (tadidy-rooms2-test--text room)))
       (tadidy-undo)
       (should (equal tadidy-world-test--text (tadidy-rooms2-test--text room))))
-    ;; c: the object panel.
+    ;; c: the panel of a new section.  The full panel stays for an object.
     (tadidy-capture)
-    (should (equal "Nouvel objet" (plist-get (rary-panel) :title)))
+    (should (equal "Nouvelle section" (plist-get (rary-panel) :title)))
+    (rary-hide-panel)
+    (tadidy--object-panel nil nil (tadidy-rooms-test--item "Un"))
+    (should (equal "Modifier l'objet" (plist-get (rary-panel) :title)))
     (rary-hide-panel)))
 
 ;;;; The list :worlds and the sewer
@@ -237,11 +240,14 @@ Texte de quatre.
       (should (file-exists-p outside))
       (should-not (tadidy--world-file-p outside))
       (should (equal '("Atlas" "Nouvelle salle…") (tadidy-world-test--doors)))
-      ;; The menu of the sewer imports an Org file as a world.
+      ;; The menu of the sewer imports an Org file as a world: the
+      ;; panel « Créer » with the tile Importer.
       (tadidy--menu nil 0 0)
       (should (tadidy-test--option 'do "Importer"))
-      (cl-letf (((symbol-function 'read-file-name) (lambda (&rest _) outside)))
-        (tadidy-test--press 'run 'do 'import))
+      (tadidy-test--press 'run 'do 'import)
+      (should (equal "Créer" (plist-get (rary-panel) :title)))
+      (should (eq 'import (plist-get (tadidy-test--item 'kind) :value)))
+      (tadidy-test--press 'create 'file outside)
       (should (tadidy--in-world-p))
       (should (equal "Dehors" (plist-get (car tadidy--places) :title)))
       (should (tadidy--world-file-p outside))
@@ -254,23 +260,34 @@ Texte de quatre.
 ;;;; Templates
 
 (ert-deftest tadidy-world-test-templates ()
-  (should (equal '("Projet" "Article" "Présentation" "Récit" "Vide") (mapcar #'cadr tadidy--world-templates)))
-  ;; Each drawing is in the catalogue and stands on the floor.
+  (should (equal '("Trois étapes" "Classique" "SCQA" "Récit") (mapcar #'car tadidy--world-templates)))
+  ;; Each drawing is in the catalogue: a section stands on the floor.
   (pcase-dolist (`(,_ ,_ . ,headings) tadidy--world-templates)
     (pcase-dolist (`(,_ ,asset) headings)
       (should (seq-some (lambda (c) (assq asset (mapcar #'cdr (cdr c)))) tadidy--palace-catalogue))
       (should (tadidy-asset-file asset))))
-  (should (equal "" (tadidy--world-text 'vide)))
+  (dolist (asset tadidy--section-drawings)
+    (should (eq 'floor (car (tadidy--palace-place asset))))
+    (should (tadidy-asset-file asset)))
+  (should (equal "" (tadidy--world-text nil)))
+  ;; A title of a template keeps its drawing; a free title takes the next one.
+  (should (eq 'home-arbre (tadidy--section-asset "Avant" 7)))
+  (should (eq (nth 1 tadidy--section-drawings) (tadidy--section-asset "Ma partie" 1)))
+  (should (equal (concat "* TODO Avant\n:PROPERTIES:\n:TADIDY_X: 250\n:TADIDY_Y: 0\n:TADIDY_ASSET: home-arbre\n:END:\n"
+                         "* TODO B\n:PROPERTIES:\n:TADIDY_X: 500\n:TADIDY_Y: 0\n:TADIDY_ASSET: "
+                         (symbol-name (nth 1 tadidy--section-drawings)) "\n:END:\n")
+                 (tadidy--world-text '("Avant" "B") t)))
+  (should (equal '("Libre" "Classique" "Récit") (mapcar #'car (tadidy--world-models 'article))))
+  (should (equal '("Libre" "SCQA" "Récit") (mapcar #'car (tadidy--world-models 'presentation))))
+  (should (equal '("Libre" "Trois étapes") (mapcar #'car (tadidy--world-models 'project))))
+  ;; The template Récit of a presentation: its sections in the order of the file.
   (tadidy-rooms-test--with-game
-    (tadidy--new-room-panel)
-    (should (equal '("Palais de mémoire" "Quartier de projet" "Monde") (tadidy-test--labels 'kind)))
-    (should-not (tadidy-test--item 'template))
-    (tadidy-test--set 'kind 'world)
-    (should (equal '("Projet" "Article" "Présentation" "Récit" "Vide") (tadidy-test--labels 'template)))
-    (tadidy-test--press 'create 'name "Mon récit" 'kind 'world 'template 'recit)
+    (tadidy--create-panel 'presentation)
+    (tadidy-test--set 'template "Récit")
+    (tadidy-test--press 'create 'name "Mon récit")
     (let ((new (expand-file-name "mon-récit.org" tadidy-rooms-directory)))
       (should (string-prefix-p
-               (concat "#+TITLE: Mon récit\n#+TADIDY_ROOM: world\n"
+               (concat "#+TITLE: Mon récit\n#+TADIDY_ROOM: world\n#+TADIDY_KIND: presentation\n"
                        "* Avant\n:PROPERTIES:\n:TADIDY_X: 250\n:TADIDY_Y: 0\n:TADIDY_ASSET: home-arbre\n:END:\n"
                        "* Déclencheur\n:PROPERTIES:\n:TADIDY_X: 500\n")
                (with-temp-buffer (insert-file-contents new) (buffer-string))))
@@ -362,7 +379,8 @@ Texte de quatre.
     (let ((labels (tadidy-test--labels 'do)))
       (should (member "Jouer" labels))
       (should (member "Section" labels))
-      (dolist (hidden '("Réviser" "Pièce" "Modèle" "Ordre" "Remplir" "Vider" "Du jour"))
+      (should (member "Modèle" labels))
+      (dolist (hidden '("Réviser" "Pièce" "Ordre" "Remplir" "Vider" "Du jour"))
         (should-not (member hidden labels))))
     (rary-hide-panel)
     (let ((help (tadidy--place-help-line)))

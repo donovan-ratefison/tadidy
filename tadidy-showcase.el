@@ -1013,7 +1013,7 @@ The names that start with two digits are the screenshots of \"make
 shots-world\"."
   `(("01-route" 1.5 "Les mondes : un fichier Org devient une salle, chaque titre un objet, l'ordre du fichier le chemin. Espace met le film en pause, ← et → changent d'étape, Échap l'arrête."
      ignore)
-    ("creer" 2.5 "n ou le bouton + : le panneau « Créer ». Une tuile, un nom, RET. Projet, Article et Présentation donnent un monde comme celui du film."
+    ("creer" 2.5 "n ou le bouton + : le panneau « Créer ». Une tuile, un nom, des sections ou un modèle, RET. Projet, Article et Présentation donnent un monde comme celui du film."
      ,(lambda () (tadidy-showcase--press '("n") (lambda () (tadidy--create-panel 'project)))))
     ("fin-creer" 0.3 "Échap : le film continue avec un monde déjà rempli."
      ,(lambda () (tadidy-showcase--press '("Échap") #'rary-hide-panel)))

@@ -84,7 +84,7 @@ image, that the panel has the width of the menus and a short footer."
           (should (equal '(add project article other tadidy-quests tadidy-today tadidy-goto-date sewer
                                tidy tadidy-refresh)
                          values))
-          ;; « Nouvelle salle… » of before is the tile « Autre… » of the panel « Créer ».
+          ;; « Nouvelle salle… » of before is the tile Palais of the panel « Créer ».
           (should-not (tadidy-tiles-test--lost
                        '(add tidy sewer tadidy-quests tadidy-refresh tadidy-today tadidy-goto-date)
                        values)))
@@ -174,7 +174,7 @@ image, that the panel has the width of the menus and a short footer."
   (tadidy-rooms2-test--with-room "atlas.org" tadidy-world-test--text
     (tadidy-world-test--enter room)
     (tadidy--place-menu)
-    (should (equal '(walk publish create build decor wider thread leave) (tadidy-tiles-test--values)))
+    (should (equal '(walk publish create template build decor wider thread leave) (tadidy-tiles-test--values)))
     (should (equal '("Jouer" "Publier" "Section") (seq-take (tadidy-test--labels 'do) 3)))
     (rary-hide-panel)))
 

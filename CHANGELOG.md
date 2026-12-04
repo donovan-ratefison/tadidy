@@ -15,19 +15,39 @@ of panels with its action `month`, and `rary-appearance-changed-hook`).
 
 - The panel « Créer » (Create): `n`, or the button « + » of the
   toolbar, now named « Créer ». Its tiles with a drawing are Tâche,
-  Projet, Article, Présentation, Palais, Importer and Autre…, then the
-  field Nom and Créer (`RET`). Tâche makes a `TODO` entry. Projet,
-  Article and Présentation make a world from the templates `projet`,
-  `article` and `presentation`; Palais makes a memory palace. On the
-  road, the room also gets an entry on the day (its herald for a
-  world). The character enters the new room, and the toast says « Clic
-  sur un objet : écrire sa section ». Importer opens an Org file as a
-  world. Autre… opens the panel « Nouvelle salle » (Quartier, Récit,
-  Vide, Salle secrète). In a room, `n` does the same as `c`. `c` stays
-  the quick capture. See [Create](README.md#create).
-- The world template Projet: three `TODO` headings, « Définir le
-  but », « Première étape » and « Livrer ». It is also a chip Modèle
-  of the panel « Nouvelle salle ».
+  Projet, Article, Présentation, Palais, Quartier and Importer. A
+  click on a tile changes the fields in the same panel: it never opens
+  another panel, and the name stays. Tâche makes a `TODO` entry.
+  Projet, Article and Présentation make a world. Palais and Quartier
+  make a memory palace or a project district. The rooms have the
+  switch « Salle secrète ». On the road, the room also gets an entry
+  on the day (its herald for a world). The character enters the new
+  room. In a room, `n` does the same as `c`. `c` stays the quick
+  capture. See [Create](README.md#create).
+- Free sections for a world: the field « Sections » (« Étapes » for a
+  project) takes titles with a comma between them. Each title is a
+  heading of level 1, a `TODO` heading in a project. With no title,
+  the world has no section, and the toast says « c : ajouter une
+  section ». A free title takes a drawing of the floor in turn. The
+  file of a world has `#+TADIDY_KIND:` with its kind.
+- Templates are an option: the chips « Modèle » put the titles of a
+  template in the field Sections, and you can change them. « Libre »
+  is the default. Article has Classique and Récit, Présentation has
+  SCQA and Récit, Projet has « Trois étapes » (« Définir le but »,
+  « Première étape », « Livrer »).
+- The tile Importer has the field « Fichier » with the Org files that
+  you know (agenda files, `org-directory`, `recentf`), and the button
+  « Importer ». An empty field or a file that is not there shows an
+  error under the field. The menu of the sewer opens the same tile.
+- In a world, `c` and the tile « Section » open the short panel
+  « Nouvelle section ». « Ajouter » (`RET`) adds the section at the
+  end of the file, at the right of the last object, and the panel
+  stays for the next title. Each section is one undo step. The tile
+  « Modifier » of an object keeps the full object panel.
+- The menu of a world has the tile « Modèle »: it saves the titles of
+  level 1 of the world as a template of yours, in the state file
+  (`:world-templates`). The chips Modèle show your templates after the
+  templates of Tadidy.
 - The button « Quêtes » (a scroll) in the toolbar opens the quest
   board. The quest board always has the button « Nouvelle quête… »
   (`n`): it opens the panel « Créer » on the tile Projet. With no
@@ -36,6 +56,10 @@ of panels with its action `month`, and `rary-appearance-changed-hook`).
 
 #### Changed
 
+- The title (the date, or the breadcrumb in a room) and the time bar
+  are always on their own line below the toolbar. Before, an estimate
+  of the widths put them on the line of the toolbar, and a long title
+  went under its buttons and was cut.
 - The menus of the right click are grids of tiles with a pictogram,
   in sections, with the keys of the main actions in the foot. A click
   on a tile runs it at once; `←`, `→` and `RET` do the same with the
@@ -47,7 +71,7 @@ of panels with its action `month`, and `rary-appearance-changed-hook`).
   Promenade), Créer (Objet, Pièce, Modèle), Construire (Construire,
   Ordre, Décor, Agrandir, Fil rouge or Cacher le fil), Souvenirs
   (Remplir, Vider, Du jour), then Sortir. The menu of a world:
-  Présenter (Jouer, Publier), Créer (Section), Construire, then
+  Présenter (Jouer, Publier), Créer (Section, Modèle), Construire, then
   Sortir. The menu of the sewer: Créer, Importer, Quêtes, Sortir. The
   short labels replace « Ajouter ici », « Nouvelle salle… », « Ranger
   la journée dans le palais », « Retirer l'heure », « Changer
@@ -57,6 +81,17 @@ of panels with its action `month`, and `rary-appearance-changed-hook`).
   Q quêtes · clic droit : menu », in place of « c créer · w semaine ».
   The help line of the sewer gives « n créer · Q quêtes », and the
   help line of a world « c section ».
+
+#### Removed
+
+- The panel « Nouvelle salle » and the tile « Autre… » of the panel
+  « Créer ». The panel « Créer » does all their work: Palais, Quartier,
+  the worlds with all the templates, Salle secrète, and the entry of
+  the day. The door « Nouvelle salle… » of the sewer and `c` in the
+  sewer open the panel « Créer » on the tile Palais. The world
+  template « Vide » is now « Libre ».
+- The minibuffer « Importer un Org : » of the tile Importer: the field
+  « Fichier » replaces it.
 
 ### The film of the worlds
 
