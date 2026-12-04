@@ -5,10 +5,28 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-Tadidy needs rary at commit `8e32e8c` or later (the guide `rary-guide`
+Tadidy needs rary at commit `aa887e8` or later (the guide `rary-guide`
 of the films with its progress `rary-guide-progress`, the calendar item
 of panels with its action `month`, `rary-appearance-changed-hook`, and
-the panel buttons with `:stay`).
+the panel buttons with `:stay`, the labels of the editor
+`rary-text-edit-labels`).
+
+### The editor of a section
+
+#### Changed
+
+- `RET` on an object of a world opens its section in the editor of
+  rary, in a side window at the right of the game. The buttons at the
+  top close it: « Enregistrer » (Save, `C-c C-c`) saves the file, closes the editor and
+  gives the focus back to the game; « Annuler » (Cancel, `C-c C-k`) closes it
+  without a save. A user who does not know Emacs can go back to the
+  game. Each change still draws the world again. The next object
+  replaces the editor of the file. The buffer « FICHIER · section » is
+  gone.
+- The editors of the game (a section, an entry of the road) have the
+  look of a card: a proportional font, a fixed font for the tables
+  and the code, larger headings, more space between the lines and
+  margins of 20 pixels.
 
 ### The panel Créer, the quests and the menus of tiles
 

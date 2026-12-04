@@ -346,7 +346,7 @@ Texte de quatre.
         (should (derived-mode-p 'org-mode))
         (should (buffer-narrowed-p))
         (should (equal "* Un" (buffer-substring-no-properties (point-min) (+ (point-min) 4))))
-        (should (string-suffix-p "*** Trois" (buffer-string)))
+        (should (string-suffix-p "*** Trois\n" (buffer-string)))
         (should-not (string-search "Quatre" (buffer-string))))
       (should (eq buf (window-buffer (selected-window))))
       ;; A change there draws the world again.
@@ -355,19 +355,20 @@ Texte de quatre.
       (setq tadidy--live-timer nil)
       (with-current-buffer buf
         (goto-char (point-max))
-        (insert "\n** Cinq"))
+        (insert "** Cinq\n"))
       (should (timerp tadidy--live-timer))
       (cancel-timer tadidy--live-timer)
       (setq tadidy--live-timer nil)
       (with-current-buffer game
         (tadidy--build)
         (should (equal '("Un" "Deux" "Trois" "Cinq" "Quatre") (tadidy-rooms2-test--objects))))
-      ;; The next object takes the same buffer.
-      (with-current-buffer game
-        (should (eq buf (save-current-buffer (tadidy--activate (tadidy-rooms-test--item "Quatre"))))))
-      (with-current-buffer buf
-        (should (string-prefix-p "* Quatre" (buffer-substring-no-properties (point-min) (point-max)))))
-      (kill-buffer buf)
+      ;; The editor of the next object replaces it.
+      (let ((next (with-current-buffer game
+                    (save-current-buffer (tadidy--activate (tadidy-rooms-test--item "Quatre"))))))
+        (should-not (buffer-live-p buf))
+        (with-current-buffer next
+          (should (string-prefix-p "* Quatre" (buffer-substring-no-properties (point-min) (point-max)))))
+        (kill-buffer next))
       (set-buffer game))))
 
 ;;;; Features of the palace that a world hides

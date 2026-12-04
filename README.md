@@ -229,7 +229,7 @@ Tadidy needs three things:
   the calendar item of panels (with its action `month`),
   `rary-appearance-changed-hook`, the progress of the film guide
   `rary-guide-progress` and the panel buttons with `:stay` (commit
-  `8e32e8c` or later), with its compiled
+  `aa887e8` or later), with its compiled
   module `rary-core`;
 - files in `org-agenda-files`.
 
@@ -1684,7 +1684,7 @@ world](#play-a-world). The free walk is only in a memory palace.
 | Key or gesture | Action | Org command |
 |---|---|---|
 | `TAB`, `S-TAB` | Go to the next or the previous object, in the order of the file | |
-| `RET`, or double click on an object | Open its section in an Org window at the right of the game, with the focus. The window shows only this subtree, in the buffer « FILE · section », with the property drawers folded. Write in Org: each change draws the world again. Each file has one such buffer: the next object takes it | `org-narrow-to-subtree` |
+| `RET`, or double click on an object | Open its section in the editor of rary, in a window at the right of the game, with the focus. The editor shows only this subtree in Org, with the property drawers folded. The text has a proportional font, the tables and the code a fixed font. Write in Org: each change draws the world again. The buttons at the top close it: « Enregistrer » (Save, `C-c C-c`) saves the file, closes the editor and gives the focus back to the game; « Annuler » (Cancel, `C-c C-k`) closes it without a save. Each file has one editor: the next object replaces it | `org-narrow-to-subtree` |
 | `e` | Open the object in the floating editor, as on the road | |
 | `P`, or right click on the background then « Jouer » (Play) | The play: each object presents its section, in the order of the file. See [Play a world](#play-a-world). With no object: « Aucun objet dans ce monde » (No object in this world) | |
 | `c`, or right click on the background then « Section » | The panel « Nouvelle section » (New section): see below | `org-insert-heading` |
@@ -1783,7 +1783,7 @@ object:
 | `→` | Next page, else the next object |
 | `Espace` (Space) | While the text types: show all the text at once. Else as `→` |
 | `←` | Previous page, else the last page of the previous object |
-| `RET` | Open the section in the Org window, as `RET` in a world, and stop the play |
+| `RET` | Open the section in the editor, as `RET` in a world, and stop the play |
 | `Échap` or `q` | Stop the play |
 | Click on an object | Go to this object |
 
@@ -2191,8 +2191,10 @@ subtree: you edit the real file.
   (`rary-text-edit-display`).
 - `C-c C-d` moves it: to the right, then to the bottom, then floating
   again. The next editors open at the same place.
-- The header has three buttons: Save (saves and closes), Cancel
-  (closes, the Org buffer keeps your changes) and Move (as `C-c C-d`).
+- The header has three buttons: « Enregistrer » (Save: saves and
+  closes), « Annuler » (Cancel: closes, the Org buffer keeps your
+  changes) and the place (« À droite », « En bas » or « Flottant », as
+  `C-c C-d`).
   Drag the header to move the floating window.
 - A click out of the floating window saves and closes it.
 - When the editor closes, the game draws again.
