@@ -236,7 +236,7 @@ Tadidy demande trois choses :
   l'item calendrier des panneaux (avec son action `month`),
   `rary-appearance-changed-hook`, l'avancée du guide des films
   `rary-guide-progress` et les boutons de panneau avec `:stay` (commit
-  `aa887e8` ou plus récent), avec son
+  `6d44ec4` ou plus récent), avec son
   module `rary-core` compilé ;
 - des fichiers dans `org-agenda-files`.
 

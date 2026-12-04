@@ -70,7 +70,7 @@ form of rary, (:eval FORM)."
       ;; Enregistrer: the file is saved, the editor closes, the game has the focus again.
       (with-current-buffer buf
         (goto-char (point-max))
-        (insert "** Cinq\n"))
+        (insert "\n** Cinq"))
       (tadidy-section-editor-test--click buf "Enregistrer")
       (should-not (buffer-live-p buf))
       (should-not (window-live-p win))
@@ -79,6 +79,23 @@ form of rary, (:eval FORM)."
       (should (string-search "*** Trois\n** Cinq\n* Quatre" (with-temp-buffer (insert-file-contents room) (buffer-string))))
       (with-current-buffer game
         (should (equal '("Un" "Deux" "Trois" "Cinq" "Quatre") (tadidy-rooms2-test--objects))))
+      (set-buffer game))))
+
+(ert-deftest tadidy-section-editor-test-end ()
+  "Text typed at the end of a section stays in it: the next object stays."
+  (tadidy-rooms2-test--with-room "atlas.org" tadidy-world-test--text
+    (tadidy-world-test--enter room)
+    (let* ((game (current-buffer))
+           (buf (tadidy-section-editor-test--open "Un")))
+      (with-current-buffer buf
+        (should (string-suffix-p "*** Trois" (buffer-string)))
+        (goto-char (point-max))
+        (insert " fin"))
+      (tadidy-section-editor-test--click buf "Enregistrer")
+      (should (string-search "*** Trois fin\n* Quatre"
+                             (with-temp-buffer (insert-file-contents room) (buffer-string))))
+      (with-current-buffer game
+        (should (equal '("Un" "Deux" "Trois fin" "Quatre") (tadidy-rooms2-test--objects))))
       (set-buffer game))))
 
 (ert-deftest tadidy-section-editor-test-cancel ()
@@ -116,7 +133,7 @@ form of rary, (:eval FORM)."
       (setq tadidy--live-timer nil)
       (with-current-buffer buf
         (goto-char (point-max))
-        (insert "** Cinq\n"))
+        (insert "\n** Cinq"))
       (should (timerp tadidy--live-timer))
       (cancel-timer tadidy--live-timer)
       (setq tadidy--live-timer nil)

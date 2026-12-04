@@ -229,7 +229,7 @@ Tadidy needs three things:
   the calendar item of panels (with its action `month`),
   `rary-appearance-changed-hook`, the progress of the film guide
   `rary-guide-progress` and the panel buttons with `:stay` (commit
-  `aa887e8` or later), with its compiled
+  `6d44ec4` or later), with its compiled
   module `rary-core`;
 - files in `org-agenda-files`.
 

@@ -5,13 +5,20 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-Tadidy needs rary at commit `aa887e8` or later (the guide `rary-guide`
+Tadidy needs rary at commit `6d44ec4` or later (the guide `rary-guide`
 of the films with its progress `rary-guide-progress`, the calendar item
 of panels with its action `month`, `rary-appearance-changed-hook`, and
 the panel buttons with `:stay`, the labels of the editor
-`rary-text-edit-labels`).
+`rary-text-edit-labels`, and the end of the editor of a heading).
 
 ### The editor of a section
+
+#### Fixed
+
+- The editor of a section: text typed on its last line joined the
+  title of the next section. The next object went away, and its title
+  became text of the section. The editor now stops before the line of
+  the next section, as Org does (rary `6d44ec4`).
 
 #### Changed
 

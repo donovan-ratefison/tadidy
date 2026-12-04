@@ -346,7 +346,7 @@ Texte de quatre.
         (should (derived-mode-p 'org-mode))
         (should (buffer-narrowed-p))
         (should (equal "* Un" (buffer-substring-no-properties (point-min) (+ (point-min) 4))))
-        (should (string-suffix-p "*** Trois\n" (buffer-string)))
+        (should (string-suffix-p "*** Trois" (buffer-string)))
         (should-not (string-search "Quatre" (buffer-string))))
       (should (eq buf (window-buffer (selected-window))))
       ;; A change there draws the world again.
@@ -355,7 +355,7 @@ Texte de quatre.
       (setq tadidy--live-timer nil)
       (with-current-buffer buf
         (goto-char (point-max))
-        (insert "** Cinq\n"))
+        (insert "\n** Cinq"))
       (should (timerp tadidy--live-timer))
       (cancel-timer tadidy--live-timer)
       (setq tadidy--live-timer nil)
