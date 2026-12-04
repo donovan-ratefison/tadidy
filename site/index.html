@@ -167,11 +167,12 @@
         and each entry stands at its time. You run along the road and act on what you meet.</p>
       <p>Each move is a real Org command on your files: <code>t</code> runs <code>org-todo</code>,
         a drag runs <code>org-schedule</code>, <code>c</code> runs <code>org-capture</code>.
-        The game shows the Org key each time, so you learn Org while you plan.</p>
+        The game shows the Org key each time, so you learn Org while you plan.
+        An Org file can also become a room: a memory palace, or a world that you play like a talk.</p>
       <div class="actions">
-        <a class="btn primary" href="https://github.com/donovan-ratefison/tadidy/releases/tag/v0.1.0">
+        <a class="btn primary" href="https://github.com/donovan-ratefison/tadidy/releases/tag/v0.2.0">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
-          Download v0.1.0</a>
+          Download v0.2.0</a>
         <a class="btn" href="https://github.com/donovan-ratefison/tadidy#install">Install guide</a>
       </div>
       <p class="label">Emacs 32 with canvas and the engine rary, in one script:</p>
@@ -210,11 +211,12 @@ cd tadidy &amp;&amp; make showcase \
 
 <script>
   const views = [
-    { id: 'film', tab: 'Film', title: 'The full film, 60 seconds', text: 'A day on the sample agenda, from the morning to the next day.' },
+    { id: 'film', tab: 'Film', title: 'The full film, 4 minutes', text: 'A day on the sample agenda, step by step, with a subtitle for each gesture.' },
     { id: 'route', tab: 'Road', title: 'Your day as a road', text: 'Each entry stands at its time. Untimed tasks wait in the clouds.', alt: 'The road of a day with its entries as houses, a phone and a chest' },
     { id: 'survol', tab: 'Act', title: 'Act on an entry', text: 'Done, reschedule, open or delete. Each button gives its Org key.', alt: 'The popover of an entry with its four buttons' },
-    { id: 'editeur', tab: 'Edit', title: 'Edit in place', text: 'The entry opens in an Org editor next to the scene.', alt: 'The entry editor open beside the road' },
-    { id: 'journee', tab: 'Complete', title: 'A completed day', text: 'The last entry done sends fireworks, and a gold star stays on the date.', alt: 'Fireworks and a banner above a completed day' },
+    { id: 'heraut', tab: 'Clock', title: 'The Org clock as a game', text: 'The herald walks with the clocked entry, and the time bar fills as you work.', alt: 'The road of a day with the herald of an entry and its popover' },
+    { id: 'palais', tab: 'Palace', title: 'A memory palace', text: 'An Org file becomes a house. Each object holds a memory on your path.', alt: 'Two rooms of a house with furniture, the kitchen and the bedroom' },
+    { id: 'monde', tab: 'World', title: 'Play a world', text: 'Each heading of an Org file is an object. Play them one by one, like a talk.', alt: 'A world room with objects and the card of its first section' },
     { id: 'semaine', tab: 'Week', title: 'The week', text: 'Zoom out to see the load of each day and the important entries.', alt: 'The week view with seven days of entries' },
     { id: 'mois', tab: 'Month', title: 'The month', text: 'One tile for each day, with its progress and its weather.', alt: 'The month view with a tile for each day' },
     { id: 'sombre', tab: 'Dark', title: 'Dark theme', text: 'Tadidy follows the theme of Emacs.', alt: 'The road at night in a dark Emacs theme' },

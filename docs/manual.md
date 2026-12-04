@@ -1,34 +1,6 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/logo/tadidy-logo-dark.svg">
-    <img src="docs/logo/tadidy-logo-light.svg" alt="Tadidy, your Org agenda as a platform game" width="420">
-  </picture>
-</p>
+# Tadidy manual
 
-<p align="center">
-  <b>Walk through your Org agenda.</b><br>
-  A 2D platform game in Emacs, where each move is a real Org command.
-</p>
-
-<p align="center">
-  <a href="https://github.com/donovan-ratefison/tadidy/releases/latest"><img src="https://img.shields.io/github/v/release/donovan-ratefison/tadidy?color=3B3F5C" alt="Latest release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-3B3F5C" alt="License: GPL-3.0-or-later"></a>
-  <img src="https://img.shields.io/badge/Emacs-32%20with%20canvas-3B3F5C" alt="Emacs 32 with canvas">
-  <a href="https://github.com/donovan-ratefison/rary"><img src="https://img.shields.io/badge/engine-rary-3B3F5C" alt="Engine: rary"></a>
-</p>
-
-<p align="center">English · <a href="README.fr.md">Français</a></p>
-
-## See it
-
-<p align="center">
-  <a href="docs/tadidy.mp4"><img src="docs/tadidy.gif" alt="Tadidy: the habit fountain moves, the character runs, jumps on a platform and lands, a done entry sends confetti, a completed day sends fireworks, then the camera shows the week" width="720"></a>
-</p>
-
-<p align="center">
-  <a href="https://donovan-ratefison.github.io/tadidy/">Website</a> · <a href="docs/tadidy.mp4">Watch the full film (60 s, MP4)</a>: the run and the jump, a done entry,<br>
-  a rescheduled entry, the night, midnight, a completed day, the week and the month.
-</p>
+[Back to the README](../README.md) · [Français](manuel.md)
 
 ## What Tadidy is
 
@@ -51,7 +23,7 @@ who want a friendly way into Emacs and Org.
 with the canvas image type. The install script of
 [rary](https://github.com/donovan-ratefison/rary), the engine that
 draws the scene, builds one. The texts of the game are in French: this
-README gives the French labels in quotes, with an English translation
+manual gives the French labels in quotes, with an English translation
 in parentheses the first time.
 
 ## Contents
@@ -127,21 +99,21 @@ in parentheses the first time.
 
 | The road of the day | The night |
 |---|---|
-| ![The road on Monday: the habit pen, a platform with Zoé, the monster of a heavy task, the restaurant, the clinic, clouds and the toolbar](docs/route.png) | ![After 19:30, the sky becomes night blue, the stars come out, then the dawn of the next day comes at the right](docs/nuit.png) |
+| ![The road on Monday: the habit pen, a platform with Zoé, the monster of a heavy task, the restaurant, the clinic, clouds and the toolbar](route.png) | ![After 19:30, the sky becomes night blue, the stars come out, then the dawn of the next day comes at the right](nuit.png) |
 | **A win and its sparkles** | **The confetti of a done entry** |
-| ![The done chest is larger, golden, with a pennant. The popover says « Fait à 06:38 » (Done at 06:38)](docs/victoire.png) | ![Stars and confetti burst from the chest that the character just marked as done](docs/confettis.png) |
+| ![The done chest is larger, golden, with a pennant. The popover says « Fait à 06:38 » (Done at 06:38)](victoire.png) | ![Stars and confetti burst from the chest that the character just marked as done](confettis.png) |
 | **The hover popover** | **The floating editor of rary** |
-| ![The popover of the monster: « Migration base de données » (Database migration), 10:00-12:00, and the buttons Fait (Done), Replanifier (Reschedule) and Ouvrir (Open)](docs/survol.png) | ![The sheet of the entry « Déjeuner » (Lunch): title, time, duration, place, priority, tags, the drawings in colour, size and mark, with the buttons Fait (Done), Org brut (Raw Org), Annuler (Cancel) and Enregistrer (Save)](docs/editeur.png) |
+| ![The popover of the monster: « Migration base de données » (Database migration), 10:00-12:00, and the buttons Fait (Done), Replanifier (Reschedule) and Ouvrir (Open)](survol.png) | ![The sheet of the entry « Déjeuner » (Lunch): title, time, duration, place, priority, tags, the drawings in colour, size and mark, with the buttons Fait (Done), Org brut (Raw Org), Annuler (Cancel) and Enregistrer (Save)](editeur.png) |
 | **The toolbar and its tooltip** | **The creation panel** |
-| ![The tooltip of the Agenda button: « Agenda du jour (a) · Dans Org : M-x org-agenda a » (Agenda of the day (a), in Org: M-x org-agenda a)](docs/barre.png) | ![The creation panel « Nouvelle entrée » (New entry): a title field, the types, the habits, your images and the time](docs/menu.png) |
+| ![The tooltip of the Agenda button: « Agenda du jour (a) · Dans Org : M-x org-agenda a » (Agenda of the day (a), in Org: M-x org-agenda a)](barre.png) | ![The creation panel « Nouvelle entrée » (New entry): a title field, the types, the habits, your images and the time](menu.png) |
 | **The week view** | **The month view** |
-| ![The 7 days of the week with their objects, the weather of their load, a gauge and the crown of a completed day](docs/semaine.png) | ![The month of December as tiles: each day shows its important objects, its weather and its gauge](docs/mois.png) |
+| ![The 7 days of the week with their objects, the weather of their load, a gauge and the crown of a completed day](semaine.png) | ![The month of December as tiles: each day shows its important objects, its weather and its gauge](mois.png) |
 | **The dark theme** | **The completed day** |
-| ![The road in the dark theme: the character on the platform with Zoé and its bubble](docs/sombre.png) | ![The banner « Journée accomplie » (Day complete), the fireworks and the golden star below the date](docs/journee.png) |
+| ![The road in the dark theme: the character on the platform with Zoé and its bubble](sombre.png) | ![The banner « Journée accomplie » (Day complete), the fireworks and the golden star below the date](journee.png) |
 
 ## See it without an install
 
-[![The film of make showcase: a done entry and its confetti](docs/tadidy-poster.png)](docs/tadidy.mp4)
+[![The film of make showcase: a done entry and its confetti](tadidy-poster.png)](tadidy.mp4)
 
 These commands do not change your Org files, except `make play`. They
 need Emacs 32 with canvas and the rary repository (see
@@ -329,7 +301,7 @@ file as a world. A project is a quest: see [The quest
 board](#the-quest-board).
 
 <p align="center">
-  <img src="docs/creer.png" alt="The panel « Créer » (Create): the tiles Tâche (Task), Projet (Project), Article, Présentation (Talk), Palais (Palace), Quartier (District) and Importer (Import), the fields of the tile, and the buttons Annuler (Cancel) and Créer (Create)" width="500">
+  <img src="creer.png" alt="The panel « Créer » (Create): the tiles Tâche (Task), Projet (Project), Article, Présentation (Talk), Palais (Palace), Quartier (District) and Importer (Import), the fields of the tile, and the buttons Annuler (Cancel) and Créer (Create)" width="500">
 </p>
 
 1. Press `n`, or click the button « Créer » (+) of the toolbar.
@@ -986,9 +958,9 @@ screenshot of each step to `out/salles/`.
 
 | | |
 |---|---|
-| ![The sewer: a corridor of brick arches, lamps, pipes and water, with a door for each room](docs/souterrain.png) | ![The workshop of an entry: a tower with a floor for each subtask, lit when the subtask is done, and a workbench with the check boxes](docs/atelier.png) |
-| ![The memory palace: a Cuisine in the decor Faïence and a new Chambre in the decor Sauge, with their furniture, one room for each heading of level 1](docs/palais.png) | ![The project district at night: a house for each TODO entry, grouped by keyword along a street with lit lamps](docs/quartier.png) |
-| ![The cave of a secret room: violet rock, turquoise crystals and fireflies](docs/grotte.png) | |
+| ![The sewer: a corridor of brick arches, lamps, pipes and water, with a door for each room](souterrain.png) | ![The workshop of an entry: a tower with a floor for each subtask, lit when the subtask is done, and a workbench with the check boxes](atelier.png) |
+| ![The memory palace: a Cuisine in the decor Faïence and a new Chambre in the decor Sauge, with their furniture, one room for each heading of level 1](palais.png) | ![The project district at night: a house for each TODO entry, grouped by keyword along a street with lit lamps](quartier.png) |
+| ![The cave of a secret room: violet rock, turquoise crystals and fireflies](grotte.png) | |
 
 ### Make a room
 
@@ -2298,7 +2270,7 @@ of that point (« 10:30 »), or « sans heure » (no time) in the sky, on
 a cloud and in the habit pen.
 
 <p align="center">
-  <img src="docs/clic-droit.png" alt="The menu of a day: « Vendredi 4 décembre », « sans heure » (Friday 4 December, no time). The section Créer (Create) has the tiles Tâche (Task), Projet (Project), Article, Présentation (Presentation), Palais (Palace), Quartier (District) and Importer (Import). The section Aller (Go) has Quêtes (Quests), Aujourd'hui (Today), Date… and Souterrain (Sewer). The section Jour (Day) has Ranger (Put away) and Actualiser (Refresh). The foot gives « n Créer · Q Quêtes · . Aujourd'hui »" width="460">
+  <img src="clic-droit.png" alt="The menu of a day: « Vendredi 4 décembre », « sans heure » (Friday 4 December, no time). The section Créer (Create) has the tiles Tâche (Task), Projet (Project), Article, Présentation (Presentation), Palais (Palace), Quartier (District) and Importer (Import). The section Aller (Go) has Quêtes (Quests), Aujourd'hui (Today), Date… and Souterrain (Sewer). The section Jour (Day) has Ranger (Put away) and Actualiser (Refresh). The foot gives « n Créer · Q Quêtes · . Aujourd'hui »" width="460">
 </p>
 
 - Créer (Create): « Tâche » (Task) opens the creation panel below, at
@@ -2844,7 +2816,7 @@ flowchart LR
 | `make showcase` | The film, in a clean Emacs |
 | `make shots` | The screenshots of the film in `out/`, light and dark theme |
 | `make bench` | The smoothness benchmark, in `out/bench.txt` |
-| `make demo-video` | The media of this README in `docs/` |
+| `make demo-video` | The media of the README in `docs/` |
 
 `make demo-video` plays the film on a private Xvfb server
 (1600 x 1000) and records it with ffmpeg (`x11grab`, lossless) into
@@ -2961,6 +2933,6 @@ screenshots of `make shots`.
 
 ## License
 
-GPL-3.0-or-later, as rary. See [LICENSE](LICENSE). The license covers
+GPL-3.0-or-later, as rary. See [LICENSE](../LICENSE). The license covers
 the code, the images in `assets/`, the demo agenda and the media in
 `docs/`.

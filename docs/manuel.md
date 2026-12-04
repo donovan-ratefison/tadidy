@@ -1,34 +1,6 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/logo/tadidy-logo-dark.svg">
-    <img src="docs/logo/tadidy-logo-light.svg" alt="Tadidy, votre agenda Org en jeu de plateforme" width="420">
-  </picture>
-</p>
+# Manuel de Tadidy
 
-<p align="center">
-  <b>Parcourez votre agenda Org à pied.</b><br>
-  Un jeu de plateforme 2D dans Emacs, où chaque geste est une vraie commande Org.
-</p>
-
-<p align="center">
-  <a href="https://github.com/donovan-ratefison/tadidy/releases/latest"><img src="https://img.shields.io/github/v/release/donovan-ratefison/tadidy?color=3B3F5C" alt="Dernière version"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0--or--later-3B3F5C" alt="Licence : GPL-3.0-or-later"></a>
-  <img src="https://img.shields.io/badge/Emacs-32%20avec%20canvas-3B3F5C" alt="Emacs 32 avec canvas">
-  <a href="https://github.com/donovan-ratefison/rary"><img src="https://img.shields.io/badge/moteur-rary-3B3F5C" alt="Moteur : rary"></a>
-</p>
-
-<p align="center"><a href="README.md">English</a> · Français</p>
-
-## Le voir
-
-<p align="center">
-  <a href="docs/tadidy.mp4"><img src="docs/tadidy.gif" alt="Tadidy : la fontaine des habitudes s'anime, le personnage court, saute sur une plateforme et retombe, une entrée faite lance des confettis, une journée accomplie lance un feu d'artifice, puis la caméra montre la semaine" width="720"></a>
-</p>
-
-<p align="center">
-  <a href="https://donovan-ratefison.github.io/tadidy/">Site</a> · <a href="docs/tadidy.mp4">Voir le film complet (60 s, MP4)</a> : la course et le saut, une entrée faite,<br>
-  une entrée replanifiée, la nuit, minuit, une journée accomplie, la semaine et le mois.
-</p>
+[Retour au README](../README.fr.md) · [English](manual.md)
 
 ## Ce qu'est Tadidy
 
@@ -130,21 +102,21 @@ dessine la scène, en construit une.
 
 | La route du jour | La nuit |
 |---|---|
-| ![La route du lundi : l'enclos des habitudes, une plateforme avec Zoé, le monstre d'une tâche lourde, le restaurant, le cabinet, des nuages et la barre d'outils](docs/route.png) | ![Après 19 h 30, le ciel devient bleu nuit, les étoiles sortent, puis l'aube du jour suivant arrive à droite](docs/nuit.png) |
+| ![La route du lundi : l'enclos des habitudes, une plateforme avec Zoé, le monstre d'une tâche lourde, le restaurant, le cabinet, des nuages et la barre d'outils](route.png) | ![Après 19 h 30, le ciel devient bleu nuit, les étoiles sortent, puis l'aube du jour suivant arrive à droite](nuit.png) |
 | **Une victoire et ses étincelles** | **Les confettis d'une entrée faite** |
-| ![Le coffre fait est plus grand, doré, avec un fanion. La bulle dit « Fait à 06:38 »](docs/victoire.png) | ![Des étoiles et des confettis jaillissent du coffre que le personnage vient de marquer comme fait](docs/confettis.png) |
+| ![Le coffre fait est plus grand, doré, avec un fanion. La bulle dit « Fait à 06:38 »](victoire.png) | ![Des étoiles et des confettis jaillissent du coffre que le personnage vient de marquer comme fait](confettis.png) |
 | **La bulle de survol** | **L'éditeur flottant de rary** |
-| ![La bulle du monstre : « Migration base de données », 10:00-12:00, et les boutons Fait, Replanifier et Ouvrir](docs/survol.png) | ![La fiche de l'entrée « Déjeuner » : titre, heure, durée, lieu, priorité, étiquettes, dessins en couleur, taille et marque, avec les boutons Fait, Org brut, Annuler et Enregistrer](docs/editeur.png) |
+| ![La bulle du monstre : « Migration base de données », 10:00-12:00, et les boutons Fait, Replanifier et Ouvrir](survol.png) | ![La fiche de l'entrée « Déjeuner » : titre, heure, durée, lieu, priorité, étiquettes, dessins en couleur, taille et marque, avec les boutons Fait, Org brut, Annuler et Enregistrer](editeur.png) |
 | **La barre d'outils et son infobulle** | **Le panneau de création** |
-| ![L'infobulle du bouton Agenda : « Agenda du jour (a) · Dans Org : M-x org-agenda a »](docs/barre.png) | ![Le panneau de création « Nouvelle entrée » : un champ de titre, les types, les habitudes, vos images et l'heure](docs/menu.png) |
+| ![L'infobulle du bouton Agenda : « Agenda du jour (a) · Dans Org : M-x org-agenda a »](barre.png) | ![Le panneau de création « Nouvelle entrée » : un champ de titre, les types, les habitudes, vos images et l'heure](menu.png) |
 | **La vue semaine** | **La vue du mois** |
-| ![Les 7 jours de la semaine avec leurs objets, la météo de leur charge, une jauge et la couronne d'une journée accomplie](docs/semaine.png) | ![Le mois de décembre en tuiles : chaque jour montre ses objets marquants, sa météo et sa jauge](docs/mois.png) |
+| ![Les 7 jours de la semaine avec leurs objets, la météo de leur charge, une jauge et la couronne d'une journée accomplie](semaine.png) | ![Le mois de décembre en tuiles : chaque jour montre ses objets marquants, sa météo et sa jauge](mois.png) |
 | **Le thème sombre** | **La journée accomplie** |
-| ![La route en thème sombre : le personnage sur la plateforme avec Zoé et sa bulle](docs/sombre.png) | ![La bannière « Journée accomplie », le feu d'artifice et l'étoile dorée sous la date](docs/journee.png) |
+| ![La route en thème sombre : le personnage sur la plateforme avec Zoé et sa bulle](sombre.png) | ![La bannière « Journée accomplie », le feu d'artifice et l'étoile dorée sous la date](journee.png) |
 
 ## Voir sans installer
 
-[![Le film de make showcase : une entrée faite et ses confettis](docs/tadidy-poster.png)](docs/tadidy.mp4)
+[![Le film de make showcase : une entrée faite et ses confettis](tadidy-poster.png)](tadidy.mp4)
 
 Ces commandes ne touchent pas à vos fichiers Org, sauf `make play`.
 Elles demandent Emacs 32 avec canvas et le dépôt rary (voir
@@ -335,7 +307,7 @@ importe aussi un fichier Org comme un monde. Un projet est une
 quête : voir [Le tableau des quêtes](#le-tableau-des-quêtes).
 
 <p align="center">
-  <img src="docs/creer.png" alt="Le panneau « Créer » : les tuiles Tâche, Projet, Article, Présentation, Palais, Quartier et Importer, les champs de la tuile, et les boutons Annuler et Créer" width="500">
+  <img src="creer.png" alt="Le panneau « Créer » : les tuiles Tâche, Projet, Article, Présentation, Palais, Quartier et Importer, les champs de la tuile, et les boutons Annuler et Créer" width="500">
 </p>
 
 1. Appuyez sur `n`, ou cliquez sur le bouton « Créer » (+) de la barre
@@ -996,9 +968,9 @@ votre fichier d'état et `org-agenda-files` ne changent pas.
 
 | | |
 |---|---|
-| ![Le souterrain : un couloir d'arches de briques, des lampes, des canalisations et l'eau, avec une porte par salle](docs/souterrain.png) | ![L'atelier d'une entrée : une tour avec un étage par sous-tâche, allumé quand la sous-tâche est faite, et un établi avec les cases à cocher](docs/atelier.png) |
-| ![Le palais de mémoire : une Cuisine en décor Faïence et une nouvelle Chambre en décor Sauge, avec leurs meubles, une pièce par titre de niveau 1](docs/palais.png) | ![Le quartier de projet la nuit : une maison par entrée TODO, groupées par mot-clé le long d'une rue aux réverbères allumés](docs/quartier.png) |
-| ![La grotte d'une salle secrète : roche violette, cristaux turquoise et lucioles](docs/grotte.png) | |
+| ![Le souterrain : un couloir d'arches de briques, des lampes, des canalisations et l'eau, avec une porte par salle](souterrain.png) | ![L'atelier d'une entrée : une tour avec un étage par sous-tâche, allumé quand la sous-tâche est faite, et un établi avec les cases à cocher](atelier.png) |
+| ![Le palais de mémoire : une Cuisine en décor Faïence et une nouvelle Chambre en décor Sauge, avec leurs meubles, une pièce par titre de niveau 1](palais.png) | ![Le quartier de projet la nuit : une maison par entrée TODO, groupées par mot-clé le long d'une rue aux réverbères allumés](quartier.png) |
+| ![La grotte d'une salle secrète : roche violette, cristaux turquoise et lucioles](grotte.png) | |
 
 ### Créer une salle
 
@@ -2317,7 +2289,7 @@ l'heure du point (« 10:30 »), ou « sans heure » dans le ciel, sur un
 nuage et dans l'enclos des habitudes.
 
 <p align="center">
-  <img src="docs/clic-droit.png" alt="Le menu d'un jour : « Vendredi 4 décembre », « sans heure ». La section Créer a les tuiles Tâche, Projet, Article, Présentation, Palais, Quartier et Importer. La section Aller a Quêtes, Aujourd'hui, Date… et Souterrain. La section Jour a Ranger et Actualiser. Le pied donne « n Créer · Q Quêtes · . Aujourd'hui »" width="460">
+  <img src="clic-droit.png" alt="Le menu d'un jour : « Vendredi 4 décembre », « sans heure ». La section Créer a les tuiles Tâche, Projet, Article, Présentation, Palais, Quartier et Importer. La section Aller a Quêtes, Aujourd'hui, Date… et Souterrain. La section Jour a Ranger et Actualiser. Le pied donne « n Créer · Q Quêtes · . Aujourd'hui »" width="460">
 </p>
 
 - Créer : « Tâche » ouvre le panneau de création ci-dessous, à l'heure
@@ -2864,7 +2836,7 @@ flowchart LR
 | `make showcase` | Le film, dans un Emacs propre |
 | `make shots` | Les captures du film dans `out/`, thème clair et sombre |
 | `make bench` | Le banc de fluidité, dans `out/bench.txt` |
-| `make demo-video` | Les médias de ce README dans `docs/` |
+| `make demo-video` | Les médias du README dans `docs/` |
 
 `make demo-video` joue le film sur un serveur Xvfb privé (1600 x 1000)
 et l'enregistre avec ffmpeg (`x11grab`, sans perte) dans
@@ -2989,6 +2961,6 @@ des captures de `make shots`.
 
 ## Licence
 
-GPL-3.0-or-later, comme rary. Voir [LICENSE](LICENSE). La licence
+GPL-3.0-or-later, comme rary. Voir [LICENSE](../LICENSE). La licence
 couvre le code, les images de `assets/`, l'agenda de démonstration et
 les médias de `docs/`.
