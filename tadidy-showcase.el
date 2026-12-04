@@ -49,6 +49,13 @@
 ;; buttons Annuler and Rétablir, the room saved as a template, the exit
 ;; and the palace of the day.
 ;;
+;; `tadidy-showcase-world' plays a fourth film of about 3 minutes 30 on
+;; the demo world rooms/article.org: the herald on the road, the dim
+;; world and the Org clock, the order of the file, the chips
+;; Présentation, the growth of the world up to « Monde accompli », the
+;; play of the world, the exit with « Le chrono tourne » and the quest
+;; board.
+;;
 ;; One timer plays the steps, so Emacs stays free.  Each step stays
 ;; for the time to read its subtitle (see
 ;; `tadidy-showcase-reading-speed').  The foot of the subtitle shows the
@@ -57,8 +64,9 @@
 ;; step before (the film plays again fast up to it on a new copy), and
 ;; Échap or q stops it.  Any other key or a click stops the film.  The
 ;; keys that are down do not move the player: see `tadidy--film'.
-;; "make showcase", "make showcase-hidden-room" and "make
-;; showcase-memory-palace" play them in a clean Emacs.
+;; "make showcase", "make showcase-hidden-room", "make
+;; showcase-memory-palace" and "make showcase-world" play them in a
+;; clean Emacs.
 
 ;;; Code:
 
@@ -965,6 +973,111 @@ their screenshot shows the pointer before the click."
     ("fin" 4.0 "À vous : ↑ devant la porte, clic droit pour une nouvelle pièce ou son décor, E construire, Suppr retirer, C-/ annuler, F fil rouge, RET souvenir, P promenade, r réviser."
      ignore)))
 
+;;;; The film of the worlds
+
+(defconst tadidy-showcase--herald "Écrire l'article"
+  "Title of the entry of today that opens the demo world in the film of the worlds.")
+
+(defun tadidy-showcase--herald-entry ()
+  "Add the entry `tadidy-showcase--herald' at 16:00 today to the current buffer.
+The buffer is the copy of the demo agenda.  The entry has no TODO
+keyword, so the progress of the day does not change.  Its property
+TADIDY_ROOM opens the demo world rooms/article.org.  Save the buffer."
+  (goto-char (point-max))
+  (insert "\n* " tadidy-showcase--herald
+          "\n:PROPERTIES:\n:TADIDY_ROOM: rooms/article.org\n:END:\n"
+          (format-time-string "<%F 16:00>\n"))
+  (save-buffer))
+
+(defun tadidy-showcase--shown-p ()
+  "Return non-nil when the card of the play shows all its text.
+Without a screen, the card shows at once."
+  (and (plist-get tadidy--play :shown) (>= (or (plist-get tadidy--play :u) 1.0) 1.0)))
+
+(defun tadidy-showcase--play-next (n)
+  "Show the key caps → and play the next page or object, N times."
+  (tadidy-showcase--press '("→") (lambda ()
+                                   (tadidy-play-next)
+                                   (when (> n 1)
+                                     (tadidy-showcase--play-next (1- n))))))
+
+(defun tadidy-showcase--world-script ()
+  "Return the steps of the film of the worlds, as `tadidy-showcase--script'.
+The names that start with two digits are the screenshots of \"make
+shots-world\"."
+  `(("01-route" 1.5 "Les mondes : un fichier Org devient une salle, chaque titre un objet, l'ordre du fichier le chemin. Espace met le film en pause, ← et → changent d'étape, Échap l'arrête."
+     ignore)
+    ("02-heraut" 2.0 "« Écrire l'article » a un héraut : sa propriété TADIDY_ROOM ouvre un monde. La bulle donne le titre du monde et sa progression, 5/7 complets."
+     ,(lambda () (tadidy-showcase--walk (tadidy-showcase--id tadidy-showcase--herald))))
+    ("03-monde-sombre" 2.0 "↑ : le monde « Pourquoi Org est un moteur de jeu ». Il reste sombre : la barre donne l'heure, la séance, le total et la touche Org pour pointer."
+     tadidy-up tadidy-showcase--passed-p 6)
+    ("04-premier" 1.0 "TAB : le personnage va au premier objet, « Accroche ». Le chemin suit l'ordre du fichier."
+     tadidy-next)
+    ("05-lumiere" 2.0 "Tadidy ne lance jamais le chrono : on tape la touche Org. C-c C-x C-i : « Chrono lancé », la lumière vient et l'arc du soleil part."
+     ,(lambda () (tadidy-showcase--press (split-string (tadidy--chrono-key 'org-clock-in)) #'tadidy-clock-in))
+     ,(tadidy-showcase--after 1.0))
+    ("06-fil" 1.5 "TAB encore : l'objet suivant. Le fil rouge et ses numéros suivent l'ordre des titres."
+     tadidy-next)
+    ("07-construire" 1.5 "E : le mode Construire, comme dans le palais. La barre de tuiles donne le catalogue ; on glisse, on pose, on supprime."
+     tadidy-build)
+    ("fin-construire" 0.3 "E : fin du mode Construire."
+     tadidy-build)
+    ("vers-preuve" 0 "Il va à « La preuve » : une tâche TODO, donc une esquisse pâle."
+     ,(lambda () (tadidy-showcase--walk (tadidy-showcase--id "La preuve"))))
+    ("08-grandit" 2.0 "t : la tâche passe à DONE. L'objet prend ses couleurs. 6/7 : « Le monde grandit », de nouveaux meubles arrivent."
+     tadidy-done ,(tadidy-showcase--after 1.0))
+    ("vers-appel" 0 "Il va à « Appel à l'action », la dernière tâche."
+     ,(lambda () (tadidy-showcase--walk (tadidy-showcase--id "Appel à l'action"))))
+    ("09-section" 1.5 "RET : la section s'ouvre dans une fenêtre Org, à droite. On écrit dans Org, le monde suit."
+     ,(lambda ()
+        (let ((id tadidy--at))
+          (tadidy-showcase--press '("RET") (lambda ()
+                                             (setq tadidy-showcase--editor (tadidy--world-open id))
+                                             ;; The game window is narrower: the camera goes to the object.
+                                             (with-current-buffer tadidy--buffer
+                                               (tadidy-showcase--look-at id))))))
+     tadidy-showcase--zoomed-p)
+    ("10-monde-accompli" 2.5 "C-c C-t dans Org : DONE. 7/7 : un feu d'artifice, la bannière « Monde accompli » et la guirlande."
+     ,(lambda ()
+        (tadidy-showcase--press '("C-c" "C-t") (lambda () (with-current-buffer tadidy-showcase--editor
+                                                            (org-todo 'done)))))
+     ,(lambda () (eql 4 (plist-get tadidy--place-layout :stage))))
+    ("vers-accroche" 0 "C-x 0 ferme la fenêtre Org. Clic sur « Accroche » : le personnage revient au premier objet."
+     ,(lambda ()
+        (tadidy-showcase--press '("C-x" "0")
+                                (lambda ()
+                                  (delete-window (get-buffer-window tadidy-showcase--editor))
+                                  (tadidy-showcase--go "Accroche")))))
+    ("11-jouer" 1.5 "P : le jeu. Chaque objet présente sa section, comme dans un exposé. La boîte aux lettres s'ouvre."
+     tadidy-walk tadidy-showcase--shown-p 10)
+    ("12-tableau" 1.5 "→ : l'objet suivant. « Le problème » présente sa section sur un tableau."
+     ,(lambda () (tadidy-showcase--play-next 1)) tadidy-showcase--shown-p 10)
+    ("13-parchemin" 1.5 "→ : « Trop de listes » se déroule en parchemin, avec ses cases à cocher."
+     ,(lambda () (tadidy-showcase--play-next 1)) tadidy-showcase--shown-p 10)
+    ("14-bulle" 1.5 "→ : le buste de « L'idée » parle dans une bulle."
+     ,(lambda () (tadidy-showcase--play-next 1)) tadidy-showcase--shown-p 10)
+    ("retour" 0.5 "← : retour à l'objet d'avant."
+     ,(lambda () (tadidy-showcase--press '("←") #'tadidy-play-previous)) tadidy-showcase--shown-p 10)
+    ("15-plein-ecran" 2.0 "→ → : « Les propriétés sont la carte » en plein écran, avec son image. Pour un exposé au projecteur."
+     ,(lambda () (tadidy-showcase--play-next 2)) tadidy-showcase--shown-p 10)
+    ("16-fin" 1.0 "→ jusqu'au bout : la carte « Fin » donne le titre du monde."
+     ,(lambda () (tadidy-showcase--play-next 3)) ,(lambda () (rary-panel)) 10)
+    ("17-publier" 1.5 "« Publier… » exporterait le monde avec Org : HTML, Markdown, votre blog."
+     ,(lambda () (tadidy-showcase--point '(panel publish))))
+    ("fermer" 0.3 "Fermer."
+     ,(lambda () (tadidy-showcase--button 'close)))
+    ("18-chrono" 1.5 "Échap : le chrono tourne encore. Le panneau donne la séance et la touche Org pour pointer la sortie."
+     tadidy-escape ,(lambda () (rary-panel)))
+    ("19-sortie" 1.5 "« Pointer la sortie » : Org arrête le chrono, le toast donne le temps passé. Retour sur la route, devant le héraut."
+     ,(lambda () (tadidy-showcase--button 'out))
+     tadidy-showcase--passed-p 6)
+    ("20-quetes" 2.0 "Q : le tableau des quêtes. Chaque monde, sa progression, son temps et sa prochaine étape. Ici : 7/7, Accompli."
+     tadidy-quests)
+    ("fin" 4.0 "À vous : TADIDY_ROOM ouvre un monde. ↑ entrer, C-c C-x C-i pointer, TAB suivant, RET section, t fait, P jouer, Q quêtes."
+     ,(lambda () (tadidy-showcase--press '("Échap") #'rary-hide-panel)))))
+
+(put 'tadidy-showcase--world-script 'tadidy-showcase-setup #'tadidy-showcase--herald-entry)
+
 ;;;; The engine of the films
 
 (defun tadidy-showcase--guard (fn &rest args)
@@ -1191,11 +1304,27 @@ the film."
   (interactive)
   (tadidy-showcase--start #'tadidy-showcase--palace-script))
 
+;;;###autoload
+(defun tadidy-showcase-world ()
+  "Play a film of about 3 minutes 30 that shows a world on a demo agenda.
+The entry « Écrire l'article » of today opens the demo world
+rooms/article.org.  The player goes in by the herald, clocks in with
+the Org key, follows the order of the file, opens the object panel,
+marks a task done in the game and one in the Org window up to « Monde
+accompli », plays the world in four ways up to the card « Fin »,
+clocks out at the exit and shows the quest board.  The film stops the
+clock before its end.  See `tadidy-showcase--start' and
+`tadidy-showcase-map' for the keys of the film."
+  (interactive)
+  (tadidy-showcase--start #'tadidy-showcase--world-script))
+
 (defun tadidy-showcase--start (film &optional paused fast)
   "Open the game on a copy of the demo and play the steps of FILM.
 FILM is a function that returns the steps.  Copy demo/demo.org and
 demo/rooms/ to a temporary directory and open `tadidy' on the copy,
-with `tadidy--with-files'.  In the game buffer,
+with `tadidy--with-files'.  When FILM has the symbol property
+`tadidy-showcase-setup', call it first in the buffer of the copy of
+demo.org.  In the game buffer,
 `tadidy-rooms-directory', `tadidy--state-file', `tadidy-image-library'
 and `tadidy-room-templates-directory' are local values in the copy.
 The film changes the copy only: the options of the session
@@ -1216,7 +1345,9 @@ the subtitle says « Retour à l'étape N… ».  See
   (let ((dir (file-name-directory tadidy-showcase--file)))
     ;; Org notes the time of a close: the bubble of a done entry shows it.
     (with-current-buffer (find-file-noselect tadidy-showcase--file)
-      (setq-local org-log-done 'time))
+      (setq-local org-log-done 'time)
+      (when-let* ((setup (and (symbolp film) (get film 'tadidy-showcase-setup))))
+        (funcall setup)))
     (with-current-buffer (tadidy--with-files (list tadidy-showcase--file))
       (setq-local tadidy-rooms-directory (expand-file-name "rooms/" dir))
       (setq-local tadidy--state-file (expand-file-name "state.eld" dir))

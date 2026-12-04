@@ -23,8 +23,8 @@ clean-emacs = $(EMACS) -Q -mm -L . -L $(ELC) -L $(RARY) \
 # $(2) is the command of the film, tadidy-showcase by default.
 film = $(call clean-emacs,$(1)) -l tadidy-showcase --eval "(run-with-timer 1 nil '$(or $(2),tadidy-showcase))"
 
-.PHONY: test showcase showcase-hidden-room showcase-memory-palace play shots shots-hidden-room \
-  shots-memory-palace compile elc bench demo-video
+.PHONY: test showcase showcase-hidden-room showcase-memory-palace showcase-world play shots \
+  shots-hidden-room shots-memory-palace shots-world compile elc bench demo-video
 
 # load-prefer-newer: an old rary.elc must not hide a newer rary.el.
 test:
@@ -69,6 +69,10 @@ showcase-hidden-room: compile
 showcase-memory-palace: compile
 	$(call film,$(THEME),tadidy-showcase-palace); rm -rf $(ELC_FILES) $(ELC)
 
+# The film of the worlds on the demo agenda and the demo world article.org.
+showcase-world: compile
+	$(call film,$(THEME),tadidy-showcase-world); rm -rf $(ELC_FILES) $(ELC)
+
 # Tadidy on your Org files, without the film.
 # Écrit dans vos fichiers Org quand vous utilisez t.
 play: compile
@@ -94,6 +98,16 @@ shots-hidden-room: compile
 shots-memory-palace: compile
 	SHOTS_FILES= scripts/shots.sh out/palais "" $(call film,modus-operandi,tadidy-showcase-palace) && \
 	  SHOTS_FILES= scripts/shots.sh out/palais -sombre $(call film,modus-vivendi,tadidy-showcase-palace); \
+	  status=$$?; rm -rf $(ELC_FILES) $(ELC); exit $$status
+
+# The film of the worlds on a private X server, with a screenshot at
+# each numbered step in out/monde/.
+WORLD_SHOTS = 01-route 02-heraut 03-monde-sombre 04-premier 05-lumiere 06-fil 07-construire \
+  08-grandit 09-section 10-monde-accompli 11-jouer 12-tableau 13-parchemin 14-bulle \
+  15-plein-ecran 16-fin 17-publier 18-chrono 19-sortie 20-quetes
+shots-world: compile
+	SHOTS_FILES="$(WORLD_SHOTS)" scripts/shots.sh out/monde "" $(call film,modus-operandi,tadidy-showcase-world) && \
+	  SHOTS_FILES="$(WORLD_SHOTS)" scripts/shots.sh out/monde -sombre $(call film,modus-vivendi,tadidy-showcase-world); \
 	  status=$$?; rm -rf $(ELC_FILES) $(ELC); exit $$status
 
 # Frame times of the motion loop on a private X server, in out/bench.txt:

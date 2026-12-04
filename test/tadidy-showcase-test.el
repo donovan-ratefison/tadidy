@@ -276,6 +276,66 @@ the demo."
       (dolist (g gestures)
         (advice-remove g 'tadidy-showcase-test)))))
 
+(ert-deftest tadidy-showcase-test-world ()
+  ;; The film of the worlds: each step runs, the entry of the herald is
+  ;; in the copy only, the Org clock ran on an object of the world and
+  ;; stopped, the two tasks are done, the quest board showed.
+  (let* ((rooms (expand-file-name "rooms/" (file-name-directory tadidy--demo)))
+         (demo (mapcar #'tadidy-showcase-test--read
+                       (cons tadidy--demo (directory-files rooms t "\\.org\\'"))))
+         (org-agenda-files nil)
+         (tadidy-rooms-directory "/nonexistent/rooms/")
+         (tadidy--state-file "/nonexistent/state.eld")
+         (tadidy--state-cache nil)
+         (tadidy--appearance nil)
+         (rary-animate nil)
+         (tadidy--need-graphic nil)
+         (tadidy-showcase-pause-scale 0)
+         (inhibit-message t)
+         (names nil)
+         (seen nil)
+         (tadidy-showcase-step-functions
+          (list (lambda (name)
+                  (push name names)
+                  (when (member name '("03-monde-sombre" "05-lumiere" "18-chrono" "20-quetes"))
+                    (push (list name (plist-get (car tadidy--places) :title) (org-clocking-p)
+                                (plist-get (rary-panel) :title))
+                          seen))))))
+    (unwind-protect
+        (progn
+          (tadidy-showcase-world)
+          (tadidy-showcase-test--end)
+          ;; Each step ran: an error stops the film before the end.
+          (should (equal (mapcar #'car (tadidy-showcase--world-script)) (nreverse names)))
+          (should (equal '(("03-monde-sombre" "Pourquoi Org est un moteur de jeu" nil nil)
+                           ("05-lumiere" "Pourquoi Org est un moteur de jeu" t nil)
+                           ("18-chrono" "Pourquoi Org est un moteur de jeu" t "Le chrono tourne")
+                           ("20-quetes" nil nil "Quêtes"))
+                         (nreverse seen)))
+          (let* ((dir (file-name-directory tadidy-showcase--file))
+                 (article (with-current-buffer (find-buffer-visiting (expand-file-name "rooms/article.org" dir))
+                            (buffer-string))))
+            (should (string-match-p "^\\* Écrire l'article\n:PROPERTIES:\n:TADIDY_ROOM: rooms/article.org\n"
+                                    (tadidy-showcase-test--read tadidy-showcase--file)))
+            (should (string-match-p "^\\* Accroche\n\\(?:.*\n\\)*?CLOCK: \\[[^]]+\\]--\\[" article))
+            (should (string-match-p "^\\* DONE La preuve$" article))
+            (should (string-match-p "^\\* DONE Appel à l'action$" article))
+            (should-not (org-clocking-p))
+            (should-not (buffer-local-value 'tadidy--places (get-buffer tadidy--buffer))))
+          ;; The demo does not change.
+          (should (equal demo (mapcar #'tadidy-showcase-test--read
+                                      (cons tadidy--demo (directory-files rooms t "\\.org\\'"))))))
+      (when (org-clocking-p)
+        (org-clock-cancel))
+      (tadidy-showcase-stop)
+      (when (get-buffer tadidy--buffer)
+        (kill-buffer tadidy--buffer))
+      (dolist (buf (buffer-list))
+        (when (string-prefix-p (file-name-directory tadidy-showcase--file)
+                               (or (buffer-file-name (or (buffer-base-buffer buf) buf)) ""))
+          (kill-buffer buf)))
+      (delete-directory (file-name-directory tadidy-showcase--file) t))))
+
 ;;;; The keys of the film
 
 (defvar rary-key-tracking-p)
