@@ -808,7 +808,7 @@ Call the function FN after each frame.  Use it in
       (should-not (plist-get (rary-panel) :footer))
       ;; The background: centered.
       (tadidy--menu nil 0 0)
-      (should (equal '("Ajouter ici (sans heure)" "Nouvelle salle…" "Ranger la journée dans le palais" "Descendre au souterrain"
+      (should (equal '("Ajouter ici (sans heure)" "Nouvelle salle…" "Ranger la journée dans le palais" "Descendre au souterrain" "Quêtes…"
                        "Actualiser" "Aujourd'hui" "Aller à une date…")
                      (tadidy-test--labels 'do)))
       (should-not (plist-get (rary-panel) :anchor))

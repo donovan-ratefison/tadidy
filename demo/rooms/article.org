@@ -54,14 +54,14 @@ Rien n'est copié : le fichier reste la seule source.
 TADIDY_X et TADIDY_Y gardent la place de chaque objet.
 TADIDY_SHOW garde la façon de le présenter.
 [[./schema.svg]]
-* La preuve
+* TODO La preuve
 :PROPERTIES:
 :TADIDY_X: 1500
 :TADIDY_Y: 0
 :TADIDY_ASSET: home-bibliotheque
 :END:
 Ce plan est un monde : appuyez sur P pour le jouer.
-* Appel à l'action
+* TODO Appel à l'action
 :PROPERTIES:
 :TADIDY_X: 1750
 :TADIDY_Y: 0

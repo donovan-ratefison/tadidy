@@ -297,7 +297,7 @@ See `tadidy-rooms2-test--with-room'.  The variable `room' is the file."
         ;; Near it, the herald raises its scroll, and the bubble gives the world.
         (tadidy--react rado)
         (should (equal (tadidy-asset-file 'herald-raise) (rary-node-image (rary-node herald))))
-        (should (equal "Atlas · 3 objets · Total 1 h 50" (tadidy--herald-text room)))
+        (should (equal "Atlas · 0/3 complet · Total 1 h 50" (tadidy--herald-text room)))
         (tadidy--react nil)
         (should (equal (tadidy-asset-file 'herald) (rary-node-image (rary-node herald))))
         ;; The clock runs in the world: the herald has its lantern.

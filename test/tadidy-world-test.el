@@ -73,8 +73,8 @@ Texte de quatre.
                            '("Un" "Deux" "Trois" "Quatre"))))
     (should-not (seq-some (lambda (it) (plist-get it :memory)) (plist-get tadidy--place-layout :items)))
     (should-not (tadidy--palace-object-p (tadidy--item (tadidy-rooms-test--item "Un"))))
-    ;; The sign gives the number of the objects only.
-    (should (equal "Monde · 4 objets" (plist-get (tadidy--item (tadidy-rooms-test--item "Atlas")) :subtitle)))
+    ;; The sign gives the progress: two sections with text of four.
+    (should (equal "Monde · 2/4 complets" (plist-get (tadidy--item (tadidy-rooms-test--item "Atlas")) :subtitle)))
     ;; The read writes nothing.
     (should (equal tadidy-world-test--text (tadidy-rooms2-test--text room)))
     (should-not (buffer-modified-p (find-buffer-visiting room)))))
