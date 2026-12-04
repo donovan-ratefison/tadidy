@@ -50,11 +50,12 @@
     (let ((inhibit-message t))
       ;; The ground at 10:30: the time of the point.
       (tadidy--menu nil (tadidy-time-x 630) -10)
-      (should (equal '("Ajouter ici (10:30)" "Nouvelle salle…" "Ranger la journée dans le palais" "Descendre au souterrain" "Quêtes…"
-                       "Actualiser" "Aujourd'hui" "Aller à une date…")
+      (should (equal '("Tâche" "Projet" "Article" "Plus…" "Quêtes" "Aujourd'hui" "Date…" "Souterrain"
+                       "Ranger" "Actualiser")
                      (tadidy-test--labels 'do)))
+      (should (equal "10:30" (plist-get (rary-panel) :subtitle)))
       (should-not (plist-get (rary-panel) :anchor))
-      ;; Ajouter ici: the creation panel, with the kinds and the times.
+      ;; Tâche: the creation panel, with the kinds and the times.
       (tadidy-test--press 'run 'do 'add)
       (should (equal "Nouvelle entrée" (plist-get (rary-panel) :title)))
       (should (equal tadidy-add-test--panel-kinds (tadidy-test--labels 'kind)))
@@ -80,7 +81,7 @@
       ;; The sky, a cloud, the routines: no time.
       (dolist (point (list (cons (tadidy-time-x 630) -300) (cons 100 -10)))
         (tadidy--menu nil (car point) (cdr point))
-        (should (equal "Ajouter ici (sans heure)" (car (tadidy-test--labels 'do))))
+        (should (equal "sans heure" (plist-get (rary-panel) :subtitle)))
         (tadidy-test--press 'run 'do 'add)
         (should-not (tadidy-test--item 'when))
         (rary-hide-panel))
@@ -88,13 +89,12 @@
       (let ((id (tadidy-test--node-of "Lire RFC")))
         (tadidy--menu (list 'node id 'body) 0 0)
         (should (equal id (plist-get (rary-panel) :anchor)))
-        (should (equal '("Ouvrir" "Fait" "Replanifier…" "Changer l'image…" "Ajouter une salle…"
-                         "Supprimer" "Archiver")
+        (should (equal '("Ouvrir" "Fait" "Replanifier" "Image" "Salle" "Archiver" "Supprimer")
                        (tadidy-test--labels 'do)))
         (should (equal '("Petit" "Normal" "Grand" "Très grand") (tadidy-test--labels 'size)))
         (should (equal '("Étoile" "Important" "Cœur" "Urgent" "Aucune") (tadidy-test--labels 'mark)))
         (rary-hide-panel))
-      ;; Changer l'image…: the sheet, with the focus on the drawings.
+      ;; Image: the sheet, with the focus on the drawings.
       (tadidy-test--act "Lire RFC" 'image)
       (should (eq 'drawing (plist-get (rary-panel) :focus)))
       (should (equal (append '("Actuel") tadidy-add-test--drawings '("Par défaut"))
@@ -156,7 +156,9 @@
           (w (tadidy--day-width)))
       (tadidy-week)
       (tadidy--menu nil (+ w 1000) -100)
-      (should (equal "Ajouter ce jour-là…" (car (tadidy-test--labels 'do))))
+      ;; Tâche adds on that day: no time in the subtitle.
+      (should (equal "Tâche" (car (tadidy-test--labels 'do))))
+      (should-not (plist-get (rary-panel) :subtitle))
       (should (= 1 (plist-get (gethash 1 tadidy--days) :total)))
       (tadidy-test--press 'run 'do 'add)
       ;; No time in the week view.

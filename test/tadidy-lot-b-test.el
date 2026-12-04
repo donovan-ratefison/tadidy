@@ -149,9 +149,9 @@ The variable `room' is the file of the palace."
     (should (equal "Souvenir retiré : Acheter du lait" (tadidy-test--toast)))
     (tadidy-undo)
     (should (equal (tadidy-lot-b-test--palace) (tadidy-rooms2-test--text room)))
-    ;; The menu of an object: Souvenir… in place of Ouvrir.
+    ;; The menu of an object: Souvenir in place of Ouvrir.
     (tadidy--menu (list 'node (tadidy-rooms-test--item "Four") 'body) 0 0)
-    (should (tadidy-test--option 'do "Souvenir…"))
+    (should (tadidy-test--option 'do "Souvenir"))
     (should-not (tadidy-test--option 'do "Ouvrir"))
     (tadidy-test--press 'run 'do 'open)
     (should (equal "Four" (plist-get (rary-panel) :subtitle)))
@@ -227,8 +227,8 @@ The variable `room' is the file of the palace."
           (cl-letf (((symbol-function 'tadidy--files) (lambda () (list source)))
                     ((symbol-function 'rary-panel-edit) #'ignore))
             (tadidy--place-menu)
-            (should (tadidy-test--option 'do "Remplir depuis Org…"))
-            (should-not (plist-get (tadidy-test--option 'do "Vider les souvenirs") :disabled))
+            (should (tadidy-test--option 'do "Remplir"))
+            (should-not (plist-get (tadidy-test--option 'do "Vider") :disabled))
             (tadidy-test--press 'run 'do 'fill)
             (should (equal "Remplir depuis Org" (plist-get (rary-panel) :title)))
             (should (equal '("Projet" "Semaine") (tadidy-test--labels 'hit)))
@@ -258,10 +258,10 @@ The variable `room' is the file of the palace."
     ;; One undo step.
     (tadidy-undo)
     (should (equal '("Un" "Deux" nil) (tadidy-lot-b-test--memories)))
-    ;; Without a memory, the line of the menu is off.
+    ;; Without a memory, the tile of the menu is off.
     (tadidy--palace-clear room)
     (tadidy--place-menu)
-    (should (plist-get (tadidy-test--option 'do "Vider les souvenirs") :disabled))
+    (should (plist-get (tadidy-test--option 'do "Vider") :disabled))
     (rary-hide-panel)))
 
 ;;; tadidy-lot-b-test.el ends here

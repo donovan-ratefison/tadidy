@@ -325,9 +325,9 @@ The variable `room' is the file of the palace."
       (tadidy--save-template salon)
       (tadidy-test--press 'replace)
       (should (equal want (with-temp-buffer (insert-file-contents file) (buffer-string))))
-      ;; The menu of the background has the row.
+      ;; The menu of the background has the tile.
       (tadidy--menu nil (+ (car salon) 100) -300)
-      (should (tadidy-test--option 'do "Enregistrer comme modèle…"))
+      (should (tadidy-test--option 'do "Modèle"))
       (rary-hide-panel))))
 
 (ert-deftest tadidy-palace-home-test-new-palace ()

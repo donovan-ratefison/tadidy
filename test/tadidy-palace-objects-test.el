@@ -92,7 +92,7 @@
   (tadidy-rooms2-test--with-room "memoire.org" tadidy-rooms2-test--palace
     (tadidy-rooms2-test--enter room 'palace)
     (let ((biblio (car (tadidy-rooms2-test--room "Bibliothèque"))))
-      ;; The menu of the background: Nouvel objet… at the point of the menu.
+      ;; The menu of the background: Objet at the point of the menu.
       (tadidy--menu nil (+ biblio 300) -400)
       (tadidy-test--press 'run 'do 'create)
       (should (equal "Nouvel objet" (plist-get (rary-panel) :title)))
@@ -139,9 +139,9 @@
   (tadidy-rooms2-test--with-room "memoire.org" tadidy-rooms2-test--palace
     (tadidy-rooms2-test--enter room 'palace)
     (let ((id (tadidy-rooms-test--item "Clé de la cave")))
-      ;; The menu of an object: Modifier l'objet… and the chips Taille.
+      ;; The menu of an object: Modifier and the chips Taille.
       (tadidy--menu (list 'node id 'body) 0 0)
-      (should (tadidy-test--option 'do "Modifier l'objet…"))
+      (should (tadidy-test--option 'do "Modifier"))
       (should (tadidy-test--option 'size "Grand"))
       (tadidy-test--press 'run 'do 'edit)
       (should (equal "Modifier l'objet" (plist-get (rary-panel) :title)))

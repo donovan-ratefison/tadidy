@@ -117,11 +117,12 @@ Texte de quatre.
     ;; The drawer of the first object is not the drawer of the world.
     (should (eq 'lin (nth 4 (car (plist-get tadidy--place-layout :rooms)))))
     (should (equal tadidy-world-test--bare (tadidy-rooms2-test--text room)))
-    ;; Labels of a world.
+    ;; Tiles of a world.
     (tadidy--menu nil 0 0)
-    (should (tadidy-test--option 'do "Décor du monde…"))
-    (should (tadidy-test--option 'do "Agrandir le monde"))
-    (should-not (tadidy-test--option 'do "Décor de cette pièce…"))
+    (should (tadidy-test--option 'do "Décor"))
+    (should (tadidy-test--option 'do "Agrandir"))
+    (should (tadidy-test--option 'do "Section"))
+    (should-not (tadidy-test--option 'do "Objet"))
     (rary-hide-panel)
     (tadidy--decor-panel (car (plist-get tadidy--place-layout :rooms)))
     (should (equal "Décor du monde" (plist-get (rary-panel) :title)))
@@ -229,7 +230,8 @@ Texte de quatre.
         (should (equal outside (plist-get door :world-file)))
         ;; Its menu removes it from the list; the file stays.
         (tadidy--menu (list 'node id 'body) 0 0)
-        (should (tadidy-test--option 'do "Retirer ce monde"))
+        (should (tadidy-test--option 'do "Retirer"))
+        (should (equal "Retirer : le fichier reste à sa place" (plist-get (rary-panel) :footer)))
         (tadidy-test--press 'run 'do 'forget))
       (should (equal "Monde retiré : Dehors" (tadidy-test--toast)))
       (should (file-exists-p outside))
@@ -237,7 +239,7 @@ Texte de quatre.
       (should (equal '("Atlas" "Nouvelle salle…") (tadidy-world-test--doors)))
       ;; The menu of the sewer imports an Org file as a world.
       (tadidy--menu nil 0 0)
-      (should (tadidy-test--option 'do "Importer un Org…"))
+      (should (tadidy-test--option 'do "Importer"))
       (cl-letf (((symbol-function 'read-file-name) (lambda (&rest _) outside)))
         (tadidy-test--press 'run 'do 'import))
       (should (tadidy--in-world-p))
@@ -359,9 +361,8 @@ Texte de quatre.
     (tadidy--menu nil 0 0)
     (let ((labels (tadidy-test--labels 'do)))
       (should (member "Jouer" labels))
-      (should (member "Nouvel objet…" labels))
-      (dolist (hidden '("Réviser" "Nouvelle pièce…" "Enregistrer comme modèle…" "Remplir depuis Org…"
-                        "Vider les souvenirs" "Palais du jour"))
+      (should (member "Section" labels))
+      (dolist (hidden '("Réviser" "Pièce" "Modèle" "Ordre" "Remplir" "Vider" "Du jour"))
         (should-not (member hidden labels))))
     (rary-hide-panel)
     (let ((help (tadidy--place-help-line)))
@@ -374,15 +375,15 @@ Texte de quatre.
     (let ((id (tadidy-rooms-test--item "Deux")))
       (tadidy--menu (list 'node id 'body) 0 0)
       (should (tadidy-test--option 'do "Ouvrir"))
-      (should-not (tadidy-test--option 'do "Souvenir…"))
+      (should-not (tadidy-test--option 'do "Souvenir"))
       (rary-hide-panel)
       (tadidy--popover id)
       (should (equal id (rary-popover))))
-    ;; The mode Construire works, with no Changer l'ordre.
+    ;; The mode Construire works, with no Ordre.
     (tadidy-build)
     (should (tadidy--building-p))
     (tadidy--menu nil 0 0)
-    (should-not (tadidy-test--option 'do "Changer l'ordre"))
+    (should-not (tadidy-test--option 'do "Ordre"))
     (rary-hide-panel)))
 
 ;;;; tadidy-world with no agenda file

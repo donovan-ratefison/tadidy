@@ -326,17 +326,29 @@ the bottom of the item, 10 units from its side, no overlap in x."
   "Return the item KEY of the panel that shows."
   (seq-find (lambda (i) (eq key (plist-get i :key))) (tadidy-test--items)))
 
+(defun tadidy-test--choices (key)
+  "Return the rows or the options of the item KEY of the panel.
+For the key `do', return those of all the action items of a menu of
+tiles, in order: the keys `do', `do2', `do3'... See
+`tadidy--tile-sections'."
+  (seq-mapcat (lambda (i) (or (plist-get i :rows) (plist-get i :options)))
+              (seq-filter (lambda (i)
+                            (let ((k (plist-get i :key)))
+                              (or (eq k key)
+                                  (and (eq key 'do) k (string-match-p "\\`do[0-9]+\\'" (symbol-name k))))))
+                          (tadidy-test--items))))
+
 (defun tadidy-test--labels (key)
-  "Return the titles of the rows, or the labels of the options, of the item KEY."
-  (let ((item (tadidy-test--item key)))
-    (mapcar (lambda (r) (or (plist-get r :title) (plist-get r :label)))
-            (or (plist-get item :rows) (plist-get item :options)))))
+  "Return the titles of the rows, or the labels of the options, of the item KEY.
+See `tadidy-test--choices' for the key `do'."
+  (mapcar (lambda (r) (or (plist-get r :title) (plist-get r :label)))
+          (tadidy-test--choices key)))
 
 (defun tadidy-test--option (key label)
-  "Return the row or the option LABEL of the item KEY of the panel."
-  (let ((item (tadidy-test--item key)))
-    (seq-find (lambda (r) (equal label (or (plist-get r :title) (plist-get r :label))))
-              (or (plist-get item :rows) (plist-get item :options)))))
+  "Return the row or the option LABEL of the item KEY of the panel.
+See `tadidy-test--choices' for the key `do'."
+  (seq-find (lambda (r) (equal label (or (plist-get r :title) (plist-get r :label))))
+            (tadidy-test--choices key)))
 
 (defun tadidy-test--set (&rest values)
   "Give the items of the panel VALUES (KEY VALUE ...), as the user does.
@@ -406,7 +418,7 @@ VALUES (KEY VALUE ...) are more values of the creation panel."
       (should (eq p (car (last (rary-nodes))))))
     (should (equal "Jeudi 8 octobre" (car (nth 0 rary--hud))))
     (should (equal (tadidy--help-line) (car (nth 1 rary--hud))))
-    (should (equal "←→ marcher · SPC sauter · TAB objet suivant · RET ouvrir · t fait · c créer · w semaine"
+    (should (equal "←→ marcher · SPC sauter · TAB objet suivant · RET ouvrir · t fait · n créer · Q quêtes · clic droit : menu"
                    (car (nth 1 rary--hud))))
     (should rary--backdrop)
     (should (< 0 (length rary--decor) 500))
@@ -791,26 +803,25 @@ Call the function FN after each frame.  Use it in
     (let ((inhibit-message t)
           (rapport (tadidy-test--node-of "Rapport")))
       (tadidy--menu (list 'node (tadidy-test--node-of "Lire RFC") 'body) 0 0)
-      (should (equal '("Ouvrir" "Fait" "Replanifier…" "Changer l'image…" "Ajouter une salle…"
-                       "Supprimer" "Archiver")
+      (should (equal '("Ouvrir" "Fait" "Replanifier" "Image" "Salle" "Archiver" "Supprimer")
                      (tadidy-test--labels 'do)))
       ;; No action selected: OK changes nothing.
       (should-not (plist-get (tadidy-test--item 'do) :value))
-      ;; Rapport is done: the row "Rouvrir" in place of "Fait".
+      ;; Rapport is done: the tile "Rouvrir" in place of "Fait".
       (tadidy--menu (list 'node rapport 'body) 0 0)
-      (should (equal '("Ouvrir" "Rouvrir" "Replanifier…" "Retirer l'heure" "Changer l'image…"
-                       "Ajouter une salle…" "Supprimer" "Archiver")
+      (should (equal '("Ouvrir" "Rouvrir" "Replanifier" "Sans heure" "Image" "Salle" "Archiver" "Supprimer")
                      (tadidy-test--labels 'do)))
       (should-not (plist-get (tadidy-test--option 'do "Rouvrir") :disabled))
       (should-not (plist-get (tadidy-test--option 'do "Ouvrir") :disabled))
-      ;; A menu: no button, no footer.
+      ;; A menu: no button; the footer gives the keys.
       (should-not (plist-get (rary-panel) :buttons))
-      (should-not (plist-get (rary-panel) :footer))
+      (should (equal "RET Ouvrir · t Rouvrir · Suppr Supprimer" (plist-get (rary-panel) :footer)))
       ;; The background: centered.
       (tadidy--menu nil 0 0)
-      (should (equal '("Ajouter ici (sans heure)" "Nouvelle salle…" "Ranger la journée dans le palais" "Descendre au souterrain" "Quêtes…"
-                       "Actualiser" "Aujourd'hui" "Aller à une date…")
+      (should (equal '("Tâche" "Projet" "Article" "Plus…" "Quêtes" "Aujourd'hui" "Date…" "Souterrain"
+                       "Ranger" "Actualiser")
                      (tadidy-test--labels 'do)))
+      (should (equal "sans heure" (plist-get (rary-panel) :subtitle)))
       (should-not (plist-get (rary-panel) :anchor))
       ;; Aller à une date…: the date panel.
       (tadidy-test--press 'run 'do 'tadidy-goto-date)
@@ -1034,7 +1045,7 @@ BOTTOM (default the ground).  EVENT is the last event of the drag."
       ;; In the sky: the time of the x.
       (tadidy-test--drag "Appeler Rado" 600 -400)
       (should (string-match-p "^\\* TODO Appeler Rado\nSCHEDULED: <2026-10-08 [^ >]+ 10:00>" (funcall read)))
-      ;; "Retirer l'heure" in the menu of the item removes the time.
+      ;; "Sans heure" in the menu of the item removes the time.
       (tadidy-test--act "Appeler Rado" 'untime)
       (should (string-match-p "^\\* TODO Appeler Rado\nSCHEDULED: <2026-10-08 [^ >]+>" (funcall read)))
       (should-not (plist-get (tadidy--item (tadidy-test--node-of "Appeler Rado")) :start))
@@ -1084,11 +1095,11 @@ BOTTOM (default the ground).  EVENT is the last event of the drag."
            (messages (lambda () (with-current-buffer (messages-buffer) (buffer-string))))
            (lire (tadidy-test--node-of "Lire RFC"))
            (n (rary-node lire)))
-      ;; Without time: a floating item, without "Retirer l'heure" in its menu.
+      ;; Without time: a floating item, without "Sans heure" in its menu.
       (should (plist-get (tadidy--item lire) :floating))
       (dolist (title '("Lire RFC" "Sport"))
         (tadidy--menu (list 'node (tadidy-test--node-of title) 'body) 0 0)
-        (should-not (member "Retirer l'heure" (tadidy-test--labels 'do)))
+        (should-not (member "Sans heure" (tadidy-test--labels 'do)))
         (rary-hide-panel))
       ;; The caption gives the time even in the sky.
       (setq tadidy--dragging t)
@@ -1121,7 +1132,7 @@ BOTTOM (default the ground).  EVENT is the last event of the drag."
         (tadidy-test--drag "Lire RFC" (* 60 (- tadidy-day-start 1)) -300)
         (should (equal "Hors des heures de la journée : rien ne change" (tadidy-test--toast)))
         (should (equal before (funcall read))))
-      ;; "Retirer l'heure" on a timestamp: the date stays.
+      ;; "Sans heure" on a timestamp: the date stays.
       (progn
         (tadidy-test--act "MEETING with Zoé" 'untime)
         (should (string-match-p "with Zoé +:MEETING:\n<2026-10-08 Thu>" (funcall read)))
@@ -1243,11 +1254,12 @@ Return the item ID."
       (should (string-match-p "^\\* TODO Sport\nSCHEDULED: <2026-10-01 [^ >]+ \\.\\+1d>\n" (funcall read)))
       (should (string-search "Heure retirée. Dans Org : C-c C-s" (funcall messages)))
       (should (tadidy--penned-p (funcall sport)))
-      ;; "Retirer l'heure" of the menu does the same.
+      ;; "Sans heure" of the menu does the same.
       (tadidy-test--drag "Sport" 1200)
       (should (string-match-p "SCHEDULED: <2026-10-01 [^ >]+ 20:00 \\.\\+1d>" (funcall read)))
       (tadidy--menu (list 'node (tadidy-test--node-of "Sport") 'body) 0 0)
-      (should-not (plist-get (tadidy-test--option 'do "Retirer l'heure") :disabled))
+      (should (tadidy-test--option 'do "Sans heure"))
+      (should-not (plist-get (tadidy-test--option 'do "Sans heure") :disabled))
       (tadidy-test--press 'run 'do 'untime)
       (should (string-match-p "SCHEDULED: <2026-10-01 [^ >]+ \\.\\+1d>" (funcall read)))
       ;; On another day: the date of that day.
@@ -1268,8 +1280,8 @@ Return the item ID."
       (let ((before (funcall read)))
         (should (= 480 (plist-get (tadidy--item (tadidy-test--node-of "Yoga")) :start)))
         (tadidy--menu (list 'node (tadidy-test--node-of "Yoga") 'body) 0 0)
-        (should (plist-get (tadidy-test--option 'do "Retirer l'heure") :disabled))
-        (should (plist-get (tadidy-test--option 'do "Replanifier…") :disabled))
+        (should (plist-get (tadidy-test--option 'do "Sans heure") :disabled))
+        (should (plist-get (tadidy-test--option 'do "Replanifier") :disabled))
         (rary-hide-panel)
         (tadidy-test--drag "Yoga" 600)
         (should (string-search "Habitude sans date planifiée : planifiez-la dans Org (C-c C-s)"

@@ -254,9 +254,11 @@ the demo."
             ;; Clicks on a node, a world point, a tile, a panel and a toolbar button.
             (dolist (form '(node world box panel toolbar))
               (should (assq form clicks)))
-            (dolist (target '((panel do room) (panel template "chambre") (panel create) (panel save)
-                              (panel do decor) (panel decor vide) (panel color "#EADFCC") (panel apply)
-                              (panel do fill) (panel do template) (toolbar undo) (toolbar redo)))
+            ;; The tiles of the menu of the palace are in its sections: Créer is
+            ;; `do2', Construire `do3', Souvenirs `do4'.
+            (dolist (target '((panel do2 room) (panel template "chambre") (panel create) (panel save)
+                              (panel do3 decor) (panel decor vide) (panel color "#EADFCC") (panel apply)
+                              (panel do4 fill) (panel do2 template) (toolbar undo) (toolbar redo)))
               (should (member target clicks)))
             ;; The double click on the bed: two clicks on the same node.
             (should (cl-loop for (a b) on clicks

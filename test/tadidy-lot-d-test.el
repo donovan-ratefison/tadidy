@@ -93,14 +93,14 @@ The agenda has the entry of the palace at 08:00 on the fixture day."
       (tadidy--day-palace keep)
       (should (equal "Palais du jour" (plist-get (rary-panel) :title)))
       (rary-hide-panel)
-      ;; In a palace, the menu line Palais du jour chooses it.
+      ;; In a palace, the menu tile « Du jour » chooses it.
       (tadidy-rooms2-test--enter room 'palace)
       (tadidy--place-menu)
-      (should (equal "Choisir celui-ci" (plist-get (tadidy-test--option 'do "Palais du jour") :detail)))
+      (should-not (plist-get (tadidy-test--option 'do "Du jour") :disabled))
       (tadidy-test--press 'run 'do 'day)
       (should (equal room (plist-get (tadidy--state) :day-palace)))
       (tadidy--place-menu)
-      (should (plist-get (tadidy-test--option 'do "Palais du jour") :disabled))
+      (should (plist-get (tadidy-test--option 'do "Du jour") :disabled))
       (rary-hide-panel))))
 
 (ert-deftest tadidy-lot-d-test-no-palace ()
@@ -109,7 +109,7 @@ The agenda has the entry of the palace at 08:00 on the fixture day."
       (tadidy--day-palace (lambda (f) (setq got f)))
       (should-not got)
       (should-not (rary-panel))
-      (should (equal "Créez d'abord un palais : clic droit sur un jour, Nouvelle salle…" (tadidy-test--toast))))))
+      (should (equal "Créez d'abord un palais : clic droit sur un jour, Plus…, Autre…" (tadidy-test--toast))))))
 
 (ert-deftest tadidy-lot-d-test-tidy ()
   (tadidy-lot-d-test--with-palace 9
@@ -118,12 +118,10 @@ The agenda has the entry of the palace at 08:00 on the fixture day."
     (let ((agenda (tadidy-test--read file))
           (palace (tadidy-rooms2-test--text room))
           (walks 0))
-      ;; The line of the menu of a day.
+      ;; The tile of the menu of a day, first in the section Jour.
       (tadidy--menu nil 100 0)
-      (should (tadidy-test--option 'do "Ranger la journée dans le palais"))
-      (should (equal "Ranger la journée dans le palais"
-                     (nth (1+ (cl-position "Nouvelle salle…" (tadidy-test--labels 'do) :test #'equal))
-                          (tadidy-test--labels 'do))))
+      (should (equal "Ranger" (car (tadidy-test--labels 'do3))))
+      (should (equal "Jour" (plist-get (nth 2 (plist-get (rary-panel) :sections)) :label)))
       (cl-letf (((symbol-function 'tadidy-walk) (lambda () (cl-incf walks))))
         (tadidy-test--press 'run 'do 'tidy))
       ;; The memories: the 8 titles on the objects 1 to 8, object 9 empty.

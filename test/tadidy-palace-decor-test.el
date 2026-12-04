@@ -138,7 +138,7 @@ of the palace.  The crops of the walls go in the copy: see
           (livres (tadidy-rooms2-test--room "Livres")))
       ;; The menu of the background: the decor of the room at the point.
       (tadidy--place-menu (+ (nth 0 livres) 50) 0)
-      (should (member "Décor de cette pièce…" (tadidy-test--labels 'do)))
+      (should (member "Décor" (tadidy-test--labels 'do)))
       (tadidy-test--press 'run 'do 'decor)
       (should (equal '("Décor de la pièce" "Livres")
                      (list (plist-get (rary-panel) :title) (plist-get (rary-panel) :subtitle))))

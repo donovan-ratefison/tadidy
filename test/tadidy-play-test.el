@@ -294,7 +294,7 @@ The directory of the file has img.png and sous/b.svg.  The function
           (set-buffer game)
           ;; The menu of the background has it too.
           (tadidy--menu nil 0 0)
-          (should (equal "Exporter avec Org" (plist-get (tadidy-test--option 'do "Publier…") :detail)))
+          (should (tadidy-test--option 'do "Publier"))
           (setq exported nil)
           (tadidy-test--press 'run 'do 'publish)
           (should (eq (find-buffer-visiting room) exported))))
@@ -303,7 +303,7 @@ The directory of the file has img.png and sous/b.svg.  The function
         (delete-other-windows)))))
 
 (ert-deftest tadidy-play-test-palace ()
-  ;; In a palace, P is the free walk, and the menu has Promenade libre.
+  ;; In a palace, P is the free walk, and the menu has Promenade.
   (tadidy-rooms2-test--with-room "memoire.org" tadidy-rooms2-test--palace
     (tadidy-rooms2-test--enter room 'palace)
     (tadidy--palace-fill room '("Un" "Deux" "Trois"))
@@ -314,9 +314,9 @@ The directory of the file has img.png and sous/b.svg.  The function
     (should-not tadidy--play)
     (should-error (tadidy-play) :type 'user-error)
     (tadidy--menu nil 0 0)
-    (should (tadidy-test--option 'do "Promenade libre"))
+    (should (tadidy-test--option 'do "Promenade"))
     (should-not (tadidy-test--option 'do "Jouer"))
-    (should-not (tadidy-test--option 'do "Publier…"))
+    (should-not (tadidy-test--option 'do "Publier"))
     (rary-hide-panel)
     ;; The object panel has no row Présentation.
     (tadidy--object-panel nil nil (tadidy-rooms-test--item "Lettre"))
@@ -327,10 +327,9 @@ The directory of the file has img.png and sous/b.svg.  The function
   (tadidy-rooms2-test--with-room "atlas.org" tadidy-play-test--world
     (tadidy-world-test--enter room)
     (tadidy--menu nil 0 0)
-    (should-not (tadidy-test--option 'do "Promenade libre"))
-    (let ((play (tadidy-test--option 'do "Jouer")))
-      (should (equal "Présenter les sections une à une" (plist-get play :detail)))
-      (should (equal "P" (plist-get play :badge))))
+    (should-not (tadidy-test--option 'do "Promenade"))
+    (should (tadidy-test--option 'do "Jouer"))
+    (should (string-prefix-p "P Jouer · " (plist-get (rary-panel) :footer)))
     (tadidy-test--press 'run 'do 'walk)
     (should tadidy--play)
     (tadidy-play-stop)))

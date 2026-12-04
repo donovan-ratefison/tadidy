@@ -215,9 +215,9 @@ See `tadidy-rooms-test--with-game'.  The variable `room' is the file."
     (should (equal '("Clé de la cave" "Lettre" "Livre rouge" "Vase bleu") (tadidy-rooms2-test--objects)))
     (tadidy-undo)
     (should (equal tadidy-rooms2-test--palace (tadidy-rooms2-test--text room)))
-    ;; Nouvelle pièce in the menu of the background: a heading of level 1 at the end.
+    ;; Pièce in the menu of the background: a heading of level 1 at the end.
     (tadidy--menu nil 0 0)
-    (should (tadidy-test--option 'do "Nouvelle pièce…"))
+    (should (tadidy-test--option 'do "Pièce"))
     (tadidy-test--press 'run 'do 'room)
     (should (equal "Nouvelle pièce" (plist-get (rary-panel) :title)))
     (tadidy-test--press 'create 'title "Cave")
@@ -362,10 +362,12 @@ See `tadidy-rooms-test--with-game'.  The variable `room' is the file."
   (tadidy-rooms-test--with-game
     (let ((before (tadidy-rooms-test--org))
           (room (expand-file-name "projet-atlas.org" tadidy-rooms-directory)))
-      ;; Nouvelle salle… of the menu of a day: the room file and an
-      ;; entry at the time of the click, in one undo step.
+      ;; Plus… of the menu of a day, then the tile Autre…: the room file
+      ;; and an entry at the time of the click, in one undo step.
       (tadidy--menu nil (tadidy-time-x 630) -10)
-      (tadidy-test--press 'run 'do 'new-room)
+      (tadidy-test--press 'run 'do 'other)
+      (let ((this-command 'rary-panel-click))
+        (tadidy-test--set 'kind 'other))
       (should (equal "Nouvelle salle" (plist-get (rary-panel) :title)))
       (tadidy-test--press 'create 'name "Projet Atlas" 'kind 'district)
       (should (file-exists-p room))

@@ -2193,10 +2193,10 @@ first, with its name (an arrow, \"Suppr\"), else the shortest key."
 
 (defun tadidy--help-line ()
   "Return the help line of the HUD, made from the keys of `tadidy-mode-map'."
-  (format "%s%s marcher · %s sauter · %s objet suivant · %s ouvrir · %s fait · %s créer · %s semaine"
+  (format "%s%s marcher · %s sauter · %s objet suivant · %s ouvrir · %s fait · %s créer · %s quêtes · clic droit : menu"
           (tadidy--key 'tadidy-left) (tadidy--key 'tadidy-right) (tadidy--key 'tadidy-jump)
           (tadidy--key 'tadidy-next) (tadidy--key 'rary-activate) (tadidy--key 'tadidy-done)
-          (tadidy--key 'tadidy-capture) (tadidy--key 'tadidy-week)))
+          (tadidy--key 'tadidy-create) (tadidy--key 'tadidy-quests)))
 
 (defun tadidy--now ()
   "Return (TODAY . MINUTES) for `tadidy-scene': the date and time of now."
@@ -4203,8 +4203,8 @@ The center x of the sprite gives the day and the time, at any height:
 see `tadidy--node-target'.  An entry without a time gets one.  A habit
 dropped in the pen loses its time.  Another entry dropped in the pen
 changes nothing.  A sexp entry and a habit without SCHEDULED change
-nothing.  The rules are in `tadidy--retime'.  The menu item \"Retirer
-l'heure\" removes the time.  An entry dropped in the sky loses its
+nothing.  The rules are in `tadidy--retime'.  The tile « Sans
+heure » of the menu removes the time.  An entry dropped in the sky loses its
 dates: see `tadidy--in-sky-p' and `tadidy--unplan'."
   (let* ((item (tadidy--item id))
          (habit (plist-get item :habit))
@@ -4262,37 +4262,110 @@ the right button disarms the tile first: see `tadidy-build'."
   "(SPEC . RUN): the menu panel SPEC that shows and its function RUN, or nil.
 See `tadidy--show-menu'.")
 
+(defun tadidy--menu-actions (spec)
+  "Return the action items of the menu panel SPEC.
+An action item is a choice item or a chips item of tiles (options
+with :image).  See `tadidy--show-menu'."
+  (seq-filter (lambda (i)
+                (or (eq (plist-get i :type) 'choice)
+                    (plist-member (car (plist-get i :options)) :image)))
+              (mapcan (lambda (sec) (copy-sequence (plist-get sec :items)))
+                      (plist-get spec :sections))))
+
+(defun tadidy--tile-sections (groups)
+  "Return the sections of a menu panel of tiles for GROUPS.
+GROUPS is a list of (LABEL . TILES).  LABEL is the label of the
+section or nil, and TILES a list for `tadidy--tiles'.  A group with no
+tiles gives no section.  The chips items have the keys `do', `do2',
+`do3' and so on, because two items cannot have the same key: see
+`tadidy--show-menu'."
+  (let ((n 0))
+    (cl-loop for (label . tiles) in groups
+             when tiles
+             collect (list :label label
+                           :items (list (list :type 'chips
+                                              :key (if (= (cl-incf n) 1) 'do (intern (format "do%d" n)))
+                                              :options (tadidy--tiles tiles)))))))
+
+(defun tadidy--key-hints (&rest hints)
+  "Return the key hints HINTS as one line, or nil.
+HINTS is COMMAND LABEL COMMAND LABEL ...: each gives \"KEY LABEL\",
+with the key of COMMAND from `tadidy--key'.  A command without a key
+does not show.  This is the :footer of the menus of tiles."
+  (when-let* ((parts (cl-loop for (command label) on hints by #'cddr
+                              for key = (tadidy--key command)
+                              when key collect (concat key " " label))))
+    (string-join parts " · ")))
+
+(defun tadidy--with-values (spec values)
+  "Return a copy of the panel SPEC with the :value of each item from VALUES.
+VALUES is an alist (KEY . VALUE).  An item without a key stays."
+  (plist-put (copy-sequence spec) :sections
+             (mapcar (lambda (sec)
+                       (plist-put (copy-sequence sec) :items
+                                  (mapcar (lambda (i)
+                                            (if-let* ((k (plist-get i :key)))
+                                                (plist-put (copy-sequence i) :value (alist-get k values))
+                                              i))
+                                          (plist-get sec :items))))
+                     (plist-get spec :sections))))
+
 (defun tadidy--show-menu (spec run &optional on-button)
   "Show the menu panel SPEC and call RUN with its values.
-A menu acts at once: a click on a row or a chip, or a digit, closes the
-panel and calls RUN.  The arrows only select; RET then closes the
-panel and calls RUN, see `tadidy--panel-mode'.  A row with :disabled
-does nothing.  RUN is a function of the alist of the values.  The
-:buttons of SPEC are for ON-BUTTON, a function or nil: it gets the
-action of a button (its key) or the action `cancel', and the values."
-  (let ((pick (lambda (values)
-                (let* ((rows (seq-some (lambda (sec)
-                                         (seq-some (lambda (i) (and (eq (plist-get i :type) 'choice)
-                                                                    (plist-get i :rows)))
-                                                   (plist-get sec :items)))
-                                       (plist-get spec :sections)))
-                       (row (seq-find (lambda (r) (equal (plist-get r :value) (alist-get 'do values)))
-                                      rows)))
-                  (unless (plist-get row :disabled)
-                    (rary-hide-panel)
-                    (funcall run values))))))
+The actions of SPEC are the rows of a choice item or the tiles of
+chips items (see `tadidy--tile-sections').  A menu acts at once: a
+click on a row, a tile or a chip, or a digit, closes the panel and
+calls RUN.  The arrows only select; RET then closes the panel and
+calls RUN, see `tadidy--panel-mode'.  One row or tile at most is
+selected in the panel: a new selection clears the others.  A row or
+a tile with :disabled does nothing.  RUN is a function of the alist of
+the values: in it, the key `do' has the selected action, whatever the
+key of its item.  The :buttons of SPEC are for ON-BUTTON, a function
+or nil: it gets the action of a button (its key) or the action
+`cancel', and the values."
+  (let* ((actions (tadidy--menu-actions spec))
+         (last nil)
+         ;; ITEM is the action item that acts, else the item with a selection.
+         (pick (lambda (values &optional item)
+                 (let* ((item (or item (seq-find (lambda (i) (alist-get (plist-get i :key) values))
+                                                 actions)))
+                        (value (alist-get (plist-get item :key) values))
+                        (choice (seq-find (lambda (r) (equal (plist-get r :value) value))
+                                          (or (plist-get item :rows) (plist-get item :options)))))
+                   (unless (plist-get choice :disabled)
+                     (rary-hide-panel)
+                     (funcall run (cons (cons 'do value) values)))))))
     (setq tadidy--menu-run (cons spec pick))
     (rary-show-panel spec
                      (lambda (action values)
                        (pcase action
-                         ('change (when (memq this-command '(rary-panel-click rary-panel-digit))
-                                    (funcall pick values)))
+                         ('change
+                          (let ((item (seq-find (lambda (i)
+                                                  (let ((k (plist-get i :key)))
+                                                    (not (equal (alist-get k values) (alist-get k last)))))
+                                                actions)))
+                            (setq last values)
+                            (cond ((memq this-command '(rary-panel-click rary-panel-digit))
+                                   (funcall pick values item))
+                                  ((and item (cdr actions))
+                                   (let ((key (plist-get item :key)))
+                                     (setq last (mapcar (lambda (v)
+                                                          (if (and (not (eq (car v) key))
+                                                                   (seq-find (lambda (i) (eq (car v) (plist-get i :key)))
+                                                                             actions))
+                                                              (list (car v))
+                                                            v))
+                                                        values))
+                                     ;; The RET key of `tadidy--panel-mode' needs the new spec first.
+                                     (setcar tadidy--menu-run (tadidy--with-values spec last))
+                                     (rary-panel-update (car tadidy--menu-run)))))))
                          ('run (funcall pick values))
                          (_ (when on-button
-                              (funcall on-button action values))))))))
+                              (funcall on-button action values))))))
+    (setq last (rary-panel-values))))
 
 (defun tadidy-menu-run ()
-  "Run the selected row of the menu panel that shows, as a click does.
+  "Run the selected row or tile of the menu panel that shows, as a click does.
 This is RET in a menu panel: see `tadidy--show-menu'."
   (interactive)
   (when (eq (car tadidy--menu-run) (rary-panel))
@@ -4302,7 +4375,7 @@ This is RET in a menu panel: see `tadidy--show-menu'."
   "Follow the keys of the panels of Tadidy.  This is in `rary-panel--mode-hook'.
 A panel hides the toast that shows (the toast is on top of the panels)
 and the popover of the item (it would show behind the panel).  In a
-menu panel, RET runs the selected row: see `tadidy-menu-run'.  At
+menu panel, RET runs the selected row or tile: see `tadidy-menu-run'.  At
 the close of the panel, the toast of the guided tour shows again."
   (if (not rary-panel--mode)
       (when tadidy--tour
@@ -4317,30 +4390,38 @@ the close of the panel, the toast of the guided tour shows again."
       (define-key map (kbd "RET") #'tadidy-menu-run)
       (define-key map (kbd "<return>") #'tadidy-menu-run))))
 
+(defconst tadidy--menu-width 420
+  "Width of the menu panels of tiles, in logical pixels.
+The content is 40 pixels narrower: four tiles of 72 to 89 pixels and
+their gaps of 8 go on a row.  See `tadidy--tile-sections'.")
+
 (defconst tadidy--sizes
   '((0.7 "Petit") (1.0 "Normal") (1.4 "Grand") (2.0 "Très grand"))
   "Sizes of the menu panel of an item: (SCALE LABEL).")
 
 (defun tadidy--menu (hit x y)
   "Show the menu panel of HIT at the world point X, Y.
-HIT is a value of `rary-hit'.  On an item (its node or its popover),
-the panel is next to the item: the actions Ouvrir (the sheet),
-Fait (Rouvrir for a done entry), Replanifier…, Retirer l'heure (for
-an entry with a time), Changer l'image… (the sheet, on its section
-Dessin), \"Ajouter une salle…\" (\"Salle…\" when the entry opens a place, see
-`tadidy--entry-room-panel'), Supprimer and Archiver, and the chips
-Taille and Marquer.  Else the panel is centered: Ajouter ici with the
-time of the point (see `tadidy--target'), or \"Ajouter ce jour-là…\"
-in the week view, then \"Nouvelle salle…\" (a room and its entry
-at the time of the point, see `tadidy--new-room-panel'), \"Ranger la
-journée dans le palais\" (see `tadidy--tidy-day'), \"Descendre
-au souterrain\" (see `tadidy--to-sewer'), « Quêtes… » (see
-`tadidy-quests'), Actualiser, Aujourd'hui and Aller à une date….
-A click on an action, a size or a mark runs it at once, as in a menu;
-the arrows select and RET runs: see `tadidy--show-menu'.  An item
-that opens a place has Entrer.  In a place, and for an item that is
-not an Org entry, see `tadidy--place-item-menu' and
-`tadidy--place-menu'."
+HIT is a value of `rary-hit'.  The actions are tiles: see
+`tadidy--show-menu'.  On an item (its node or its popover), the panel
+is next to the item, with the tiles Entrer (for an item that opens a
+place), Ouvrir (the sheet), Fait (Rouvrir for a done entry),
+Replanifier, « Sans heure » (for an entry with a time), Image (the
+sheet, on its section Dessin), Salle (see `tadidy--entry-room-panel'),
+Archiver and Supprimer, and the chips Taille and Marquer.
+
+Else the panel is centered, with the time of the point (see
+`tadidy--target') as subtitle, and three sections.  Créer: Tâche (see
+`tadidy--add-panel', « Ajouter ce jour-là » in the week view), Projet
+and Article (the panel « Créer » with that tile), and « Plus… » (the
+panel « Créer » with all the kinds, its tile « Autre… » makes a room:
+see `tadidy--create-panel').  Aller: Quêtes (see `tadidy-quests'),
+Aujourd'hui, « Date… » and Souterrain (see `tadidy--to-sewer').
+Jour: Ranger (see `tadidy--tidy-day') and Actualiser.
+
+The :footer gives the keys of the main actions.  A click on a tile, a
+size or a mark runs it at once, as in a menu; the arrows select and
+RET runs.  In a place, and for an item that is not an Org entry, see
+`tadidy--place-item-menu' and `tadidy--place-menu'."
   (let* ((board (current-buffer))
          (id (and (memq (car hit) '(node popover)) (tadidy--item-id (cadr hit))))
          (item (and id (tadidy--item id))))
@@ -4353,28 +4434,26 @@ not an Org entry, see `tadidy--place-item-menu' and
       (let* ((marker (plist-get item :marker))
              (scale (or (plist-get item :scale) 1.0))
              (mark (or (plist-get item :mark) 'none))
+             (done (if (plist-get item :done) "Rouvrir" "Fait"))
              (fixed (or (eq (plist-get item :kind) 'sexp)
                         (and (plist-get item :habit) (not (eq (plist-get item :kind) 'scheduled))))))
         (tadidy--show-menu
          (list :title (plist-get item :title)
                :subtitle (or (tadidy--when item) "sans heure")
                :anchor id
-               :width 340
+               :width tadidy--menu-width
+               :footer (tadidy--key-hints 'rary-activate "Ouvrir" 'tadidy-done done 'tadidy-delete "Supprimer")
                :sections
-               `((:items ((:type choice :key do :radio nil :value nil
-                                 :rows (,@(and (tadidy--opens item) '((:value enter :title "Entrer")))
-                                        (:value open :title "Ouvrir" :badge ,(tadidy--key 'rary-activate))
-                                        (:value done :title ,(if (plist-get item :done) "Rouvrir" "Fait")
-                                                :badge ,(tadidy--key 'tadidy-done))
-                                        (:value reschedule :title "Replanifier…" :disabled ,fixed)
-                                        ,@(and (plist-get item :start)
-                                               `((:value untime :title "Retirer l'heure" :disabled ,fixed)))
-                                        (:value image :title "Changer l'image…")
-                                        (:value room :title ,(if (or (plist-get item :room) (plist-get item :inner))
-                                                                 "Salle…"
-                                                               "Ajouter une salle…"))
-                                        (:value delete :title "Supprimer" :badge ,(tadidy--key 'tadidy-delete))
-                                        (:value archive :title "Archiver")))))
+               `(,@(tadidy--tile-sections
+                    `((nil ,@(and (tadidy--opens item) '((enter "Entrer" menu-enter)))
+                           (open "Ouvrir" menu-open)
+                           (done ,done ,(if (plist-get item :done) 'menu-reopen 'menu-done))
+                           (reschedule "Replanifier" menu-reschedule ,fixed)
+                           ,@(and (plist-get item :start) `((untime "Sans heure" menu-untime ,fixed)))
+                           (image "Image" menu-image)
+                           (room "Salle" menu-room)
+                           (archive "Archiver" menu-archive)
+                           (delete "Supprimer" menu-delete))))
                  (:label "Taille"
                          :items ((:type chips :key size :value ,(car (assoc scale tadidy--sizes))
                                         :options ,(mapcar (pcase-lambda (`(,v ,label)) (list :value v :label label))
@@ -4414,31 +4493,32 @@ not an Org entry, see `tadidy--place-item-menu' and
              (minutes (and (numberp minutes) minutes)))
         (tadidy--show-menu
          (list :title (tadidy--date-text date)
-               :width 340
+               :subtitle (cond (tadidy--week nil)
+                               (minutes (tadidy--hhmm minutes))
+                               (t "sans heure"))
+               :width tadidy--menu-width
+               :footer (tadidy--key-hints 'tadidy-create "Créer" 'tadidy-quests "Quêtes"
+                                          'tadidy-today "Aujourd'hui")
                :sections
-               `((:items ((:type choice :key do :radio nil :value nil
-                                 :rows ((:value add
-                                                :title ,(cond (tadidy--week "Ajouter ce jour-là…")
-                                                              (minutes (format "Ajouter ici (%s)" (tadidy--hhmm minutes)))
-                                                              (t "Ajouter ici (sans heure)")))
-                                        (:value new-room :title "Nouvelle salle…")
-                                        (:value tidy :title "Ranger la journée dans le palais")
-                                        (:value sewer :title "Descendre au souterrain")
-                                        (:value tadidy-quests :title "Quêtes…"
-                                                :badge ,(tadidy--key 'tadidy-quests))
-                                        (:value tadidy-refresh :title "Actualiser"
-                                                :badge ,(tadidy--key 'tadidy-refresh))
-                                        (:value tadidy-today :title "Aujourd'hui"
-                                                :badge ,(tadidy--key 'tadidy-today))
-                                        (:value tadidy-goto-date :title "Aller à une date…"
-                                                :badge ,(tadidy--key 'tadidy-goto-date))))))))
+               (tadidy--tile-sections
+                '(("Créer" (add "Tâche" menu-task)
+                           (project "Projet" menu-project)
+                           (article "Article" menu-article)
+                           (other "Plus…" menu-other))
+                  ("Aller" (tadidy-quests "Quêtes" menu-quests)
+                           (tadidy-today "Aujourd'hui" menu-today)
+                           (tadidy-goto-date "Date…" menu-date)
+                           (sewer "Souterrain" menu-sewer))
+                  ("Jour" (tidy "Ranger" menu-tidy)
+                          (tadidy-refresh "Actualiser" menu-refresh)))))
          (lambda (values)
            (when (buffer-live-p board)
              (with-current-buffer board
                (pcase (alist-get 'do values)
                  ('nil nil)
                  ('add (tadidy--add-panel minutes date))
-                 ('new-room (tadidy--new-room-panel minutes date))
+                 ((and kind (or 'project 'article)) (tadidy--create-panel kind minutes date))
+                 ('other (tadidy--create-panel nil minutes date))
                  ('tidy (tadidy--tidy-day date))
                  ('sewer (tadidy--to-sewer k))
                  ;; In the week view, a command of the week view runs, as for its key.
@@ -4446,18 +4526,24 @@ not an Org entry, see `tadidy--place-item-menu' and
 
 (defun tadidy--place-item-menu (id item)
   "Show the menu panel of item ID of a place, or of ITEM that is not an Org entry.
-The actions are Entrer (or Sortir), then for an Org entry Ouvrir,
-Fait (Rouvrir for a done entry, Cocher for a check box) and
-Supprimer.  An object of the palace has Souvenir… in place of Ouvrir
-\(see `tadidy--memory-panel'), and also \"Modifier l'objet…\" (see
-`tadidy--object-panel') and the chips Taille.  The sign of a room of
-the palace has \"Décor de la pièce…\": see `tadidy--decor-panel'.  The
-door of a file of the list :worlds in the sewer has « Retirer ce
-monde »: see `tadidy--world-forget'."
+The actions are tiles (see `tadidy--show-menu'): Entrer (or Sortir),
+then for an Org entry Ouvrir, Fait (Rouvrir for a done entry, Cocher
+or Décocher for a check box) and Supprimer.  An object of the palace
+has Souvenir in place of Ouvrir (see `tadidy--memory-panel'), and
+also Modifier (see `tadidy--object-panel') and the chips Taille.  The
+sign of a room of the palace has Décor: see `tadidy--decor-panel'.
+The door of a file of the list :worlds in the sewer has Retirer: see
+`tadidy--world-forget'.  The file stays in its place, the :footer
+says it.  Else the :footer gives the keys of the main actions."
   (let* ((board (current-buffer))
          (marker (plist-get item :marker))
          (object (plist-get item :object))
          (scale (or (plist-get item :scale) 1.0))
+         (opens (tadidy--opens item))
+         (open (if (tadidy--palace-object-p item) "Souvenir" "Ouvrir"))
+         (done (cond ((plist-get item :check) (if (plist-get item :done) "Décocher" "Cocher"))
+                     ((plist-get item :done) "Rouvrir")
+                     (t "Fait")))
          (room (and (eq (plist-get item :asset) 'room-sign)
                     (eq 'palace (tadidy--place-look (car tadidy--places)))
                     (tadidy--palace-room-at (+ (plist-get item :x) (/ (plist-get item :w) 2.0))))))
@@ -4465,28 +4551,24 @@ monde »: see `tadidy--world-forget'."
      (list :title (plist-get item :title)
            :subtitle (plist-get item :subtitle)
            :anchor id
-           :width 340
+           :width tadidy--menu-width
+           :footer (cond (marker (tadidy--key-hints 'rary-activate open 'tadidy-done done
+                                                    'tadidy-delete "Supprimer"))
+                         ((plist-get item :world-file) "Retirer : le fichier reste à sa place")
+                         ((eq opens 'exit) (tadidy--key-hints 'tadidy-escape "Sortir")))
            :sections
-           `((:items ((:type choice :key do :radio nil :value nil
-                       :rows (,@(pcase (tadidy--opens item)
-                                  ('nil nil)
-                                  ('exit `((:value enter :title "Sortir" :badge ,(tadidy--key 'tadidy-escape))))
-                                  (_ '((:value enter :title "Entrer"))))
-                              ,@(and marker
-                                     `((:value open :title ,(if (tadidy--palace-object-p item) "Souvenir…" "Ouvrir")
-                                        :badge ,(tadidy--key 'rary-activate))
-                                       ,@(and object '((:value edit :title "Modifier l'objet…")))
-                                       (:value done :title ,(cond ((plist-get item :check)
-                                                                   (if (plist-get item :done) "Décocher" "Cocher"))
-                                                                  ((plist-get item :done) "Rouvrir")
-                                                                  (t "Fait"))
-                                        :badge ,(tadidy--key 'tadidy-done))
-                                       (:value delete :title "Supprimer" :badge ,(tadidy--key 'tadidy-delete))))
-                              ,@(and room `((:value decor :title ,(tadidy--room-noun "Décor de la pièce…"
-                                                                                       "Décor du monde…"))))
-                              ,@(and (plist-get item :world-file)
-                                     '((:value forget :title "Retirer ce monde"
-                                        :detail "Le fichier reste à sa place")))))))
+           `(,@(tadidy--tile-sections
+                `((nil ,@(pcase opens
+                           ('nil nil)
+                           ('exit '((enter "Sortir" menu-leave)))
+                           (_ '((enter "Entrer" menu-enter))))
+                       ,@(and marker
+                              `((open ,open ,(if (tadidy--palace-object-p item) 'menu-memory 'menu-open))
+                                ,@(and object '((edit "Modifier" menu-edit)))
+                                (done ,done ,(if (plist-get item :done) 'menu-reopen 'menu-done))
+                                (delete "Supprimer" menu-delete)))
+                       ,@(and room '((decor "Décor" menu-decor)))
+                       ,@(and (plist-get item :world-file) '((forget "Retirer" menu-forget))))))
              ,@(and object
                     `((:label "Taille"
                        :items ((:type chips :key size :value ,(car (assoc scale tadidy--sizes))
@@ -9582,7 +9664,7 @@ directory.  Tadidy makes the directory when it makes a room."
 (defcustom tadidy-room-templates-directory (locate-user-emacs-file "tadidy/templates/")
   "Directory of the room templates of the user.
 A file here replaces the template of the package with the same name.
-« Enregistrer comme modèle… » of the menu of the palace writes here.
+The tile Modèle of the menu of the palace writes here.
 See `tadidy--room-templates'."
   :type 'directory)
 
@@ -11527,13 +11609,15 @@ See `tadidy--found-p'."
   (unless (tadidy--found-p key)
     (tadidy--state-put :found (cons key (plist-get (tadidy--state) :found)))))
 
-(defun tadidy--room-tiles (kinds)
-  "Return the tiles of the chips Sorte of a room panel, for KINDS.
-KINDS is a list of (VALUE LABEL ASSET): the tile shows ASSET in the
-theme of now."
+(defun tadidy--tiles (kinds)
+  "Return the tiles of a chips item, for KINDS.
+KINDS is a list of (VALUE LABEL ASSET DISABLED): the tile shows ASSET
+in the theme of now.  DISABLED, optional, non-nil makes the tile
+disabled.  The panels of the rooms and the menus use these tiles."
   (let ((dark (tadidy--dark-p)))
-    (mapcar (pcase-lambda (`(,value ,label ,asset))
-              (list :value value :label label :image (tadidy-asset-file asset dark)))
+    (mapcar (pcase-lambda (`(,value ,label ,asset ,disabled))
+              (append (list :value value :label label :image (tadidy-asset-file asset dark))
+                      (and disabled '(:disabled t))))
             kinds)))
 
 (defconst tadidy--room-kinds
@@ -11548,7 +11632,7 @@ The kinds are tiles: Palais de mémoire, Quartier de projet and Monde.
 With Monde, the chips Modèle give the headings of the world: see
 `tadidy--world-templates'.  Créer
 makes the room and enters it: see `tadidy--make-room'.  With DATE,
-from the menu of a day, Créer also makes an entry on DATE at MINUTES.
+from the panel « Créer » of a day, Créer also makes an entry on DATE at MINUTES.
 The panel « Créer » shows this panel for its tile « Autre… »: see
 `tadidy--create-panel'."
   (let ((board (current-buffer)))
@@ -11559,7 +11643,7 @@ The panel « Créer » shows this panel for its tile « Autre… »: see
                                               :placeholder "Projet Atlas" :submit t :error ,error)))
                                     (:label "Sorte"
                                      :items ((:type chips :key kind :value ,kind
-                                              :options ,(tadidy--room-tiles
+                                              :options ,(tadidy--tiles
                                                          (append tadidy--room-kinds
                                                                  '((world "Monde" palace-obj-globe)))))))
                                     ,@(and (eq kind 'world)
@@ -11673,7 +11757,7 @@ shows an error under the field."
            (list :title "Créer"
                  :width 480
                  :sections `((:items ((:type chips :key kind :value ,kind
-                                       :options ,(tadidy--room-tiles
+                                       :options ,(tadidy--tiles
                                                   (mapcar (lambda (k) (seq-take k 3)) tadidy--create-kinds)))))
                              (:items ((:type field :key name :label "Nom" :value ,name
                                        :placeholder ,(nth 3 (assq kind tadidy--create-kinds))
@@ -11734,7 +11818,7 @@ with FILES.  ERROR is (KEY . TEXT) or nil.  See
           :sections
           `((:label "Sorte"
              :items ((:type chips :key kind :value ,kind
-                      :options ,(tadidy--room-tiles
+                      :options ,(tadidy--tiles
                                  `((workshop "Atelier" tower-floor-done)
                                    ,@tadidy--room-kinds
                                    ,@(and files '((existing "Salle existante" sewer-door))))))))
@@ -11871,102 +11955,95 @@ workshop at once: a secret way is found at once."
 
 (defun tadidy--place-menu (&optional x y)
   "Show the menu panel of the current place: create, then leave.
-X, Y is the world point of the menu, or nil.  The palace has Nouvelle
-pièce too, see `tadidy--room-panel', and « Enregistrer comme modèle… »
-for the room at X, else the room of the player: see
-`tadidy--save-template'.  Its Nouvel objet… makes the
-object at X, Y, else at the place of the player: see
-`tadidy--object-panel'.  Its \"Décor de cette pièce…\" is for the
-room at X, else the room of the player: see `tadidy--decor-panel'.  A
-secret palace has the decor of the cave: no decor of the room.  The
-palace has Réviser (see `tadidy-revise') and Promenade libre (see
-`tadidy-walk') first.  It has Construire (see `tadidy-build'),
-Changer l'ordre in the mode Construire (see
-`tadidy--reorder-start') and Fil rouge with its state (see
-`tadidy-thread') too.  « Remplir depuis Org… » gives the
-elements of an Org entry to the objects (see `tadidy--fill-panel'),
-« Vider les souvenirs » deletes the memories (see
-`tadidy--palace-clear').  « Palais du jour » makes this palace the
-palace of the day, in the state: see `tadidy--day-palace'.  The
-option `tadidy-day-palace' wins over it.  « Agrandir la pièce » makes
-the room at X, else the room of the player, wider by the width of the
-view: see `tadidy--room-wider'.  A world (see `tadidy-world') has
-« Jouer » (see `tadidy-play') in place of Promenade libre, and
-« Publier… » (see `tadidy--play-publish').  It has no
-Réviser, Nouvelle pièce, « Enregistrer comme modèle… », Changer
-l'ordre, « Remplir depuis Org… », « Vider les souvenirs » and « Palais
-du jour ».  The sewer has « Importer un Org… » (see
-`tadidy--world-import') and « Quêtes… » (see `tadidy-quests')."
+X, Y is the world point of the menu, or nil.  The actions are tiles:
+see `tadidy--show-menu'.  The workshop has « Sous-tâche » (see
+`tadidy-capture'), the district has Entrée.  The sewer has Créer (the
+panel « Créer », see `tadidy--create-panel'), Importer (see
+`tadidy--world-import') and Quêtes (see `tadidy-quests').
+
+The palace has four sections.  Parcourir: Réviser (see `tadidy-revise'),
+Promenade (see `tadidy-walk').  Créer: Objet (see
+`tadidy--object-panel', at X, Y, else at the place of the player),
+Pièce (see `tadidy--room-panel') and Modèle (see
+`tadidy--save-template').  Construire: Construire, or Terminer in
+the mode Construire (see `tadidy-build'), Ordre in the mode
+Construire (see `tadidy--reorder-start'), Décor (see
+`tadidy--decor-panel'), Agrandir (see `tadidy--room-wider') and « Fil
+rouge », or « Cacher le fil » when it shows (see `tadidy-thread').
+Souvenirs: Remplir (see `tadidy--fill-panel'), Vider (see
+`tadidy--palace-clear'), disabled with no memory, and « Du jour » (see
+`tadidy--day-palace'), disabled when this palace is the palace of the
+day or the option `tadidy-day-palace' is set.  Modèle, Décor and
+Agrandir are for the room at X, else the room of the player: its name
+is the subtitle.  A secret palace has the decor of the cave: no Décor.
+
+A world (see `tadidy-world') has the section Présenter, with Jouer
+\(see `tadidy-play') in place of Promenade and Publier (see
+`tadidy--play-publish'), and Section in place of Objet.  It has no
+Réviser, Pièce, Modèle, Ordre and no section Souvenirs, and no
+subtitle: the room is the world.  All places end with Sortir.  The
+:footer gives the keys of the main actions."
   (let* ((board (current-buffer))
          (place (car tadidy--places))
          (kind (plist-get place :kind))
          (world (plist-get place :world))
          (here (and (eq kind 'palace) (tadidy--palace-room-at (or x (tadidy-motion-state-x tadidy--body)))))
-         (room (and (not (plist-get place :look)) here)))
+         (room (and (not (plist-get place :look)) here))
+         (leave '(leave "Sortir" menu-leave)))
     (tadidy--show-menu
-     (list :title (plist-get (car tadidy--places) :title)
-           :width 340
-           :sections `((:items ((:type choice :key do :radio nil :value nil
-                                 :rows (,@(pcase kind
-                                            ('workshop '((:value create :title "Nouvelle sous-tâche…")))
-                                            ('sewer `((:value create :title "Nouvelle salle…")
-                                                      (:value import :title "Importer un Org…"
-                                                       :detail "Ouvrir un fichier comme un monde")
-                                                      (:value quests :title "Quêtes…"
-                                                       :badge ,(tadidy--key 'tadidy-quests))))
-                                            ('palace `(,@(unless world
-                                                           `((:value revise :title "Réviser"
-                                                              :detail "Retrouver chaque souvenir caché"
-                                                              :badge ,(tadidy--key 'tadidy-ritual))))
-                                                       ,@(if world
-                                                             `((:value walk :title "Jouer"
-                                                                :detail "Présenter les sections une à une"
-                                                                :badge ,(tadidy--key 'tadidy-walk))
-                                                               (:value publish :title "Publier…"
-                                                                :detail "Exporter avec Org"))
-                                                           `((:value walk :title "Promenade libre"
-                                                              :detail "Tout est visible"
-                                                              :badge ,(tadidy--key 'tadidy-walk))))
-                                                       (:value create :title "Nouvel objet…")
-                                                       ,@(unless world '((:value room :title "Nouvelle pièce…")))
-                                                       ,@(and here (not world)
-                                                              `((:value template :title "Enregistrer comme modèle…"
-                                                                 :detail ,(nth 3 here))))
-                                                       ,@(and room `((:value decor :title ,(if world "Décor du monde…"
-                                                                                             "Décor de cette pièce…"))))
-                                                       ,@(and here `((:value wider :title ,(if world "Agrandir le monde"
-                                                                                             "Agrandir la pièce")
-                                                                      :detail ,(concat "+ un écran · " (nth 3 here)))))
-                                                       (:value build :title ,(if tadidy--build-mode "Terminer la construction"
-                                                                               "Construire")
-                                                        :badge ,(tadidy--key 'tadidy-build))
-                                                       ,@(and tadidy--build-mode (not world)
-                                                              '((:value reorder :title "Changer l'ordre"
-                                                                 :detail "Cliquer les objets dans l'ordre")))
-                                                       (:value thread :title "Fil rouge"
-                                                        :detail ,(if (tadidy--thread-p) "Affiché" "Caché")
-                                                        :badge ,(tadidy--key 'tadidy-thread))
-                                                       ,@(unless world
-                                                           `((:value fill :title "Remplir depuis Org…"
-                                                              :detail "Les éléments d'une entrée sur les objets")
-                                                             (:value clear :title "Vider les souvenirs"
-                                                              :disabled ,(not (seq-some (lambda (it) (plist-get it :memory))
-                                                                                        (plist-get tadidy--place-layout :items))))
-                                                             ,(let* ((day (or tadidy-day-palace (plist-get (tadidy--state) :day-palace)))
-                                                                     (same (and day (file-equal-p day (plist-get place :source)))))
-                                                                `(:value day :title "Palais du jour"
-                                                                  :detail ,(cond (same "Celui-ci")
-                                                                                 (tadidy-day-palace "Réglé par tadidy-day-palace")
-                                                                                 (t "Choisir celui-ci"))
-                                                                  :disabled ,(or same tadidy-day-palace)))))))
-                                            ('district '((:value create :title "Nouvelle entrée…"))))
-                                        (:value leave :title "Sortir"
-                                         :badge ,(tadidy--key 'tadidy-escape))))))))
+     (list :title (plist-get place :title)
+           :subtitle (and (not world) (nth 3 here))
+           :width tadidy--menu-width
+           :footer (pcase kind
+                     ('palace (apply #'tadidy--key-hints
+                                     `(,@(unless world '(tadidy-ritual "Réviser"))
+                                       tadidy-walk ,(if world "Jouer" "Promenade")
+                                       tadidy-build "Construire" tadidy-escape "Sortir")))
+                     ('sewer (tadidy--key-hints 'tadidy-create "Créer" 'tadidy-quests "Quêtes"
+                                                'tadidy-escape "Sortir"))
+                     (_ (tadidy--key-hints 'tadidy-capture "Créer" 'tadidy-escape "Sortir")))
+           :sections
+           (tadidy--tile-sections
+            (pcase kind
+              ('workshop `((nil (create "Sous-tâche" menu-subtask) ,leave)))
+              ('sewer `((nil (create "Créer" menu-add)
+                             (import "Importer" menu-import)
+                             (quests "Quêtes" menu-quests)
+                             ,leave)))
+              ('district `((nil (create "Entrée" menu-add) ,leave)))
+              ('palace
+               `((,(if world "Présenter" "Parcourir") ,@(unless world '((revise "Réviser" menu-revise)))
+                          ,@(if world
+                                '((walk "Jouer" menu-play) (publish "Publier" menu-publish))
+                              '((walk "Promenade" menu-walk))))
+                 ("Créer" (create ,(if world "Section" "Objet") menu-add)
+                          ,@(unless world '((room "Pièce" menu-new-room)))
+                          ,@(and here (not world) '((template "Modèle" menu-template))))
+                 ("Construire" (build ,(if tadidy--build-mode "Terminer" "Construire") menu-build)
+                               ,@(and tadidy--build-mode (not world) '((reorder "Ordre" menu-reorder)))
+                               ,@(and room '((decor "Décor" menu-decor)))
+                               ,@(and here '((wider "Agrandir" menu-wider)))
+                               (thread ,(if (tadidy--thread-p) "Cacher le fil" "Fil rouge") menu-thread))
+                 ,@(unless world
+                     `(("Souvenirs"
+                        (fill "Remplir" menu-fill)
+                        (clear "Vider" menu-clear
+                               ,(not (seq-some (lambda (it) (plist-get it :memory))
+                                               (plist-get tadidy--place-layout :items))))
+                        (day "Du jour" menu-day-palace
+                             ,(or tadidy-day-palace
+                                  (let ((day (plist-get (tadidy--state) :day-palace)))
+                                    (and day (file-equal-p day (plist-get place :source)))))))))
+                 (nil ,leave)))
+              (_ `((nil ,leave))))))
      (lambda (values)
        (when (buffer-live-p board)
          (with-current-buffer board
            (pcase (alist-get 'do values)
-             ('create (if (eq kind 'palace) (tadidy--object-panel x y) (tadidy-capture)))
+             ('create (pcase kind
+                        ('palace (tadidy--object-panel x y))
+                        ('sewer (tadidy--create-panel))
+                        (_ (tadidy-capture))))
              ('room (tadidy--room-panel))
              ('template (tadidy--save-template here))
              ('decor (tadidy--decor-panel room))
@@ -14624,7 +14701,7 @@ palace: see `tadidy--room-create'."
                  :width 620
                  :sections `((:label "Modèle"
                               :items ((:type chips :key template :value ,name
-                                       :options ,(tadidy--room-tiles (mapcar (lambda (tpl) (seq-take tpl 3)) templates)))))
+                                       :options ,(tadidy--tiles (mapcar (lambda (tpl) (seq-take tpl 3)) templates)))))
                              (:items ((:type field :key title :label "Titre" :value ,title
                                        :placeholder "Bibliothèque" :submit t :error ,error))))
                  :buttons '((:key back :label "Annuler")
@@ -15927,7 +16004,7 @@ AGAIN non-nil means one « À revoir » at least.  The entry of the
 palace (see `tadidy--palace-entry') gets its new step in TADIDY_STEP
 \(0 by default) and its SCHEDULED date: today plus the days of the
 step, at its time of before (see `tadidy--revise-plan').  Without an
-entry, make it with `tadidy--create', as « Nouvelle salle… » does: the
+entry, make it with `tadidy--create', as `tadidy--make-room' does: the
 title of the palace, TADIDY_ROOM and TADIDY_STEP, on the date of the
 next review.  The toast gives the date.  Return the date (MONTH DAY
 YEAR)."
@@ -16188,7 +16265,7 @@ a panel: see `emulation-mode-map-alists'."
 
 (defcustom tadidy-day-palace nil
   "The Org file of the palace of the day, or nil.
-« Ranger la journée dans le palais » puts the tasks of a day on the
+The tile Ranger of the menu of a day puts the tasks of that day on the
 objects of this palace: see `tadidy--tidy-day'.  With nil, the first
 use shows the panel « Palais du jour », and the state keeps the choice
 \(:day-palace in `tadidy--state-file').  This option wins over the state."
@@ -16206,7 +16283,7 @@ keeps the choice in the state.  Without a palace, show a toast."
     (cond
      (tadidy-day-palace (funcall then (expand-file-name tadidy-day-palace)))
      ((and kept (file-readable-p kept)) (funcall then kept))
-     ((not palaces) (tadidy--toast "Créez d'abord un palais : clic droit sur un jour, Nouvelle salle…"))
+     ((not palaces) (tadidy--toast "Créez d'abord un palais : clic droit sur un jour, Plus…, Autre…"))
      (t
       (let ((door (tadidy-asset-file 'palace-door (tadidy--dark-p))))
         (rary-show-panel
@@ -16496,7 +16573,7 @@ Keys:
   Move.  A press out of the floating frame saves and closes it.
 - \\[tadidy-done] marks the entry as done, as `org-todo'.  On a done entry, it
   opens the entry again (the button Rouvrir of the popover and the
-  line Rouvrir of the menu too): see `tadidy--reopen'.
+  tile Rouvrir of the menu too): see `tadidy--reopen'.
 - \\[tadidy-delete] deletes the entry with `org-cut-subtree'.  The text goes to
   the kill ring.  See `tadidy-confirm-delete' for a question first.
 - Each verb shows a toast.  The toast of a verb that writes in Org has
@@ -16608,17 +16685,16 @@ Rooms (see `tadidy--places'): a place is a view of Org under the road.
   lamps and drops.  The sewer has a door for each Org file of
   `tadidy-rooms-directory', and the door « Nouvelle salle… » that
   makes one.  Its door opens the room.
-- The right click on the ground gives « Nouvelle salle… » (a room
-  file, see `tadidy--new-room-panel') and « Descendre au souterrain »
-  (the manhole of the day).  The switch « Salle secrète » of a new
-  room gives it a crack in the wall of the sewer.  Créer also puts an
-  entry on the day, at the time of the click, that opens the room.
-  Then it enters the new room at once.
-- The right click on an entry gives « Ajouter une salle… » (« Salle… »
-  when it opens a place): the panel « Salle de l'entrée » gives it a
-  workshop (a first subtask), a new palace or district, or a room
-  that exists (the property TADIDY_ROOM), and the switch « Passage
-  secret » (TADIDY_SECRET).  See `tadidy--entry-room-panel'.
+- The right click on the ground gives « Plus… » (the panel « Créer »,
+  its tile « Autre… » makes a room file, see `tadidy--new-room-panel')
+  and Souterrain (the manhole of the day).  The switch « Salle
+  secrète » of a new room gives it a crack in the wall of the sewer.
+  Créer also puts an entry on the day, at the time of the click, that
+  opens the room.  Then it enters the new room at once.
+- The right click on an entry gives the tile Salle: the panel « Salle
+  de l'entrée » gives it a workshop (a first subtask), a new palace or
+  district, or a room that exists (the property TADIDY_ROOM), and the
+  switch « Passage secret » (TADIDY_SECRET).  See `tadidy--entry-room-panel'.
 - An entry with subheadings or check boxes has a small sign under the
   pointer.  \\[tadidy-down] near it (or Entrer in its bubble or its menu)
   opens its workshop: a tower with a floor for each subheading, from
@@ -16646,7 +16722,7 @@ Rooms (see `tadidy--places'): a place is a view of Org under the road.
   makes one at the point.  The panel of an object gives its title,
   its note (the first line of its body), its drawing (the drawings of
   the category of the tile bar, the images of the library, an image
-  of the user) and its size; \"Modifier l'objet…\" of its menu shows it
+  of the user) and its size; the tile Modifier of its menu shows it
   again.  An image file dropped from a file manager makes an object
   at the pointer.
   Each room has its decor, the property TADIDY_DECOR of its heading:
@@ -16655,15 +16731,15 @@ Rooms (see `tadidy--places'): a place is a view of Org under the road.
   bibliotheque, grotte, or image with the file of TADIDY_BACKGROUND
   on the wall.  Without it, the room is a house, and the color of its
   wall changes from one room to the next.  The
-  right button on the background (\"Décor de cette pièce…\") or on the
+  right button on the background (the tile Décor) or on the
   sign of a room shows the panel of its decor.  With the tile Vide,
   the panel shows the line « Couleur »: Auto or a swatch.  The sign gives the
   number of objects and of memories of the room.
-  « Nouvelle pièce… » of the menu of the background shows the room
+  The tile Pièce of the menu of the background shows the room
   templates: Chambre, Salon, Cuisine, Salle de bain, Bureau, Jardin,
   Entrée, or an empty room.  The new room is a copy of the template,
-  with its objects, at the end of the palace.  « Enregistrer comme
-  modèle… » saves the room of the player, without its memories, in
+  with its objects, at the end of the palace.  The tile Modèle saves
+  the room of the player, without its memories, in
   `tadidy-room-templates-directory': it shows in the panel at once, and
   replaces a template of the package with the same name.  A new
   palace has the room Entrée of its template.
@@ -16683,9 +16759,9 @@ Rooms (see `tadidy--places'): a place is a view of Org under the road.
   image on the whole wall of the room of the player; on a room with
   an image, it can remove it.  In the mode, the grip on the right
   wall of each room changes its width (TADIDY_WIDTH) at the release;
-  « Agrandir la pièce » of the menu of the background adds the width
+  The tile Agrandir of the menu of the background adds the width
   of the view.  \\[tadidy-escape] disarms the tile, then ends the mode.
-  « Changer l'ordre » of the menu of the background gives the next
+  The tile Ordre of the menu of the background gives the next
   number to each object of the clicks; \\`RET' writes the order.
   A memory is the first subheading of an object: what to keep in mind,
   with an image (TADIDY_IMAGE) on a card on the object and a note
@@ -16693,9 +16769,8 @@ Rooms (see `tadidy--places'): a place is a view of Org under the road.
   and its popover gives the memory.  A double click on an object, or
   \\[rary-activate], shows the panel « Souvenir »; an image file dropped on an
   object is the image of its memory.  The menu of the background has
-  « Remplir depuis Org… » (the subheadings or the list of an Org entry
-  become the memories of the objects, in the order of the file) and
-  « Vider les souvenirs ».
+  Remplir (the subheadings or the list of an Org entry become the
+  memories of the objects, in the order of the file) and Vider.
   \\[tadidy-ritual] (« Réviser ») goes along the path, from memory to memory: a
   card turned over hides each memory.  \\<tadidy--revise-map>\\[tadidy-revise-show] or a click on the
   card shows it, then \\[tadidy-revise-knew] (« Je savais ») or \\[tadidy-revise-again] (« À revoir ») goes on;
@@ -16706,14 +16781,14 @@ Rooms (see `tadidy--places'): a place is a view of Org under the road.
   entry, the review makes it.  \\<tadidy-mode-map>\\[tadidy-walk] (« Promenade libre ») shows
   all and writes nothing.  On the day, the entry of a palace is its
   door, with the badge of the clock when the review is due.
-- « Ranger la journée dans le palais » (right click on a day, or the
-  button `p' of the morning ritual) puts the entries of the day on the
+- Ranger (right click on a day, or the button « Ranger la journée
+  dans le palais » of the morning ritual) puts the entries of the day on the
   objects of the palace of the day, in the order of their time:
   « 09:30 Appeler Rado ».  The done entries and the entry of the
   palace do not count, and the entries do not change.  Then the free
   walk starts in the palace.  The first use asks for the palace
   (panel « Palais du jour »), or set `tadidy-day-palace'.  In a
-  palace, « Palais du jour » of the right click menu changes it.
+  palace, the tile « Du jour » of the right click menu changes it.
 - A project district (#+TADIDY_ROOM: district) has a house for each
   entry with a TODO keyword, in a block for each keyword.  Drag a
   house to another block to change its state.
@@ -16733,26 +16808,27 @@ Mouse:
   or the cloud of the item drags it too.  A habit dropped in the
   hours gets a time and goes on the road; a habit dropped in the pen
   loses its time.  \\`<escape>' during the drag, or a release of
-  another entry in the pen, changes nothing.  The menu item \"Retirer
-  l'heure\" removes the time.
+  another entry in the pen, changes nothing.  The tile « Sans heure »
+  of the menu removes the time.
 - Double click the ground to show the creation panel at that time, the
   sky or a cloud for an entry without time: see `tadidy--add-panel'.
 - Point at an item to see its popover: the full title, the time, the
   place, and the buttons done, reschedule, open (the sheet) and delete.
 - The right button (and \\`<menu>') shows the menu panel of the item or of
-  the day: see `tadidy-context-menu'.  On the background, \"Ajouter
-  ici\" shows the creation panel at the time of the point: the title,
-  the kind (task, appointment, call, habit, image of the user...) and
-  the time, then `org-capture' makes the entry.  On an item, the
-  actions are open (the sheet), done, reschedule, remove the time,
+  the day: see `tadidy-context-menu'.  The actions are tiles.  On the
+  background, the tile Tâche shows the creation panel at the time of
+  the point: the title, the kind (task, appointment, call, habit,
+  image of the user...) and the time, then `org-capture' makes the
+  entry.  On an item, the actions are open (the sheet), done,
+  reschedule, remove the time,
   change the image (the sheet, on its drawings: TADIDY_ASSET or
   TADIDY_IMAGE), delete (`org-cut-subtree') and archive
   (`org-archive-subtree-default'); the chips \"Taille\" and \"Marquer\"
   set TADIDY_SCALE and TADIDY_MARK.  The images of
   `tadidy-image-library' are in the creation panel and in the sheet;
   `tadidy-images' shows the panel of the library.
-  In the week view, \"Ajouter ce jour-là…\" shows the creation panel
-  without time.
+  In the week view, the tile Tâche shows the creation panel without
+  time.
 - Point at an item or select it: a handle shows at its top right
   corner.  Drag it to change the size of the item; the release writes
   the property TADIDY_SCALE.

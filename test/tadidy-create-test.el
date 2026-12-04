@@ -6,8 +6,8 @@
 
 ;; ERT tests of the creation panel in the form of the sheet (two
 ;; columns, tiles with drawings, all the values written in one undo
-;; step), of the menu of the day (Nouvelle salle…, Ranger la journée
-;; dans le palais, Descendre au souterrain), of the new room panel
+;; step), of the menu of the day (Plus… then Autre…, Ranger,
+;; Souterrain), of the new room panel
 ;; (tiles, Salle secrète) and of the
 ;; panel « Salle de l'entrée ».  Run with "make test", after
 ;; test/tadidy-test.el and test/tadidy-rooms-test.el: the tests use
@@ -104,11 +104,15 @@
 
 (ert-deftest tadidy-create-test-day-menu ()
   (tadidy-rooms-test--with-game
-    ;; Nouvelle salle…: the panel with tiles and the switch Salle secrète.
+    ;; Plus…, then the tile Autre…: the panel with tiles and the switch Salle secrète.
     (tadidy--menu nil 0 0)
-    (should (equal '("Nouvelle salle…" "Ranger la journée dans le palais" "Descendre au souterrain")
-                   (seq-subseq (tadidy-test--labels 'do) 1 4)))
-    (tadidy-test--press 'run 'do 'new-room)
+    (should (equal '("Plus…" "Souterrain" "Ranger")
+                   (mapcar (lambda (l) (car (member l (tadidy-test--labels 'do))))
+                           '("Plus…" "Souterrain" "Ranger"))))
+    (tadidy-test--press 'run 'do 'other)
+    (should (equal "Créer" (plist-get (rary-panel) :title)))
+    (let ((this-command 'rary-panel-click))
+      (tadidy-test--set 'kind 'other))
     (should (equal "Nouvelle salle" (plist-get (rary-panel) :title)))
     (should (equal '("Palais de mémoire" "Quartier de projet" "Monde") (tadidy-test--labels 'kind)))
     (dolist (option (plist-get (tadidy-test--item 'kind) :options))
@@ -124,7 +128,7 @@
                      (mapcar (lambda (k) (plist-get (car tadidy--places) k)) '(:kind :title :look))))
       (should (tadidy--found-p (abbreviate-file-name file))))
     (tadidy--to-road)
-    ;; Descendre au souterrain: the sewer.
+    ;; Souterrain: the sewer.
     (tadidy--menu nil 0 0)
     (tadidy-test--press 'run 'do 'sewer)
     (should (eq 'sewer (plist-get (car tadidy--places) :kind)))
@@ -171,9 +175,9 @@
       (should (string-search ":TADIDY_ROOM: appeler-rado.org\n" (tadidy-create-test--org)))
       (should-not (string-search "TADIDY_SECRET" (tadidy-create-test--org)))
       (tadidy--to-road)
-      ;; An entry with a room: Salle…, the kind Salle existante and Retirer la salle.
+      ;; An entry with a room: Salle, the kind Salle existante and Retirer la salle.
       (tadidy--menu (list 'node (tadidy-test--node-of "Appeler Rado") 'body) 0 0)
-      (should (tadidy-test--option 'do "Salle…"))
+      (should (tadidy-test--option 'do "Salle"))
       (tadidy-test--press 'run 'do 'room)
       (should (eq 'existing (plist-get (tadidy-test--item 'kind) :value)))
       (tadidy-test--press 'remove)

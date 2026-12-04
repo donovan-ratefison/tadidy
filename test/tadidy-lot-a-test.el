@@ -133,10 +133,10 @@ with its tip on the edge of its object."
     ;; The toolbar has Construire (on) and Fil rouge.
     (should (eq 'on (plist-get (seq-find (lambda (b) (eq 'build (plist-get b :key))) (cadr (rary-toolbar))) :state)))
     (should (seq-find (lambda (b) (eq 'thread (plist-get b :key))) (cadr (rary-toolbar))))
-    ;; The menu of the place: Construire, Changer l'ordre, Fil rouge with its state.
+    ;; The menu of the place: Terminer, Ordre, the thread with its state in the label.
     (tadidy--place-menu)
-    (should (equal '("Terminer la construction" "Changer l'ordre" "Fil rouge")
-                   (seq-filter (lambda (title) (member title '("Terminer la construction" "Changer l'ordre" "Fil rouge")))
+    (should (equal (list "Terminer" "Ordre" (if (tadidy--thread-p) "Cacher le fil" "Fil rouge"))
+                   (seq-filter (lambda (title) (member title '("Terminer" "Ordre" "Fil rouge" "Cacher le fil")))
                                (tadidy-test--labels 'do))))
     (rary-hide-panel)
     ;; The keys E and F, free in the map of the game.

@@ -10,7 +10,7 @@
 ;; floor, the decors with no
 ;; things on the floor, the tile « Importer une image… », the tile
 ;; « Fond de la pièce… », the width of a room (TADIDY_WIDTH, the grip
-;; and « Agrandir la pièce ») and the door of the palace.  Run with
+;; and the tile Agrandir) and the door of the palace.  Run with
 ;; "make test", after test/tadidy-test.el, test/tadidy-rooms-test.el,
 ;; test/tadidy-rooms2-test.el and test/tadidy-lot-a-test.el: the tests
 ;; use their macros.
@@ -292,10 +292,10 @@ The variable `room' is the file of the palace."
     (let ((view (round (tadidy--place-view-width tadidy--ceiling)))
           (base (tadidy-lot-e-test--width "Salon"))
           (before (tadidy-rooms2-test--text room)))
-      ;; The menu of the place: Agrandir la pièce, for the room at the point.
+      ;; The menu of the place: Agrandir, for the room at the point, its name in the subtitle.
       (tadidy--place-menu (+ (tadidy-lot-a-test--x0 "Salon") 100) -100)
-      (should (member "Agrandir la pièce" (tadidy-test--labels 'do)))
-      (should (equal "+ un écran · Salon" (plist-get (tadidy-test--option 'do "Agrandir la pièce") :detail)))
+      (should (member "Agrandir" (tadidy-test--labels 'do)))
+      (should (equal "Salon" (plist-get (rary-panel) :subtitle)))
       (tadidy-test--press 'run 'do 'wider)
       (should (string-search (format ":TADIDY_WIDTH: %d\n" (+ base view)) (tadidy-rooms2-test--text room)))
       (should (equal "Pièce agrandie : Salon" (tadidy-test--toast)))

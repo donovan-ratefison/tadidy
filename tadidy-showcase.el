@@ -207,15 +207,21 @@ See `tadidy--menu'."
   (tadidy-showcase--click (list 'node id) (lambda () (tadidy--menu (list 'node id 'body) 0 0))))
 
 (defun tadidy-showcase--pick (value)
-  "Click on the row VALUE of the menu panel that shows, and run it.
-See `tadidy--show-menu'.  The film gives the text of a panel that the
-row opens: no edit in the minibuffer."
-  (tadidy-showcase--click (list 'panel 'do value)
-                          (lambda ()
-                            (rary-panel--set 'do value)
-                            (cl-letf (((symbol-function 'rary-panel-edit) #'ignore))
-                              (tadidy-menu-run))
-                            (rary-guide-unframe))))
+  "Click on the row or the tile VALUE of the menu panel that shows, and run it.
+The item of VALUE is the action item that has it: `do', `do2'...  See
+`tadidy--show-menu'.  The film gives the text of a panel that the
+row or the tile opens: no edit in the minibuffer."
+  (let ((key (plist-get (seq-find (lambda (i)
+                                    (seq-find (lambda (r) (equal value (plist-get r :value)))
+                                              (or (plist-get i :rows) (plist-get i :options))))
+                                  (tadidy--menu-actions (rary-panel)))
+                        :key)))
+    (tadidy-showcase--click (list 'panel key value)
+                            (lambda ()
+                              (rary-panel--set key value)
+                              (cl-letf (((symbol-function 'rary-panel-edit) #'ignore))
+                                (tadidy-menu-run))
+                              (rary-guide-unframe)))))
 
 (defun tadidy-showcase--set (key value)
   "Click on the item KEY of the panel and give it VALUE.
@@ -359,7 +365,7 @@ No item of the day of the player is within 60 units of it."
 
 (defun tadidy-showcase--add (title)
   "Click on the ground near the center of the view and add the call TITLE.
-This is what the menu \"Ajouter ici\" of the right click does: the
+This is what the tile Tâche of the menu of the right click does: the
 menu reads the kind and the title, the film gives them."
   (let* ((x (tadidy-showcase--free-x))
          (minutes (tadidy--target x -20)))
@@ -506,7 +512,7 @@ PAUSE seconds: see `tadidy-showcase--settle'."
      ,(lambda () (tadidy-showcase--drag "Ranger le bureau" (tadidy-time-x (* 16 60)))))
     ("replanifie" 1.5 "Relâcher : Org replanifie l'entrée à 16:00 et le jeu se redessine."
      ignore)
-    ("ajout" 1.5 "Clic droit sur le sol, « Ajouter ici » à l'heure du point. Un type, un titre : l'appel est créé dans Org."
+    ("ajout" 1.5 "Clic droit sur le sol, tuile Tâche à l'heure du point. Un type, un titre : l'appel est créé dans Org."
      ,(lambda () (tadidy-showcase--add "Appeler la mairie")))
     ("zoom" 1.5 "+ : la caméra s'approche du personnage. La molette zoome au pointeur."
      ,(lambda () (tadidy-showcase--press '("+") (lambda () (tadidy-zoom-in) (tadidy-zoom-in) (tadidy-zoom-in))))
@@ -819,7 +825,7 @@ their screenshot shows the pointer before the click."
      tadidy-showcase--passed-p 6)
     ("menu" 0.3 "Clic droit dans la pièce : le menu du palais."
      ,(lambda () (tadidy-showcase--menu-at (tadidy-showcase--room-x "Entrée" 700) -200)))
-    ("04-nouvelle-piece" 1.0 "« Nouvelle pièce… » : des pièces prêtes à l'emploi. Chambre, salon, cuisine, jardin… ou une pièce vide."
+    ("04-nouvelle-piece" 1.0 "Tuile Pièce : des pièces prêtes à l'emploi. Chambre, salon, cuisine, jardin… ou une pièce vide."
      ,(lambda () (tadidy-showcase--pick 'room)))
     ("05-tuile-chambre" 0.3 "On choisit la Chambre."
      ,(lambda () (tadidy-showcase--point '(panel template "chambre"))))
@@ -833,7 +839,7 @@ their screenshot shows the pointer before the click."
      ,(lambda () (tadidy-showcase--walk (tadidy-showcase--id "Lit"))))
     ("menu-decor" 0.3 "Clic droit dans la chambre : le menu du palais."
      ,(lambda () (tadidy-showcase--menu-at (tadidy-showcase--room-x "Chambre" 900) -500)))
-    ("09-decor" 1.5 "« Décor de cette pièce… » : Lin, Sauge, Brume et Faïence, les décors de maison par défaut. Puis Vide, un fond uni, et les décors de palais en option."
+    ("09-decor" 1.5 "Tuile Décor : Lin, Sauge, Brume et Faïence, les décors de maison par défaut. Puis Vide, un fond uni, et les décors de palais en option."
      ,(lambda () (tadidy-showcase--pick 'decor)))
     ("vide" 0.3 "Tuile Vide : la ligne Couleur apparaît."
      ,(lambda () (tadidy-showcase--set 'decor 'vide)))
@@ -855,7 +861,7 @@ their screenshot shows the pointer before the click."
      tadidy-undo)
     ("fenetre" 0.3 "Clic droit sur la fenêtre : son menu."
      ,(lambda () (tadidy-showcase--menu-on (car (last (tadidy-showcase--ids "Fenêtre"))))))
-    ("17-modifier" 1.0 "« Modifier l'objet… » : son titre, sa note, son dessin et sa taille."
+    ("17-modifier" 1.0 "Tuile Modifier : son titre, sa note, son dessin et sa taille."
      ,(lambda () (tadidy-showcase--pick 'edit)))
     ("grand" 0.3 "Taille : Grand."
      ,(lambda () (tadidy-showcase--set 'size 1.4)))
@@ -898,7 +904,7 @@ their screenshot shows the pointer before the click."
      ,(lambda () (tadidy-showcase--button 'save)))
     ("menu-remplir" 0.3 "Clic droit dans la pièce : le menu du palais."
      ,(lambda () (tadidy-showcase--menu-at (tadidy-showcase--room-x "Chambre" 900) -500)))
-    ("remplir" 0.3 "« Remplir depuis Org… » : les sous-titres d'une entrée vont aux objets, dans l'ordre."
+    ("remplir" 0.3 "Tuile Remplir : les sous-titres d'une entrée vont aux objets, dans l'ordre."
      ,(lambda () (tadidy-showcase--pick 'fill)))
     ("32-recherche" 1.0 "On cherche « Repeindre » : l'entrée « Repeindre le salon » a trois sous-titres."
      ,(lambda () (tadidy-showcase--set 'query "Repeindre")))
@@ -946,7 +952,7 @@ their screenshot shows the pointer before the click."
      ,(lambda ()
         (tadidy-showcase--tip nil)
         (tadidy-showcase--menu-at (tadidy-showcase--room-x "Chambre" 900) -500)))
-    ("43-modele" 2.0 "« Enregistrer comme modèle… » : la chambre devient un modèle de pièce, dans « Nouvelle pièce… »."
+    ("43-modele" 2.0 "Tuile Modèle : la chambre devient un modèle de pièce, dans la tuile Pièce."
      ,(lambda () (tadidy-showcase--pick 'template)))
     ("vers-sortie" 0 "Le personnage marche jusqu'à la porte de sortie du palais."
      ,(lambda () (tadidy-showcase--walk (tadidy-showcase--exit))))
@@ -954,7 +960,7 @@ their screenshot shows the pointer before the click."
      tadidy-up tadidy-showcase--passed-p 6)
     ("menu-jour" 0.3 "Clic droit sur le jour : son menu."
      ,(lambda () (tadidy-showcase--menu-at (+ (tadidy-showcase--x) 120) -20)))
-    ("45-ranger" 1.0 "« Ranger la journée dans le palais » : le panneau « Palais du jour »."
+    ("45-ranger" 1.0 "Tuile Ranger : le panneau « Palais du jour »."
      ,(lambda () (tadidy-showcase--pick 'tidy)))
     ("46-palais-du-jour" 1.0 "On choisit le palais Maison."
      ,(lambda ()

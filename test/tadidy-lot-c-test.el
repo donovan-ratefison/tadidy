@@ -95,11 +95,10 @@ road: BODY enters the palace."
                    (mapcar (lambda (s) (list (car s) (nth 2 s)))
                            (tadidy--revise-steps (plist-get tadidy--place-layout :items)))))
     (should (eq 'tadidy-walk (key-binding "P")))
-    ;; The menu: Réviser and Promenade libre first, with their keys.
+    ;; The menu: Réviser and Promenade first, their keys in the footer.
     (tadidy--place-menu)
-    (should (equal '("Réviser" "Promenade libre") (seq-take (tadidy-test--labels 'do) 2)))
-    (should (equal "r" (plist-get (tadidy-test--option 'do "Réviser") :badge)))
-    (should (equal "P" (plist-get (tadidy-test--option 'do "Promenade libre") :badge)))
+    (should (equal '("Réviser" "Promenade") (seq-take (tadidy-test--labels 'do) 2)))
+    (should (equal "r Réviser · P Promenade · E Construire · Échap Sortir" (plist-get (rary-panel) :footer)))
     ;; Réviser from the menu: the first step, its memory hidden.
     (tadidy-test--press 'run 'do 'revise)
     (should tadidy--revise)
