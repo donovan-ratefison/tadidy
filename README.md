@@ -69,6 +69,7 @@ in parentheses the first time.
 - [Movement and keyboard](#movement-and-keyboard)
 - [Toolbar](#toolbar)
 - [Rituals and the sky of tasks](#rituals-and-the-sky-of-tasks)
+- [The Org clock](#the-org-clock)
 - [Secret rooms](#secret-rooms)
 - [Week view](#week-view)
 - [Month view](#month-view)
@@ -334,6 +335,9 @@ again) of the key panel (`?`) shows it again. The film of
 | `r` | Ritual of the moment: « Votre journée » (Your day) in the morning, close the day in the evening. See [Rituals and the sky of tasks](#rituals-and-the-sky-of-tasks). In a memory palace: the review, see [Review the palace](#review-the-palace) |
 | `P` | In a memory palace or a world: the free walk |
 | `M` | « Grand ménage » (Big sweep): all the late tasks to today or to tomorrow, in one undo step |
+| `C-c C-x C-i` or `I` | Clock in on the current entry (`org-clock-in`). See [The Org clock](#the-org-clock) |
+| `C-c C-x C-o` or `O` | Clock out (`org-clock-out`) |
+| `C-c C-x C-j` or `J` | Go to the clock (`org-clock-goto`) |
 | `/` | Search an entry in all the agenda files, by title or tag. See [Read the day at a glance](#read-the-day-at-a-glance) |
 | `v` | Show or hide the titles of all the objects. On a `pgtk` Emacs, hold `Alt` to show them |
 | `?` | Key panel on the canvas, with the Org key of each command. See [Org keys in Tadidy](#org-keys-in-tadidy) |
@@ -459,6 +463,9 @@ the command of Tadidy of the table below.
 | `org-agenda-goto-today`, `org-agenda-goto-date` | `.`, `j` | Today, go to a date |
 | `org-agenda-week-view`, `org-agenda-month-view` | `w` | Week view, month view |
 | `org-agenda-redo`, `org-agenda-redo-all` | `r`, `g` | Read Org again. `r` is free in the month view only |
+| `org-clock-in`, `org-agenda-clock-in` | `C-c C-x C-i`, `I` | Clock in. See [The Org clock](#the-org-clock) |
+| `org-clock-out`, `org-agenda-clock-out` | `C-c C-x C-o`, `O` | Clock out |
+| `org-clock-goto`, `org-agenda-clock-goto` | `C-c C-x C-j`, `J` | Go to the clock |
 
 Rule of the conflicts: when Tadidy already uses a key for another
 command, the Org key does not work in Tadidy. For example, `r` is the
@@ -526,7 +533,8 @@ connect.
   its image. A habit with a time stands on the road at its time. A
   habit done today is a win.
 - A badge at the top right of an entry gives its state: clock (late: a
-  task at a fixed time whose end is past), « A » (priority A). A small
+  task at a fixed time whose end is past), « A » (priority A), lantern
+  (the Org clock runs on it, see [The Org clock](#the-org-clock)). A small
   green check mark at the bottom right shows a done entry.
 - Each day of the week has slightly different colors.
 - The edit commands of rary are off: Tadidy changes Org only with its
@@ -632,6 +640,7 @@ key that you change shows.
 | Outline | The level 1 and level 2 headings of the agenda files, next to the game (`p`). `RET` or a click opens the heading. In Org: `S-TAB` |
 | Plus | New entry (`c`, `org-capture`) |
 | Eye | Ritual of the moment (`r`), see [Rituals and the sky of tasks](#rituals-and-the-sky-of-tasks) |
+| Clock, at the left of the progress ring | The time chip, for example « 0:42 »: a clock icon and the time of the session. It shows only while a clock runs. Its tooltip is « Chrono : TITRE · C-c C-x C-j » (Clock: TITLE). A click goes to the clock. See [The Org clock](#the-org-clock) |
 | Progress | A ring and « 6/11 »: the done entries of the day. It follows each verb. A click starts the review of the day |
 | `?` | Key panel on the canvas, in two columns. The Org key is at the end of each line |
 
@@ -739,6 +748,134 @@ button « Y aller » (Go there): the camera and the character go to the
 object. The object plays its reaction, as when the character is near.
 One reminder for each entry and each day. Nil stops the reminders.
 
+## The Org clock
+
+Tadidy uses the clock of Org to count your time on an entry. Tadidy
+never starts the clock by itself. In a world or a workshop, the time
+bar shows the Org keys to type, as key caps. The game invites you, and
+you learn the Org keys.
+
+Tadidy keeps no copy of the clock: the state is the state of Org. The
+clock in the mode line of Emacs is the same clock. The commands use the
+real Org functions: `org-clock-in`, `org-clock-out`,
+`org-clock-cancel` and `org-clock-goto`.
+
+### Clock in and clock out
+
+| Org key | Agenda key | Command | Action |
+|---|---|---|---|
+| `C-c C-x C-i` | `I` | `tadidy-clock-in` | Clock in on the current entry or object |
+| `C-c C-x C-o` | `O` | `tadidy-clock-out` | Clock out |
+| `C-c C-x C-j` | `J` | `tadidy-clock-goto` | Go to the clock |
+
+Tadidy reads your own keys of these Org commands. See
+[Org keys in Tadidy](#org-keys-in-tadidy).
+
+The target of a clock-in:
+
+- On the road: the selected entry, else the entry near the character.
+  With no entry, the toast says « Approchez une entrée pour pointer »
+  (Go near an entry to clock in).
+- In a world or a workshop: the object or the floor near the
+  character. A check box gives the entry of its workshop. With no item
+  near, the target is the entry of the workshop, else the entry with
+  `TADIDY_ROOM` that opened the place. With none, the toast says
+  « Approchez un objet pour pointer » (Go near an object to clock in).
+
+The toasts:
+
+- Clock in: « Chrono lancé : TITRE » (Clock started: TITLE), with the
+  button « Annuler » (Cancel, Org key `C-c C-x C-q`). The button runs
+  `org-clock-cancel`: the CLOCK line goes away, and the toast says
+  « Chrono annulé » (Clock cancelled).
+- Clock out: « 42 min sur TITRE » or « 1 h 05 sur TITRE » (the time
+  of the session on TITLE), with the button « Reprendre » (Resume). The
+  button clocks in again on the same heading.
+- With no running clock, a clock-out or a go to the clock gives the
+  toast « Aucun chrono en cours » (No running clock).
+
+To go to the clock, press `C-c C-x C-j` or `J`, or click the time chip
+of the [Toolbar](#toolbar). Tadidy goes to the first of these targets:
+
+1. the clocked object, in the current place;
+2. the world of the clocked heading: Tadidy enters it and goes to the
+   object;
+3. the clocked entry, on the road;
+4. else `org-clock-goto`, in a window at the right of the game.
+
+On the road, the clocked entry has a small lantern badge at its top
+right.
+
+When you go out of a place while the clock runs on one of its
+headings, the panel « Le chrono tourne » (The clock is running) opens.
+The exit door, `Échap` and a click on the breadcrumb open it. It gives
+« 42 min sur
+TITRE », the key `C-c C-x C-o` and « Pointer la sortie, dans Org
+aussi » (Clock out, in Org too). It has two buttons:
+
+- « Pointer la sortie » (Clock out, `RET`): Tadidy clocks out, then
+  goes out.
+- « Laisser tourner » (Let it run): Tadidy goes out, and the clock
+  runs.
+
+`Échap` on the panel cancels the exit. `q` closes the window and asks
+nothing.
+
+### The time bar
+
+The time bar shows in a world and in a workshop only. It is at the
+top center, below the title (the breadcrumb). When it would meet the
+toolbar, it goes below the toolbar.
+
+The first line gives the hour, the session and the total, for example
+« 10:42 · Séance 0:18 · Total 12 h 40 » (Session 0:18):
+
+- The session is the time of the running clock when it runs on a
+  heading of this place. Else it is 0:00.
+- The total is the sum of the CLOCK lines of the world file, or of the
+  subtree of the workshop entry, with the running session. Below 1 h,
+  the total reads « 18 min ».
+
+The second line gives key caps and a label:
+
+| Clock | Key caps | Label |
+|---|---|---|
+| No clock | The keys of `org-clock-in` | « Pointer l'entrée » (Clock in) |
+| The clock runs in this place | The keys of `org-clock-out` | « Pointer la sortie » (Clock out) |
+| The clock runs in another place | The keys of `org-clock-in` | « Pointer ici » (Clock in here), and below it « Chrono : TITRE ailleurs » (Clock: TITLE elsewhere) |
+
+The key caps show your keys: `C-c C-x C-i` by default. A click on the
+key caps or on the label runs the command.
+
+A sun arc is at the right of the first line. While the clock runs in
+this place, the sun goes from the left to the right during the
+`Effort` of the clocked heading (1 h with no `Effort`). After the
+`Effort`, the sun becomes orange.
+
+The bar changes every 30 seconds, only while the game has the focus.
+
+With no clock in the place, the light is dim. A dark layer covers the
+scene of the world or of the workshop, and no new dust comes. The
+layer is lighter in the light theme and darker in the dark theme. The
+clock-in brings the light back in 0.6 s. The clock-out makes the place
+dim again.
+
+### The herald
+
+An entry whose property `TADIDY_ROOM` opens a world has a herald
+beside it, in place of the door. A world is a file with
+`#+TADIDY_ROOM: world`, or a file of the list `:worlds` (see
+[Worlds](#worlds)). The herald is a person who holds a scroll.
+
+- The ways in are the ways in of a door: `↑` near it, `RET`, and
+  « Entrer » (Enter) in its bubble, its popover and its menu. See
+  [Ways in and out](#ways-in-and-out).
+- The herald raises its scroll when the character comes near.
+- Its bubble gives « TITRE DU MONDE · N objets · Total X h YY » (title
+  of the world, number of objects, total time of the clock).
+- While the clock runs on a heading of that world, the herald has a
+  lit lantern at its belt.
+
 ## Secret rooms
 
 A room is a view of your Org files under the road: it is never a
@@ -836,15 +973,17 @@ it yourself if you do not want it.
 |---|---|---|
 | The manhole of each day, on the ground after the habit pen | `↓` | The sewer |
 | An entry with subheadings or check boxes | `↓` near it | Its workshop |
-| An entry with the property `TADIDY_ROOM` (a door beside it) | `↑` near it | Its room: a memory palace, a project district or a world |
+| An entry with the property `TADIDY_ROOM` (a door beside it, or a herald for a world) | `↑` near it | Its room: a memory palace, a project district or a world |
 | A door of the sewer | `↑` | Its room |
 | The exit of a room | `↑` | Back to the place of before |
 | Anywhere in a room | `Échap` (Escape) | Back to the place of before |
 
 « Entrer » (Enter) is also in the bubble of the object near the
 character, in its popover, and in its menu (right click). `RET` on a
-door or on the exit uses it. An entry with subheadings or check boxes
-shows a small sign at its top left corner when the pointer is on it.
+door, on a herald or on the exit uses it. An entry with subheadings or
+check boxes shows a small sign at its top left corner when the pointer
+is on it. An entry that opens a world has a herald in place of the
+door: see [The herald](#the-herald).
 
 The way in is a short scene. The character runs to the center of the
 manhole, the manhole opens, and the character goes down its ladder:
@@ -930,6 +1069,9 @@ dust in it.
 
 A subheading with its own subheadings or check boxes opens its
 workshop too: `↓` near its floor.
+
+The time bar of the Org clock shows in a workshop too, and the
+workshop stays dim until you clock in. See [The time bar](#the-time-bar).
 
 ### The memory palace
 
@@ -1472,6 +1614,11 @@ glisser : placer · RET ouvrir · Échap sortir ».
 
 The demo has a world: `demo/rooms/article.org`, « Pourquoi Org est un
 moteur de jeu » (Why Org is a game engine), with 7 headings.
+
+In a world, the time bar gives the hour, the session and the total of
+the Org clock, and the world stays dim until you clock in. See
+[The time bar](#the-time-bar). On the road, an entry that opens a
+world has a herald in place of the door: see [The herald](#the-herald).
 
 ### Secret ways and the cave
 
@@ -2130,8 +2277,12 @@ The names:
   (butterfly);
 - toolbar: `tb-undo`, `tb-redo`, `tb-calendar`, `tb-prev`, `tb-today`, `tb-next`,
   `tb-week`, `tb-map`, `tb-agenda`, `tb-outline`, `tb-capture`,
-  `tb-review`, `tb-help`;
-- badges: `badge-done`, `badge-late`, `badge-priority`;
+  `tb-review`, `tb-help`, `tb-clock` (time chip);
+- badges: `badge-done`, `badge-late`, `badge-priority`, `badge-clock`
+  (lantern of the clocked entry);
+- Org clock: `herald`, `herald-raise` (scroll up), `herald-lit`,
+  `herald-lit-raise` (with the lit lantern), `keycap`, `keycap-wide`
+  (key caps), `chrono-arc`, `chrono-sun`, `chrono-sun-late` (sun arc);
 - buttons of the popover: `icon-done`, `icon-reopen`, `icon-reschedule`, `icon-open`,
   `icon-delete`;
 - marks: `mark-star`, `mark-important`, `mark-heart`, `mark-fire`
@@ -2224,7 +2375,8 @@ flowchart LR
   functions of the Org agenda and keeps a cache for each file and
   each day. It writes only with the Org commands: `org-todo`,
   `org-schedule`, `org-deadline`, `org-capture`, `org-entry-put`,
-  `org-cut-subtree`, `org-archive-subtree-default`.
+  `org-cut-subtree`, `org-archive-subtree-default`, `org-clock-in`,
+  `org-clock-out`, `org-clock-cancel`.
 - **tadidy.el** puts the entries on the road (time, surface, image),
   builds the decor of each day, runs the physics of the character
   (`tadidy-motion.el`) and runs the verbs. The month view is in
@@ -2339,6 +2491,13 @@ screenshots of `make shots`.
 - A file of the list `:worlds` out of `tadidy-rooms-directory` is not
   watched on the disk when no buffer visits it: a change out of Emacs
   shows at the next change in Emacs, or with `g`.
+- The widths of the texts of the time bar are estimates, as for the
+  breadcrumb.
+- `org-clock-in` keeps the behavior of Org. For example, when Org
+  finds an open clock, it asks what to do (the question of
+  `org-resolve-clocks`).
+- The key caps and the sun arc of the time bar have one color for the
+  two themes.
 - Only GNU/Linux was tested. The window tests run under Xvfb.
 
 ## License

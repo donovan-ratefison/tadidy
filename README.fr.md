@@ -70,6 +70,7 @@ dessine la scène, en construit une.
 - [Mouvement et clavier](#mouvement-et-clavier)
 - [Barre d'outils](#barre-doutils)
 - [Rituels et ciel des tâches](#rituels-et-ciel-des-tâches)
+- [Le chrono Org](#le-chrono-org)
 - [Salles secrètes](#salles-secrètes)
 - [Vue semaine](#vue-semaine)
 - [Vue du mois](#vue-du-mois)
@@ -339,6 +340,9 @@ visite » du panneau des touches (`?`) la relance. Le film de
 | `r` | Rituel du moment : « Votre journée » le matin, clore la journée le soir. Voir [Rituels et ciel des tâches](#rituels-et-ciel-des-tâches). Dans un palais de mémoire : la révision, voir [Réviser le palais](#réviser-le-palais) |
 | `P` | Dans un palais de mémoire ou un monde : la promenade libre |
 | `M` | « Grand ménage » : toutes les tâches en retard à aujourd'hui ou à demain, en une seule étape d'annulation |
+| `C-c C-x C-i` ou `I` | Pointer l'entrée : sur l'entrée courante (`org-clock-in`). Voir [Le chrono Org](#le-chrono-org) |
+| `C-c C-x C-o` ou `O` | Pointer la sortie (`org-clock-out`) |
+| `C-c C-x C-j` ou `J` | Aller au chrono (`org-clock-goto`) |
 | `/` | Chercher une entrée dans tous les fichiers d'agenda, par titre ou étiquette. Voir [Lire le jour d'un coup d'œil](#lire-le-jour-dun-coup-dœil) |
 | `v` | Montrer ou cacher le titre de tous les objets. Sur un Emacs `pgtk`, tenir `Alt` les montre |
 | `?` | Panneau des touches sur le canevas, avec la touche Org de chaque commande. Voir [Touches Org dans Tadidy](#touches-org-dans-tadidy) |
@@ -464,6 +468,9 @@ Chaque touche lance la commande de Tadidy de la table.
 | `org-agenda-goto-today`, `org-agenda-goto-date` | `.`, `j` | Aujourd'hui, aller à une date |
 | `org-agenda-week-view`, `org-agenda-month-view` | `w` | Vue semaine, vue du mois |
 | `org-agenda-redo`, `org-agenda-redo-all` | `r`, `g` | Relire Org. `r` est libre dans la vue du mois seulement |
+| `org-clock-in`, `org-agenda-clock-in` | `C-c C-x C-i`, `I` | Pointer l'entrée. Voir [Le chrono Org](#le-chrono-org) |
+| `org-clock-out`, `org-agenda-clock-out` | `C-c C-x C-o`, `O` | Pointer la sortie |
+| `org-clock-goto`, `org-agenda-clock-goto` | `C-c C-x C-j`, `J` | Aller au chrono |
 
 Règle des conflits : quand Tadidy utilise déjà une touche pour une
 autre commande, la touche Org ne marche pas dans Tadidy. Par exemple,
@@ -533,7 +540,9 @@ passe à l'aube du jour suivant, et les collines se raccordent.
   heure. Une habitude faite aujourd'hui est une victoire.
 - Un badge en haut à droite d'une entrée donne son état : horloge (en
   retard : tâche à heure fixe dont la fin est passée), « A » (priorité
-  A). Une petite coche verte en bas à droite marque une entrée faite.
+  A), lanterne (le chrono Org tourne sur l'entrée, voir
+  [Le chrono Org](#le-chrono-org)). Une petite coche verte en bas à
+  droite marque une entrée faite.
 - Chaque jour de la semaine a des teintes un peu différentes.
 - Les commandes d'édition de rary sont désactivées : Tadidy modifie
   Org seulement par ses verbes.
@@ -638,6 +647,7 @@ changez s'affiche.
 | Plan | Les titres de niveau 1 et 2 des fichiers d'agenda, à côté (`p`). `RET` ou un clic ouvre le titre. Dans Org : `S-TAB` |
 | Plus | Nouvelle entrée (`c`, `org-capture`) |
 | Œil | Rituel du moment (`r`), voir [Rituels et ciel des tâches](#rituels-et-ciel-des-tâches) |
+| Chrono, à gauche de l'anneau de progression | La puce du chrono, par exemple « 0:42 » : une icône d'horloge et le temps de la séance. Elle s'affiche seulement quand un chrono tourne. Son infobulle est « Chrono : TITRE · C-c C-x C-j ». Un clic va au chrono. Voir [Le chrono Org](#le-chrono-org) |
 | Progression | Un anneau et « 6/11 » : les entrées faites du jour. Il suit chaque verbe. Un clic lance la revue du jour |
 | `?` | Panneau des touches sur le canevas, en deux colonnes. La touche Org est en fin de ligne |
 
@@ -743,6 +753,136 @@ la caméra et le personnage vont à l'objet. L'objet joue sa réaction,
 comme quand le personnage est proche. Un seul rappel par entrée et par
 jour. Avec nil, aucun rappel.
 
+## Le chrono Org
+
+Tadidy utilise le chrono d'Org pour compter votre temps sur une
+entrée. Tadidy ne lance jamais le chrono tout seul. Dans un monde ou
+un atelier, la barre du temps montre les touches Org à taper, en
+touches de clavier dessinées. Le jeu vous invite, et vous apprenez les
+touches Org.
+
+Tadidy ne garde aucune copie du chrono : l'état est celui d'Org. Le
+chrono de la ligne de mode d'Emacs est le même chrono. Les commandes
+utilisent les vraies fonctions d'Org : `org-clock-in`,
+`org-clock-out`, `org-clock-cancel` et `org-clock-goto`.
+
+### Pointer l'entrée et la sortie
+
+| Touche Org | Touche de l'agenda | Commande | Action |
+|---|---|---|---|
+| `C-c C-x C-i` | `I` | `tadidy-clock-in` | Pointer l'entrée : sur l'entrée ou l'objet courant |
+| `C-c C-x C-o` | `O` | `tadidy-clock-out` | Pointer la sortie |
+| `C-c C-x C-j` | `J` | `tadidy-clock-goto` | Aller au chrono |
+
+Tadidy lit vos propres touches de ces commandes Org. Voir
+[Touches Org dans Tadidy](#touches-org-dans-tadidy).
+
+La cible du pointage d'entrée :
+
+- Sur la route : l'entrée sélectionnée, sinon l'entrée près du
+  personnage. Sans entrée, le toast dit « Approchez une entrée pour
+  pointer ».
+- Dans un monde ou un atelier : l'objet ou l'étage près du personnage.
+  Une case à cocher donne l'entrée de son atelier. Sans objet proche,
+  la cible est l'entrée de l'atelier, sinon l'entrée avec
+  `TADIDY_ROOM` qui a ouvert le lieu. Sans rien de cela, le toast dit
+  « Approchez un objet pour pointer ».
+
+Les toasts :
+
+- Pointer l'entrée : « Chrono lancé : TITRE », avec le bouton
+  « Annuler » (touche Org `C-c C-x C-q`). Le bouton lance
+  `org-clock-cancel` : la ligne CLOCK disparaît, et le toast dit
+  « Chrono annulé ».
+- Pointer la sortie : « 42 min sur TITRE » ou « 1 h 05 sur TITRE » (le
+  temps de la séance), avec le bouton « Reprendre ». Le bouton pointe
+  de nouveau l'entrée sur le même titre.
+- Sans chrono en cours, pointer la sortie ou aller au chrono donne le
+  toast « Aucun chrono en cours ».
+
+Pour aller au chrono, tapez `C-c C-x C-j` ou `J`, ou cliquez sur la
+puce du chrono de la [Barre d'outils](#barre-doutils). Tadidy va à la
+première de ces cibles :
+
+1. l'objet pointé, dans le lieu courant ;
+2. le monde du titre pointé : Tadidy y entre et va à l'objet ;
+3. l'entrée pointée, sur la route ;
+4. sinon `org-clock-goto`, dans une fenêtre à droite du jeu.
+
+Sur la route, l'entrée pointée a un petit badge lanterne en haut à
+droite.
+
+Quand vous sortez d'un lieu pendant que le chrono tourne sur un de ses
+titres, le panneau « Le chrono tourne » s'ouvre. La porte de sortie,
+`Échap` et un clic sur le fil d'Ariane l'ouvrent. Il donne « 42 min
+sur TITRE », la touche `C-c C-x C-o` et « Pointer la sortie, dans Org
+aussi ». Il a deux boutons :
+
+- « Pointer la sortie » (`RET`) : Tadidy pointe la sortie, puis sort.
+- « Laisser tourner » : Tadidy sort, et le chrono tourne.
+
+`Échap` sur le panneau annule la sortie. `q` ferme la fenêtre sans
+rien demander.
+
+### La barre du temps
+
+La barre du temps s'affiche seulement dans un monde et dans un
+atelier. Elle est en haut au centre, sous le titre (le fil d'Ariane).
+Quand elle toucherait la barre d'outils, elle passe sous la barre
+d'outils.
+
+La première ligne donne l'heure, la séance et le total, par exemple
+« 10:42 · Séance 0:18 · Total 12 h 40 » :
+
+- La séance est le temps du chrono en cours quand il tourne sur un
+  titre de ce lieu. Sinon, elle vaut 0:00.
+- Le total est la somme des lignes CLOCK du fichier du monde, ou du
+  sous-arbre de l'entrée de l'atelier, avec la séance en cours. Sous
+  1 h, le total s'écrit « 18 min ».
+
+La deuxième ligne donne des touches de clavier dessinées et un
+libellé :
+
+| Chrono | Touches | Libellé |
+|---|---|---|
+| Aucun chrono | Les touches d'`org-clock-in` | « Pointer l'entrée » |
+| Le chrono tourne dans ce lieu | Les touches d'`org-clock-out` | « Pointer la sortie » |
+| Le chrono tourne dans un autre lieu | Les touches d'`org-clock-in` | « Pointer ici », et dessous « Chrono : TITRE ailleurs » |
+
+Les touches dessinées montrent vos touches : `C-c C-x C-i` par défaut.
+Un clic sur les touches ou sur le libellé lance la commande.
+
+Un arc de soleil est à droite de la première ligne. Quand le chrono
+tourne dans ce lieu, le soleil va de gauche à droite pendant l'`Effort`
+du titre pointé (1 h sans `Effort`). Après l'`Effort`, le soleil
+devient orange.
+
+La barre change toutes les 30 secondes, seulement quand le jeu a le
+focus.
+
+Sans chrono dans le lieu, la lumière est faible. Un voile sombre
+couvre la scène du monde ou de l'atelier, et aucune nouvelle poussière
+ne vient. Le voile est plus clair dans le thème clair et plus sombre
+dans le thème sombre. Pointer l'entrée ramène la lumière en 0,6 s.
+Pointer la sortie rend le lieu sombre de nouveau.
+
+### Le héraut
+
+Une entrée dont la propriété `TADIDY_ROOM` ouvre un monde a un héraut
+à côté d'elle, à la place de la porte. Un monde est un fichier avec
+`#+TADIDY_ROOM: world`, ou un fichier de la liste `:worlds` (voir
+[Les mondes](#les-mondes)). Le héraut est un personnage qui tient un
+parchemin.
+
+- On entre comme par une porte : `↑` près de lui, `RET`, et
+  « Entrer » dans sa bulle, son popover et son menu. Voir
+  [Entrer et sortir](#entrer-et-sortir).
+- Le héraut lève son parchemin quand le personnage s'approche.
+- Sa bulle donne « TITRE DU MONDE · N objets · Total X h YY » (titre
+  du monde, nombre d'objets, temps total du chrono).
+- Quand le chrono tourne sur un titre de ce monde, le héraut a une
+  lanterne allumée à la ceinture.
+
 ## Salles secrètes
 
 Une salle est une vue de vos fichiers Org sous la route : jamais une
@@ -840,16 +980,17 @@ plus.
 |---|---|---|
 | La plaque d'égout de chaque jour, au sol après l'enclos des habitudes | `↓` | Le souterrain |
 | Une entrée avec des sous-titres ou des cases à cocher | `↓` près d'elle | Son atelier |
-| Une entrée avec la propriété `TADIDY_ROOM` (une porte à côté) | `↑` près d'elle | Sa salle : un palais de mémoire, un quartier de projet ou un monde |
+| Une entrée avec la propriété `TADIDY_ROOM` (une porte à côté, ou un héraut pour un monde) | `↑` près d'elle | Sa salle : un palais de mémoire, un quartier de projet ou un monde |
 | Une porte du souterrain | `↑` | Sa salle |
 | La sortie d'une salle | `↑` | Le lieu d'avant |
 | Partout dans une salle | `Échap` | Le lieu d'avant |
 
 « Entrer » est aussi dans la bulle de l'objet près du personnage,
-dans son popover et dans son menu (clic droit). `RET` sur une porte ou
-sur la sortie l'utilise. Une entrée avec des sous-titres ou des cases
-à cocher montre un petit signe à son coin haut gauche sous le
-pointeur.
+dans son popover et dans son menu (clic droit). `RET` sur une porte,
+sur un héraut ou sur la sortie l'utilise. Une entrée avec des
+sous-titres ou des cases à cocher montre un petit signe à son coin
+haut gauche sous le pointeur. Une entrée qui ouvre un monde a un
+héraut à la place de la porte : voir [Le héraut](#le-héraut).
 
 Le passage est une petite scène. Le personnage court jusqu'au centre
 de la plaque, la plaque s'ouvre, et le personnage descend son échelle :
@@ -936,6 +1077,10 @@ un rayon de lumière et de la poussière dedans.
 
 Un sous-titre qui a lui-même des sous-titres ou des cases ouvre aussi
 son atelier : `↓` près de son étage.
+
+La barre du temps du chrono Org s'affiche aussi dans un atelier, et
+l'atelier reste sombre jusqu'au pointage d'entrée. Voir
+[La barre du temps](#la-barre-du-temps).
 
 ### Le palais de mémoire
 
@@ -1480,6 +1625,12 @@ glisser : placer · RET ouvrir · Échap sortir ».
 
 La démonstration a un monde : `demo/rooms/article.org`, « Pourquoi Org
 est un moteur de jeu », avec 7 titres.
+
+Dans un monde, la barre du temps donne l'heure, la séance et le total
+du chrono Org, et le monde reste sombre jusqu'au pointage d'entrée.
+Voir [La barre du temps](#la-barre-du-temps). Sur la route, une entrée
+qui ouvre un monde a un héraut à la place de la porte : voir
+[Le héraut](#le-héraut).
 
 ### Passages secrets et grotte
 
@@ -2136,8 +2287,13 @@ Les noms :
   (papillon) ;
 - barre d'outils : `tb-undo`, `tb-redo`, `tb-calendar`, `tb-prev`, `tb-today`, `tb-next`,
   `tb-week`, `tb-map`, `tb-agenda`, `tb-outline`, `tb-capture`,
-  `tb-review`, `tb-help` ;
-- badges : `badge-done`, `badge-late`, `badge-priority` ;
+  `tb-review`, `tb-help`, `tb-clock` (puce du chrono) ;
+- badges : `badge-done`, `badge-late`, `badge-priority`, `badge-clock`
+  (lanterne de l'entrée pointée) ;
+- chrono Org : `herald`, `herald-raise` (parchemin levé), `herald-lit`,
+  `herald-lit-raise` (avec la lanterne allumée), `keycap`,
+  `keycap-wide` (touches dessinées), `chrono-arc`, `chrono-sun`,
+  `chrono-sun-late` (arc de soleil) ;
 - boutons de la bulle : `icon-done`, `icon-reopen`, `icon-reschedule`, `icon-open`,
   `icon-delete` ;
 - marques : `mark-star`, `mark-important`, `mark-heart`, `mark-fire`
@@ -2231,7 +2387,8 @@ flowchart LR
   les fonctions de l'agenda Org et garde un cache par fichier et par
   jour. Il écrit seulement par les commandes Org : `org-todo`,
   `org-schedule`, `org-deadline`, `org-capture`, `org-entry-put`,
-  `org-cut-subtree`, `org-archive-subtree-default`.
+  `org-cut-subtree`, `org-archive-subtree-default`, `org-clock-in`,
+  `org-clock-out`, `org-clock-cancel`.
 - **tadidy.el** place les entrées sur la route (heure, surface,
   image), construit le décor de chaque jour, fait tourner la physique
   du personnage (`tadidy-motion.el`) et gère les verbes. La vue du
@@ -2354,6 +2511,13 @@ des captures de `make shots`.
   n'est pas surveillé sur le disque quand aucun tampon ne le visite :
   une modification hors d'Emacs s'affiche à la prochaine modification
   dans Emacs, ou avec `g`.
+- Les largeurs des textes de la barre du temps sont des estimations,
+  comme pour le fil d'Ariane.
+- `org-clock-in` garde le comportement d'Org. Par exemple, quand Org
+  trouve un chrono ouvert, il demande quoi faire (la question
+  d'`org-resolve-clocks`).
+- Les touches dessinées et l'arc de soleil de la barre du temps ont une
+  seule couleur pour les deux thèmes.
 - Seul GNU/Linux a été testé. Les tests de fenêtre tournent sous Xvfb.
 
 ## Licence

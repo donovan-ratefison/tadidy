@@ -9,6 +9,59 @@ Tadidy needs rary at commit `614789f` or later (the guide `rary-guide`
 of the films with its progress `rary-guide-progress`, the calendar item
 of panels with its action `month`, and `rary-appearance-changed-hook`).
 
+### The herald and the time bar: the Org clock as a game
+
+- `tadidy-clock-in`, `tadidy-clock-out` and `tadidy-clock-goto` run on
+  the Org keys of the user: `C-c C-x C-i`, `C-c C-x C-o`, `C-c C-x C-j`,
+  and the agenda keys `I`, `O`, `J`. They use `org-clock-in`,
+  `org-clock-out`, `org-clock-cancel` and `org-clock-goto`. Tadidy
+  keeps no copy of the clock: the state is the state of Org. Tadidy
+  never starts the clock by itself.
+- The target of a clock-in: on the road, the selected entry, else the
+  entry near the character (else « Approchez une entrée pour
+  pointer »). In a world or a workshop, the object or the floor near
+  the character (a check box gives the entry of its workshop), else
+  the entry of the workshop, else the entry with `TADIDY_ROOM` that
+  opened the place (else « Approchez un objet pour pointer »).
+- Toasts: « Chrono lancé : TITRE » with « Annuler »
+  (`org-clock-cancel`, then « Chrono annulé »); « 42 min sur TITRE »
+  or « 1 h 05 sur TITRE » with « Reprendre » (clock in again on the
+  same heading); « Aucun chrono en cours ».
+- Go to the clock (`C-c C-x C-j`, `J`, or a click on the time chip):
+  the object in the current place, else the world of the clocked
+  heading (Tadidy enters it), else the entry on the road, else
+  `org-clock-goto` in a window at the right.
+- The time bar, in a world and in a workshop, at the top center below
+  the breadcrumb (below the toolbar when they meet). Line 1:
+  « 10:42 · Séance 0:18 · Total 12 h 40 »; the total is the sum of the
+  CLOCK lines of the world file or of the subtree of the workshop
+  entry, with the running session (« 18 min » below 1 h). Line 2: the
+  key caps of the Org keys of the user and « Pointer l'entrée »,
+  « Pointer la sortie », or « Pointer ici » with « Chrono : TITRE
+  ailleurs ». A click on the caps or on the label runs the command. A
+  sun arc goes along the `Effort` of the clocked heading (1 h with no
+  `Effort`) and becomes orange after it. The bar changes every 30
+  seconds while the game has the focus.
+- With no clock in the place, a dark layer dims the world or the
+  workshop and no new dust comes. The clock-in brings the light back
+  in 0.6 s; the clock-out makes the place dim again.
+- At the exit (the exit door, `Échap`, the breadcrumb) while the clock
+  runs on a heading of the place, the panel « Le chrono tourne » gives
+  the session, the key `C-c C-x C-o` and the buttons « Pointer la
+  sortie » (`RET`) and « Laisser tourner ». `Échap` cancels the exit.
+  `q` asks nothing.
+- An entry whose `TADIDY_ROOM` opens a world has a herald in place of
+  the door, with the same ways in. The herald raises its scroll when
+  the character comes near. Its bubble gives « TITRE DU MONDE ·
+  N objets · Total X h YY ». While the clock runs in that world, it
+  has a lit lantern at its belt.
+- On the road, the clocked entry has a lantern badge. The toolbar has
+  the time chip « 0:42 » at the left of the progress ring while a
+  clock runs (tooltip « Chrono : TITRE · C-c C-x C-j »).
+- New drawings: `herald`, `herald-raise`, `herald-lit`,
+  `herald-lit-raise`, `badge-clock`, `tb-clock`, `keycap`,
+  `keycap-wide`, `chrono-arc`, `chrono-sun`, `chrono-sun-late`.
+
 ### Worlds: an Org file as a room
 
 - `M-x tadidy-world` opens an Org file as a world: one room where each
