@@ -10,6 +10,17 @@ of the films with its progress `rary-guide-progress`, the calendar item
 of panels with its action `month`, `rary-appearance-changed-hook`, and
 the panel buttons with `:stay`).
 
+### The preview of an object
+
+#### Added
+
+- « Aperçu » (Preview) in a world: `i`, the button with an eye of the
+  popover of an object, or the tile « Aperçu » of its menu. Only this
+  object presents its section, as in the play. After its last page,
+  `→` stops the preview, with no card « Fin ». The help line of a
+  world gives `i aperçu`. See [Preview an
+  object](README.md#preview-an-object).
+
 ### The panel Créer, the quests and the menus of tiles
 
 #### Added

@@ -412,6 +412,7 @@ comme `c`.
 | `p` | Plan des fichiers d'agenda, dans une fenêtre à côté |
 | `r` | Rituel du moment : « Votre journée » le matin, clore la journée le soir. Voir [Rituels et ciel des tâches](#rituels-et-ciel-des-tâches). Dans un palais de mémoire : la révision, voir [Réviser le palais](#réviser-le-palais) |
 | `P` | Dans un palais de mémoire : la promenade libre. Dans un monde : jouer le monde, voir [Jouer un monde](#jouer-un-monde) |
+| `i` | Dans un monde : l'aperçu de l'objet près du personnage, voir [Aperçu d'un objet](#aperçu-dun-objet) |
 | `M` | « Grand ménage » : toutes les tâches en retard à aujourd'hui ou à demain, en une seule étape d'annulation |
 | `Q` | Le tableau des quêtes : vos mondes, leur progression et leur prochaine étape. Voir [Le tableau des quêtes](#le-tableau-des-quêtes) |
 | `C-c C-x C-i` ou `I` | Pointer l'entrée : sur l'entrée courante (`org-clock-in`). Voir [Le chrono Org](#le-chrono-org) |
@@ -1701,6 +1702,7 @@ palais de mémoire.
 | `RET`, ou double clic sur un objet | Ouvrir sa section dans une fenêtre Org à droite du jeu, avec le focus. La fenêtre montre seulement ce sous-arbre, dans le tampon « FICHIER · section », avec les tiroirs de propriétés repliés. Écrivez dans Org : chaque modification redessine le monde. Chaque fichier a un seul tampon de ce type : l'objet suivant le reprend | `org-narrow-to-subtree` |
 | `e` | Ouvrir l'objet dans l'éditeur flottant, comme sur la route | |
 | `P`, ou clic droit sur le fond puis « Jouer » | Jouer le monde : chaque objet présente sa section, dans l'ordre du fichier. Voir [Jouer un monde](#jouer-un-monde). Sans objet : « Aucun objet dans ce monde » | |
+| `i`, ou le bouton « Aperçu » du popover, ou clic droit sur un objet puis « Aperçu » | L'aperçu : seul cet objet présente sa section. Voir [Aperçu d'un objet](#aperçu-dun-objet) | |
 | `c`, ou clic droit sur le fond puis « Section » | Le panneau « Nouvelle section » : voir plus bas | `org-insert-heading` |
 | Double clic sur le fond | Nouvel objet à ce point : le panneau d'objet | `org-insert-heading` |
 | Clic dans le monde, tampon armé (mode Construire) | Nouvel objet à ce point, sans panneau | `org-insert-heading` |
@@ -1814,6 +1816,22 @@ Pendant que vous jouez un monde :
 - Les numéros et le fil rouge se cachent. La barre du temps reste.
 - Une ligne en bas de l'écran donne « 3 / 7 · TITRE · → suivant ·
   ← précédent · Espace page · Échap fin ».
+
+#### Aperçu d'un objet
+
+L'aperçu présente un seul objet, comme quand vous jouez le monde :
+vous voyez le résultat d'une section sans rejouer tout le monde.
+
+- Près d'un objet d'un monde, appuyez sur `i`. Sans objet près du
+  personnage, `i` prend l'objet sélectionné.
+- Ou cliquez sur le bouton « Aperçu » (un œil) du popover de l'objet.
+- Ou clic droit sur l'objet, puis la tuile « Aperçu ».
+
+Le personnage marche jusqu'à l'objet, puis l'objet présente sa
+section à sa façon. Les touches de la lecture marchent. Après la
+dernière page, `→` arrête l'aperçu. Avant la première page, `←`
+l'arrête aussi. La carte « Fin » ne s'affiche pas. La ligne du bas
+commence par « Aperçu » à la place de « 3 / 7 ».
 
 #### Les cinq façons
 

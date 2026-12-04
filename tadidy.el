@@ -1913,6 +1913,7 @@ Then the selection hook does not record a click.")
   "a" #'tadidy-agenda
   "p" #'tadidy-outline
   "P" #'tadidy-walk
+  "i" #'tadidy-preview
   "r" #'tadidy-ritual
   "M" #'tadidy-sweep
   "?" #'tadidy-help
@@ -3824,7 +3825,8 @@ is no reschedule.  The tip of a button gives its key and the key in
 Org.  An object of the
 palace has its title (with its number for a landmark), then its
 memory: see `tadidy--object-title' and `tadidy--memory-text'.  Its button
-open is Souvenir.  The door of a palace with a review due says so: see
+open is Souvenir.  An object of a world has the button Aperçu: see
+`tadidy--preview'.  The door of a palace with a review due says so: see
 `tadidy--due-text'."
   (let* ((node (gethash id tadidy--nodes))
          (item (tadidy--item id))
@@ -3860,6 +3862,9 @@ open is Souvenir.  The door of a palace with a review due says so: see
                (unless tadidy--places
                  (list (list 'reschedule (tadidy-asset-file 'icon-reschedule dark)
                              (tadidy--tip "Replanifier" nil "\\<org-mode-map>\\[org-schedule]"))))
+               (and (plist-get item :object) (tadidy--in-world-p)
+                    (list (list 'preview (tadidy-asset-file 'icon-preview dark)
+                                (tadidy--tip "Aperçu" 'tadidy-preview nil))))
                (list (list 'open (tadidy-asset-file 'icon-open dark)
                            (tadidy--tip (if landmark "Souvenir" "Ouvrir") 'rary-activate nil))
                      (list 'delete (tadidy-asset-file 'icon-delete dark)
@@ -3924,6 +3929,7 @@ buttons, see `tadidy--sky-click'."
       ('done (tadidy--done id))
       ('reschedule (tadidy--reschedule id))
       ('open (tadidy--activate id))
+      ('preview (tadidy--preview id))
       ('delete (tadidy--delete id))
       ('enter (tadidy--use id)))))
 
@@ -4516,7 +4522,8 @@ The actions are tiles (see `tadidy--show-menu'): Entrer (or Sortir),
 then for an Org entry Ouvrir, Fait (Rouvrir for a done entry, Cocher
 or Décocher for a check box) and Supprimer.  An object of the palace
 has Souvenir in place of Ouvrir (see `tadidy--memory-panel'), and
-also Modifier (see `tadidy--object-panel') and the chips Taille.  The
+also Modifier (see `tadidy--object-panel') and the chips Taille.  An
+object of a world also has Aperçu: see `tadidy--preview'.  The
 sign of a room of the palace has Décor: see `tadidy--decor-panel'.
 The door of a file of the list :worlds in the sewer has Retirer: see
 `tadidy--world-forget'.  The file stays in its place, the :footer
@@ -4527,6 +4534,7 @@ says it.  Else the :footer gives the keys of the main actions."
          (scale (or (plist-get item :scale) 1.0))
          (opens (tadidy--opens item))
          (open (if (tadidy--palace-object-p item) "Souvenir" "Ouvrir"))
+         (world (and object (tadidy--in-world-p)))
          (done (cond ((plist-get item :check) (if (plist-get item :done) "Décocher" "Cocher"))
                      ((plist-get item :done) "Rouvrir")
                      (t "Fait")))
@@ -4538,7 +4546,9 @@ says it.  Else the :footer gives the keys of the main actions."
            :subtitle (plist-get item :subtitle)
            :anchor id
            :width tadidy--menu-width
-           :footer (cond (marker (tadidy--key-hints 'rary-activate open 'tadidy-done done
+           :footer (cond (world (tadidy--key-hints 'rary-activate open 'tadidy-preview "Aperçu"
+                                                   'tadidy-done done 'tadidy-delete "Supprimer"))
+                         (marker (tadidy--key-hints 'rary-activate open 'tadidy-done done
                                                     'tadidy-delete "Supprimer"))
                          ((plist-get item :world-file) "Retirer : le fichier reste à sa place")
                          ((eq opens 'exit) (tadidy--key-hints 'tadidy-escape "Sortir")))
@@ -4550,6 +4560,7 @@ says it.  Else the :footer gives the keys of the main actions."
                            (_ '((enter "Entrer" menu-enter))))
                        ,@(and marker
                               `((open ,open ,(if (tadidy--palace-object-p item) 'menu-memory 'menu-open))
+                                ,@(and world '((preview "Aperçu" menu-preview)))
                                 ,@(and object '((edit "Modifier" menu-edit)))
                                 (done ,done ,(if (plist-get item :done) 'menu-reopen 'menu-done))
                                 (delete "Supprimer" menu-delete)))
@@ -4571,6 +4582,7 @@ says it.  Else the :footer gives the keys of the main actions."
                (pcase (alist-get 'do values)
                  ('enter (tadidy--use id))
                  ('open (tadidy--activate id))
+                 ('preview (tadidy--preview id))
                  ('edit (tadidy--object-panel nil nil id))
                  ('done (tadidy--done id))
                  ('delete (tadidy--delete id))
@@ -11248,9 +11260,9 @@ of a world, see `tadidy--play-help-line'."
             ('sewer (format "%s entrer · %s créer · %s quêtes · "
                             (tadidy--key 'tadidy-up) (tadidy--key 'tadidy-create) (tadidy--key 'tadidy-quests)))
             ((and 'palace (guard (tadidy--in-world-p)))
-             (format "%s%s objet suivant, précédent · %s jouer · %s section · glisser : placer · "
+             (format "%s%s objet suivant, précédent · %s jouer · %s aperçu · %s section · glisser : placer · "
                      (tadidy--key 'tadidy-next) (tadidy--key 'tadidy-previous)
-                     (tadidy--key 'tadidy-walk) (tadidy--key 'tadidy-capture)))
+                     (tadidy--key 'tadidy-walk) (tadidy--key 'tadidy-preview) (tadidy--key 'tadidy-capture)))
             ('palace (format "%s réviser · %s promenade · %s objet · glisser : placer · "
                              (tadidy--key 'tadidy-ritual) (tadidy--key 'tadidy-walk)
                              (tadidy--key 'tadidy-capture)))
@@ -13314,7 +13326,8 @@ and `tadidy--play-nodes'.  The play waits for the keys of
 \\[tadidy-play-space] shows all the text first; \\[tadidy-play-previous] goes back; \\[tadidy-play-open] opens the section in
 Org; \\[tadidy-play-stop] stops.  A click on an object goes to it.  During the play,
 the place is not dim: see `tadidy--dim-target'.  After the last
-object, the card « Fin » shows: see `tadidy--play-end'."
+object, the card « Fin » shows: see `tadidy--play-end'.
+To present one object only, see `tadidy-preview'."
   (interactive)
   (unless (tadidy--in-world-p)
     (user-error "Jouer : entrez d'abord dans un monde"))
@@ -13323,15 +13336,37 @@ object, the card « Fin » shows: see `tadidy--play-end'."
         (message "Aucun objet dans ce monde")
       (tadidy--play-start (or (seq-position ids tadidy--at) 0)))))
 
-(defun tadidy--play-start (i)
+(defun tadidy-preview ()
+  "Present only the object near the player, else the selected object.
+This is the play of one object: see `tadidy--preview'.  Out of a
+world, or without an object of the world, signal a `user-error'."
+  (interactive)
+  (unless (tadidy--in-world-p)
+    (user-error "Aperçu : entrez d'abord dans un monde"))
+  (let ((ids (tadidy--world-ids)))
+    (tadidy--preview (or (seq-find (lambda (id) (member id ids)) (list tadidy--at (tadidy--selected)))
+                         (user-error "Aperçu : approchez-vous d'un objet du monde")))))
+
+(defun tadidy--preview (id)
+  "Present the section of the object ID of the world, as the play does.
+The player walks to the object, then the object presents its pages.
+The keys are the keys of the play: see `tadidy-play'.  To go out of
+the object, before its first page or after its last page, stops the
+play with no card « Fin »: see `tadidy--play-goto'.  When ID is not an
+object of the world, do nothing."
+  (when-let* ((i (seq-position (tadidy--world-ids) id)))
+    (tadidy--play-start i t)))
+
+(defun tadidy--play-start (i &optional only)
   "Start the play of the world at the object I, see `tadidy-play'.
+ONLY non-nil plays the object I only: see `tadidy--preview'.
 The mode Construire ends, and the numbers and the red thread hide:
 see `tadidy--place-scene'."
   (rary-hide-popover)
   (setq tadidy--build-mode nil
         tadidy--tile nil
         tadidy--reorder nil
-        tadidy--play (list :i i :page 0))
+        tadidy--play (list :i i :page 0 :only only))
   (tadidy--palace-redraw)
   (tadidy--dim-update)
   (tadidy--play-goto i))
@@ -13340,15 +13375,20 @@ see `tadidy--place-scene'."
   "Go to the object I of the play: the player walks to it, then it presents.
 Show its first page, or its last page when LAST is non-nil: see
 `tadidy--play-arrived'.  After the last object, end the play: see
-`tadidy--play-end'."
+`tadidy--play-end'.  The play of one object (see `tadidy--preview')
+stops when I is another object, with no card « Fin »."
   (let ((ids (tadidy--world-ids)))
-    (if (>= i (length ids))
-        (tadidy--play-end)
+    (cond
+     ((and (plist-get tadidy--play :only) (/= i (plist-get tadidy--play :i)))
+      (tadidy-play-stop))
+     ((>= i (length ids))
+      (tadidy--play-end))
+     (t
       (tadidy--play-hide)
       (plist-put tadidy--play :i i)
       (plist-put tadidy--play :page (if last -1 0))
       (tadidy--set-hud)
-      (tadidy--go (nth i ids)))))
+      (tadidy--go (nth i ids))))))
 
 (defun tadidy--play-arrived (id)
   "Present the section of item ID when it is the current object of the play.
@@ -13403,7 +13443,7 @@ goes to the object."
     (cond ((and (plist-get p :shown) (> (plist-get p :page) 0))
            (plist-put p :page (1- (plist-get p :page)))
            (tadidy--play-animate t))
-          ((> (plist-get p :i) 0) (tadidy--play-goto (1- (plist-get p :i)) t))
+          ((or (> (plist-get p :i) 0) (plist-get p :only)) (tadidy--play-goto (1- (plist-get p :i)) t))
           (t (message "Premier objet du monde")))))
 
 (defun tadidy-play-open ()
@@ -13463,7 +13503,8 @@ chooses the export there: HTML, Markdown, a blog..."
 (defun tadidy--play-click (event)
   "Take the mouse press EVENT during the play of a world, and return non-nil.
 A press on another object of the world goes to it: see
-`tadidy--play-goto'.  The other presses do nothing.  Out of the play,
+`tadidy--play-goto'.  The play of one object stops there.  The other
+presses do nothing.  Out of the play,
 return nil."
   (when tadidy--play
     ;; ponytail: rary has no public function for the canvas pixel of an event.
@@ -13478,11 +13519,14 @@ return nil."
 (defun tadidy--play-help-line ()
   "Return the help line of the HUD during the play of a world.
 It gives the number of the object, its title and the keys of the
-play: « 3 / 7 · TITLE · → suivant · ← précédent · Espace page · Échap fin »."
+play: « 3 / 7 · TITLE · → suivant · ← précédent · Espace page · Échap fin ».
+The play of one object gives « Aperçu » in place of the number: see
+`tadidy--preview'."
   (let* ((ids (tadidy--world-ids))
          (i (plist-get tadidy--play :i)))
-    (format "%d / %d · %s · → suivant · ← précédent · Espace page · Échap fin"
-            (1+ i) (length ids) (or (plist-get (tadidy--item (nth i ids)) :title) ""))))
+    (format "%s · %s · → suivant · ← précédent · Espace page · Échap fin"
+            (if (plist-get tadidy--play :only) "Aperçu" (format "%d / %d" (1+ i) (length ids)))
+            (or (plist-get (tadidy--item (nth i ids)) :title) ""))))
 
 (defvar-keymap tadidy--play-map
   :doc "Keys during the play of a world, see `tadidy-play'.
