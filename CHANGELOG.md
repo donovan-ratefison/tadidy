@@ -28,6 +28,24 @@ the panel buttons with `:stay`, the labels of the editor
   and the code, larger headings, more space between the lines and
   margins of 20 pixels.
 
+### The preview of an object and the keys near an object
+
+#### Added
+
+- « Aperçu » (Preview) in a world: `i`, the button with an eye of the
+  popover of an object, or the tile « Aperçu » of its menu. Only this
+  object presents its section, as in the play. After its last page,
+  `→` stops the preview, with no card « Fin ». The help line of a
+  world gives `i aperçu`. See [Preview an
+  object](README.md#preview-an-object).
+- The keys near an object: when the character stands still near an
+  object, its key caps and their actions show below it, for example
+  « RET Ouvrir · t Fait · i Aperçu ». Entrer or Sortir for a door,
+  Souvenir in a palace, Rouvrir or Cocher when they apply. The help
+  hides when the character moves, during a play or a review, in the
+  mode Construire and under a panel. The key caps are the caps of the
+  time bar. See [Living world](README.md#living-world).
+
 ### The panel Créer, the quests and the menus of tiles
 
 #### Added

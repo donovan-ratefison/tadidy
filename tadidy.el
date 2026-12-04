@@ -1798,6 +1798,13 @@ See `tadidy--secret-hide' and `tadidy--secrets-near'.")
 (defvar-local tadidy--hud-outline nil
   "The color of the outline of the texts of the HUD, nil on the road.")
 
+(defvar-local tadidy--hud-base nil
+  "The HUD items of `tadidy--set-hud', without the help near an object.")
+
+(defvar-local tadidy--near-hud nil
+  "The HUD items of the help near an object that show, or nil.
+See `tadidy--near-update'.")
+
 (defvar-local tadidy--crumb-shown nil "Non-nil when the echo area gives the full breadcrumb.")
 
 (defvar-local tadidy--crumb-boxes nil
@@ -1913,6 +1920,7 @@ Then the selection hook does not record a click.")
   "a" #'tadidy-agenda
   "p" #'tadidy-outline
   "P" #'tadidy-walk
+  "i" #'tadidy-preview
   "r" #'tadidy-ritual
   "M" #'tadidy-sweep
   "?" #'tadidy-help
@@ -2585,7 +2593,8 @@ In a place, the title is the breadcrumb: the date, then the places
 \(see `tadidy--crumbs'), and the help line is the line of the place.  In
 the mode Construire of the palace, the tile bar is above the help
 line: see `tadidy--tile-hud'.  A world and a workshop have the time
-bar below the title: see `tadidy--chrono-hud'."
+bar below the title: see `tadidy--chrono-hud'.  The help near an
+object is below it: see `tadidy--near-hud-items'."
   (tadidy--update-toolbar)
   (unless tadidy--places
     (pcase-let ((`(,k . ,night) (tadidy--seen-now)))
@@ -2597,25 +2606,28 @@ bar below the title: see `tadidy--chrono-hud'."
                       (place (string-join (tadidy--crumbs-fit (tadidy--crumbs)) " › "))
                       (t (tadidy--date-text (tadidy--seen-date)))))
          (top tadidy--title-top))
-    (rary-set-hud (append
-                   (list (list title 0.5 top 'center 15
-                               (cond (place (tadidy--place-color (tadidy--place-look place) :hud dark))
-                                     ((and tadidy--hud-night (not tadidy--week)) (tadidy--color :cream dark))
-                                     (t (tadidy--color :hud dark)))))
-                   ;; A toast shows at the bottom center: no help line under it.
-                   (unless (tadidy--toast-p)
-                     (list (list (cond (tadidy--week (tadidy--week-help-line))
-                                       (place (tadidy--place-help-line))
-                                       (t (tadidy--help-line)))
-                                 0.5 -12 'center 10
-                                 (if place
-                                     (tadidy--place-color (tadidy--place-look place) :hud dark)
-                                   (tadidy--color :cream dark)))))
-                   (and (not tadidy--week) (not place) (tadidy--hud-signs top dark))
-                   (and place (tadidy--chrono-hud top dark))
-                   (if (tadidy--building-p)
-                       (tadidy--tile-hud dark)
-                     (setq tadidy--tile-boxes nil))))
+    (setq tadidy--hud-base
+          (append
+           (list (list title 0.5 top 'center 15
+                       (cond (place (tadidy--place-color (tadidy--place-look place) :hud dark))
+                             ((and tadidy--hud-night (not tadidy--week)) (tadidy--color :cream dark))
+                             (t (tadidy--color :hud dark)))))
+           ;; A toast shows at the bottom center: no help line under it.
+           (unless (tadidy--toast-p)
+             (list (list (cond (tadidy--week (tadidy--week-help-line))
+                               (place (tadidy--place-help-line))
+                               (t (tadidy--help-line)))
+                         0.5 -12 'center 10
+                         (if place
+                             (tadidy--place-color (tadidy--place-look place) :hud dark)
+                           (tadidy--color :cream dark)))))
+           (and (not tadidy--week) (not place) (tadidy--hud-signs top dark))
+           (and place (tadidy--chrono-hud top dark))
+           (if (tadidy--building-p)
+               (tadidy--tile-hud dark)
+             (setq tadidy--tile-boxes nil)))
+          tadidy--near-hud (tadidy--near-hud-items dark))
+    (rary-set-hud (append tadidy--hud-base tadidy--near-hud))
     ;; The texts of a place have the outline of its colors.
     (let ((outline (and place (tadidy--place-color (tadidy--place-look place) :outline dark))))
       (unless (eql outline tadidy--hud-outline)
@@ -3459,6 +3471,7 @@ to its end at once.  Return non-nil when the view must move again."
   (let ((near (and (not tadidy--goal) tadidy--at)))
     (unless (equal near (plist-get tadidy--reacting :id))
       (tadidy--react near)))
+  (tadidy--near-update)
   (tadidy--camera dt))
 
 (defun tadidy--motion-frame (now)
@@ -3824,7 +3837,8 @@ is no reschedule.  The tip of a button gives its key and the key in
 Org.  An object of the
 palace has its title (with its number for a landmark), then its
 memory: see `tadidy--object-title' and `tadidy--memory-text'.  Its button
-open is Souvenir.  The door of a palace with a review due says so: see
+open is Souvenir.  An object of a world has the button Aperçu: see
+`tadidy--preview'.  The door of a palace with a review due says so: see
 `tadidy--due-text'."
   (let* ((node (gethash id tadidy--nodes))
          (item (tadidy--item id))
@@ -3860,6 +3874,9 @@ open is Souvenir.  The door of a palace with a review due says so: see
                (unless tadidy--places
                  (list (list 'reschedule (tadidy-asset-file 'icon-reschedule dark)
                              (tadidy--tip "Replanifier" nil "\\<org-mode-map>\\[org-schedule]"))))
+               (and (plist-get item :object) (tadidy--in-world-p)
+                    (list (list 'preview (tadidy-asset-file 'icon-preview dark)
+                                (tadidy--tip "Aperçu" 'tadidy-preview nil))))
                (list (list 'open (tadidy-asset-file 'icon-open dark)
                            (tadidy--tip (if landmark "Souvenir" "Ouvrir") 'rary-activate nil))
                      (list 'delete (tadidy-asset-file 'icon-delete dark)
@@ -3924,6 +3941,7 @@ buttons, see `tadidy--sky-click'."
       ('done (tadidy--done id))
       ('reschedule (tadidy--reschedule id))
       ('open (tadidy--activate id))
+      ('preview (tadidy--preview id))
       ('delete (tadidy--delete id))
       ('enter (tadidy--use id)))))
 
@@ -4362,7 +4380,9 @@ This is RET in a menu panel: see `tadidy--show-menu'."
 A panel hides the toast that shows (the toast is on top of the panels)
 and the popover of the item (it would show behind the panel).  In a
 menu panel, RET runs the selected row or tile: see `tadidy-menu-run'.  At
-the close of the panel, the toast of the guided tour shows again."
+the close of the panel, the toast of the guided tour shows again.  The
+help near an object hides with a panel: see `tadidy--near-update'."
+  (tadidy--near-update)
   (if (not rary-panel--mode)
       (when tadidy--tour
         (tadidy--tour-show))
@@ -4515,7 +4535,8 @@ The actions are tiles (see `tadidy--show-menu'): Entrer (or Sortir),
 then for an Org entry Ouvrir, Fait (Rouvrir for a done entry, Cocher
 or Décocher for a check box) and Supprimer.  An object of the palace
 has Souvenir in place of Ouvrir (see `tadidy--memory-panel'), and
-also Modifier (see `tadidy--object-panel') and the chips Taille.  The
+also Modifier (see `tadidy--object-panel') and the chips Taille.  An
+object of a world also has Aperçu: see `tadidy--preview'.  The
 sign of a room of the palace has Décor: see `tadidy--decor-panel'.
 The door of a file of the list :worlds in the sewer has Retirer: see
 `tadidy--world-forget'.  The file stays in its place, the :footer
@@ -4526,6 +4547,7 @@ says it.  Else the :footer gives the keys of the main actions."
          (scale (or (plist-get item :scale) 1.0))
          (opens (tadidy--opens item))
          (open (if (tadidy--palace-object-p item) "Souvenir" "Ouvrir"))
+         (world (and object (tadidy--in-world-p)))
          (done (cond ((plist-get item :check) (if (plist-get item :done) "Décocher" "Cocher"))
                      ((plist-get item :done) "Rouvrir")
                      (t "Fait")))
@@ -4537,7 +4559,9 @@ says it.  Else the :footer gives the keys of the main actions."
            :subtitle (plist-get item :subtitle)
            :anchor id
            :width tadidy--menu-width
-           :footer (cond (marker (tadidy--key-hints 'rary-activate open 'tadidy-done done
+           :footer (cond (world (tadidy--key-hints 'rary-activate open 'tadidy-preview "Aperçu"
+                                                   'tadidy-done done 'tadidy-delete "Supprimer"))
+                         (marker (tadidy--key-hints 'rary-activate open 'tadidy-done done
                                                     'tadidy-delete "Supprimer"))
                          ((plist-get item :world-file) "Retirer : le fichier reste à sa place")
                          ((eq opens 'exit) (tadidy--key-hints 'tadidy-escape "Sortir")))
@@ -4549,6 +4573,7 @@ says it.  Else the :footer gives the keys of the main actions."
                            (_ '((enter "Entrer" menu-enter))))
                        ,@(and marker
                               `((open ,open ,(if (tadidy--palace-object-p item) 'menu-memory 'menu-open))
+                                ,@(and world '((preview "Aperçu" menu-preview)))
                                 ,@(and object '((edit "Modifier" menu-edit)))
                                 (done ,done ,(if (plist-get item :done) 'menu-reopen 'menu-done))
                                 (delete "Supprimer" menu-delete)))
@@ -4570,6 +4595,7 @@ says it.  Else the :footer gives the keys of the main actions."
                (pcase (alist-get 'do values)
                  ('enter (tadidy--use id))
                  ('open (tadidy--activate id))
+                 ('preview (tadidy--preview id))
                  ('edit (tadidy--object-panel nil nil id))
                  ('done (tadidy--done id))
                  ('delete (tadidy--delete id))
@@ -11292,9 +11318,9 @@ of a world, see `tadidy--play-help-line'."
             ('sewer (format "%s entrer · %s créer · %s quêtes · "
                             (tadidy--key 'tadidy-up) (tadidy--key 'tadidy-create) (tadidy--key 'tadidy-quests)))
             ((and 'palace (guard (tadidy--in-world-p)))
-             (format "%s%s objet suivant, précédent · %s jouer · %s section · glisser : placer · "
+             (format "%s%s objet suivant, précédent · %s jouer · %s aperçu · %s section · glisser : placer · "
                      (tadidy--key 'tadidy-next) (tadidy--key 'tadidy-previous)
-                     (tadidy--key 'tadidy-walk) (tadidy--key 'tadidy-capture)))
+                     (tadidy--key 'tadidy-walk) (tadidy--key 'tadidy-preview) (tadidy--key 'tadidy-capture)))
             ('palace (format "%s réviser · %s promenade · %s objet · glisser : placer · "
                              (tadidy--key 'tadidy-ritual) (tadidy--key 'tadidy-walk)
                              (tadidy--key 'tadidy-capture)))
@@ -12711,6 +12737,122 @@ cours »."
                       '(display-buffer-in-side-window (side . right) (window-width . 0.33))))
                  (org-clock-goto)))))))
 
+;; The key caps of the HUD: the time bar and the help near an object.
+
+(defun tadidy--keycap-width (key)
+  "Return the width in pixels of the cap of KEY, one key as text.
+A cap of 40 pixels holds 3 characters.  A longer key has a cap of 58
+pixels."
+  (if (> (length key) 3) 58 40))
+
+(defun tadidy--keycaps-width (keys)
+  "Return the width in pixels of the caps of KEYS, see `tadidy--keycaps'."
+  (let ((ks (split-string keys)))
+    (+ (apply #'+ (mapcar #'tadidy--keycap-width ks)) (* 4 (1- (length ks))))))
+
+(defun tadidy--keycaps (keys x y w dark)
+  "Return (X1 . ITEMS): the HUD items of the key caps of KEYS, and their end.
+KEYS is a key sequence as text, for example \"C-c C-x C-i\": each key
+has its cap, with 4 pixels between two caps (see
+`tadidy--keycap-width').  The first cap has its top left at X, Y in
+pixels.  W is the width of the canvas in pixels.  X1 is the right of
+the last cap.  The caps are 28 pixels high, light with dark text in
+the light theme, dark with light text in the theme DARK."
+  (let ((ink (if dark #xf4f2fa #x1e1c28))
+        (fx (lambda (x) (min 1.0 (max 0.0 (/ x (float w))))))
+        items)
+    (dolist (key (split-string keys))
+      (let ((cw (tadidy--keycap-width key)))
+        (push (list nil (funcall fx x) y 'left nil nil
+                    :image (tadidy-asset-file (if (> cw 40) 'keycap-wide 'keycap) dark) :size cw)
+              items)
+        (push (list key (funcall fx (+ x (/ cw 2.0))) (+ y 3) 'center 10 ink) items)
+        (setq x (+ x cw 4))))
+    (cons (- x 4) (nreverse items))))
+
+;; The help near an object: the key caps of its actions, below it.
+
+(defun tadidy--near-actions (id)
+  "Return the actions of the help near item ID: a list of (KEY . LABEL).
+KEY is the key of the action, from `tadidy--key'.  The actions are, in
+this order: Entrer for an item that opens a place, Sortir for the exit
+\(see `tadidy--opens'); for an Org entry, Ouvrir (Souvenir for an
+object of the palace) and Fait (Rouvrir for a done entry, Cocher or
+Décocher for a check box); Aperçu for an object of a world (see
+`tadidy--preview').  An action without a key does not show."
+  (let* ((item (tadidy--item id))
+         (opens (tadidy--opens item))
+         (marker (plist-get item :marker))
+         (done (plist-get item :done)))
+    (seq-filter #'car
+                (list (pcase opens
+                        ('nil nil)
+                        ('exit (cons (tadidy--key 'tadidy-escape) "Sortir"))
+                        (_ (cons (tadidy--key (if (tadidy--opens item 'down) 'tadidy-down 'tadidy-up))
+                                 "Entrer")))
+                      (and marker (cons (tadidy--key 'rary-activate)
+                                        (if (tadidy--palace-object-p item) "Souvenir" "Ouvrir")))
+                      (and marker (cons (tadidy--key 'tadidy-done)
+                                        (cond ((plist-get item :check) (if done "Décocher" "Cocher"))
+                                              (done "Rouvrir")
+                                              (t "Fait"))))
+                      (and (plist-get item :object) (tadidy--in-world-p)
+                           (cons (tadidy--key 'tadidy-preview) "Aperçu"))))))
+
+(defun tadidy--near-hud-items (dark)
+  "Return the HUD items of the help near the current item in the theme DARK.
+The help shows when the player stands still on the ground near the
+item `tadidy--at': with no automatic control, no play of a world, no
+review, no panel, no week view and not in the mode Construire.  It is
+one line of key caps with their labels, for example « ↑ Entrer ·
+RET Ouvrir », below the feet of the item: the bubble of the item is
+above it.  See `tadidy--near-actions' and `tadidy--keycaps'.  The
+labels have the color of the help line, or the color of the title for
+an item above the ground of the road.  Return nil when the help does
+not show."
+  (when-let* ((id tadidy--at)
+              (item (tadidy--item id))
+              (b tadidy--body)
+              ((not (or tadidy--goal tadidy--play tadidy--revise tadidy--review tadidy--week
+                        (rary-panel) (tadidy--building-p))))
+              ((eq (tadidy-motion-state-mode b) 'ground))
+              ((tadidy-motion-rest-p b))
+              (actions (tadidy--near-actions id)))
+    (pcase-let* ((`(,vx ,vy ,zoom) (rary-view))
+                 (`(,w . ,h) (tadidy--play-canvas))
+                 (place (car tadidy--places))
+                 (bottom (+ (plist-get item :y) (plist-get item :h)))
+                 (color (cond (place (tadidy--place-color (tadidy--place-look place) :hud dark))
+                              ((or (>= bottom 0) tadidy--hud-night) (tadidy--color :cream dark))
+                              (t (tadidy--color :hud dark))))
+                 ;; A label is 6 pixels after its caps, 16 pixels before the next caps.
+                 (widths (mapcar (pcase-lambda (`(,key . ,label))
+                                   (+ (tadidy--keycaps-width key) 6 (* tadidy--chrono-char (length label))))
+                                 actions))
+                 (total (+ (apply #'+ widths) (* 16 (1- (length widths)))))
+                 (cx (* zoom (- (+ (plist-get item :x) (/ (plist-get item :w) 2.0)) vx)))
+                 (x (max 8 (min (- w total 8) (- cx (/ total 2)))))
+                 ;; Below the labels of the items, above the help line.
+                 (y (max 0 (min (- h 72) (+ (* zoom (- bottom vy)) 30))))
+                 (items nil))
+      (cl-loop for (key . label) in actions
+               for width in widths
+               do (pcase-let ((`(,x1 . ,caps) (tadidy--keycaps key x y w dark)))
+                    (setq items (append items caps
+                                        (list (list label (min 1.0 (/ (+ x1 6) (float w))) (+ y 5) 'left 10 color)))
+                          x (+ x width 16))))
+      items)))
+
+(defun tadidy--near-update ()
+  "Show the help near the current item, or hide it, when it changes.
+See `tadidy--near-hud-items'.  Only the HUD changes: see
+`tadidy--hud-base'.  The motion loop, the panels and the moves of the
+view call it: `rary-view-changed-hook'."
+  (let ((items (tadidy--near-hud-items (tadidy--dark-p))))
+    (unless (equal items tadidy--near-hud)
+      (setq tadidy--near-hud items)
+      (rary-set-hud (append tadidy--hud-base items)))))
+
 ;; The time bar: the HUD of a world and of a workshop.
 
 (defun tadidy--chrono-hud (top dark)
@@ -12729,10 +12871,9 @@ key to type now and its label: « Pointer l'entrée » (`org-clock-in'),
 place, else « Pointer ici » when it runs elsewhere, with « Chrono :
 TITLE ailleurs » below.  The keys come from `org-mode-map': see
 `tadidy--chrono-key'.  A click on the caps or on the label runs the
-command: see `tadidy--chrono-click'.  The caps are 26 pixels high,
-light with dark text in the light theme, dark with light text in the
-dark theme.  Set `tadidy--chrono-box'.  The widths of the texts are
-estimates, see `tadidy--chrono-char'."
+command: see `tadidy--chrono-click'.  For the caps, see
+`tadidy--keycaps'.  Set `tadidy--chrono-box'.  The widths of the
+texts are estimates, see `tadidy--chrono-char'."
   (setq tadidy--chrono-box nil)
   (when (tadidy--chrono-place-p)
     (let* ((place (car tadidy--places))
@@ -12747,14 +12888,9 @@ estimates, see `tadidy--chrono-char'."
                          (tadidy--duration-text (tadidy--chrono-total place))))
            (y1 (+ top 30))
            (y2 (+ y1 24))
-           (keys (split-string (tadidy--chrono-key (if here 'org-clock-out 'org-clock-in))))
+           (keys (tadidy--chrono-key (if here 'org-clock-out 'org-clock-in)))
            (label (cond (here "Pointer la sortie") ((org-clocking-p) "Pointer ici") (t "Pointer l'entrée")))
-           ;; A cap of 40 pixels holds 3 characters.
-           (widths (mapcar (lambda (k) (if (> (length k) 3) 58 40)) keys))
-           (ink (if dark #xf4f2fa #x1e1c28))
-           (caps (+ (apply #'+ widths) (* 4 (1- (length keys)))))
-           (x0 (- (/ w 2) (/ (+ caps 8 (* tadidy--chrono-char (length label))) 2)))
-           (x x0)
+           (x0 (- (/ w 2) (/ (+ (tadidy--keycaps-width keys) 8 (* tadidy--chrono-char (length label))) 2)))
            (items (list (list line 0.5 y1 'center 11 color))))
       (when here
         (let* ((ax (+ (/ w 2) (/ (* tadidy--chrono-char (length line)) 2) 12))
@@ -12768,16 +12904,11 @@ estimates, see `tadidy--chrono-char'."
                       :image (tadidy-asset-file (if (> session effort) 'chrono-sun-late 'chrono-sun) dark)
                       :size 8)
                 items)))
-      (cl-loop for key in keys
-               for cw in widths
-               do (push (list nil (funcall fx x) y2 'left nil nil
-                              :image (tadidy-asset-file (if (> cw 40) 'keycap-wide 'keycap) dark) :size cw)
-                        items)
-               (push (list key (funcall fx (+ x (/ cw 2.0))) (+ y2 3) 'center 10 ink) items)
-               (setq x (+ x cw 4)))
-      (push (list label (funcall fx (+ x 4)) (+ y2 5) 'left 10 color) items)
-      (setq tadidy--chrono-box (list x0 (+ x 4 (* tadidy--chrono-char (length label))) y2 (+ y2 28)
-                                     (if here 'tadidy-clock-out 'tadidy-clock-in)))
+      (pcase-let ((`(,x . ,caps) (tadidy--keycaps keys x0 y2 w dark)))
+        (setq items (append (reverse caps) items))
+        (push (list label (funcall fx (+ x 8)) (+ y2 5) 'left 10 color) items)
+        (setq tadidy--chrono-box (list x0 (+ x 8 (* tadidy--chrono-char (length label))) y2 (+ y2 28)
+                                       (if here 'tadidy-clock-out 'tadidy-clock-in))))
       (when (and (org-clocking-p) (not here))
         (push (list (format "Chrono : %s ailleurs" (tadidy--chrono-title)) 0.5 (+ y2 32) 'center 9 color)
               items))
@@ -13358,7 +13489,8 @@ and `tadidy--play-nodes'.  The play waits for the keys of
 \\[tadidy-play-space] shows all the text first; \\[tadidy-play-previous] goes back; \\[tadidy-play-open] opens the section in
 Org; \\[tadidy-play-stop] stops.  A click on an object goes to it.  During the play,
 the place is not dim: see `tadidy--dim-target'.  After the last
-object, the card « Fin » shows: see `tadidy--play-end'."
+object, the card « Fin » shows: see `tadidy--play-end'.
+To present one object only, see `tadidy-preview'."
   (interactive)
   (unless (tadidy--in-world-p)
     (user-error "Jouer : entrez d'abord dans un monde"))
@@ -13367,15 +13499,37 @@ object, the card « Fin » shows: see `tadidy--play-end'."
         (message "Aucun objet dans ce monde")
       (tadidy--play-start (or (seq-position ids tadidy--at) 0)))))
 
-(defun tadidy--play-start (i)
+(defun tadidy-preview ()
+  "Present only the object near the player, else the selected object.
+This is the play of one object: see `tadidy--preview'.  Out of a
+world, or without an object of the world, signal a `user-error'."
+  (interactive)
+  (unless (tadidy--in-world-p)
+    (user-error "Aperçu : entrez d'abord dans un monde"))
+  (let ((ids (tadidy--world-ids)))
+    (tadidy--preview (or (seq-find (lambda (id) (member id ids)) (list tadidy--at (tadidy--selected)))
+                         (user-error "Aperçu : approchez-vous d'un objet du monde")))))
+
+(defun tadidy--preview (id)
+  "Present the section of the object ID of the world, as the play does.
+The player walks to the object, then the object presents its pages.
+The keys are the keys of the play: see `tadidy-play'.  To go out of
+the object, before its first page or after its last page, stops the
+play with no card « Fin »: see `tadidy--play-goto'.  When ID is not an
+object of the world, do nothing."
+  (when-let* ((i (seq-position (tadidy--world-ids) id)))
+    (tadidy--play-start i t)))
+
+(defun tadidy--play-start (i &optional only)
   "Start the play of the world at the object I, see `tadidy-play'.
+ONLY non-nil plays the object I only: see `tadidy--preview'.
 The mode Construire ends, and the numbers and the red thread hide:
 see `tadidy--place-scene'."
   (rary-hide-popover)
   (setq tadidy--build-mode nil
         tadidy--tile nil
         tadidy--reorder nil
-        tadidy--play (list :i i :page 0))
+        tadidy--play (list :i i :page 0 :only only))
   (tadidy--palace-redraw)
   (tadidy--dim-update)
   (tadidy--play-goto i))
@@ -13384,15 +13538,20 @@ see `tadidy--place-scene'."
   "Go to the object I of the play: the player walks to it, then it presents.
 Show its first page, or its last page when LAST is non-nil: see
 `tadidy--play-arrived'.  After the last object, end the play: see
-`tadidy--play-end'."
+`tadidy--play-end'.  The play of one object (see `tadidy--preview')
+stops when I is another object, with no card « Fin »."
   (let ((ids (tadidy--world-ids)))
-    (if (>= i (length ids))
-        (tadidy--play-end)
+    (cond
+     ((and (plist-get tadidy--play :only) (/= i (plist-get tadidy--play :i)))
+      (tadidy-play-stop))
+     ((>= i (length ids))
+      (tadidy--play-end))
+     (t
       (tadidy--play-hide)
       (plist-put tadidy--play :i i)
       (plist-put tadidy--play :page (if last -1 0))
       (tadidy--set-hud)
-      (tadidy--go (nth i ids)))))
+      (tadidy--go (nth i ids))))))
 
 (defun tadidy--play-arrived (id)
   "Present the section of item ID when it is the current object of the play.
@@ -13447,7 +13606,7 @@ goes to the object."
     (cond ((and (plist-get p :shown) (> (plist-get p :page) 0))
            (plist-put p :page (1- (plist-get p :page)))
            (tadidy--play-animate t))
-          ((> (plist-get p :i) 0) (tadidy--play-goto (1- (plist-get p :i)) t))
+          ((or (> (plist-get p :i) 0) (plist-get p :only)) (tadidy--play-goto (1- (plist-get p :i)) t))
           (t (message "Premier objet du monde")))))
 
 (defun tadidy-play-open ()
@@ -13507,7 +13666,8 @@ chooses the export there: HTML, Markdown, a blog..."
 (defun tadidy--play-click (event)
   "Take the mouse press EVENT during the play of a world, and return non-nil.
 A press on another object of the world goes to it: see
-`tadidy--play-goto'.  The other presses do nothing.  Out of the play,
+`tadidy--play-goto'.  The play of one object stops there.  The other
+presses do nothing.  Out of the play,
 return nil."
   (when tadidy--play
     ;; ponytail: rary has no public function for the canvas pixel of an event.
@@ -13522,11 +13682,14 @@ return nil."
 (defun tadidy--play-help-line ()
   "Return the help line of the HUD during the play of a world.
 It gives the number of the object, its title and the keys of the
-play: « 3 / 7 · TITLE · → suivant · ← précédent · Espace page · Échap fin »."
+play: « 3 / 7 · TITLE · → suivant · ← précédent · Espace page · Échap fin ».
+The play of one object gives « Aperçu » in place of the number: see
+`tadidy--preview'."
   (let* ((ids (tadidy--world-ids))
          (i (plist-get tadidy--play :i)))
-    (format "%d / %d · %s · → suivant · ← précédent · Espace page · Échap fin"
-            (1+ i) (length ids) (or (plist-get (tadidy--item (nth i ids)) :title) ""))))
+    (format "%s · %s · → suivant · ← précédent · Espace page · Échap fin"
+            (if (plist-get tadidy--play :only) "Aperçu" (format "%d / %d" (1+ i) (length ids)))
+            (or (plist-get (tadidy--item (nth i ids)) :title) ""))))
 
 (defvar-keymap tadidy--play-map
   :doc "Keys during the play of a world, see `tadidy-play'.
@@ -17035,6 +17198,7 @@ The edit commands of rary do nothing here.
   (add-hook 'rary-drop-functions #'tadidy--drop nil t)
   (add-hook 'rary-change-functions #'tadidy--moved nil t)
   (add-hook 'rary-view-changed-hook #'tadidy--view-moved nil t)
+  (add-hook 'rary-view-changed-hook #'tadidy--near-update nil t)
   (add-hook 'rary-pointer-move-functions #'tadidy--weather-hover nil t)
   (add-hook 'rary-pointer-move-functions #'tadidy--crumb-hover nil t)
   (add-hook 'rary-pointer-move-functions #'tadidy--tile-hover nil t)

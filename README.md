@@ -407,6 +407,7 @@ same as `c`.
 | `p` | Outline of the agenda files, in a window next to the game |
 | `r` | Ritual of the moment: « Votre journée » (Your day) in the morning, close the day in the evening. See [Rituals and the sky of tasks](#rituals-and-the-sky-of-tasks). In a memory palace: the review, see [Review the palace](#review-the-palace) |
 | `P` | In a memory palace: the free walk. In a world: the play, see [Play a world](#play-a-world) |
+| `i` | In a world: the preview of the object near the character, see [Preview an object](#preview-an-object) |
 | `M` | « Grand ménage » (Big sweep): all the late tasks to today or to tomorrow, in one undo step |
 | `Q` | The quest board: your worlds, their progress and their next step. See [The quest board](#the-quest-board) |
 | `C-c C-x C-i` or `I` | Clock in on the current entry (`org-clock-in`). See [The Org clock](#the-org-clock) |
@@ -1687,6 +1688,7 @@ world](#play-a-world). The free walk is only in a memory palace.
 | `RET`, or double click on an object | Open its section in the editor of rary, in a window at the right of the game, with the focus. The editor shows only this subtree in Org, with the property drawers folded. The text has a proportional font, the tables and the code a fixed font. Write in Org: each change draws the world again. The buttons at the top close it: « Enregistrer » (Save, `C-c C-c`) saves the file, closes the editor and gives the focus back to the game; « Annuler » (Cancel, `C-c C-k`) closes it without a save. Each file has one editor: the next object replaces it | `org-narrow-to-subtree` |
 | `e` | Open the object in the floating editor, as on the road | |
 | `P`, or right click on the background then « Jouer » (Play) | The play: each object presents its section, in the order of the file. See [Play a world](#play-a-world). With no object: « Aucun objet dans ce monde » (No object in this world) | |
+| `i`, or the button « Aperçu » (Preview) of the popover, or right click on an object then « Aperçu » | The preview: only this object presents its section. See [Preview an object](#preview-an-object) | |
 | `c`, or right click on the background then « Section » | The panel « Nouvelle section » (New section): see below | `org-insert-heading` |
 | Double click on the background | New object at this point: the object panel | `org-insert-heading` |
 | Click in the world, stamp armed (mode Construire) | New object at this point, with no panel | `org-insert-heading` |
@@ -1800,6 +1802,23 @@ During the play:
 - A line at the bottom of the screen gives « 3 / 7 · TITRE · → suivant ·
   ← précédent · Espace page · Échap fin » (object 3 of 7, title, next,
   previous, page, end).
+
+#### Preview an object
+
+The preview presents one object only, as the play does: you see the
+result of a section without playing the whole world.
+
+- Near an object of a world, press `i`. With no object near the
+  character, `i` takes the selected object.
+- Or click the button « Aperçu » (Preview, an eye) of the popover of
+  the object.
+- Or right click on the object, then the tile « Aperçu ».
+
+The character walks to the object, then the object presents its
+section in its way. The keys of the play work. After the last page,
+`→` stops the preview. Before the first page, `←` stops it too. There
+is no card « Fin ». The line at the bottom starts with « Aperçu »
+in place of « 3 / 7 ».
 
 #### The five ways
 
@@ -2597,6 +2616,14 @@ closed, and that is not complete, has a moon below its date.
   `LAST_REPEAT` of a habit). The object gets its image back when the
   character goes away. There is no bubble when the mouse already
   points at an object.
+- When the character stands still near an object, the keys of the
+  object show below it, as key caps with their action: for example
+  `↑` Entrer (Enter) for a door, `RET` Ouvrir (Open, Souvenir in a
+  palace), `t` Fait (Done, or Rouvrir, Cocher) for an Org entry, `i`
+  Aperçu (Preview) in a world. The keys come from the key map: a key
+  that you change shows too. The help hides when the character walks
+  or jumps, during the play of a world, the review of a palace and the
+  mode Construire, and while a panel or a menu shows.
 - The objects move: the fountain sprays, the plants swing, the candle
   flame flickers, the monster breathes and blinks, the pennant of the
   wins flies. Each object has its own offset: two fountains do not
