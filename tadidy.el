@@ -1891,6 +1891,7 @@ Then the selection hook does not record a click.")
   "e" #'tadidy-open-entry
   "E" #'tadidy-build
   "c" #'tadidy-capture
+  "n" #'tadidy-create
   "g" #'tadidy-refresh
   "f" #'tadidy-next-day
   "F" #'tadidy-thread
@@ -4261,12 +4262,14 @@ the right button disarms the tile first: see `tadidy-build'."
   "(SPEC . RUN): the menu panel SPEC that shows and its function RUN, or nil.
 See `tadidy--show-menu'.")
 
-(defun tadidy--show-menu (spec run)
-  "Show the menu panel SPEC, with no button, and call RUN with its values.
+(defun tadidy--show-menu (spec run &optional on-button)
+  "Show the menu panel SPEC and call RUN with its values.
 A menu acts at once: a click on a row or a chip, or a digit, closes the
 panel and calls RUN.  The arrows only select; RET then closes the
 panel and calls RUN, see `tadidy--panel-mode'.  A row with :disabled
-does nothing.  RUN is a function of the alist of the values."
+does nothing.  RUN is a function of the alist of the values.  The
+:buttons of SPEC are for ON-BUTTON, a function or nil: it gets the
+action of a button (its key) or the action `cancel', and the values."
   (let ((pick (lambda (values)
                 (let* ((rows (seq-some (lambda (sec)
                                          (seq-some (lambda (i) (and (eq (plist-get i :type) 'choice)
@@ -4284,7 +4287,9 @@ does nothing.  RUN is a function of the alist of the values."
                        (pcase action
                          ('change (when (memq this-command '(rary-panel-click rary-panel-digit))
                                     (funcall pick values)))
-                         ('run (funcall pick values)))))))
+                         ('run (funcall pick values))
+                         (_ (when on-button
+                              (funcall on-button action values))))))))
 
 (defun tadidy-menu-run ()
   "Run the selected row of the menu panel that shows, as a click does.
@@ -5627,7 +5632,8 @@ On a cloud, or out of the hours of the day, the entry has no time.
 In a workshop, make a subtask (see `tadidy--subtask-panel'); in the
 sewer, a room (see `tadidy--new-room-panel'); in the palace, an object
 \(see `tadidy--object-panel'); in the district, a TODO entry (see
-`tadidy--house-panel')."
+`tadidy--house-panel').  The panel « Créer » of `tadidy-create' also
+makes a task, a project, an article or a palace."
   (interactive)
   (pcase (plist-get (car tadidy--places) :kind)
     ('workshop (tadidy--subtask-panel))
@@ -5636,6 +5642,15 @@ sewer, a room (see `tadidy--new-room-panel'); in the palace, an object
     ('district (tadidy--house-panel))
     (_ (tadidy--create (tadidy--target (tadidy-motion-state-x tadidy--body)
                                        (tadidy-motion-state-y tadidy--body))))))
+
+(defun tadidy-create ()
+  "Show the panel « Créer », for a task, a project, an article or a palace.
+This is on the road and in the sewer: see `tadidy--create-panel'.  In
+the other places, make what the place makes: see `tadidy-capture'."
+  (interactive)
+  (if (memq (plist-get (car tadidy--places) :kind) '(nil sewer))
+      (tadidy--create-panel)
+    (tadidy-capture)))
 
 (defun tadidy-done ()
   "Mark the entry of the selected item as done with `org-todo'.
@@ -6644,14 +6659,17 @@ non-nil while particles, salvos or the banner stay."
     nil
     (agenda tb-agenda tadidy-agenda "Agenda du jour" "\\[org-agenda] a")
     (outline tb-outline tadidy-outline "Plan des fichiers" "\\<org-mode-map>\\[org-shifttab]")
-    (capture tb-capture tadidy-capture "Nouvelle entrée" "\\[org-capture]")
+    (capture tb-capture tadidy-create "Créer" "\\[org-capture]")
     (review tb-review tadidy-ritual "Rituel du jour" nil)
+    (quests tb-quests tadidy-quests "Quêtes" nil)
     nil
     (progress icon-done tadidy-review nil nil)
     (help tb-help tadidy-help "Aide" nil))
   "Buttons of the toolbar: (KEY ICON COMMAND LABEL ORG), nil for a separator.
 The tip is LABEL, the key of COMMAND and the Org key ORG, a string
-for `substitute-command-keys'.  The buttons `progress', `undo' and
+for `substitute-command-keys'.  The button `capture' shows the panel
+« Créer » (see `tadidy-create'), the button `quests' the panel
+« Quêtes » (see `tadidy-quests').  The buttons `progress', `undo' and
 `redo' have their own tip, see `tadidy--update-toolbar'.")
 
 (defconst tadidy--palace-buttons
@@ -6880,6 +6898,7 @@ RET or a click on a heading shows it in its Org buffer.  In Org,
     ("anneau, bande rouge" nil "survol du jour, conflit d'horaires")
     (tadidy-search tadidy-names "chercher, noms (Alt tenu : les montrer)")
     ("Planifier")
+    (tadidy-create nil "créer : tâche, projet, article, palais")
     (tadidy-ritual nil "rituel du matin ou du soir")
     (tadidy-sweep nil "grand ménage du retard")
     ("nuage du ciel" nil "glisser sur la route : planifier" "\\<org-mode-map>\\[org-schedule]")
@@ -9497,6 +9516,7 @@ game."
   "<remap> <tadidy-previous>" #'tadidy-week-ignore
   "<remap> <tadidy-done>" #'tadidy-week-ignore
   "<remap> <tadidy-capture>" #'tadidy-week-ignore
+  "<remap> <tadidy-create>" #'tadidy-week-ignore
   "<remap> <tadidy-review>" #'tadidy-week-ignore
   "<remap> <tadidy-ritual>" #'tadidy-week-ignore
   "<remap> <tadidy-sweep>" #'tadidy-week-ignore
@@ -11469,7 +11489,10 @@ does not delete the file."
     file))
 
 (defconst tadidy--world-templates
-  '((article "Article"
+  '((projet "Projet"
+            ("TODO Définir le but" palace-obj-cle) ("TODO Première étape" home-bureau)
+            ("TODO Livrer" palace-obj-coffre))
+    (article "Article"
              ("Accroche" home-boite-lettres) ("Problème" cave-rock) ("Idée" palace-floor-lamp)
              ("Preuve" home-bibliotheque) ("Exemple" palace-obj-globe) ("Appel à l'action" palace-obj-cle))
     (presentation "Présentation"
@@ -11483,7 +11506,10 @@ does not delete the file."
 LABEL is the label of its chip in the panel « Nouvelle salle ».  Each
 \(TITLE ASSET) is a heading of level 1, with a drawing of
 `tadidy--palace-catalogue' that stands on the floor: see
-`tadidy--world-text'.")
+`tadidy--world-text'.  A TITLE can start with TODO: the object is
+complete when the task is done.  The panel « Créer » uses the
+templates `projet', `article' and `presentation': see
+`tadidy--create-panel'.")
 
 (defun tadidy--world-text (template)
   "Return the headings of the world TEMPLATE, a key of `tadidy--world-templates'.
@@ -11521,18 +11547,10 @@ ASSET is the drawing of its tile in the room panels.")
 The kinds are tiles: Palais de mémoire, Quartier de projet and Monde.
 With Monde, the chips Modèle give the headings of the world: see
 `tadidy--world-templates'.  Créer
-makes the Org file in `tadidy-rooms-directory' (see
-`tadidy--create-room'), then enters the new room at once, as its
-door in the sewer.  A secret room has a crack in the wall of the
-sewer: it is found at once.
-
-With DATE, from the menu of a day, Créer also makes an entry on DATE
-at MINUTES (minutes after midnight, or nil for no time): its title is
-the name of the room and its property TADIDY_ROOM opens the room.  See
-`tadidy--create'.  The undo deletes the entry; the file stays.  When
-the target of the entries is a file that Tadidy does not read, the
-panel of `tadidy--choose-target' comes first: Annuler there makes
-nothing."
+makes the room and enters it: see `tadidy--make-room'.  With DATE,
+from the menu of a day, Créer also makes an entry on DATE at MINUTES.
+The panel « Créer » shows this panel for its tile « Autre… »: see
+`tadidy--create-panel'."
   (let ((board (current-buffer)))
     (cl-labels ((spec (name kind secret template &optional error)
                   (list :title "Nouvelle salle"
@@ -11572,26 +11590,134 @@ nothing."
                          (cond (problem (rary-show-panel (spec name kind secret template problem) #'answer))
                                ((buffer-live-p board)
                                 (with-current-buffer board
-                                  (if (and date (tadidy--target-unread-p))
-                                      ;; No room file without its entry.
-                                      (tadidy--choose-target (lambda () (make name kind secret template)))
-                                    (make name kind secret template))))))))))
-                (make (name kind secret template)
-                  (let ((file (tadidy--create-room name kind secret template)))
-                    (when secret
-                      (tadidy--note-found (abbreviate-file-name file)))
-                    (if date
-                        ;; The capture draws the board again and shows the toast.
-                        (tadidy--create minutes date
-                                        `(:label "Salle créée : "
-                                          :props (("TADIDY_ROOM" . ,(file-name-nondirectory file))))
-                                        name)
-                      (tadidy--toast (concat "Salle créée : " name)))
-                    (when (buffer-live-p board)
-                      (with-current-buffer board
-                        (tadidy--enter (append (list :kind 'room :source file :title name)
-                                               (and secret '(:look cave)))))))))
+                                  (tadidy--make-room name kind secret template minutes date))))))))))
       (rary-show-panel (spec "" 'palace nil 'article) #'answer))))
+
+(defun tadidy--make-room (name kind secret template minutes date &optional then)
+  "Make the room NAME of KIND, then enter it at once, as its door in the sewer.
+The Org file goes in `tadidy-rooms-directory': see
+`tadidy--create-room' for KIND, SECRET and TEMPLATE.  A secret room has
+a crack in the wall of the sewer: it is found at once.  THEN, a
+function or nil, runs in the room at the end of the entry: see
+`tadidy--enter'.
+
+With DATE, also make an entry on DATE at MINUTES (minutes after
+midnight, or nil for no time): its title is NAME and its property
+TADIDY_ROOM opens the room.  See `tadidy--create'.  The undo deletes
+the entry; the file stays.  When the target of the entries is a file
+that Tadidy does not read, the panel of `tadidy--choose-target' comes
+first: Annuler there makes nothing."
+  (if (and date (tadidy--target-unread-p))
+      ;; No room file without its entry.
+      (tadidy--choose-target (lambda () (tadidy--make-room name kind secret template minutes date then)))
+    (let ((board (current-buffer))
+          (file (tadidy--create-room name kind secret template)))
+      (when secret
+        (tadidy--note-found (abbreviate-file-name file)))
+      (if date
+          ;; The capture draws the board again and shows the toast.
+          (tadidy--create minutes date
+                          `(:label "Salle créée : "
+                            :props (("TADIDY_ROOM" . ,(file-name-nondirectory file))))
+                          name)
+        (tadidy--toast (concat "Salle créée : " name)))
+      (when (buffer-live-p board)
+        (with-current-buffer board
+          (tadidy--enter (append (list :kind 'room :source file :title name)
+                                 (and secret '(:look cave)))
+                         nil then))))))
+
+(defconst tadidy--create-kinds
+  '((task "Tâche" menu-task "Appeler le garage")
+    (project "Projet" menu-project "Lancer le site" projet)
+    (article "Article" menu-article "Pourquoi Org" article)
+    (presentation "Présentation" menu-presentation "Bilan du trimestre" presentation)
+    (palace "Palais" menu-palace "Capitales d'Europe")
+    (import "Importer" menu-import)
+    (other "Autre…" menu-other))
+  "The tiles of the panel « Créer »: (KIND LABEL ASSET PLACEHOLDER TEMPLATE).
+PLACEHOLDER is the example in the field Nom.  TEMPLATE, a key of
+`tadidy--world-templates', makes a world.  See `tadidy--create-panel'.")
+
+(defun tadidy--create-panel (&optional kind minutes date)
+  "Show the panel « Créer »: tiles of what to make, and the field Nom.
+KIND, a key of `tadidy--create-kinds', is the selected tile, `task' by
+default.  Créer (or \`RET' in the field) makes:
+
+- `task': a TODO entry with the title Nom on DATE at MINUTES, at
+  once, as the panel « Nouvelle entrée » does: see `tadidy--create'.
+- `project', `article', `presentation': a world with the headings of
+  its template.  The player enters it, and a toast tells how to write
+  a section.
+- `palace': a memory palace.  The player enters it.
+
+A room comes from `tadidy--make-room'.  On the road, it also gets an
+entry: DATE defaults to the day of the player, MINUTES to the time at
+the place of the player.  In the sewer, a room gets no entry.  A
+click on the tile `import' reads an Org file to open as a world (see
+`tadidy--world-import'), and on the tile `other' shows the panel of
+`tadidy--new-room-panel' with MINUTES and DATE.  Créer on these tiles
+does the same.  An empty Nom, or a room file that is already there,
+shows an error under the field."
+  (let* ((board (current-buffer))
+         (road (not tadidy--places))
+         (minutes (if (and road (not date))
+                      (or minutes (tadidy--target (tadidy-motion-state-x tadidy--body)
+                                                  (tadidy-motion-state-y tadidy--body)))
+                    minutes))
+         (date (or date (and road tadidy--date)))
+         (shown nil))
+    (cl-labels
+        ((spec (kind name &optional error)
+           (setq shown kind)
+           (list :title "Créer"
+                 :width 480
+                 :sections `((:items ((:type chips :key kind :value ,kind
+                                       :options ,(tadidy--room-tiles
+                                                  (mapcar (lambda (k) (seq-take k 3)) tadidy--create-kinds)))))
+                             (:items ((:type field :key name :label "Nom" :value ,name
+                                       :placeholder ,(nth 3 (assq kind tadidy--create-kinds))
+                                       :submit t :error ,error))))
+                 :buttons '((:key back :label "Annuler" :hint "Échap")
+                            (:key create :label "Créer" :hint "RET" :primary t))
+                 :focus 'name))
+         (other (kind)
+           (rary-hide-panel)
+           (when (buffer-live-p board)
+             (with-current-buffer board
+               (if (eq kind 'import)
+                   (tadidy--world-import)
+                 (tadidy--new-room-panel minutes date)))))
+         (answer (action values)
+           (let* ((kind (alist-get 'kind values))
+                  (text (or (alist-get 'name values) ""))
+                  (name (string-trim text))
+                  (template (nth 4 (assq kind tadidy--create-kinds)))
+                  (file (and (not (eq kind 'task)) (tadidy--room-path name))))
+             (pcase action
+               ('change
+                (cond ((and (memq kind '(import other))
+                            (memq this-command '(rary-panel-click rary-panel-digit)))
+                       (other kind))
+                      ;; A new tile: its example in the field.
+                      ((not (eq kind shown)) (rary-panel-update (spec kind text)))))
+               ('create
+                (cond ((memq kind '(import other)) (other kind))
+                      ((or (string-empty-p name) (and (not (eq kind 'task)) (not file)))
+                       (rary-show-panel (spec kind text "Écrivez un nom") #'answer))
+                      ((and file (file-exists-p file))
+                       (rary-show-panel (spec kind text "Une salle porte déjà ce nom") #'answer))
+                      ((not (buffer-live-p board)))
+                      ((eq kind 'task)
+                       (with-current-buffer board
+                         (tadidy--create minutes date (tadidy--kind-spec (car tadidy--kinds)) name)))
+                      (t
+                       (with-current-buffer board
+                         (tadidy--make-room name (if template 'world 'palace) nil template minutes date
+                                            (and template
+                                                 (lambda ()
+                                                   (tadidy--toast "Clic sur un objet : écrire sa section"))))))))))))
+      (rary-show-panel (spec (or kind 'task) "") #'answer))))
 
 (defun tadidy--entry-room-spec (item kind values files &optional error)
   "Return the spec of the panel « Salle de l'entrée » of ITEM.
@@ -12042,8 +12168,9 @@ progress (see `tadidy--progress-text'), the time of its CLOCK lines
 and « Prochaine étape : TITLE · DATE », or « Accompli » when all its
 objects are complete: see `tadidy--quest'.  A click or \`RET' on a row
 enters the world at its next step: see `tadidy--quest-go'.  With no
-world, the panel says « Aucun monde » and its button « Nouvelle
-salle… » opens the panel of a new room (see `tadidy--new-room-panel')."
+world, the panel says « Aucune quête ».  The button « Nouvelle quête… »
+\(or \`n') shows the panel « Créer » with the tile Projet: see
+`tadidy--create-panel'."
   (interactive)
   (let* ((board (current-buffer))
          (files (delete-dups (mapcar #'expand-file-name
@@ -12052,42 +12179,40 @@ salle… » opens the panel of a new room (see `tadidy--new-room-panel')."
                                                          (tadidy--room-files))))))
          (quests (sort (mapcar #'tadidy--quest files)
                        :key (lambda (q) (list (if (plist-get q :index) 0 1) (plist-get q :title))))))
-    (if (not quests)
-        (rary-show-panel
-         (list :title "Quêtes" :width 380
-               :sections '((:items ((:type text :text "Aucun monde" :face dim))))
-               :buttons '((:key new :label "Nouvelle salle…" :primary t)))
-         (lambda (action _values)
-           (when (and (eq action 'new) (buffer-live-p board))
-             (with-current-buffer board
-               (tadidy--new-room-panel)))))
-      (tadidy--show-menu
-       (list :title "Quêtes"
-             :width 460
-             :sections
+    (tadidy--show-menu
+     (list :title "Quêtes"
+           :width 460
+           :sections
+           (if (not quests)
+               '((:items ((:type text :text "Aucune quête" :face dim))))
              `((:items ((:type choice :key do :radio nil :value nil
-                         :rows ,(mapcar
-                                 (lambda (q)
-                                   (let ((minutes (plist-get q :minutes))
-                                         (date (plist-get q :date)))
-                                     (list :value (plist-get q :file) :title (plist-get q :title)
-                                           :badge (car (split-string (tadidy--progress-text (plist-get q :progress))))
-                                           :detail (string-join
-                                                    (delq nil
-                                                          (list (and (> minutes 0) (tadidy--duration-text minutes))
-                                                                (if (plist-get q :index)
-                                                                    (concat "Prochaine étape : " (plist-get q :next)
-                                                                            (and date (concat " · " (tadidy--short-date date))))
-                                                                  (if (> (cadr (plist-get q :progress)) 0)
-                                                                      "Accompli"
-                                                                    "Aucun objet"))))
-                                                    " · "))))
-                                 quests))))))
-       (lambda (values)
-         (when-let* (((buffer-live-p board))
-                     (q (seq-find (lambda (q) (equal (plist-get q :file) (alist-get 'do values))) quests)))
-           (with-current-buffer board
-             (tadidy--quest-go (plist-get q :file) (plist-get q :index)))))))))
+                               :rows ,(mapcar
+                                       (lambda (q)
+                                         (let ((minutes (plist-get q :minutes))
+                                               (date (plist-get q :date)))
+                                           (list :value (plist-get q :file) :title (plist-get q :title)
+                                                 :badge (car (split-string (tadidy--progress-text (plist-get q :progress))))
+                                                 :detail (string-join
+                                                          (delq nil
+                                                                (list (and (> minutes 0) (tadidy--duration-text minutes))
+                                                                      (if (plist-get q :index)
+                                                                          (concat "Prochaine étape : " (plist-get q :next)
+                                                                                  (and date (concat " · " (tadidy--short-date date))))
+                                                                        (if (> (cadr (plist-get q :progress)) 0)
+                                                                            "Accompli"
+                                                                          "Aucun objet"))))
+                                                          " · "))))
+                                       quests))))))
+           :buttons '((:key new :label "Nouvelle quête…" :hint "n")))
+     (lambda (values)
+       (when-let* (((buffer-live-p board))
+                   (q (seq-find (lambda (q) (equal (plist-get q :file) (alist-get 'do values))) quests)))
+         (with-current-buffer board
+           (tadidy--quest-go (plist-get q :file) (plist-get q :index)))))
+     (lambda (action _values)
+       (when (and (eq action 'new) (buffer-live-p board))
+         (with-current-buffer board
+           (tadidy--create-panel 'project)))))))
 
 (defun tadidy--quest-go (file index)
   "Enter the world FILE, then go to its object INDEX in the order of the file.
@@ -16383,6 +16508,8 @@ Keys:
   TADIDY_SCALE.  \\[tadidy-mark] gives the next mark of TADIDY_MARK: star,
   important, heart, fire (urgent), none.
 - \\[tadidy-capture] makes a TODO entry at the time of the player, with `org-capture'.
+- \\[tadidy-create] shows the panel « Créer »: a task, a project, an article or a
+  palace, see `tadidy-create'.
 - \\[tadidy-next-day] and \\[tadidy-previous-day] take the player to the start of the next and the
   previous day.  \\[tadidy-today] goes to today, \\[tadidy-goto-date] reads a date in
   the date panel (see `tadidy--read-date'): quick dates, a calendar of

@@ -833,7 +833,7 @@ Call the function FN after each frame.  Use it in
       (should (eq 'tadidy-refuse-edit (command-remapping command nil (list tadidy-mode-map)))))
     ;; The keys of rary-text change nodes: refused too.  C-c C-o opens
     ;; the link of the entry, as in Org: see tadidy-chords-test.el.
-    (dolist (key '("C-w" "M-w" "C-y" "n" "S-<left>"
+    (dolist (key '("C-w" "M-w" "C-y" "S-<left>"
                    "o" "C-c C-f" "C-c C-j"))
       (should (eq 'tadidy-refuse-edit (key-binding (kbd key) nil nil (point-min)))))
     ;; The undo keys undo the last verb in Org.

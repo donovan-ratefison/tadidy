@@ -271,10 +271,11 @@ with article.org again.  No buffer visits the files.  The variable
   (tadidy-rooms-test--with-game
     (tadidy-quests)
     (should (equal "Quêtes" (plist-get (rary-panel) :title)))
-    (should (equal "Aucun monde" (plist-get (car (tadidy-test--items)) :text)))
-    (should (equal '("Nouvelle salle…") (mapcar (lambda (b) (plist-get b :label)) (plist-get (rary-panel) :buttons))))
+    (should (equal "Aucune quête" (plist-get (car (tadidy-test--items)) :text)))
+    (should (equal '("Nouvelle quête…") (mapcar (lambda (b) (plist-get b :label)) (plist-get (rary-panel) :buttons))))
     (tadidy-test--press 'new)
-    (should (equal "Nouvelle salle" (plist-get (rary-panel) :title)))
+    (should (equal "Créer" (plist-get (rary-panel) :title)))
+    (should (eq 'project (plist-get (tadidy-test--item 'kind) :value)))
     (rary-hide-panel)))
 
 ;;;; The card of the play beside its object

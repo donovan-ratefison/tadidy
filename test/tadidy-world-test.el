@@ -252,7 +252,7 @@ Texte de quatre.
 ;;;; Templates
 
 (ert-deftest tadidy-world-test-templates ()
-  (should (equal '("Article" "Présentation" "Récit" "Vide") (mapcar #'cadr tadidy--world-templates)))
+  (should (equal '("Projet" "Article" "Présentation" "Récit" "Vide") (mapcar #'cadr tadidy--world-templates)))
   ;; Each drawing is in the catalogue and stands on the floor.
   (pcase-dolist (`(,_ ,_ . ,headings) tadidy--world-templates)
     (pcase-dolist (`(,_ ,asset) headings)
@@ -264,7 +264,7 @@ Texte de quatre.
     (should (equal '("Palais de mémoire" "Quartier de projet" "Monde") (tadidy-test--labels 'kind)))
     (should-not (tadidy-test--item 'template))
     (tadidy-test--set 'kind 'world)
-    (should (equal '("Article" "Présentation" "Récit" "Vide") (tadidy-test--labels 'template)))
+    (should (equal '("Projet" "Article" "Présentation" "Récit" "Vide") (tadidy-test--labels 'template)))
     (tadidy-test--press 'create 'name "Mon récit" 'kind 'world 'template 'recit)
     (let ((new (expand-file-name "mon-récit.org" tadidy-rooms-directory)))
       (should (string-prefix-p
