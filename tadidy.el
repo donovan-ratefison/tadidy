@@ -7054,7 +7054,7 @@ RET or a click on a heading shows it in its Org buffer.  In Org,
     ("passage secret" nil "s'en approcher le révèle" "TADIDY_SECRET")
     ("Palais de mémoire")
     (tadidy-build nil "construire : objets, catégories, largeur")
-    (tadidy-thread nil "fil rouge et numéros")
+    (tadidy-thread tadidy-preview "fil rouge ; monde : aperçu d'un objet")
     (tadidy-ritual tadidy-walk "réviser, promenade libre")
     ("double clic" nil "objet : son souvenir (RET aussi)"))
   "Rows of `tadidy-help': (COMMAND COMMAND2 TEXT ORG), or (TITLE).
