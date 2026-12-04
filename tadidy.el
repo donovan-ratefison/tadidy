@@ -4597,14 +4597,59 @@ draws again."
     (with-current-buffer buf
       (tadidy--build))))
 
+(defconst tadidy--editor-fixed-faces
+  '(org-table org-formula org-code org-verbatim org-block org-block-begin-line
+    org-block-end-line org-meta-line org-document-info-keyword org-drawer
+    org-special-keyword org-property-value org-date)
+  "Faces that keep a fixed pitch in an editor of the game.
+They are the tables, the code and the metadata: a table stays a grid.")
+
+(defun tadidy--editor-look ()
+  "Give the current editor the look of a card.
+The text has the family of `variable-pitch', the tables and the code
+keep a fixed pitch (`tadidy--editor-fixed-faces'), the headings have
+the sizes 1.44, 1.2 and 1.0, the lines have more space, and margins
+of 20 pixels have the color of the text background.  All the changes
+are local to the buffer."
+  (face-remap-add-relative 'default 'variable-pitch)
+  (dolist (face tadidy--editor-fixed-faces)
+    (face-remap-add-relative face 'fixed-pitch))
+  (dotimes (i 8)
+    (face-remap-add-relative (intern (format "org-level-%d" (1+ i)))
+                             :height (pcase i (0 1.44) (1 1.2) (_ 1.0)) :weight 'bold))
+  ;; The fringes are the margins: they get the background of the text.
+  (face-remap-add-relative 'fringe 'default)
+  (setq-local line-spacing 0.25
+              left-fringe-width 20
+              right-fringe-width 20))
+
+(defconst tadidy--editor-labels
+  '(("Save" . "Enregistrer") ("Cancel" . "Annuler") ("To right" . "À droite")
+    ("To bottom" . "En bas") ("To float" . "Flottant") (" Wrap" . " Couper")
+    ("Edit: " . "Section : ")
+    ("Save the text and close the editor" . "Enregistrer le texte et revenir au jeu")
+    ("Close the editor without a save" . "Revenir au jeu sans enregistrer")
+    ("Insert an image file at point" . "Insérer une image ici")
+    ("Move the editor to a side window at the right" . "Mettre l'éditeur à droite")
+    ("Move the editor to a side window at the bottom" . "Mettre l'éditeur en bas")
+    ("Move the editor to a floating frame next to the node" . "Mettre l'éditeur dans un cadre flottant")
+    ("Do not wrap long lines" . "Ne pas couper les longues lignes")
+    ("Wrap long lines at the window edge" . "Couper les longues lignes au bord de la fenêtre"))
+  "The French labels of the header line of an editor of the game.
+See `rary-text-edit-labels'.")
+
 (defun tadidy--editor-on (_buf _id)
-  "Add `tadidy--editor-closed' to the local close hook of an editor of the game.
-This is in `rary-text-edit-functions': rary runs it for a new editor
-and again after a major mode change (for example \\[org-mode]), which
-kills the local hooks."
+  "Set up an editor of the game: its close hook, its labels and its look.
+Add `tadidy--editor-closed' to the local close hook, give the header
+line the labels of `tadidy--editor-labels', and call
+`tadidy--editor-look'.  This is in `rary-text-edit-functions': rary
+runs it for a new editor and again after a major mode change (for
+example \\[org-mode]), which kills the local hooks and the look."
   (when (and (buffer-live-p rary-text--edit-board)
              (eq (buffer-local-value 'major-mode rary-text--edit-board) 'tadidy-mode))
-    (add-hook 'rary-text-edit-closed-functions #'tadidy--editor-closed nil t)))
+    (add-hook 'rary-text-edit-closed-functions #'tadidy--editor-closed nil t)
+    (setq rary-text-edit-labels tadidy--editor-labels)
+    (tadidy--editor-look)))
 
 (add-hook 'rary-text-edit-functions #'tadidy--editor-on)
 
@@ -12275,36 +12320,36 @@ It is « 5/7 complets », « 820/1500 mots » with a goal of words, or
           (t (format "%d/%d complet%s" n total (if (> n 1) "s" ""))))))
 
 (defun tadidy--world-open (id)
-  "Open the section of the object of item ID in an Org window beside the game.
-The window shows an indirect buffer of the file of the world, narrowed
-to the subtree of the object, at the right of the game, and gets the
-focus.  Each file has one such buffer: the next object takes it.  A
-change in it draws the world again: see `tadidy--source-changed'.
-Return the buffer."
-  (let* ((marker (plist-get (tadidy--item id) :marker))
-         (base (marker-buffer marker))
-         (name (concat (buffer-name base) " · section"))
-         (old (get-buffer name))
-         (buf (if (and old (eq (buffer-base-buffer old) base))
-                  old
-                (make-indirect-buffer base (generate-new-buffer-name name) t))))
+  "Open the section of the object of item ID in the editor of rary.
+The editor is a side window at the right of the game, and gets the
+focus.  It is an indirect buffer of the file of the world, narrowed to
+the subtree of the object, with the drawers hidden.  Its header line
+has the buttons of rary: Save saves the file, closes the editor and
+gives the focus back to the game; Cancel closes it without a save.
+Each file has one editor: the editor of the next object replaces it.
+A change in it draws the world again: see `tadidy--source-changed'.
+Return the editor buffer."
+  (let* ((item (tadidy--item id))
+         (marker (plist-get item :marker))
+         (board (current-buffer))
+         (buf (rary-text-edit-entry marker 'side-window (plist-get item :title) id)))
+    ;; rary keeps one editor per heading: close the editor of the object before.
+    (dolist (old (buffer-list))
+      (when (and (not (eq old buf))
+                 (eq (buffer-local-value 'rary-text--edit-board old) board)
+                 (eq (buffer-base-buffer old) (buffer-base-buffer buf)))
+        (kill-buffer old)))
     (with-current-buffer buf
-      (widen)
-      (goto-char marker)
-      (org-narrow-to-subtree)
       ;; The drawers keep the place of the objects: hide them for the text.
       (org-fold-hide-drawer-all)
       ;; The hooks of the base buffer do not run for a change here.
       (dolist (hook tadidy--watch-hooks)
         (add-hook hook #'tadidy--source-changed nil t)))
-    (when-let* ((win (display-buffer buf '(display-buffer-in-direction (direction . right)
-                                                                       (window-width . 0.4)))))
-      ;; The game window is narrower now: keep the object in its view.
-      (pcase-let* ((it (tadidy--item id))
-                   (`(,_ ,y ,zoom) (tadidy--cam-view)))
-        (tadidy--glide (- (+ (plist-get it :x) (/ (plist-get it :w) 2.0)) (/ (car (tadidy--window-size)) 2.0))
-                       y zoom 0.4))
-      (select-window win))
+    ;; The game window is narrower now: keep the object in its view.
+    (when-let* ((size (tadidy--window-size)))
+      (pcase-let ((`(,_ ,y ,zoom) (tadidy--cam-view)))
+        (tadidy--glide (- (+ (plist-get item :x) (/ (plist-get item :w) 2.0)) (/ (car size) 2.0))
+                       y zoom 0.4)))
     buf))
 
 ;;;###autoload

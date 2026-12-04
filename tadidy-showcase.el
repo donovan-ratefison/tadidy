@@ -492,7 +492,7 @@ PAUSE seconds: see `tadidy-showcase--settle'."
         (tadidy-showcase--hover nil)
         (tadidy-showcase--press (tadidy-showcase--key 'tadidy-open-entry)
                                 (lambda () (setq tadidy-showcase--editor (tadidy-open-entry))))))
-    ("editeur" 1.5 "C-c C-d : l'éditeur passe à droite. L'en-tête porte Save, Cancel et Move."
+    ("editeur" 1.5 "C-c C-d : l'éditeur passe à droite. L'en-tête porte Enregistrer, Annuler et le bouton de place."
      ,(lambda () (tadidy-showcase--press '("C-c" "C-d")
                                          (lambda () (with-current-buffer tadidy-showcase--editor
                                                       (rary-text-edit-cycle-display))))))
@@ -1042,7 +1042,7 @@ shots-world\"."
      tadidy-done ,(tadidy-showcase--after 1.0))
     ("vers-appel" 0 "Il va à « Appel à l'action », la dernière tâche."
      ,(lambda () (tadidy-showcase--walk (tadidy-showcase--id "Appel à l'action"))))
-    ("09-section" 1.5 "RET : la section s'ouvre dans une fenêtre Org, à droite. On écrit dans Org, le monde suit."
+    ("09-section" 1.5 "RET : la section s'ouvre dans l'éditeur, à droite. L'en-tête porte Enregistrer et Annuler. On écrit dans Org, le monde suit."
      ,(lambda ()
         (let ((id tadidy--at))
           (tadidy-showcase--press '("RET") (lambda ()
@@ -1056,11 +1056,12 @@ shots-world\"."
         (tadidy-showcase--press '("C-c" "C-t") (lambda () (with-current-buffer tadidy-showcase--editor
                                                             (org-todo 'done)))))
      ,(lambda () (eql 4 (plist-get tadidy--place-layout :stage))))
-    ("vers-accroche" 0 "C-x 0 ferme la fenêtre Org. Clic sur « Accroche » : le personnage revient au premier objet."
+    ("vers-accroche" 0 "Enregistrer, ou C-c C-c : la section est enregistrée, l'éditeur se ferme et le jeu reprend la main. Clic sur « Accroche » : le personnage revient au premier objet."
      ,(lambda ()
-        (tadidy-showcase--press '("C-x" "0")
+        (tadidy-showcase--press '("C-c" "C-c")
                                 (lambda ()
-                                  (delete-window (get-buffer-window tadidy-showcase--editor))
+                                  (with-current-buffer tadidy-showcase--editor
+                                    (rary-text-edit-finish))
                                   (tadidy-showcase--go "Accroche")))))
     ("11-jouer" 1.5 "P : le jeu. Chaque objet présente sa section, comme dans un exposé. La boîte aux lettres s'ouvre."
      tadidy-walk tadidy-showcase--shown-p 10)

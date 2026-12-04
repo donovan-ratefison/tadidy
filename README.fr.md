@@ -236,7 +236,7 @@ Tadidy demande trois choses :
   l'item calendrier des panneaux (avec son action `month`),
   `rary-appearance-changed-hook`, l'avancée du guide des films
   `rary-guide-progress` et les boutons de panneau avec `:stay` (commit
-  `8e32e8c` ou plus récent), avec son
+  `aa887e8` ou plus récent), avec son
   module `rary-core` compilé ;
 - des fichiers dans `org-agenda-files`.
 
@@ -1698,7 +1698,7 @@ palais de mémoire.
 | Touche ou geste | Action | Commande Org |
 |---|---|---|
 | `TAB`, `S-TAB` | Aller à l'objet suivant ou précédent, dans l'ordre du fichier | |
-| `RET`, ou double clic sur un objet | Ouvrir sa section dans une fenêtre Org à droite du jeu, avec le focus. La fenêtre montre seulement ce sous-arbre, dans le tampon « FICHIER · section », avec les tiroirs de propriétés repliés. Écrivez dans Org : chaque modification redessine le monde. Chaque fichier a un seul tampon de ce type : l'objet suivant le reprend | `org-narrow-to-subtree` |
+| `RET`, ou double clic sur un objet | Ouvrir sa section dans l'éditeur de rary, dans une fenêtre à droite du jeu, avec le focus. L'éditeur montre seulement ce sous-arbre dans Org, avec les tiroirs de propriétés repliés. Le texte a une police proportionnelle, les tableaux et le code une police à chasse fixe. Écrivez dans Org : chaque modification redessine le monde. Les boutons en haut ferment l'éditeur : Enregistrer (`C-c C-c`) enregistre le fichier, ferme l'éditeur et rend le focus au jeu ; Annuler (`C-c C-k`) le ferme sans enregistrer. Chaque fichier a un seul éditeur : l'objet suivant le remplace | `org-narrow-to-subtree` |
 | `e` | Ouvrir l'objet dans l'éditeur flottant, comme sur la route | |
 | `P`, ou clic droit sur le fond puis « Jouer » | Jouer le monde : chaque objet présente sa section, dans l'ordre du fichier. Voir [Jouer un monde](#jouer-un-monde). Sans objet : « Aucun objet dans ce monde » | |
 | `c`, ou clic droit sur le fond puis « Section » | Le panneau « Nouvelle section » : voir plus bas | `org-insert-heading` |
@@ -1798,7 +1798,7 @@ objet :
 | `→` | Page suivante, sinon l'objet suivant |
 | `Espace` | Pendant que le texte s'écrit : montrer tout le texte d'un coup. Sinon, comme `→` |
 | `←` | Page précédente, sinon la dernière page de l'objet précédent |
-| `RET` | Ouvrir la section dans la fenêtre Org, comme `RET` dans un monde, et arrêter de jouer |
+| `RET` | Ouvrir la section dans l'éditeur, comme `RET` dans un monde, et arrêter de jouer |
 | `Échap` ou `q` | Arrêter de jouer |
 | Clic sur un objet | Aller à cet objet |
 
@@ -2213,9 +2213,9 @@ restreint au sous-arbre : vous modifiez le vrai fichier.
   l'objet (`rary-text-edit-display`).
 - `C-c C-d` le déplace : à droite, puis en bas, puis de nouveau
   flottant. Les éditeurs suivants s'ouvrent au même endroit.
-- L'en-tête porte trois boutons : Save (enregistre et ferme), Cancel
-  (ferme, le tampon Org garde vos changements) et Move (comme
-  `C-c C-d`). On déplace la fenêtre flottante en tirant son en-tête.
+- L'en-tête porte trois boutons : Enregistrer (enregistre et ferme),
+  Annuler (ferme, le tampon Org garde vos changements) et la place
+  (« À droite », « En bas » ou « Flottant », comme `C-c C-d`). On déplace la fenêtre flottante en tirant son en-tête.
 - Un clic hors de la fenêtre flottante enregistre et la ferme.
 - À la fermeture, le jeu se redessine.
 
