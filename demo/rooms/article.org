@@ -2,7 +2,9 @@
 #+TADIDY_ROOM: world
 
 # Données fictives.  Un monde : chaque titre est un objet, l'ordre du
-# fichier est le chemin du personnage.
+# fichier est le chemin du personnage.  P joue le monde : chaque objet
+# présente sa section.  TADIDY_SHOW choisit la façon (bubble, open,
+# scroll, board, full) ; sans elle, le dessin de l'objet choisit.
 
 * Accroche
 :PROPERTIES:
@@ -20,17 +22,24 @@ Oui, si chaque titre est un objet que l'on pose.
 :END:
 Un plan d'article reste une liste plate.
 On ne voit pas son rythme.
+- Les titres se ressemblent.
+- L'ordre se perd en route.
+- La fin arrive trop vite.
 ** Trop de listes
 :PROPERTIES:
 :TADIDY_X: 750
 :TADIDY_Y: 0
 :TADIDY_ASSET: palace-obj-livres
+:TADIDY_SHOW: scroll
 :END:
+Trois listes à la suite fatiguent le lecteur.
+- [X] Garder une liste par idée
+- [ ] Remplacer le reste par des phrases
 * L'idée
 :PROPERTIES:
 :TADIDY_X: 1000
 :TADIDY_Y: 0
-:TADIDY_ASSET: palace-floor-lamp
+:TADIDY_ASSET: palace-obj-buste
 :END:
 Org a déjà tout : des titres, un ordre, des propriétés.
 Le jeu lit ces données et les dessine.
@@ -40,14 +49,18 @@ Rien n'est copié : le fichier reste la seule source.
 :TADIDY_X: 1250
 :TADIDY_Y: 0
 :TADIDY_ASSET: palace-obj-globe
+:TADIDY_SHOW: full
 :END:
 TADIDY_X et TADIDY_Y gardent la place de chaque objet.
+TADIDY_SHOW garde la façon de le présenter.
+[[./schema.svg]]
 * La preuve
 :PROPERTIES:
 :TADIDY_X: 1500
 :TADIDY_Y: 0
 :TADIDY_ASSET: home-bibliotheque
 :END:
+Ce plan est un monde : appuyez sur P pour le jouer.
 * Appel à l'action
 :PROPERTIES:
 :TADIDY_X: 1750

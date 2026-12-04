@@ -306,18 +306,14 @@ Texte de quatre.
 (ert-deftest tadidy-world-test-walk ()
   (tadidy-rooms2-test--with-room "atlas.org" tadidy-world-test--text
     (tadidy-world-test--enter room)
-    (tadidy-test--with-clock
-      (let (shown)
-        (tadidy-walk)
-        (should tadidy--review)
-        (while (assoc 'tadidy-review rary--anims)
-          (tadidy-life-test--run-anims 0.1)
-          (when-let* ((id (rary-popover)))
-            (unless (equal id (car shown))
-              (push id shown))))
-        ;; All the objects, in the order of the file, with no memory.
-        (should (equal '("Un" "Deux" "Trois" "Quatre")
-                       (mapcar (lambda (id) (plist-get (tadidy--item id) :title)) (reverse shown))))))))
+    (let (shown)
+      ;; P plays the world: all the objects, in the order of the file.
+      (tadidy-walk)
+      (while tadidy--play
+        (push (plist-get (tadidy--item (plist-get tadidy--play :id)) :title) shown)
+        (tadidy-play-next))
+      (rary-hide-panel)
+      (should (equal '("Un" "Deux" "Trois" "Quatre") (reverse shown))))))
 
 (ert-deftest tadidy-world-test-ret ()
   (tadidy-rooms2-test--with-room "atlas.org" tadidy-world-test--text
@@ -362,7 +358,7 @@ Texte de quatre.
     (tadidy-world-test--enter room)
     (tadidy--menu nil 0 0)
     (let ((labels (tadidy-test--labels 'do)))
-      (should (member "Promenade libre" labels))
+      (should (member "Jouer" labels))
       (should (member "Nouvel objet…" labels))
       (dolist (hidden '("Réviser" "Nouvelle pièce…" "Enregistrer comme modèle…" "Remplir depuis Org…"
                         "Vider les souvenirs" "Palais du jour"))
